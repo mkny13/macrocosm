@@ -279,6 +279,10 @@ should **feel like different mechanics**, without action or dexterity (no timing
 mashing), as long as the combination and cross-effects are holistic. "War is politics by other
 means."
 
+Decided (Mike, 2026-11-26): **briefings stay the backbone, plus a few set pieces** for big moments
+(the great hunt, a river crossing, a battle, a trade gathering, a council vote). Set pieces shrink
+with scale (tentative). The **great hunt** is the first set piece.
+
 Rules that hold for every domain:
 
 - **No reflexes.** Every domain mechanic is a decision under uncertainty, never a skill test.
@@ -289,7 +293,7 @@ Rules that hold for every domain:
   frightened council, a proud or grieving people), not only in land.
 - **Everything still passes through people.** A domain mechanic decides what you ordered; the
   delegation pipeline (section 3) decides what happened and what you were told.
-- **Set pieces shrink with scale** (7.2). In the tribal era the chief is at the hunt or the
+- **Set pieces shrink with scale** (7.2, tentative). In the tribal era the chief is at the hunt or the
   crossing; later the same moment arrives as a commander's report with a few calls to make.
 
 Working proposals for each domain's shape [open, see ROADMAP open questions]:
