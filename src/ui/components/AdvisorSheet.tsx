@@ -1,0 +1,167 @@
+import { useEffect, useState } from 'react';
+import {
+  type Character,
+  describeLevel,
+  type GameState,
+  OFFICE_TITLE,
+  SEASONS,
+  seasonOf,
+  type Treatment,
+  yearOf,
+} from '../../engine/index.ts';
+import { competenceWord } from './CouncilChat.tsx';
+import { Portrait } from './Portrait.tsx';
+
+const TREATMENTS: { t: Treatment; label: string; title: string }[] = [
+  { t: 'praise', label: 'Praise', title: 'Raises favor and loyalty, eases fear.' },
+  { t: 'reward', label: 'Reward', title: 'Costs 10 food. Raises loyalty and their power.' },
+  { t: 'rebuke', label: 'Rebuke', title: 'Instills fear in them and the council. Costs loyalty.' },
+  {
+    t: 'banish',
+    label: 'Banish',
+    title: 'Removes them. Everyone fears you more. A powerful exile may resist.',
+  },
+];
+
+/** Dossier for one advisor: your impressions, your history with them, and how to treat them. */
+export function AdvisorSheet({
+  state,
+  c,
+  onTreat,
+  onClose,
+}: {
+  state: GameState;
+  c: Character;
+  onTreat: (t: Treatment) => void;
+  onClose: () => void;
+}) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  const p = c.perceived;
+  const bars: [string, number, string][] = [
+    ['Skill', p.competence, competenceWord(p.competence)],
+    [
+      'Loyalty',
+      p.loyalty,
+      describeLevel(p.loyalty, [
+        'seems disloyal',
+        'seems cool to you',
+        'seems loyal',
+        'seems devoted',
+      ]),
+    ],
+    [
+      'Ambition',
+      p.ambition,
+      describeLevel(p.ambition, [
+        'seems content',
+        'seems modest',
+        'seems ambitious',
+        'seems hungry',
+      ]),
+    ],
+    [
+      'Candor',
+      p.honesty,
+      describeLevel(p.honesty, ['seems a liar', 'seems guarded', 'seems candid', 'seems truthful']),
+    ],
+  ];
+  const history = state.log
+    .filter((l) => l.characterId === c.id)
+    .slice(-8)
+    .reverse();
+  const canAct = state.attention > 0;
+
+  return (
+    <div className="sheet-backdrop">
+      <button
+        type="button"
+        className="sheet-dismiss"
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${c.name}, ${OFFICE_TITLE[c.office]}`}
+        data-testid="advisor"
+      >
+        <button type="button" className="ghost small close" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+        <div className="sheet-head">
+          <Portrait c={c} size={96} />
+          <div>
+            <h2>{c.name}</h2>
+            <div className="muted">{OFFICE_TITLE[c.office]}</div>
+            <div className="muted small">
+              Standing {describeLevel(c.power, ['minor', 'respected', 'powerful', 'dominant'])} ·
+              regards you {c.favor > 20 ? 'warmly' : c.favor < -20 ? 'coldly' : 'neutrally'}
+              {c.fear > 40 ? ', and fears you' : ''}
+            </div>
+          </div>
+        </div>
+        <ul className="traits">
+          {bars.map(([label, v, word]) => (
+            <li key={label} title="Your impression, not the truth">
+              <span className="tl">{label}</span>
+              <span className="bar">
+                <span style={{ width: `${v}%` }} />
+              </span>
+              <span className="tw">{word}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="treat">
+          {TREATMENTS.map(({ t, label, title }) =>
+            t === 'banish' ? (
+              <button
+                key={t}
+                type="button"
+                className={armed ? 'danger small' : 'ghost small'}
+                disabled={!canAct}
+                title={title}
+                onClick={() => (armed ? onTreat(t) : setArmed(true))}
+              >
+                {armed ? 'Confirm banish' : label}
+              </button>
+            ) : (
+              <button
+                key={t}
+                type="button"
+                className="ghost small"
+                disabled={!canAct}
+                title={title}
+                onClick={() => onTreat(t)}
+              >
+                {label}
+              </button>
+            ),
+          )}
+          {!canAct && <span className="muted small">No attention left this season.</span>}
+        </div>
+        <h3>What you remember</h3>
+        {history.length === 0 ? (
+          <p className="muted">Nothing yet.</p>
+        ) : (
+          <ul className="memory">
+            {history.map((l) => (
+              <li key={`${l.turn}-${l.kind}-${l.text}`}>
+                <span className="kind">
+                  {SEASONS[seasonOf(l.turn)]} y{yearOf(l.turn)}
+                </span>
+                {l.text}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

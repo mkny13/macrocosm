@@ -17,11 +17,14 @@
     "check": "bash scripts/verify.sh",
     "simulate": "node --experimental-strip-types scripts/simulate.ts",
     "verify": "bash scripts/verify.sh",
-    "verify:fast": "npm run typecheck && npm run lint && npm test"
+    "verify:fast": "npm run typecheck && npm run lint && npm test",
+    "gen:icons": "node --experimental-strip-types scripts/gen-icons.ts"
   },
   "license": "UNLICENSED",
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@iconify-json/game-icons": "^1.2.4",
+    "@iconify/utils": "^3.1.7",
     "@playwright/test": "1.65",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.7",
@@ -37,6 +40,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@dicebear/collection": "^9.4.2",
+    "@dicebear/core": "^9.4.3",
     "pure-rand": "^8.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

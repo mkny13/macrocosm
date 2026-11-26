@@ -32,8 +32,9 @@ Mahler works them. Mark items done here when they merge._
 ## M3 · Conversations
 
 - [ ] Advisor audiences: multi-step dialogue trees (scripted; possibly inkjs)
-- [ ] LLM prototype behind a flag: free-text orders mapped to engine actions with clarification;
-      advisor voice generated from engine facts. Needs an API-key/hosting decision (Mike).
+- [ ] LLM prototype behind a flag (D-011): free-text orders mapped to engine actions with clarification;
+      advisor voice generated from engine facts. Free first: try an in-browser model (WebLLM) behind
+      `src/llm/provider.ts`; the game must still work fully offline with no model.
 
 ## M4+ · Scale
 
@@ -46,5 +47,5 @@ dynasties, and save slots / cloud sync.
 1. Hosting: Cloudflare Pages (free, private repo OK) vs. keep sharing builds as private links?
 2. ~~Tone~~ Decided 2026-11-26: **dramatic** (D-010, docs/WRITING.md).
 3. Should the player character age and die, with succession as a mechanic?
-4. LLM conversations later: OK to require an API key or a small paid backend?
+4. ~~LLM cost~~ Decided 2026-11-26: free and optional, swappable provider (D-011).
 5. Mike will describe "the first ten minutes" (council, a typical decision, what betrayal feels like) later.
