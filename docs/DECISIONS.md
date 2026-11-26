@@ -203,3 +203,16 @@ points lower, and coup rates remain between 2-40%. Reaching the Gathering record
 `activeTriumph`, but play continues seamlessly after acknowledgment. **Why:** Eliminates the arbitrary
 turn limit while retaining regression guardrails for tribal era progression and pacing. Amends D-008.
 **By:** Claude (per Mike's design interview, D-013, issue #10).
+
+### D-026 · 2026-11-26 · Cloudflare Pages hosting and PWA installability
+
+**Decision:** Host production builds on Cloudflare Pages connected directly to the GitHub repo
+(project `macrocosm`, production branch `main`, preset React/Vite, build command `npm run build`,
+output `dist`, live at https://macrocosm.pages.dev). PWA manifest provides PNG icons (192x192,
+512x512, 512x512 maskable, and apple-touch-icon) alongside SVG so the app installs as a standalone
+PWA on Android, macOS, and iOS with offline service worker support. Supersedes D-007 (single-file
+build remains available via `npm run build:single` and CI artifacts for offline/standalone sharing).
+**Why:** Mike connected Cloudflare Pages for automatic deployments on push to `main` with a stable,
+zero-maintenance HTTPS URL and installable app experience across devices. **By:** Mike (setup) and
+Claude (PWA assets and configuration, issue #7).
+
