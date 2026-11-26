@@ -15,6 +15,13 @@ export {
   WIN_POPULATION,
   yearOf,
 } from './game.ts';
+export {
+  getNeighbors,
+  getRoutes,
+  initWorld,
+  revealPlace,
+  STARTING_PLACE_ID,
+} from './places.ts';
 export { type Odds, odds } from './resolve.ts';
 export { fill, RIVAL_NAME } from './text.ts';
 export type * from './types.ts';

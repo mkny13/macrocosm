@@ -89,8 +89,71 @@ export const techSchema = z
   })
   .strict();
 
+export const placeKindSchema = z.enum([
+  'valley',
+  'river-ford',
+  'hill-country',
+  'spring',
+  'coastal-plain',
+  'forest-ridge',
+  'steppe-edge',
+  'lake-shore',
+]);
+
+export const placeTraitsSchema = z
+  .object({
+    game: pct,
+    water: pct,
+    shelter: pct,
+    danger: pct,
+  })
+  .strict();
+
+export const traitDeltaSchema = z
+  .object({
+    game: z.number().int().optional(),
+    water: z.number().int().optional(),
+    shelter: z.number().int().optional(),
+    danger: z.number().int().optional(),
+  })
+  .strict();
+
+export const seasonalModifiersSchema = z.partialRecord(
+  z.coerce.number().int().min(0).max(3),
+  traitDeltaSchema,
+);
+
+export const placeDefSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    kind: placeKindSchema,
+    description: z.string().min(1),
+    traits: placeTraitsSchema,
+    seasonalModifiers: seasonalModifiersSchema.optional(),
+  })
+  .strict();
+
+export const routeDefSchema = z
+  .object({
+    id: z.string().min(1),
+    from: z.string().min(1),
+    to: z.string().min(1),
+    days: z.number().int().min(1),
+    hazards: z.array(z.string().min(1)).default([]),
+  })
+  .strict();
+
 export type BriefingDef = z.infer<typeof briefingSchema>;
 export type OptionDef = z.infer<typeof optionSchema>;
 export type TechDef = z.infer<typeof techSchema>;
+export type PlaceKind = z.infer<typeof placeKindSchema>;
+export type PlaceTraits = z.infer<typeof placeTraitsSchema>;
+export type TraitDelta = z.infer<typeof traitDeltaSchema>;
+export type SeasonalModifiers = z.infer<typeof seasonalModifiersSchema>;
+export type PlaceDef = z.infer<typeof placeDefSchema>;
+export type RouteDef = z.infer<typeof routeDefSchema>;
 export type BriefingInput = z.input<typeof briefingSchema>;
 export type TechInput = z.input<typeof techSchema>;
+export type PlaceInput = z.input<typeof placeDefSchema>;
+export type RouteInput = z.input<typeof routeDefSchema>;

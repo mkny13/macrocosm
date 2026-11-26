@@ -1,3 +1,5 @@
+import type { PlaceDef, PlaceKind, PlaceTraits } from '../content/index.ts';
+
 // Core game types. The engine is pure and deterministic: no Date, no Math.random,
 // integers only, no iteration over unordered collections without sorting.
 // UI and (future) LLM layers read this state; only engine functions change it.
@@ -135,6 +137,23 @@ export interface Triumph {
   turn: number;
 }
 
+export type PlaceTruth = PlaceDef;
+
+export interface PlaceBelief {
+  id: string;
+  name: string;
+  kind: PlaceKind;
+  traits: PlaceTraits;
+  reportedTurn?: number;
+  reportedBy?: string;
+}
+
+export interface WorldState {
+  here: string;
+  places: Record<string, PlaceTruth>;
+  believed: Record<string, PlaceBelief | undefined>;
+}
+
 export interface GameState {
   version: 2;
   seed: number;
@@ -148,6 +167,8 @@ export interface GameState {
   resources: Resources;
   /** What the player has been told. Synced to truth by the yearly census. */
   believed: Resources;
+  /** Known world geography: true places and reported beliefs. */
+  world: WorldState;
   rivalStrength: number;
   characters: Character[];
   techs: string[];

@@ -15,7 +15,8 @@ export function loadSave(): GameState | null {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    return s.version === 2 ? s : null;
+    // Version-2 saves written before places existed have no `world`; reset them.
+    return s.version === 2 && s.world && typeof s.world.here === 'string' ? s : null;
   } catch {
     return null;
   }
