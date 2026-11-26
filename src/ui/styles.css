@@ -32,6 +32,21 @@
   }
 }
 
+:root[data-theme="dark"] {
+  --bg: #171410;
+  --paper: #221d17;
+  --paper-edge: #3a3127;
+  --ink: #ece2cc;
+  --muted: #a8997f;
+  --accent: #d9a24e;
+  --accent-ink: #1d1a16;
+  --danger: #e0705e;
+  --whisper: #b89ad8;
+  --ok: #8fc27f;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
 }
