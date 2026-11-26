@@ -175,3 +175,21 @@ past their term (the autocrat path), which empowers the security services as the
 Chosen protégés do not betray your platform. The game opens in the Levant about 12,000 years ago.
 **Alternatives:** keep playing as the state whoever wins; lose unless the party returns in time;
 protégé betrayal (all rejected). **By:** Mike (DESIGN.md 7.4, 7.12).
+
+### D-023 · 2026-11-26 · Distinct mechanics per domain, no dexterity, shared currencies
+
+**Decision:** Politics, war, trade, exploration, diplomacy, faith and discovery may each have their
+own decision shape (Sid Meier's Pirates! as the model for variety), but never action or reflex
+mechanics. All domains resolve into the same shared currencies and pass through the delegation
+pipeline, so they cross-affect holistically ("war is politics by other means"). Borrowing mechanics
+from other games and books is fine; names, art and text stay original. How far each domain goes is
+open (ROADMAP question 9). **By:** Mike.
+
+### D-024 · 2026-11-26 · Briefings plus set pieces; the great hunt first
+
+**Decision:** Briefings remain the backbone of every domain. A few set pieces carry the big moments
+(the great hunt, a river crossing, a battle, a trade gathering, a council vote), each a short
+multi-step decision scene with no dexterity. Set pieces shrink as the polity grows (tentative):
+hands-on in the tribal era, a commander's dispatches with a couple of calls later. The great hunt
+is the first set piece. **Alternatives:** a full mini-game per domain (too much to build and
+balance, splits focus from delegation); one uniform briefing format (too flat). **By:** Mike.

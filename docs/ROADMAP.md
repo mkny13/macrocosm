@@ -24,6 +24,7 @@ meets Civ's first turns. Each item is a separate issue and leaves the game playa
 - [ ] Migration: decide when to move and where; route hazards; arriving reveals the truth of a place (#15)
 - [ ] The land changes: herds move, weather turns, sickness, fire; events depend on season and place (#16)
 - [ ] Season summary: what you ordered vs. what you were told (#3)
+- [ ] The great hunt: the first set piece (#25)
 
 ## M2 · Clans and culture
 
@@ -70,3 +71,4 @@ political systems as institution bundles (7.10), save slots and cloud sync.
 6. ~~Setting~~ Decided 2026-11-26: real Earth, opening in the Levant about 12,000 years ago (D-021, D-022).
 7. ~~Heir depth~~ Decided 2026-11-26: no heirs early; light heirs arrive with hereditary institutions (D-021).
 8. ~~Succession in a democracy~~ Decided 2026-11-26: opposition interlude after a lost election; autocrat path allowed; protégés stay loyal (D-022).
+9. ~~Domain mechanics~~ Decided 2026-11-26: briefings plus set pieces; set pieces shrink with scale (tentative); the great hunt first (D-024).

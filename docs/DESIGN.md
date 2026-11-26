@@ -272,6 +272,45 @@ Decided with Mike (2026-11-26, D-022):
 - **Protégés do not betray your platform** once elected. Your chosen successor carries your cause;
   betrayal in democracies comes from elsewhere (party rivals, the press, the security services).
 
+### 7.13 Each domain plays differently, and they all add up
+
+Mike (2026-11-26), after Sid Meier's *Pirates!*: politics, war, trade, exploration and the rest
+should **feel like different mechanics**, without action or dexterity (no timing, no button
+mashing), as long as the combination and cross-effects are holistic. "War is politics by other
+means."
+
+Decided (Mike, 2026-11-26): **briefings stay the backbone, plus a few set pieces** for big moments
+(the great hunt, a river crossing, a battle, a trade gathering, a council vote). Set pieces shrink
+with scale (tentative). The **great hunt** is the first set piece.
+
+Rules that hold for every domain:
+
+- **No reflexes.** Every domain mechanic is a decision under uncertainty, never a skill test.
+- **Distinct shape, shared currencies.** Each domain can have its own decision shape (below), but
+  outcomes land in the same few currencies the whole game reads: food and wealth, people,
+  cohesion and the moods of the people, advisors' power/favor/fear, and what you believe. That is
+  how domains cross-affect: a won war is measured in its political effects (a stronger general, a
+  frightened council, a proud or grieving people), not only in land.
+- **Everything still passes through people.** A domain mechanic decides what you ordered; the
+  delegation pipeline (section 3) decides what happened and what you were told.
+- **Set pieces shrink with scale** (7.2, tentative). In the tribal era the chief is at the hunt or the
+  crossing; later the same moment arrives as a commander's report with a few calls to make.
+
+Working proposals for each domain's shape [open, see ROADMAP open questions]:
+
+| Domain | Decision shape | Touchstone |
+|---|---|---|
+| Court and politics | Hidden traits, whispers, treatment; read people from their reports | FF Tactics, social deduction |
+| War | Objective, commander, leash; battles as a few posture calls under fog (hold, feint, strike) | Panzer General, Risk |
+| Trade | Offer and counter-offer with another clan's envoy, routes that build an economy over time | Catan, Dominion |
+| Exploration and migration | Supplies, pace and route against hazards; scouts' reports | Oregon Trail |
+| Diplomacy | Promises and reputation; a word given binds future choices | |
+| Faith and culture | Which stories, rites and taboos to uphold; they move the voices of the people | |
+| Discovery | Back or bury an advisor's pitch; a wager on uncertain payoff | Civ tech, Shadowrun runs |
+
+Borrowing: mechanics and structures from other games and books are welcome (Mike: "this is a
+personal project"). Names, characters, art and text stay original.
+
 ## 8. Natural language [planned]
 
 Long-term, players talk to advisors in free text. The rule: **the LLM is the actor, the engine is
