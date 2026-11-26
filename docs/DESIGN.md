@@ -311,6 +311,90 @@ Working proposals for each domain's shape [open, see ROADMAP open questions]:
 Borrowing: mechanics and structures from other games and books are welcome (Mike: "this is a
 personal project"). Names, characters, art and text stay original.
 
+### 7.14 People: the heart of the game
+
+Mike (2026-11-26): getting advisors right is one of the keys to the game. Every decision and every
+assignment has pluses and minuses, and the second- and third-order effects on loyalty and
+performance are where the game lives.
+
+**Assignments have costs beyond the task.**
+
+- **Stars get stretched.** Leaning on your best person works, until it doesn't. Each advisor has a
+  **load** (tasks held this season and recent seasons). Over their capacity, competence drops,
+  mistakes rise, and sustained overload causes **burnout** (a lasting drop until rested). An
+  overloaded star can fail at exactly the moment you need them.
+- **Everyone else notices.** Committing to one person changes the rest of the team: the passed-over
+  lose favor and may grow jealous of the favourite (rivalry), the idle lose skill and interest, and
+  a court that sees one name everywhere reads it as that person's power growing.
+- **People grow into trust.** Giving someone tasks they can do builds **experience**: competence
+  rises in that domain, and so does confidence. Stretching someone slightly beyond their skill can
+  make them better, or break them.
+- **Their failures are yours.** When someone you built up fails publicly, it costs your standing
+  with the people and the council, more so the more visibly you backed them.
+- The player sees **load** (who is carrying what) but not fatigue or capacity directly; those show
+  as signs ("he has not slept since the river crossing").
+
+**Not everyone is a threat.** Hidden motives are not all dark. Each advisor has a hidden
+**motivator**, and most are not dangerous:
+
+| Motivator | What it looks like |
+|---|---|
+| Duty | Serves the office and the people, whoever leads |
+| Kin | Protects and advances their family |
+| Faith | Follows the gods' will, as they read it |
+| Craft | Wants to do the work well; hates waste and bad orders |
+| Recognition | Wants to be seen and thanked; withers if ignored |
+| Glory, wealth, power | The ambitious motives the build has today |
+| Tradition | Keeps the old ways; resists change |
+
+Motivators decide what tempts someone to bend an order, what rewards actually reach them, and how
+they react to your choices. Only some lead toward plotting. Advisors can also have **hidden
+talents** (a quiet herder who is a born negotiator) that surface only when you give them the
+chance, and one or two **quirks** (proud, cautious, pious, greedy, vengeful, soft-hearted) that are
+partly visible and colour how they act and speak.
+
+**Motives can change** through what happens to them: a slighted traditionalist turns to power, a
+wealth-seeker made rich turns to glory, a soldier who loses a son turns to kin. Advisors have arcs.
+
+**People remember.** Each advisor keeps a short list of **debts and grudges** about you and each
+other ("you shamed me before the council", "you kept your word about my son"). Memories fade
+unless renewed, drive choices, whispers and reports, and later feed the conversation layer.
+
+**Appointing is political.** When an office opens, two or three candidates are put forward, each
+backed by someone (an advisor, a family, a faction). Choosing one disappoints the others' backers.
+
+**Delegation scales up too** (7.2). In the band, you hand each matter to someone. In a settled
+village, the main offices own their domains. In a kingdom or a state, it becomes a cabinet: you
+**staff** departments, **direct** them (**priorities** and **resources**), and **replace**
+their heads. You stop assigning individual tasks; you choose people and set direction, and the
+consequences arrive through how their departments perform and report.
+
+**The leash is not a dial** (Mike, 2026-11-26). How much freedom a subordinate takes is never a
+setting the player turns. It is communicated, and read by the subordinate: how specific your goals
+are, whether you rebuke them for improvising or praise their initiative, whether you overrule them,
+how you reacted last time they deviated. Each advisor forms their own sense of how tightly you hold
+them (a hidden value that moves with these signals and with their quirks: a proud advisor takes
+more rope than you meant to give). This applies everywhere, including war (7.7): "tight" and
+"loose" describe how a commander has learned to read you, not a switch on the order.
+
+### 7.15 Settling down: the first settled era
+
+- **Turns become years.** Land is the economy: fields, herds and storage. A few lasting builds
+  (granary, shrine, wall) are big decisions with upkeep and consequences; a granary is a target for
+  raiders and for embezzlers.
+- **The map turns from places to go into land you hold**, with neighbours around it.
+- **The first political choice** (prototype has three, each breeding its own traitors): a council
+  of elders that can veto you (the elders become the threat); a hereditary chief (heirs, rival
+  claimants); rule by the shrine (a path toward faith; the priests become the threat).
+- **Not everyone settles.** How the band takes the decision is a roll with a range of outcomes,
+  shaped by the voices of the people and the council: everyone stays, a few families leave, a
+  whole faction walks away, or a bitter split. Those who leave become a neighbour with a grudge.
+- **Staying put has its own dangers:** sickness from crowding, quarrels over land and water, a
+  bad harvest you cannot walk away from, and raiders who now know where you live.
+- **Long-term consequences.** Every system must scale up and must carry long-term consequences
+  for choices (Mike, 2026-11-26): what you build, whom you raise up, and what you promise keep
+  mattering for generations.
+
 ## 8. Natural language [planned]
 
 Long-term, players talk to advisors in free text. The rule: **the LLM is the actor, the engine is
