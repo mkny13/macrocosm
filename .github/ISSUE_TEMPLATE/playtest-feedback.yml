@@ -1,0 +1,20 @@
+name: Playtest feedback
+description: Something you noticed while playing
+labels: ["playtest"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect or wish?
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: Seed and season (optional)
+      placeholder: "seed 123456, Autumn year 3"
+  - type: dropdown
+    id: feel
+    attributes:
+      label: How much does this matter to you?
+      options: ["Small polish", "Noticeable", "Ruins the fun"]

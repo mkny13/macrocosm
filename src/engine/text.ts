@@ -1,0 +1,46 @@
+import { type BriefingDef, getBriefing } from '../content/index.ts';
+import type { Character, GameState, Outcome, Resolution, ResourceDelta } from './types.ts';
+
+// Deterministic text templates. A future LLM layer may rephrase these, but it
+// receives the same facts and must never change them (see docs/ARCHITECTURE.md).
+
+export const RIVAL_NAME = 'Ash Clan';
+
+export function fill(template: string, state: GameState, presenter?: Character): string {
+  return template
+    .replaceAll('{presenter}', presenter?.name ?? 'Your advisor')
+    .replaceAll('{tribe}', state.tribeName)
+    .replaceAll('{leader}', state.leaderName)
+    .replaceAll('{rival}', RIVAL_NAME);
+}
+
+const OUTCOME_WORDS: Record<Outcome, string> = {
+  success: 'It went well',
+  partial: 'It went poorly in places',
+  failure: 'It failed',
+};
+
+export function deltaText(d: ResourceDelta | undefined): string {
+  const parts = Object.entries(d ?? {})
+    .filter(([, v]) => v !== 0)
+    .map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`);
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+/** What the delegate tells you. Never mentions diversion; may contain a lie. */
+export function reportText(state: GameState, r: Resolution, c: Character): string {
+  const b: BriefingDef = getBriefing(r.briefingId);
+  const executed = b.options.find((o) => o.id === r.executedOptionId);
+  const did = fill(executed?.done ?? 'did as asked', state, c);
+  const how = OUTCOME_WORDS[r.reportedOutcome];
+  const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
+  return `${c.name}: "We ${did}. ${how}."${confusion}${deltaText(r.reportedEffects.resources)}`;
+}
+
+export function exposureText(state: GameState, r: Resolution, c: Character | undefined): string {
+  const b = getBriefing(r.briefingId);
+  const who = c?.name ?? 'Someone';
+  if (r.diverted && !r.lied)
+    return `The census shows ${who} bent your order on "${fill(b.title, state)}" to serve their own ends.`;
+  return `The census shows ${who} lied about "${fill(b.title, state)}". It did not go well at all.`;
+}

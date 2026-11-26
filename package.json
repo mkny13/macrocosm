@@ -1,0 +1,50 @@
+{
+  "name": "macrocosm",
+  "version": "0.1.0",
+  "description": "Executive-decision grand strategy game: rule through advisors, not units.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:sim": "vitest run tests/engine/simulation.test.ts",
+    "e2e": "playwright test --trace off",
+    "check": "bash scripts/verify.sh",
+    "simulate": "node --experimental-strip-types scripts/simulate.ts",
+    "verify": "bash scripts/verify.sh",
+    "verify:fast": "npm run typecheck && npm run lint && npm test"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@playwright/test": "1.65",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "fast-check": "^4.11.0",
+    "jsdom": "^31.0.1",
+    "typescript": "5.9",
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "pure-rand": "^8.4.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}

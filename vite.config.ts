@@ -1,0 +1,42 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+
+// Two build targets:
+//  - default: installable PWA (Mac + Android) with offline service worker.
+//  - `--mode single`: one self-contained index.html for quick playtest sharing
+//    (e.g. published as a private claude.ai Artifact). No service worker.
+export default defineConfig(({ mode }) => {
+  const single = mode === 'single';
+  return {
+    base: './',
+    plugins: [
+      react(),
+      single
+        ? viteSingleFile()
+        : VitePWA({
+            registerType: 'autoUpdate',
+            includeAssets: ['icon.svg'],
+            manifest: {
+              name: 'Macrocosm',
+              short_name: 'Macrocosm',
+              description: 'Rule through your advisors. Trust is the only weapon you hold.',
+              theme_color: '#1d1a16',
+              background_color: '#f4ecd8',
+              display: 'standalone',
+              orientation: 'any',
+              icons: [
+                { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+                { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+              ],
+            },
+          }),
+    ],
+    build: { outDir: single ? 'dist-single' : 'dist' },
+    test: {
+      include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
+      environment: 'node',
+    },
+  };
+});
