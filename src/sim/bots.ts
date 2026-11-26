@@ -13,7 +13,8 @@ export const randomBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
   return state.pending.map((p) => {
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
-    const opt = rng.pick(b?.options ?? []);
+    const options = p.options ?? b?.options ?? [];
+    const opt = rng.pick(options);
     return {
       type: 'order',
       order: { instanceId: p.instanceId, optionId: opt.id, delegateId: rng.pick(council).id },
@@ -26,11 +27,39 @@ export const sensibleBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
   const actions: Action[] = state.pending.map((p) => {
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
-    const opt = rng.pick(b?.options ?? []);
-    const natural = council.find((c) => c.office === opt.delegates[0]) ?? rng.pick(council);
+    const options = p.options ?? b?.options ?? [];
+    let opt = options[0];
+
+    if (p.briefingId === 'break-camp' || b?.routeOptions) {
+      // Sensible bot considers believed game traits of neighbours vs current place
+      const hereBelief = state.world.believed[state.world.here];
+      const hereGame = hereBelief?.traits.game ?? 50;
+
+      const candidates = options
+        .filter((o) => o.id.startsWith('move:'))
+        .map((o) => {
+          const placeId = o.id.slice(5);
+          const belief = state.world.believed[placeId];
+          return {
+            opt: o,
+            game: belief?.traits.game ?? 0,
+            placeId,
+          };
+        })
+        .sort((a, b) => b.game - a.game || a.placeId.localeCompare(b.placeId));
+
+      const best = candidates[0];
+      // Move when believed game of neighbour is clearly higher or here is worn out
+      const shouldMove = best && (hereGame <= 30 || best.game >= hereGame + 10);
+      opt = shouldMove ? best.opt : (options.find((o) => o.id === 'stay') ?? options[0]);
+    } else {
+      opt = rng.pick(options);
+    }
+
+    const natural = council.find((c) => c.office === opt?.delegates[0]) ?? rng.pick(council);
     return {
       type: 'order',
-      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: natural.id },
+      order: { instanceId: p.instanceId, optionId: opt?.id ?? 'stay', delegateId: natural.id },
     };
   });
   // React to whispers from this season: rebuke the accused if the informant seems honest.
