@@ -156,3 +156,22 @@ council, and the political system is chosen at that moment; transitions are the 
 times. Discoveries come from advisors' pitches (coloured by their agendas) that you back or bury,
 plus organic growth from what the band does. **Alternatives:** automatic era thresholds; a
 Civ-style pick-from-tree. **By:** Mike.
+
+### D-021 · 2026-11-26 · Real Earth setting; heirs only in later eras; succession follows the system
+
+**Decision:** The world is real Earth: real geography, climate, animals and plants, and a believable
+order of discoveries, with history diverging from the start and no real historical people. Places
+content (D-016) uses real geography. Heirs do not matter early: in the tribal era the band acclaims
+a successor when the chief dies and you continue as them; managed heirs arrive with hereditary
+institutions. Succession generally follows the political system chosen at the last transition; the
+democratic case is still under discussion (DESIGN.md 7.12). Amends D-013 ("dynasty" now means "a
+line of rulers"). **By:** Mike.
+
+### D-022 · 2026-11-26 · Democratic succession; opening in the Levant
+
+**Decision:** In elective systems you play the mantle, not the person. Losing an election starts a
+short, compressed opposition interlude until the next vote. A democratic leader may try to stay
+past their term (the autocrat path), which empowers the security services as the next threat.
+Chosen protégés do not betray your platform. The game opens in the Levant about 12,000 years ago.
+**Alternatives:** keep playing as the state whoever wins; lose unless the party returns in time;
+protégé betrayal (all rejected). **By:** Mike (DESIGN.md 7.4, 7.12).

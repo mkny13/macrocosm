@@ -37,7 +37,7 @@ meets Civ's first turns. Each item is a separate issue and leaves the game playa
 ## M3 · Blood and succession
 
 - [ ] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017)
-- [ ] The chief ages and dies; the heir must win the council again (D-013)
+- [ ] The chief ages and dies; the band acclaims a successor who must win the council again (D-013, D-021)
 - [ ] War by objective, commander and leash; in this era the chief can lead in person (D-018)
 
 ## M4 · Settling down: the first transition
@@ -67,5 +67,6 @@ political systems as institution bundles (7.10), save slots and cloud sync.
 3. ~~Aging and succession~~ Decided 2026-11-26: dynasty (D-013).
 4. ~~LLM cost~~ Decided 2026-11-26: free and optional, swappable provider (D-011).
 5. ~~The first ten minutes~~ Decided 2026-11-26: survival on the move (D-015).
-6. Setting: real Earth prehistory (real geography, real animals) or an invented world that rhymes with it?
-7. How much should raising the heir matter (a few choices, or a real sub-game)?
+6. ~~Setting~~ Decided 2026-11-26: real Earth, opening in the Levant about 12,000 years ago (D-021, D-022).
+7. ~~Heir depth~~ Decided 2026-11-26: no heirs early; light heirs arrive with hereditary institutions (D-021).
+8. ~~Succession in a democracy~~ Decided 2026-11-26: opposition interlude after a lost election; autocrat path allowed; protégés stay loyal (D-022).

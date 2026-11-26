@@ -120,13 +120,23 @@ ruler really decide this, or only hear about it?"
 - **An inherited chief.** You start in a seat someone else held. The council already has history
   with you and with your predecessor: debts, grudges, a favourite. Starting characters get a short
   shared backstory (seeded flags) that early briefings refer to.
-- **A dynasty.** Your chief ages and dies (illness, battle, old age, the occasional knife). You
-  continue as the heir. Loyalty to the old chief does not transfer: the heir must win the council
-  again, and succession is the most dangerous moment in any reign. Heirs have traits too, partly
-  shaped by how you raised them. Keep family mechanics light (heir, spouse, a rival claimant), not a
-  full family tree.
+- **A line of rulers.** Your chief ages and dies (illness, battle, old age, the occasional knife),
+  and you continue as the successor. Loyalty to the old ruler does not transfer: the successor must
+  win the council again, and succession is the most dangerous moment in any reign.
+- **Heirs come later.** In the tribal era there is no heir to raise: when the chief dies, the band
+  acclaims a successor (often someone a council member has been promoting) and you play on as them.
+  Managed heirs (upbringing, traits, a rival claimant) arrive only with hereditary institutions in
+  settled eras, and stay light, not a family tree (Mike, 2026-11-26).
+- **Succession follows the political system** [open, see 7.12]. Who succeeds you is decided by the
+  rules you chose at the last era transition: acclamation, heredity, election, appointment.
 
 ### 7.4 The opening: survival on the move (tribal era)
+
+**Setting: real Earth** (Mike, 2026-11-26). Real geography, climate, animals and plants, and a
+believable order of discoveries; history diverges from the start, and no real historical people
+appear. The game opens in the **Levant, about 12,000 years ago**, as the Ice Age ends: where people first
+settled down, so the first great turning point lines up with real history. Other regions may come
+later as alternate starts.
 
 Like Oregon Trail or Civ's first turns: about survival and sustenance, not only threat and violence.
 The first hour gradually introduces culture, technology, relations inside and between clans,
@@ -242,6 +252,25 @@ menu; it emerges from what you invest in and whom you empower.
   happen without anyone choosing them (lots of fishing leads to nets; a river camp leads to
   pottery).
 - The tech web exists as data, but the player only sees it through people.
+
+### 7.12 Succession when you are not a monarch [planned]
+
+Mike's question (2026-11-26): if I become a democratic leader, how does succession work? Working
+proposal: **you play the mantle, not the person.** Your "line" is whoever carries your cause in
+the system you built: an heir in a monarchy, a protégé or party successor in a republic, a chosen
+successor in a theocracy or one-party state. The same core mechanic applies: the successor must win
+over whoever holds power under that system (nobles, the party, the priesthood, voters). Elections
+are the democratic version of succession, and the voters are the council you cannot rebuke.
+Decided with Mike (2026-11-26, D-022):
+
+- **Losing an election starts an opposition interlude**: a few compressed turns out of power
+  (leaks, allies, scandals, a shadow council), then the next vote. Win and you return; the game
+  ends only when your line or cause is extinguished.
+- **The autocrat's path is open.** A democratic leader can try to stay past their term (emergency
+  powers, a pliant court, a postponed vote). It is its own strategy, and it breeds its own traitors:
+  the security services and enforcers it empowers become the next threat.
+- **Protégés do not betray your platform** once elected. Your chosen successor carries your cause;
+  betrayal in democracies comes from elsewhere (party rivals, the press, the security services).
 
 ## 8. Natural language [planned]
 
