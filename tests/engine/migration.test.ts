@@ -194,8 +194,27 @@ describe('migration engine', () => {
     const startPlace = state.world.here;
     const initialGame = state.world.places[startPlace]!.traits.game;
 
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    elder.traits.competence = 100;
+    elder.traits.loyalty = 100;
+
+    const orderStay = () => {
+      const p = state.pending.find((x) => x.briefingId === 'break-camp');
+      if (p) {
+        state = reduce(state, {
+          type: 'order',
+          order: {
+            instanceId: p.instanceId,
+            optionId: 'stay',
+            delegateId: elder.id,
+          },
+        });
+      }
+    };
+
     // Stay for 3 seasons
     for (let s = 0; s < 3; s++) {
+      orderStay();
       state = reduce(state, { type: 'endSeason' });
     }
 
@@ -203,8 +222,20 @@ describe('migration engine', () => {
     expect(gameAfter3).toBe(initialGame - 3 * GAME_DEPLETION_RATE);
     expect(gameAfter3).toBeGreaterThanOrEqual(GAME_FLOOR);
 
-    // Stay many seasons to hit floor
-    for (let s = 0; s < 20; s++) {
+    // Keep tribe well-supplied and council loyal so long test runs do not trigger coups/starvation
+    state.resources.food = 3000;
+    state.resources.cohesion = 80;
+    state.believed.food = 3000;
+    state.believed.cohesion = 80;
+    for (const c of state.characters) {
+      c.plotting = 0;
+      c.traits.loyalty = 100;
+      c.traits.ambition = 0;
+    }
+
+    // Stay seasons to hit floor ((50 - 15) / 5 = 7 seasons)
+    for (let s = 0; s < 10; s++) {
+      orderStay();
       state = reduce(state, { type: 'endSeason' });
     }
     expect(state.world.places[startPlace]!.traits.game).toBe(GAME_FLOOR);
