@@ -175,3 +175,12 @@ past their term (the autocrat path), which empowers the security services as the
 Chosen protégés do not betray your platform. The game opens in the Levant about 12,000 years ago.
 **Alternatives:** keep playing as the state whoever wins; lose unless the party returns in time;
 protégé betrayal (all rejected). **By:** Mike (DESIGN.md 7.4, 7.12).
+
+### D-023 · 2026-11-26 · Distinct mechanics per domain, no dexterity, shared currencies
+
+**Decision:** Politics, war, trade, exploration, diplomacy, faith and discovery may each have their
+own decision shape (Sid Meier's Pirates! as the model for variety), but never action or reflex
+mechanics. All domains resolve into the same shared currencies and pass through the delegation
+pipeline, so they cross-affect holistically ("war is politics by other means"). Borrowing mechanics
+from other games and books is fine; names, art and text stay original. How far each domain goes is
+open (ROADMAP question 9). **By:** Mike.

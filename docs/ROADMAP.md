@@ -70,3 +70,5 @@ political systems as institution bundles (7.10), save slots and cloud sync.
 6. ~~Setting~~ Decided 2026-11-26: real Earth, opening in the Levant about 12,000 years ago (D-021, D-022).
 7. ~~Heir depth~~ Decided 2026-11-26: no heirs early; light heirs arrive with hereditary institutions (D-021).
 8. ~~Succession in a democracy~~ Decided 2026-11-26: opposition interlude after a lost election; autocrat path allowed; protégés stay loyal (D-022).
+9. Domain mechanics (DESIGN.md 7.13): how distinct should each domain be (own sub-game, or shared
+   briefings with domain twists plus a few set pieces), and which set piece comes first?

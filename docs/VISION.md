@@ -58,6 +58,7 @@ Mike's favourites, and what each suggests for this game. When a design choice is
 | Touchstone | What to take from it |
 |---|---|
 | Civ 6 | The scale arc, tech and civic trees, many victory paths, "one more turn" |
+| Sid Meier's Pirates! | Each activity (war, trade, diplomacy) has its own feel, adding up to one life; but no action or dexterity |
 | Risk, Panzer General | War is a central pillar with clear, legible stakes. Generals and campaigns matter. |
 | Final Fantasy Tactics | Political intrigue, named characters with loyalties, betrayal as the big dramatic beat |
 | Catan, Dominion | A small, readable economy; engine-building; short turns; rules you learn in minutes |
