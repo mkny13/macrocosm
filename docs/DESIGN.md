@@ -20,6 +20,15 @@ gains standing for it. Neglect empowers subordinates.
 
 ## 2. Characters [built]
 
+The leader is an inherited chief who starts with a council of two: the **Keeper of Lore (elder)**
+and the **Hunt Master**, who both served the predecessor. The game seeds a starting backstory flag
+reflecting their shared history (e.g. `predecessor_favoured_hunter`, `elder_owed_a_debt`,
+`elder_resented_predecessor`), which unlocks early character-defining briefings.
+
+New offices arrive dynamically as needs arise:
+- The **War Leader** arrives when hostile stranger threats appear (e.g. Ash Clan raids or rival strength exceeds 14).
+- The **Speaker to Strangers** arrives when contact, trade, or parley becomes possible (year 1 summer thaw or foreign contact).
+
 Each advisor holds one office (tribal era: Keeper of Lore, War Leader, Hunt Master, Speaker to
 Strangers) and has:
 
@@ -75,6 +84,10 @@ powerful advisors grow more ambitious.
 Treatments: **praise** (+favor, +loyalty, −fear), **reward** (10 food; +favor, +loyalty, +power,
 +ambition), **rebuke** (+fear for them and a little for all, −favor, −loyalty), **banish** (replace them;
 everyone's fear rises; a powerful exile may fight on the way out).
+
+- **Office arrivals:** at season end, unarrived offices are evaluated against condition triggers. When triggered,
+  the new advisor is generated, assigned rivals within the expanded council, and announced with a dramatic arrival
+  court event before next season's briefings are drawn. Only living advisors present briefings.
 
 ## 6. Tribal era economy [built]
 

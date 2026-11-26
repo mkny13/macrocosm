@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { makeCharacter } from '../../src/engine/characters.ts';
 import { dossierOf, newGame, reduce } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
+
+// The council starts with two (#11); these tests need all four offices seated.
+function fullCouncil(seed: number) {
+  const state = newGame(seed);
+  const rng = Rng.fromSeed(seed + 1000);
+  for (const office of ['warleader', 'speaker'] as const) {
+    state.characters.push(makeCharacter(rng, state, office));
+    state.nextId += 1;
+  }
+  return state;
+}
 
 describe('dossierOf selector', () => {
   it('returns empty dossier for character with no history', () => {
@@ -14,7 +27,7 @@ describe('dossierOf selector', () => {
   });
 
   it('collects delegated mission reports and threat reports under reports', () => {
-    const state = newGame(1);
+    const state = fullCouncil(1);
     const elder = state.characters.find((c) => c.office === 'elder')!;
     const warleader = state.characters.find((c) => c.office === 'warleader')!;
 
@@ -43,7 +56,7 @@ describe('dossierOf selector', () => {
   });
 
   it('exposes lies and diversions only when exposed by census, never leaking unexposed data', () => {
-    const state = newGame(1);
+    const state = fullCouncil(1);
     const huntmaster = state.characters.find((c) => c.office === 'huntmaster')!;
 
     // Case 1: unexposed lie - advisor reported success, but actually lied
@@ -210,7 +223,7 @@ describe('dossierOf selector', () => {
   });
 
   it('includes whispers spoken by the advisor and whispers naming the advisor', () => {
-    const state = newGame(1);
+    const state = fullCouncil(1);
     const [c1, c2, c3] = state.characters;
     expect(c1).toBeDefined();
     expect(c2).toBeDefined();

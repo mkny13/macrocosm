@@ -1,5 +1,7 @@
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
+  type ArrivalDef,
+  arrivalSchema,
   type BriefingDef,
   briefingSchema,
   type PlaceDef,
@@ -9,7 +11,7 @@ import {
   type TechDef,
   techSchema,
 } from './schema.ts';
-import { TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
+import { TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.
 export const BRIEFINGS: readonly BriefingDef[] = TRIBAL_BRIEFINGS.map((b) =>
@@ -18,6 +20,7 @@ export const BRIEFINGS: readonly BriefingDef[] = TRIBAL_BRIEFINGS.map((b) =>
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));
+export const ARRIVALS: readonly ArrivalDef[] = TRIBAL_ARRIVALS.map((a) => arrivalSchema.parse(a));
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));
@@ -49,7 +52,11 @@ export function getRoute(id: string): RouteDef {
 }
 
 export type {
+  ArrivalDef,
+  ArrivalInput,
   BriefingDef,
+  ConditionDef,
+  ConditionInput,
   OptionDef,
   PlaceDef,
   PlaceKind,

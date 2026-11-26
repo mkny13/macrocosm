@@ -565,12 +565,29 @@ button.link {
 .sys.card-census,
 .sys.card-tech,
 .sys.card-coup,
-.sys.card-era {
+.sys.card-era,
+.sys.card-court {
   color: var(--ink);
   background: var(--bg);
   border: 1px solid var(--paper-edge);
   border-radius: 8px;
   padding: 0.45rem 0.7rem;
+}
+.msg.arrival {
+  margin: 0.4rem 0;
+}
+.arrival-bubble {
+  border-color: var(--accent);
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgba(138, 90, 28, 0.15);
+}
+.arrival-bubble .speaker {
+  color: var(--accent);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.25rem;
 }
 .sys.card-coup {
   border-color: var(--danger);
