@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BRIEFINGS, TECHS } from '../../src/content/index.ts';
+import { BRIEFINGS, PLACES, ROUTES, TECHS } from '../../src/content/index.ts';
+import { placeDefSchema, routeDefSchema } from '../../src/content/schema.ts';
 
 const techIds = new Set(TECHS.map((t) => t.id));
 const flagsSet = new Set(
@@ -48,3 +49,70 @@ describe('content', () => {
     expect(flagsSet).toContain('clans-joined');
   });
 });
+
+describe('places and routes content', () => {
+  it('authors 10 to 14 places for the Levant setting', () => {
+    expect(PLACES.length).toBeGreaterThanOrEqual(10);
+    expect(PLACES.length).toBeLessThanOrEqual(14);
+  });
+
+  it('has unique place ids', () => {
+    expect(new Set(PLACES.map((p) => p.id)).size).toBe(PLACES.length);
+  });
+
+  it('all places validate against schema', () => {
+    for (const p of PLACES) {
+      expect(() => placeDefSchema.parse(p)).not.toThrow();
+    }
+  });
+
+  it('has unique route ids', () => {
+    expect(new Set(ROUTES.map((r) => r.id)).size).toBe(ROUTES.length);
+  });
+
+  it('all routes validate against schema and reference valid places', () => {
+    const placeIds = new Set(PLACES.map((p) => p.id));
+    for (const r of ROUTES) {
+      expect(() => routeDefSchema.parse(r)).not.toThrow();
+      expect(placeIds).toContain(r.from);
+      expect(placeIds).toContain(r.to);
+      expect(r.from).not.toBe(r.to);
+      expect(r.days).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('routes are bidirectional', () => {
+    const routeKeys = new Set(ROUTES.map((r) => `${r.from}->${r.to}`));
+    for (const r of ROUTES) {
+      expect(routeKeys).toContain(`${r.to}->${r.from}`);
+    }
+  });
+
+  it('the route graph is fully connected (every place reachable from any place)', () => {
+    const placeIds = PLACES.map((p) => p.id);
+    expect(placeIds.length).toBeGreaterThan(0);
+
+    const adj = new Map<string, Set<string>>();
+    for (const id of placeIds) adj.set(id, new Set());
+    for (const r of ROUTES) {
+      adj.get(r.from)?.add(r.to);
+    }
+
+    // Check reachability from the first place using BFS
+    const start = placeIds[0]!;
+    const visited = new Set<string>([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const next of adj.get(curr) ?? []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+      }
+    }
+
+    expect(visited.size).toBe(placeIds.length);
+  });
+});
+
