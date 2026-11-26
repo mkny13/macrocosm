@@ -16,7 +16,7 @@ Mahler works them. Mark items done here when they merge._
 The opening Mike described (DESIGN.md 7.4): an inherited chief leading a nomadic band, Oregon Trail
 meets Civ's first turns. Each item is a separate issue and leaves the game playable.
 
-- [ ] Stable play URL on Cloudflare Pages (#7)
+- [x] Stable play URL on Cloudflare Pages (#7)
 - [x] Endless play: no turn limit; the Gathering of Clans becomes a triumph you can play past (D-013, #10)
 - [ ] Council of two: start with elder and hunter; war leader and speaker join when first needed; inherited-chief backstory (D-015, #11)
 - [ ] Places and the believed map: places/routes as content data, true vs. believed, drawn as a map of reports (D-016, engine #12, map #13)

@@ -12,6 +12,12 @@ planetary government.
 
 ## Play
 
+Play live online (installable PWA on Mac and Android):
+
+**https://macrocosm.pages.dev**
+
+Or run locally:
+
 ```bash
 npm ci
 npm run dev          # http://localhost:5173

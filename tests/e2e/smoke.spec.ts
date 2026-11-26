@@ -40,3 +40,69 @@ test('the game survives a reload (autosave)', async ({ page }) => {
   await page.reload();
   await expect(page.locator('.topbar .who')).toHaveText(who ?? '');
 });
+
+test('pwa webmanifest and icons meet installability criteria', async ({ page, request }) => {
+  await page.goto('/');
+
+  // Verify apple-touch-icon link in head
+  const appleTouchIcon = page.locator('link[rel="apple-touch-icon"]');
+  await expect(appleTouchIcon).toHaveAttribute('href', /icon.*\.png$/);
+  const appleTouchHref = await appleTouchIcon.getAttribute('href');
+  expect(appleTouchHref).toBeTruthy();
+
+  const appleRes = await request.get(appleTouchHref as string);
+  expect(appleRes.status()).toBe(200);
+  expect(appleRes.headers()['content-type']).toContain('image/png');
+
+  // Verify webmanifest link
+  const manifestLink = page.locator('link[rel="manifest"]');
+  await expect(manifestLink).toHaveAttribute('href', /manifest\.webmanifest$/);
+  const manifestHref = await manifestLink.getAttribute('href');
+  expect(manifestHref).toBeTruthy();
+
+  const manifestRes = await request.get(manifestHref as string);
+  expect(manifestRes.status()).toBe(200);
+  const manifest = await manifestRes.json();
+
+  expect(manifest.name).toBe('Macrocosm');
+  expect(manifest.short_name).toBe('Macrocosm');
+  expect(manifest.display).toBe('standalone');
+  expect(manifest.theme_color).toBe('#1d1a16');
+  expect(manifest.background_color).toBe('#f4ecd8');
+  expect(manifest.start_url).toBeTruthy();
+
+  // Validate icons
+  const icons: Array<{
+    src: string;
+    sizes?: string;
+    type?: string;
+    purpose?: string;
+  }> = manifest.icons;
+  expect(Array.isArray(icons)).toBe(true);
+
+  // 192x192 PNG
+  const icon192 = icons.find((i) => i.sizes === '192x192' && i.type === 'image/png');
+  expect(icon192).toBeDefined();
+  expect(icon192?.purpose ?? 'any').toContain('any');
+
+  // 512x512 PNG
+  const icon512 = icons.find(
+    (i) =>
+      i.sizes === '512x512' &&
+      i.type === 'image/png' &&
+      (i.purpose === undefined || i.purpose.includes('any')),
+  );
+  expect(icon512).toBeDefined();
+
+  // 512x512 maskable PNG
+  const iconMaskable = icons.find(
+    (i) => i.sizes === '512x512' && i.type === 'image/png' && i.purpose?.includes('maskable'),
+  );
+  expect(iconMaskable).toBeDefined();
+
+  // Check that all icons in manifest resolve with HTTP 200
+  for (const icon of icons) {
+    const res = await request.get(icon.src);
+    expect(res.status(), `Icon ${icon.src} should return 200`).toBe(200);
+  }
+});

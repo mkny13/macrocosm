@@ -18,7 +18,8 @@
     "simulate": "node --experimental-strip-types scripts/simulate.ts",
     "verify": "bash scripts/verify.sh",
     "verify:fast": "npm run typecheck && npm run lint && npm test",
-    "gen:icons": "node --experimental-strip-types scripts/gen-icons.ts"
+    "gen:icons": "node --experimental-strip-types scripts/gen-icons.ts",
+    "gen:pwa-icons": "node --experimental-strip-types scripts/gen-pwa-icons.ts"
   },
   "license": "UNLICENSED",
   "devDependencies": {
