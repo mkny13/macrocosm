@@ -60,3 +60,25 @@ its verify contract in `.mahler/project.toml`. **By:** Mike (Mahler is his orche
 Risk, Final Fantasy Tactics, Panzer General, Civ 6, Catan, Dominion, D&D, Shadowrun, military history,
 Stephenson, Orson Scott Card, Stross. Recorded in docs/VISION.md with what each implies; voice rules
 in docs/WRITING.md. **By:** Mike.
+
+### D-011 · 2026-11-26 · Language model is optional, free by default, and swappable
+
+**Decision:** Multiple choice stays the backbone and the game must work fully offline with no model.
+A language model, when added, is an optional layer behind one interface (`src/llm/provider.ts`)
+with two jobs only: (1) phrase advisor dialogue from facts the engine supplies, and (2) map the
+player's typed words onto the game's existing actions, asking for clarification when unsure. It
+never decides outcomes (D-005). Default is free: an in-browser model (e.g. WebLLM) or a free API
+tier; a paid API can plug in later without changing the game. Single player, for Mike only, so no
+accounts or server are planned. **By:** Mike ("3, while keeping the door open for API or other
+alternatives in the future").
+
+### D-012 · 2026-11-26 · Visual layout: camp scene with the council chat docked beside it
+
+**Decision:** The main view is an SVG camp seen from above (advisors as portraits around the fire,
+tents, stores, warriors, the rival as rumor) with briefings as a chat panel on the right; on phones
+the scene sits on top and the chat below. Art is reused open source: game-icons.net glyphs
+(CC BY 3.0, bundled by `scripts/gen-icons.ts`) and DiceBear Lorelei portraits (CC0), credited in
+CREDITS.md. Plain SVG + React, no canvas or game engine (keeps D-001). **Why:** Mike asked for "a
+more visual ui with the chat on the side". **Alternatives:** a tile map (Pixi/Phaser) is heavier and
+premature for one camp; it can come with the chiefdom map in M2. **By:** Mike (direction), Claude
+(execution).

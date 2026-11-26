@@ -1,0 +1,310 @@
+import { useEffect, useRef, useState } from 'react';
+import { getBriefing, getTech } from '../../content/index.ts';
+import {
+  type Action,
+  type Character,
+  describeLevel,
+  fill,
+  type GameState,
+  type LogEntry,
+  OFFICE_TITLE,
+  presenterOf,
+  SEASONS,
+  seasonOf,
+  yearOf,
+} from '../../engine/index.ts';
+import type { IconName } from '../icons.generated.ts';
+import { Icon } from './Icon.tsx';
+import { LeaderPortrait, Portrait } from './Portrait.tsx';
+
+// The council chamber as a conversation: past seasons scroll up, this season's matters wait
+// at the bottom with their choices inline. Built so free-text speech can slot in later.
+
+export const competenceWord = (v: number) =>
+  describeLevel(v, ['seems inept', 'seems unremarkable', 'seems capable', 'seems gifted']);
+
+const SYSTEM_ICON: Partial<Record<LogEntry['kind'], IconName>> = {
+  census: 'tied-scroll',
+  tech: 'open-book',
+  coup: 'backstab',
+  era: 'crown',
+  court: 'crown',
+};
+
+export function CouncilChat({
+  state,
+  dispatch,
+  onSelect,
+}: {
+  state: GameState;
+  dispatch: (a: Action) => void;
+  onSelect: (id: string) => void;
+}) {
+  const end = useRef<HTMLDivElement>(null);
+  const byId = (id?: string) => state.characters.find((c) => c.id === id);
+  const history = state.log.map((e, n) => ({ e, n })).slice(-80);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the season or log changes
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [state.turn, state.log.length]);
+
+  return (
+    <section className="chat" aria-label="Council">
+      <header className="chat-head">
+        <h2>Council</h2>
+        <span className="muted small">
+          Attention left: {'●'.repeat(state.attention)}
+          {'○'.repeat(Math.max(0, 2 - state.attention))}
+        </span>
+      </header>
+      <div className="feed">
+        {history.map(({ e, n }) => (
+          <LogMessage key={n} e={e} who={byId(e.characterId)} onSelect={onSelect} />
+        ))}
+        <div className="divider now">
+          <span>
+            Now: {SEASONS[seasonOf(state.turn)]}, year {yearOf(state.turn)}
+          </span>
+        </div>
+        {state.pending.map((p) => (
+          <BriefingThread
+            key={p.instanceId}
+            state={state}
+            instanceId={p.instanceId}
+            dispatch={dispatch}
+            onSelect={onSelect}
+          />
+        ))}
+        <div ref={end} />
+      </div>
+      <EndSeason state={state} onEnd={() => dispatch({ type: 'endSeason' })} />
+    </section>
+  );
+}
+
+function LogMessage({
+  e,
+  who,
+  onSelect,
+}: {
+  e: LogEntry;
+  who: Character | undefined;
+  onSelect: (id: string) => void;
+}) {
+  if (e.kind === 'season') {
+    return e.text.endsWith('begins.') ? (
+      <div className="divider">
+        <span>{e.text.replace(' begins.', '')}</span>
+      </div>
+    ) : (
+      <div className="sys">{e.text}</div>
+    );
+  }
+  if ((e.kind === 'report' || e.kind === 'whisper' || e.kind === 'threat') && who) {
+    const text = e.kind === 'report' ? e.text.replace(new RegExp(`^${who.name}: `), '') : e.text;
+    return (
+      <div className={`msg from-advisor ${e.kind}`}>
+        <button
+          type="button"
+          className="avatar-btn"
+          onClick={() => onSelect(who.id)}
+          aria-label={`Open ${who.name}`}
+        >
+          <Portrait c={who} size={36} />
+        </button>
+        <div className="bubble">
+          <div className="speaker">
+            {who.name}
+            {e.kind === 'whisper' && (
+              <span className="tag">
+                <Icon name="hood" size={12} /> whispers
+              </span>
+            )}
+            {e.kind === 'threat' && (
+              <span className="tag danger">
+                <Icon name="crossed-swords" size={12} /> raid
+              </span>
+            )}
+          </div>
+          {text}
+        </div>
+      </div>
+    );
+  }
+  const icon = SYSTEM_ICON[e.kind];
+  const text =
+    e.kind === 'tech' ? e.text.replace(/: ([\w-]+)\.$/, (_, id) => `: ${techName(id)}.`) : e.text;
+  return (
+    <div className={`sys card-${e.kind}`}>
+      {icon && <Icon name={icon} size={16} />} {text}
+    </div>
+  );
+}
+
+function techName(id: string) {
+  try {
+    return getTech(id).name;
+  } catch {
+    return id;
+  }
+}
+
+function BriefingThread({
+  state,
+  instanceId,
+  dispatch,
+  onSelect,
+}: {
+  state: GameState;
+  instanceId: string;
+  dispatch: (a: Action) => void;
+  onSelect: (id: string) => void;
+}) {
+  const p = state.pending.find((x) => x.instanceId === instanceId);
+  const order = state.orders.find((o) => o.instanceId === instanceId);
+  const [optionId, setOptionId] = useState<string | null>(order?.optionId ?? null);
+  const [delegateId, setDelegateId] = useState<string | null>(order?.delegateId ?? null);
+  const [editing, setEditing] = useState(!order);
+  if (!p) return null;
+  const b = getBriefing(p.briefingId);
+  const presenter = presenterOf(state, b);
+  const council = state.characters.filter((c) => c.alive);
+  const opt = b.options.find((o) => o.id === optionId);
+  const delegate = council.find((c) => c.id === (order?.delegateId ?? delegateId));
+  const ordered = b.options.find((o) => o.id === order?.optionId);
+
+  const choose = (id: string) => {
+    setOptionId(id);
+    const o = b.options.find((x) => x.id === id);
+    const natural = council.find((c) => c.office === o?.delegates[0]);
+    setDelegateId(natural?.id ?? null);
+  };
+
+  return (
+    <div className="briefing-thread" data-testid="briefing">
+      <div className="msg from-advisor briefing">
+        {presenter && (
+          <button
+            type="button"
+            className="avatar-btn"
+            onClick={() => onSelect(presenter.id)}
+            aria-label={`Open ${presenter.name}`}
+          >
+            <Portrait c={presenter} size={36} />
+          </button>
+        )}
+        <div className="bubble">
+          <div className="speaker">
+            {presenter?.name ?? 'The council'}{' '}
+            <span className="muted">· {presenter ? OFFICE_TITLE[presenter.office] : ''}</span>
+          </div>
+          <h3>{fill(b.title, state)}</h3>
+          <p>{fill(b.body, state, presenter)}</p>
+        </div>
+      </div>
+
+      {order && !editing && ordered && delegate ? (
+        <div className="msg from-you">
+          <div className="bubble you">
+            <div className="speaker">You</div>"{fill(ordered.label, state)}" {delegate.name} will
+            see to it.
+            <button type="button" className="link" onClick={() => setEditing(true)}>
+              Change
+            </button>
+          </div>
+          <LeaderPortrait seed={state.leaderName} size={36} />
+        </div>
+      ) : (
+        <div className="reply">
+          <div className="reply-label">Your decision</div>
+          <div className="choices">
+            {b.options.map((o) => (
+              <button
+                type="button"
+                aria-pressed={optionId === o.id}
+                key={o.id}
+                className={optionId === o.id ? 'choice chosen' : 'choice'}
+                onClick={() => choose(o.id)}
+              >
+                {fill(o.label, state)}
+              </button>
+            ))}
+          </div>
+          {opt && (
+            <>
+              <div className="reply-label">Entrust it to</div>
+              <div className="delegates">
+                {council.map((c) => {
+                  const fit =
+                    opt.delegates[0] === c.office
+                      ? 'natural fit'
+                      : opt.delegates.includes(c.office)
+                        ? 'can do it'
+                        : 'out of their depth';
+                  return (
+                    <button
+                      type="button"
+                      aria-pressed={delegateId === c.id}
+                      key={c.id}
+                      className={delegateId === c.id ? 'delegate chosen' : 'delegate'}
+                      onClick={() => setDelegateId(c.id)}
+                    >
+                      <Portrait c={c} size={32} badge={false} />
+                      <span>
+                        <strong>{c.name}</strong>
+                        <span className="muted">
+                          {fit}, {competenceWord(c.perceived.competence)}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            className="primary"
+            disabled={!optionId || !delegateId}
+            onClick={() => {
+              if (!optionId || !delegateId) return;
+              dispatch({ type: 'order', order: { instanceId, optionId, delegateId } });
+              setEditing(false);
+            }}
+          >
+            Give the order
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const unanswered = state.pending.filter(
+    (p) => !state.orders.some((o) => o.instanceId === p.instanceId),
+  ).length;
+  return (
+    <footer className="chat-foot">
+      {unanswered > 0 && confirm && (
+        <p className="warn">
+          {unanswered} matter{unanswered > 1 ? 's' : ''} still await your word. Your advisors will
+          act on their own, and gain standing for it.
+        </p>
+      )}
+      <button
+        type="button"
+        className={unanswered > 0 && !confirm ? 'secondary' : 'primary'}
+        data-testid={unanswered > 0 && !confirm ? undefined : 'end-season'}
+        onClick={() => {
+          if (unanswered > 0 && !confirm) return setConfirm(true);
+          setConfirm(false);
+          onEnd();
+        }}
+      >
+        {unanswered > 0 && confirm ? 'Let them decide. End the season.' : 'End the season'}
+      </button>
+    </footer>
+  );
+}

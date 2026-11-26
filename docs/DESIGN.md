@@ -53,6 +53,9 @@ grants +2 power. Your impression of their skill follows what you were _told_.
 ## 4. Fog and truth [built]
 
 - The header shows **believed** resources. They drift from truth as lies accumulate.
+- The **camp scene** is drawn from belief too: tents, stores, spears and lore scale with what you
+  were told, so a lying Hunt Master shows you full stores. The rival appears only as a rumor bucket
+  (few, growing, strong, a horde), turning red after a recent raid.
 - **Winter census:** belief snaps to truth, the discrepancy is announced, and each concealed
   lie/diversion has a 55% chance to be traced to its author (their perceived honesty/loyalty drops).
 - **Raids** are reported by the War Leader, who may minimize losses.
