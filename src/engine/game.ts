@@ -1,5 +1,6 @@
 import { BRIEFINGS, type BriefingDef, getBriefing } from '../content/index.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
@@ -35,6 +36,7 @@ function log(state: GameState, kind: LogKind, text: string, characterId?: string
 
 export function newGame(seed: number): GameState {
   const rng = Rng.fromSeed(seed);
+  const world = initWorld(rng);
   const state: GameState = {
     version: 2,
     seed,
@@ -45,6 +47,7 @@ export function newGame(seed: number): GameState {
     leaderName: '',
     resources: { ...START },
     believed: { ...START },
+    world,
     rivalStrength: 12,
     characters: [],
     techs: [],
@@ -59,6 +62,10 @@ export function newGame(seed: number): GameState {
     triumphs: [],
     activeTriumph: null,
   };
+  revealPlace(state, state.world.here);
+  for (const n of getNeighbors(state.world.here)) {
+    revealPlace(state, n);
+  }
   state.tribeName = `the ${makeName(rng)} people`;
   state.leaderName = makeName(rng);
   for (const office of OFFICES) {
@@ -268,6 +275,10 @@ function upkeep(state: GameState, rng: Rng): void {
   const r = state.resources;
   const season = seasonOf(state.turn);
   let produce = Math.floor((r.population * PRODUCE[season]!) / 10);
+  const currentPlace = state.world ? state.world.places[state.world.here] : undefined;
+  if (currentPlace) {
+    produce = Math.floor((produce * currentPlace.traits.game) / 50);
+  }
   if (season === 3 && state.techs.includes('foraging-lore'))
     produce += Math.floor(r.population / 5);
   if (season !== 3 && state.techs.includes('agriculture')) produce += Math.floor(r.population / 4);

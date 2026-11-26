@@ -1,0 +1,71 @@
+import { PLACES, ROUTES, type RouteDef } from '../content/index.ts';
+import type { Rng } from './rng.ts';
+import type { GameState, PlaceBelief, PlaceTruth, WorldState } from './types.ts';
+
+export const STARTING_PLACE_ID = 'cane-spring';
+
+/**
+ * Initializes world state with ground truth for all places from content.
+ * Deterministically selects the starting place.
+ */
+export function initWorld(_rng: Rng, startingPlaceId = STARTING_PLACE_ID): WorldState {
+  const places: Record<string, PlaceTruth> = {};
+  // Sort places by id for deterministic object key insertion order
+  const sorted = [...PLACES].sort((a, b) => a.id.localeCompare(b.id));
+  for (const p of sorted) {
+    places[p.id] = { ...p };
+  }
+
+  const here = places[startingPlaceId] ? startingPlaceId : (sorted[0]?.id ?? '');
+
+  return {
+    here,
+    places,
+    believed: {},
+  };
+}
+
+/**
+ * Reveals a place in the player's believed world state from ground truth.
+ * Attaches report metadata without mutating ground truth or leaking other places.
+ */
+export function revealPlace(state: GameState, placeId: string, reporter?: string): void {
+  const truth = state.world.places[placeId];
+  if (!truth) return;
+
+  const belief: PlaceBelief = {
+    id: truth.id,
+    name: truth.name,
+    kind: truth.kind,
+    traits: { ...truth.traits },
+    reportedTurn: state.turn,
+  };
+
+  if (reporter !== undefined) {
+    belief.reportedBy = reporter;
+  }
+
+  state.world.believed[placeId] = belief;
+}
+
+/**
+ * Returns outgoing routes from a place (or all routes if omitted), sorted deterministically by id.
+ */
+export function getRoutes(fromPlaceId?: string): RouteDef[] {
+  if (!fromPlaceId) {
+    return [...ROUTES].sort((a, b) => a.id.localeCompare(b.id));
+  }
+  return ROUTES.filter((r) => r.from === fromPlaceId).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * Returns alphabetically sorted unique neighbour place ids directly connected by routes.
+ */
+export function getNeighbors(placeId: string): string[] {
+  const neighbors = new Set<string>();
+  for (const r of ROUTES) {
+    if (r.from === placeId && r.to !== placeId) neighbors.add(r.to);
+    if (r.to === placeId && r.from !== placeId) neighbors.add(r.from);
+  }
+  return [...neighbors].sort();
+}

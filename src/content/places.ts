@@ -174,7 +174,12 @@ const EDGE_PAIRS: readonly {
 
   // long-river-ford connections
   { from: 'long-river-ford', to: 'gazelle-steppe', days: 3, hazards: ['heat-exhaustion'] },
-  { from: 'long-river-ford', to: 'salt-flats', days: 4, hazards: ['flash-flood', 'heat-exhaustion'] },
+  {
+    from: 'long-river-ford',
+    to: 'salt-flats',
+    days: 4,
+    hazards: ['flash-flood', 'heat-exhaustion'],
+  },
   { from: 'long-river-ford', to: 'fertile-terrace', days: 2 },
 
   // fertile-terrace connections

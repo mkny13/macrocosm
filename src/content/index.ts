@@ -1,3 +1,4 @@
+import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type BriefingDef,
   briefingSchema,
@@ -8,7 +9,6 @@ import {
   type TechDef,
   techSchema,
 } from './schema.ts';
-import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import { TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.

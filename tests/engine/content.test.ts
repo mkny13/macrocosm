@@ -115,4 +115,3 @@ describe('places and routes content', () => {
     expect(visited.size).toBe(placeIds.length);
   });
 });
-
