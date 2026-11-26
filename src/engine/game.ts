@@ -6,6 +6,12 @@ import {
   getBriefing,
 } from '../content/index.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import {
+  buildMigrationOptions,
+  handleMigrationOrder,
+  processTravel,
+  updatePlaceDepletion,
+} from './migration.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
@@ -122,6 +128,7 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
 function eligible(state: GameState, b: BriefingDef): boolean {
   if (b.era !== state.era) return false;
   if (b.once && state.flags.includes(`seen:${b.id}`)) return false;
+  if (b.routeOptions && state.world?.travel) return false;
   if (state.pending.some((p) => p.briefingId === b.id)) return false;
   if (!living(state).some((c) => c.office === b.presenter)) return false;
   return matchesCondition(state, b.when);
@@ -135,7 +142,11 @@ function drawBriefings(state: GameState, rng: Rng): void {
     }));
     const pick = rng.weighted(pool);
     if (!pick) break;
-    state.pending.push({ briefingId: pick.id, instanceId: `b${state.nextId++}`, turn: state.turn });
+    const item: Pending = { briefingId: pick.id, instanceId: `b${state.nextId++}`, turn: state.turn };
+    if (pick.routeOptions) {
+      item.options = buildMigrationOptions(state);
+    }
+    state.pending.push(item);
     if (pick.once) state.flags.push(`seen:${pick.id}`);
   }
 }
@@ -159,7 +170,8 @@ export function reduce(prev: GameState, action: Action): GameState {
       const c = byId(state, order.delegateId);
       if (!p || !c?.alive) return prev;
       const b = getBriefing(p.briefingId);
-      if (!b.options.some((o) => o.id === order.optionId)) return prev;
+      const availableOptions = p.options ?? b.options;
+      if (!availableOptions.some((o) => o.id === order.optionId)) return prev;
       state.orders = state.orders.filter((o) => o.instanceId !== order.instanceId);
       state.orders.push({ ...order });
       break;
@@ -246,6 +258,8 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 function endSeason(state: GameState, rng: Rng): void {
   resolveOrders(state, rng);
   upkeep(state, rng);
+  updatePlaceDepletion(state);
+  processTravel(state);
   threats(state, rng);
   arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
@@ -278,13 +292,14 @@ function resolveOrders(state: GameState, rng: Rng): void {
   const pending: Pending[] = [...state.pending];
   for (const p of pending) {
     const b = getBriefing(p.briefingId);
+    const availableOptions = p.options ?? b.options;
     let order = state.orders.find((o) => o.instanceId === p.instanceId);
     let delegate = order ? byId(state, order.delegateId) : undefined;
     if (!order || !delegate?.alive) {
       // The leader said nothing: the presenter acts on their own judgment, and gains standing.
       const presenter = presenterOf(state, b);
       if (!presenter) continue;
-      const opt = b.options.find((o) => o.tempts.includes(presenter.agenda)) ?? b.options[0];
+      const opt = availableOptions.find((o) => o.tempts.includes(presenter.agenda)) ?? availableOptions[0];
       if (!opt) continue;
       order = { instanceId: p.instanceId, optionId: opt.id, delegateId: presenter.id };
       delegate = presenter;
@@ -296,9 +311,10 @@ function resolveOrders(state: GameState, rng: Rng): void {
         presenter.id,
       );
     }
-    const r = resolveOrder(state, rng, p, order.optionId, delegate);
+    const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions);
     state.resolutions.push(r);
-    log(state, 'report', reportText(state, r, delegate), delegate.id);
+    handleMigrationOrder(state, r);
+    log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);
     for (const t of r.trueEffects.techs ?? [])
       log(state, 'tech', `Your people have learned something new: ${t}.`);
   }
@@ -312,9 +328,13 @@ function upkeep(state: GameState, rng: Rng): void {
   const r = state.resources;
   const season = seasonOf(state.turn);
   let produce = Math.floor((r.population * PRODUCE[season]!) / 10);
-  const currentPlace = state.world ? state.world.places[state.world.here] : undefined;
-  if (currentPlace) {
-    produce = Math.floor((produce * currentPlace.traits.game) / 50);
+  if (state.world?.travel) {
+    produce = 0;
+  } else {
+    const currentPlace = state.world ? state.world.places[state.world.here] : undefined;
+    if (currentPlace) {
+      produce = Math.floor((produce * currentPlace.traits.game) / 50);
+    }
   }
   if (season === 3 && state.techs.includes('foraging-lore'))
     produce += Math.floor(r.population / 5);
