@@ -1,4 +1,4 @@
-import type { BriefingInput, TechInput } from './schema.ts';
+import type { ArrivalInput, BriefingInput, TechInput } from './schema.ts';
 
 // Tribal era content. Seasons: 0 spring, 1 summer, 2 autumn, 3 winter.
 // Each option: who may carry it out (first = natural fit), how clear and how hard
@@ -544,5 +544,150 @@ export const TRIBAL_BRIEFINGS: BriefingInput[] = [
         done: 'demanded the clans submit',
       },
     ],
+  },
+  {
+    id: 'predecessor-hunter-favour',
+    era: 'tribal',
+    title: "The old chief's bow",
+    presenter: 'huntmaster',
+    weight: 12,
+    once: true,
+    when: { maxTurn: 3, requiresFlags: ['predecessor_favoured_hunter'] },
+    body: '{presenter} lays a dark horn bow across your knees. "Your predecessor carried this into every thicket. They gave the hunters first cut of every kill. The elder grumbles, but the hunters look to see if the child has the parent\'s hand."',
+    options: [
+      {
+        id: 'honor-hunters',
+        label: "Confirm the hunters' privilege: first cut of the meat.",
+        clarity: 85,
+        difficulty: 25,
+        delegates: ['huntmaster', 'elder'],
+        tempts: ['wealth', 'glory'],
+        success: { resources: { food: 20, cohesion: -2 }, delegate: { loyalty: 8, favor: 10 } },
+        partial: { resources: { food: 10 } },
+        failure: { resources: { cohesion: -4 } },
+        divert: { resources: { food: -10 }, delegate: { power: 6 } },
+        done: "reaffirmed the hunters' privilege",
+      },
+      {
+        id: 'share-equally',
+        label: 'The meat is shared among all fires, lorekeeper and hunter alike.',
+        clarity: 80,
+        difficulty: 35,
+        delegates: ['elder', 'huntmaster'],
+        tempts: ['tradition'],
+        success: { resources: { cohesion: 6 }, delegate: { loyalty: -4, favor: -5 } },
+        partial: { resources: { cohesion: 2 } },
+        failure: { resources: { cohesion: -3 } },
+        done: 'decreed all meat shared equally',
+      },
+    ],
+  },
+  {
+    id: 'elder-debt',
+    era: 'tribal',
+    title: 'An oath at the old hearth',
+    presenter: 'elder',
+    weight: 12,
+    once: true,
+    when: { maxTurn: 3, requiresFlags: ['elder_owed_a_debt'] },
+    body: '{presenter} sits close by your embers. "I swore to the chief before you that when their fire died, I would guide their blood. The band is uneasy with young hands on the spear. Let me teach you the rites of rule, or call on my blood-debt for grain to quiet the camp."',
+    options: [
+      {
+        id: 'rites',
+        label: 'Learn the rites of rule and the ancestral lineage.',
+        clarity: 75,
+        difficulty: 30,
+        delegates: ['elder', 'huntmaster'],
+        tempts: ['tradition'],
+        success: { resources: { knowledge: 15, cohesion: 4 }, delegate: { loyalty: 6, power: 4 } },
+        partial: { resources: { knowledge: 8 } },
+        failure: { resources: { cohesion: -2 } },
+        divert: { delegate: { power: 6 } },
+        done: 'learned the ancestral rites of rule',
+      },
+      {
+        id: 'grain',
+        label: "Call on the elder's kin to open their cache and feed the hungry.",
+        clarity: 85,
+        difficulty: 40,
+        delegates: ['elder', 'huntmaster'],
+        tempts: ['wealth'],
+        success: { resources: { food: 25, cohesion: 2 }, delegate: { favor: -6 } },
+        partial: { resources: { food: 12 } },
+        failure: { resources: { cohesion: -4 } },
+        done: "called in the elder's ancestral store",
+      },
+    ],
+  },
+  {
+    id: 'elder-grudge',
+    era: 'tribal',
+    title: 'Shadow of the past ruler',
+    presenter: 'elder',
+    weight: 12,
+    once: true,
+    when: { maxTurn: 3, requiresFlags: ['elder_resented_predecessor'] },
+    body: '{presenter} stands stiffly before the council. "Your predecessor led by whim and broke custom when it suited them. Now you sit in their place. Will you walk the path of their pride, or heed the ancient laws they scorned?"',
+    options: [
+      {
+        id: 'heed-law',
+        label: "Acknowledge the elder's counsel and submit to custom.",
+        clarity: 80,
+        difficulty: 30,
+        delegates: ['elder', 'huntmaster'],
+        tempts: ['tradition'],
+        success: {
+          resources: { cohesion: 5, knowledge: 10 },
+          delegate: { loyalty: 10, favor: 10 },
+        },
+        partial: { resources: { cohesion: 2 } },
+        failure: { resources: { cohesion: -3 } },
+        divert: { delegate: { power: 5 } },
+        done: 'submitted to the ancient customs',
+      },
+      {
+        id: 'own-way',
+        label: "Make clear that you rule by your own will, not the old chief's or the elder's.",
+        clarity: 90,
+        difficulty: 40,
+        delegates: ['huntmaster', 'elder'],
+        tempts: ['power'],
+        success: { resources: { cohesion: 2 }, delegate: { favor: -10, loyalty: -5 } },
+        partial: { resources: { cohesion: -2 } },
+        failure: { resources: { cohesion: -6 } },
+        done: 'asserted independent rule from the council',
+      },
+    ],
+  },
+];
+
+export const TRIBAL_ARRIVALS: ArrivalInput[] = [
+  {
+    office: 'warleader',
+    title: 'War Leader joins the council',
+    when: { rivalAbove: 14 },
+    logText:
+      'Hostile {rival} warriors threaten your borders. {presenter} steps forward to take command as War Leader.',
+  },
+  {
+    office: 'warleader',
+    title: 'War Leader answers the raid',
+    when: { requiresFlags: ['rival-threat'] },
+    logText:
+      'Following attacks by the {rival}, {presenter} joins your council as War Leader to defend the people.',
+  },
+  {
+    office: 'speaker',
+    title: 'Speaker to Strangers joins the council',
+    when: { minTurn: 1 },
+    logText:
+      'Neighbouring clans and wandering traders approach. {presenter} joins your council as Speaker to Strangers to parley and trade.',
+  },
+  {
+    office: 'speaker',
+    title: 'Speaker to Strangers answers parley',
+    when: { requiresFlags: ['stranger-contact'] },
+    logText:
+      'With foreign clans near your lands, {presenter} joins your council as Speaker to Strangers to parley and trade.',
   },
 ];

@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { BRIEFINGS, PLACES, ROUTES, TECHS } from '../../src/content/index.ts';
+import { ARRIVALS, BRIEFINGS, PLACES, ROUTES, TECHS } from '../../src/content/index.ts';
 import { placeDefSchema, routeDefSchema } from '../../src/content/schema.ts';
+import { BACKSTORY_FLAGS } from '../../src/engine/game.ts';
 
 const techIds = new Set(TECHS.map((t) => t.id));
-const flagsSet = new Set(
-  BRIEFINGS.flatMap((b) =>
+const flagsSet = new Set([
+  ...BRIEFINGS.flatMap((b) =>
     b.options.flatMap((o) =>
       [o.success, o.partial, o.failure, o.divert ?? {}].flatMap((e) => e.flags ?? []),
     ),
   ),
-);
+  ...BACKSTORY_FLAGS,
+  'rival-threat',
+  'stranger-contact',
+]);
 
 describe('content', () => {
   it('has unique briefing ids', () => {
@@ -29,6 +33,19 @@ describe('content', () => {
       for (const e of [o.success, o.partial, o.failure, o.divert ?? {}]) {
         for (const t of e.techs ?? []) expect(techIds).toContain(t);
       }
+    }
+  });
+
+  it('arrivals are well-formed', () => {
+    expect(ARRIVALS.length).toBeGreaterThan(0);
+    for (const a of ARRIVALS) {
+      expect(['warleader', 'speaker']).toContain(a.office);
+      for (const t of [...(a.when.requiresTechs ?? []), ...(a.when.forbidsTechs ?? [])])
+        expect(techIds).toContain(t);
+      for (const f of a.when.requiresFlags ?? []) expect(flagsSet).toContain(f);
+      const placeholders = a.logText.match(/\{(\w+)\}/g) ?? [];
+      for (const p of placeholders)
+        expect(['{presenter}', '{tribe}', '{leader}', '{rival}']).toContain(p);
     }
   });
 

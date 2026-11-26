@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
 import {
+  BACKSTORY_FLAGS,
   hashState,
   MAX_TURNS,
   newGame,
@@ -23,7 +24,12 @@ function checkInvariants(s: GameState) {
   }
   const alive = s.characters.filter((c) => c.alive);
   if (s.status.kind === 'playing') {
-    expect(alive.map((c) => c.office).sort()).toEqual([...OFFICES].sort());
+    expect(alive.length).toBeGreaterThanOrEqual(2);
+    expect(alive.length).toBeLessThanOrEqual(4);
+    const offices = alive.map((c) => c.office);
+    expect(new Set(offices).size).toBe(offices.length);
+    expect(offices).toContain('elder');
+    expect(offices).toContain('huntmaster');
   }
   for (const c of s.characters) {
     for (const v of [...Object.values(c.traits), ...Object.values(c.perceived), c.fear, c.power]) {
@@ -43,19 +49,67 @@ function checkInvariants(s: GameState) {
 }
 
 describe('newGame', () => {
-  it('starts with four advisors, one per office, and briefings waiting', () => {
+  it('starts with two advisors (elder and hunter), one backstory flag, and briefings waiting', () => {
     const s = newGame(1);
-    expect(s.characters).toHaveLength(4);
+    expect(s.characters).toHaveLength(2);
+    const offices = s.characters.map((c) => c.office);
+    expect(offices).toEqual(['elder', 'huntmaster']);
+    expect(offices).not.toContain('warleader');
+    expect(offices).not.toContain('speaker');
+    const backstoryMatches = BACKSTORY_FLAGS.filter((f) => s.flags.includes(f));
+    expect(backstoryMatches).toHaveLength(1);
     expect(s.pending.length).toBeGreaterThan(0);
     expect(s.status.kind).toBe('playing');
     expect(s.triumphs).toEqual([]);
     expect(s.activeTriumph).toBeNull();
+    expect(s.log.some((l) => l.kind === 'season' && l.text.includes('predecessor'))).toBe(true);
+    expect(s.log.some((l) => l.kind === 'season' && l.text.includes('predecessor'))).toBe(true);
     checkInvariants(s);
   });
 
   it('is deterministic per seed and differs across seeds', () => {
     expect(hashState(newGame(5))).toBe(hashState(newGame(5)));
     expect(hashState(newGame(5))).not.toBe(hashState(newGame(6)));
+  });
+});
+
+describe('council growth and office arrivals', () => {
+  it('adds War Leader upon hostile threat/rival strength trigger with dramatic arrival log', () => {
+    let s = newGame(1);
+    expect(s.characters.some((c) => c.office === 'warleader')).toBe(false);
+    // Artificially trigger threat threshold
+    s.rivalStrength = 16;
+    s = reduce(s, { type: 'endSeason' });
+    const wl = s.characters.find((c) => c.office === 'warleader' && c.alive);
+    expect(wl).toBeDefined();
+    expect(
+      s.log.some(
+        (l) => l.kind === 'court' && l.text.includes('War Leader') && l.characterId === wl?.id,
+      ),
+    ).toBe(true);
+    // War leader does not arrive again
+    const countBefore = s.characters.filter((c) => c.office === 'warleader').length;
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.characters.filter((c) => c.office === 'warleader')).toHaveLength(countBefore);
+  });
+
+  it('adds Speaker to Strangers upon trade/parley trigger with dramatic arrival log', () => {
+    let s = newGame(2);
+    expect(s.characters.some((c) => c.office === 'speaker')).toBe(false);
+    // Advance seasons until trade/parley trigger (turn 2)
+    s = reduce(s, { type: 'endSeason' });
+    s = reduce(s, { type: 'endSeason' });
+    const speaker = s.characters.find((c) => c.office === 'speaker' && c.alive);
+    expect(speaker).toBeDefined();
+    expect(
+      s.log.some(
+        (l) => l.kind === 'court' && l.text.includes('Speaker') && l.characterId === speaker?.id,
+      ),
+    ).toBe(true);
+    // Speaker does not arrive again
+    const countBefore = s.characters.filter((c) => c.office === 'speaker').length;
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.characters.filter((c) => c.office === 'speaker')).toHaveLength(countBefore);
   });
 });
 

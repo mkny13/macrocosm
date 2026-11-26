@@ -250,3 +250,13 @@ directs departments with priorities and resources. Latitude ("leash") is never a
 each subordinate infers it from how specific your goals are and how you respond to initiative and
 deviation (rebukes, praise, overruling), filtered by their quirks. This refines D-018: war's tight
 and loose leash are how a commander reads you, not a switch on the order. **By:** Mike.
+
+### D-028 · 2026-11-26 · Council of two start with office arrivals and seeded backstory
+
+**Decision:** Start game with 2 advisors (Keeper of Lore and Hunt Master), seeding one of three
+backstory flags (`predecessor_favoured_hunter`, `elder_owed_a_debt`, `elder_resented_predecessor`).
+War Leader and Speaker to Strangers arrive dynamically at season end upon threat/parley condition triggers
+defined in content data (`ARRIVALS`). Briefings filter by living presenters; camp SVG scales across 2-4 advisors.
+Balance simulation with 500 sensible bot playthroughs confirms 36.0% win rate and 14.6% coup rate, well within
+the D-008 contract bands. **Why:** Mike's vision for an inherited chief opening where the growing council
+acts as a tutorial introducing systems one at a time (D-015, #11). **By:** Claude.

@@ -100,6 +100,26 @@ function LogMessage({
       <div className="sys">{e.text}</div>
     );
   }
+  if (e.kind === 'court' && who && (e.text.includes('joins') || e.text.includes('steps forward'))) {
+    return (
+      <div className="msg from-advisor arrival card-arrival">
+        <button
+          type="button"
+          className="avatar-btn"
+          onClick={() => onSelect(who.id)}
+          aria-label={`Open ${who.name}`}
+        >
+          <Portrait c={who} size={40} />
+        </button>
+        <div className="bubble arrival-bubble">
+          <div className="speaker">
+            <Icon name="crown" size={14} /> New Council Member · {OFFICE_TITLE[who.office]}
+          </div>
+          <strong>{e.text}</strong>
+        </div>
+      </div>
+    );
+  }
   if ((e.kind === 'report' || e.kind === 'whisper' || e.kind === 'threat') && who) {
     const text = e.kind === 'report' ? e.text.replace(new RegExp(`^${who.name}: `), '') : e.text;
     return (
@@ -176,7 +196,10 @@ function BriefingThread({
   const choose = (id: string) => {
     setOptionId(id);
     const o = b.options.find((x) => x.id === id);
-    const natural = council.find((c) => c.office === o?.delegates[0]);
+    const natural =
+      council.find((c) => c.office === o?.delegates[0]) ??
+      council.find((c) => o?.delegates.includes(c.office)) ??
+      council[0];
     setDelegateId(natural?.id ?? null);
   };
 
