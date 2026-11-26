@@ -130,8 +130,13 @@ export type GameStatus =
   | { kind: 'won'; reason: string }
   | { kind: 'lost'; reason: string };
 
+export interface Triumph {
+  id: string;
+  turn: number;
+}
+
 export interface GameState {
-  version: 1;
+  version: 2;
   seed: number;
   /** Serialized pure-rand xoroshiro128plus state. */
   rng: number[];
@@ -155,6 +160,8 @@ export interface GameState {
   log: LogEntry[];
   status: GameStatus;
   nextId: number;
+  triumphs: Triumph[];
+  activeTriumph: string | null;
 }
 
 export type Treatment = 'praise' | 'reward' | 'rebuke' | 'banish';
@@ -163,4 +170,5 @@ export type Action =
   | { type: 'order'; order: Order }
   | { type: 'cancelOrder'; instanceId: string }
   | { type: 'treat'; characterId: string; treatment: Treatment }
-  | { type: 'endSeason' };
+  | { type: 'endSeason' }
+  | { type: 'acknowledgeTriumph' };

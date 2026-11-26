@@ -13,4 +13,4 @@ how = "merge to main"
 prod = "none yet (local play only). Saves live in the player's browser localStorage."
 
 [data]
-# No server, no database. Game state is a JSON blob in localStorage key macrocosm.save.v1.
+# No server, no database. Game state is a JSON blob in localStorage key macrocosm.save.v2.

@@ -10,6 +10,7 @@ export {
   reduce,
   SEASONS,
   seasonOf,
+  TRIUMPH_GATHERING,
   WIN_POPULATION,
   yearOf,
 } from './game.ts';

@@ -4,14 +4,18 @@ import { type Action, type GameState, newGame, reduce } from '../engine/index.ts
 // UI-side game store. The engine is pure; this hook owns the current state,
 // autosaves to localStorage (best effort) and exposes `dispatch`.
 
-const SAVE_KEY = 'macrocosm.save.v1';
+const SAVE_KEY = 'macrocosm.save.v2';
+const V1_SAVE_KEY = 'macrocosm.save.v1';
 
 export function loadSave(): GameState | null {
   try {
+    if (localStorage.getItem(V1_SAVE_KEY)) {
+      localStorage.removeItem(V1_SAVE_KEY);
+    }
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    return s.version === 1 ? s : null;
+    return s.version === 2 ? s : null;
   } catch {
     return null;
   }
