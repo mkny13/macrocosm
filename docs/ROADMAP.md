@@ -17,12 +17,12 @@ The opening Mike described (DESIGN.md 7.4): an inherited chief leading a nomadic
 meets Civ's first turns. Each item is a separate issue and leaves the game playable.
 
 - [ ] Stable play URL on Cloudflare Pages (#7)
-- [ ] Endless play: no turn limit; the Gathering of Clans becomes a triumph you can play past (D-013)
-- [ ] Council of two: start with elder and hunter; war leader and speaker join when first needed; inherited-chief backstory (D-015)
-- [ ] Places and the believed map: places/routes as content data, true vs. believed, drawn as a map of reports (D-016)
-- [ ] Scouts: send someone to look; their report fills the map, honestly or not (D-016)
-- [ ] Migration: decide when to move and where; route hazards; arriving reveals the truth of a place
-- [ ] The land changes: herds move, weather turns, sickness, fire; events depend on season and place
+- [ ] Endless play: no turn limit; the Gathering of Clans becomes a triumph you can play past (D-013, #10)
+- [ ] Council of two: start with elder and hunter; war leader and speaker join when first needed; inherited-chief backstory (D-015, #11)
+- [ ] Places and the believed map: places/routes as content data, true vs. believed, drawn as a map of reports (D-016, engine #12, map #13)
+- [ ] Scouts: send someone to look; their report fills the map, honestly or not (#14)
+- [ ] Migration: decide when to move and where; route hazards; arriving reveals the truth of a place (#15)
+- [ ] The land changes: herds move, weather turns, sickness, fire; events depend on season and place (#16)
 - [ ] Season summary: what you ordered vs. what you were told (#3)
 
 ## M2 · Clans and culture
