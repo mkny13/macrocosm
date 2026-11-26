@@ -8,9 +8,11 @@ src/
     characters.ts advisor generation, rivals, competence by office
     resolve.ts    the delegation pipeline (interpret → agenda → execute → report)
     game.ts       newGame, reduce(state, action), the season loop, census, court, win/loss, hashState
+    places.ts     world of named places: initWorld, revealPlace (truth → believed), getRoutes, getNeighbors
     text.ts       deterministic report templates
     index.ts      public API for UI and tools
-  content/    Data. zod schemas (schema.ts) + era content (tribal.ts). Validated at load and in tests.
+  content/    Data. zod schemas (schema.ts) + era content (tribal.ts), and the Levant ~12,000 BP
+              places and routes (places.ts: a graph of named places). Validated at load and in tests.
   sim/        Bots that play the game (tests, balance). Same purity rules as engine.
   ui/         React 19 views + store.ts (useGame: state, dispatch, autosave to localStorage)
     App.tsx                 layout: top bar, scene on the left, council chat docked right (stacked on phones)
