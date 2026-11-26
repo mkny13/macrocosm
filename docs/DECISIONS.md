@@ -216,3 +216,29 @@ build remains available via `npm run build:single` and CI artifacts for offline/
 zero-maintenance HTTPS URL and installable app experience across devices. **By:** Mike (setup) and
 Claude (PWA assets and configuration, issue #7).
 
+
+### D-025 · 2026-11-26 · People are the heart: load, growth, motivators, memory, political appointments
+
+**Decision:** Advisors get: a visible **load** with hidden capacity and **burnout** (stars get
+stretched thin and fail); team effects of favouritism (jealousy, idle skill loss, perceived power);
+**experience** that grows competence when you trust people with work they can do; failures of
+people you visibly backed cost your standing. The single dark "agenda" becomes a hidden
+**motivator** from a wider set (duty, kin, faith, craft, recognition, glory, wealth, power,
+tradition), most of which are not dangerous; plus **hidden talents** revealed by opportunity,
+one or two partly visible **quirks**, motives that change through events, and a short memory of
+**debts and grudges**. New offices are filled from **candidates with backers**. Delegation scales up
+from per-task assignment (band) to staffing, directing and replacing department heads (cabinet).
+**Why:** Mike: getting advisors right is one of the keys to the game; every decision and assignment
+should have pluses and minuses with second- and third-order effects on loyalty and performance;
+not everyone should be someone you have to worry about. **Engine note:** these are new fields on
+`Character` and new steps in the court phase, all data-driven; expect balance-band changes, each
+logged here. **By:** Mike (design), Claude (structure).
+
+### D-026 · 2026-11-26 · The first settled era
+
+**Decision:** Settling makes turns years and land the economy (fields, herds, storage, a few
+lasting builds). The prototype offers three first political systems: council of elders, hereditary
+chief, rule by the shrine. Whether everyone settles is a roll with a range of outcomes; leavers
+become a neighbour with a grudge. Staying put brings crowding sickness, land and water quarrels,
+inescapable bad harvests, and raiders who know where you live. Every system must scale up and carry
+long-term consequences. **By:** Mike.

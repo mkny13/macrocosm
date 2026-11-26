@@ -26,13 +26,25 @@ meets Civ's first turns. Each item is a separate issue and leaves the game playa
 - [ ] Season summary: what you ordered vs. what you were told (#3)
 - [ ] The great hunt: the first set piece (#25)
 
-## M2 · Clans and culture
+## M2 · People and clans
+
+People first (DESIGN.md 7.14, D-025), the part Mike called one of the keys to the game:
+
+- [ ] Motivators instead of only dark agendas, plus hidden talents (#38)
+- [ ] Load, burnout and growth: stars get stretched, the passed-over notice, people grow into trust (#39)
+- [ ] Debts and grudges: advisors remember what you did, and quirks colour how they act (#40)
+- [ ] Appointing is political: candidates with backers when an office opens (#41)
+- [ ] Motives that change through events (advisor arcs)
+
+Clans and culture:
+
 
 - [ ] Other clans as neighbours: shared grounds, trade, marriage alliances, a clan asking to join, feuds
 - [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for
 - [ ] Discoveries as pitches you back or bury, plus organic growth from what the band does (D-020)
 - [ ] Standing agenda: one or two yearly priorities advisors pursue on their own (DESIGN.md 7.5)
-- [ ] Advisor dossier (#4), second opinions (#6)
+- [x] Advisor dossier (#4)
+- [ ] Second opinions (#6)
 - [ ] Grow tribal content toward 30+ briefings, rewritten for life on the move (#5)
 
 ## M3 · Blood and succession
@@ -44,7 +56,9 @@ meets Civ's first turns. Each item is a separate issue and leaves the game playa
 ## M4 · Settling down: the first transition
 
 - [ ] Settling is your decision once conditions allow; the council fights over it (D-020)
-- [ ] Choose the first political system (council of elders or hereditary chief)
+- [ ] Choose the first political system: council of elders, hereditary chief, or rule by the shrine (D-026)
+- [ ] Not everyone settles: a roll with a range of outcomes, from no one leaving to a bitter split (D-026)
+- [ ] Fields, herds, storage and a few lasting builds; the dangers of staying put (D-026)
 - [ ] Chiefdom offices (Steward, Priest, Envoy, Champion); turns become years (D-014)
 - [ ] Personal journeys with a regent left behind (D-019); a scribe as the first biased channel
 
