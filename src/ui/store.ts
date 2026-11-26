@@ -4,7 +4,8 @@ import { type Action, type GameState, newGame, reduce } from '../engine/index.ts
 // UI-side game store. The engine is pure; this hook owns the current state,
 // autosaves to localStorage (best effort) and exposes `dispatch`.
 
-const SAVE_KEY = 'macrocosm.save.v2';
+const SAVE_KEY = 'macrocosm.save.v3';
+const V2_SAVE_KEY = 'macrocosm.save.v2';
 const V1_SAVE_KEY = 'macrocosm.save.v1';
 
 export function loadSave(): GameState | null {
@@ -12,11 +13,14 @@ export function loadSave(): GameState | null {
     if (localStorage.getItem(V1_SAVE_KEY)) {
       localStorage.removeItem(V1_SAVE_KEY);
     }
+    if (localStorage.getItem(V2_SAVE_KEY)) {
+      localStorage.removeItem(V2_SAVE_KEY);
+    }
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    // Version-2 saves written before places existed have no `world`; reset them.
-    return s.version === 2 && s.world && typeof s.world.here === 'string' ? s : null;
+    // Version-3 saves written before places/travel existed have no `world`; reset them.
+    return s.version === 3 && s.world && typeof s.world.here === 'string' ? s : null;
   } catch {
     return null;
   }

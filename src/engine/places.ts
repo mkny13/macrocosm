@@ -13,7 +13,12 @@ export function initWorld(_rng: Rng, startingPlaceId = STARTING_PLACE_ID): World
   // Sort places by id for deterministic object key insertion order
   const sorted = [...PLACES].sort((a, b) => a.id.localeCompare(b.id));
   for (const p of sorted) {
-    places[p.id] = { ...p };
+    places[p.id] = {
+      ...p,
+      traits: { ...p.traits },
+      baseGame: p.traits.game,
+      seasonsStayed: 0,
+    };
   }
 
   const here = places[startingPlaceId] ? startingPlaceId : (sorted[0]?.id ?? '');

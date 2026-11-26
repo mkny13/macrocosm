@@ -52,7 +52,7 @@ export function newGame(seed: number): GameState {
   const rng = Rng.fromSeed(seed);
   const world = initWorld(rng);
   const state: GameState = {
-    version: 2,
+    version: 3,
     seed,
     rng: [],
     turn: 0,
