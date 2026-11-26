@@ -282,3 +282,16 @@ acts as a tutorial introducing systems one at a time (D-015, #11). **By:** Claud
    Gathering wins and 21.3% coups over 150 games. `favouriteBot` (delegating everything to the single highest-perceived
    advisor) severely underperforms at 12.7% Gathering wins and 56.0% coups due to burnout and team backlash.
 **Why:** Systemic consequences for delegation choices per DESIGN.md 7.14 and D-025. **By:** Claude.
+
+### D-030 · 2026-11-26 · Migration: stay or move (issue #22)
+
+**Decision:** `world.travel?: { to, seasonsLeft }` and per-place `baseGame`/`seasonsStayed` on the true
+place record. `GameState.version` bumped to 3 (older saves are reset by `isCurrentSave`). The "Break camp?"
+briefing sets `routeOptions: true`; its options are built when drawn (`src/engine/migration.ts`) and stored on
+`Pending.options`. Constants: `DAYS_PER_SEASON = 4`, `ROAD_FOOD_COST = 3`, depletion 1/season to floor 35,
+recovery 1/season. **Balance:** first tries (depletion 5, road cost 10, briefing weight 8) collapsed bands
+(Gathering 2.7% over 150 games), because staying and travelling both cut food while the new briefing took a
+slot from other matters. Tuned to a gentler wear-out and briefing weight 4; sensible bot reaches 27.3%
+Gathering and 16.7% coups over 150 games (80-season horizon), inside the existing bands, so the bands are
+unchanged. `tests/engine/game.test.ts` was edited in two places: the version assertion (2 to 3) and the
+misunderstood-order check, which now accepts route briefings' built `move:` options. **By:** Claude.

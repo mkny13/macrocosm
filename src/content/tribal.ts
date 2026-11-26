@@ -45,7 +45,7 @@ export const TRIBAL_BRIEFINGS: BriefingInput[] = [
     era: 'tribal',
     title: 'Break camp?',
     presenter: 'huntmaster',
-    weight: 8,
+    weight: 4,
     routeOptions: true,
     body: '{presenter} kicks a cold brand from the hearth. "Game thins across the valley; the tracks we follow grow days old. We should pack the skins and move before the herd outpaces us. But the elder warns the stones of our fathers will curse us if we abandon this ground."',
     options: [

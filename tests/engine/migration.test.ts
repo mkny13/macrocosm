@@ -233,8 +233,8 @@ describe('migration engine', () => {
       c.traits.ambition = 0;
     }
 
-    // Stay seasons to hit floor ((50 - 15) / 5 = 7 seasons)
-    for (let s = 0; s < 10; s++) {
+    // Stay enough seasons to hit the floor
+    for (let s = 0; s < 30; s++) {
       orderStay();
       state = reduce(state, { type: 'endSeason' });
     }
