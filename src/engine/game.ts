@@ -1,4 +1,10 @@
-import { BRIEFINGS, type BriefingDef, getBriefing } from '../content/index.ts';
+import {
+  ARRIVALS,
+  BRIEFINGS,
+  type BriefingDef,
+  type ConditionDef,
+  getBriefing,
+} from '../content/index.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
@@ -14,7 +20,15 @@ import type {
   Treatment,
 } from './types.ts';
 
+export const STARTING_OFFICES: Office[] = ['elder', 'huntmaster'];
 export const OFFICES: Office[] = ['elder', 'warleader', 'huntmaster', 'speaker'];
+export const BACKSTORY_FLAGS = [
+  'predecessor_favoured_hunter',
+  'elder_owed_a_debt',
+  'elder_resented_predecessor',
+] as const;
+export type BackstoryFlag = (typeof BACKSTORY_FLAGS)[number];
+
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 export const ATTENTION_PER_SEASON = 2;
 export const BRIEFINGS_PER_SEASON = 2;
@@ -58,7 +72,9 @@ export function newGame(seed: number): GameState {
   };
   state.tribeName = `the ${makeName(rng)} people`;
   state.leaderName = makeName(rng);
-  for (const office of OFFICES) {
+  const backstoryFlag = rng.pick([...BACKSTORY_FLAGS]);
+  state.flags.push(backstoryFlag);
+  for (const office of STARTING_OFFICES) {
     state.characters.push(makeCharacter(rng, state, office));
     state.nextId++;
   }
@@ -66,7 +82,7 @@ export function newGame(seed: number): GameState {
   log(
     state,
     'season',
-    `You are ${state.leaderName}, leader of ${state.tribeName}. Your council awaits.`,
+    `You are ${state.leaderName}, inheriting the seat of your predecessor as leader of ${state.tribeName}. The Keeper of Lore and Hunt Master await your word.`,
   );
   drawBriefings(state, rng);
   state.rng = rng.state();
@@ -75,11 +91,7 @@ export function newGame(seed: number): GameState {
 
 // ---------------------------------------------------------------- briefings
 
-function eligible(state: GameState, b: BriefingDef): boolean {
-  const w = b.when;
-  if (b.era !== state.era) return false;
-  if (b.once && state.flags.includes(`seen:${b.id}`)) return false;
-  if (state.pending.some((p) => p.briefingId === b.id)) return false;
+export function matchesCondition(state: GameState, w: ConditionDef): boolean {
   if (w.minTurn !== undefined && state.turn < w.minTurn) return false;
   if (w.maxTurn !== undefined && state.turn > w.maxTurn) return false;
   if (w.seasons && !w.seasons.includes(seasonOf(state.turn))) return false;
@@ -95,6 +107,14 @@ function eligible(state: GameState, b: BriefingDef): boolean {
     if (seen[k as keyof Resources] <= v) return false;
   if (w.rivalAbove !== undefined && state.rivalStrength <= w.rivalAbove) return false;
   return true;
+}
+
+function eligible(state: GameState, b: BriefingDef): boolean {
+  if (b.era !== state.era) return false;
+  if (b.once && state.flags.includes(`seen:${b.id}`)) return false;
+  if (state.pending.some((p) => p.briefingId === b.id)) return false;
+  if (!living(state).some((c) => c.office === b.presenter)) return false;
+  return matchesCondition(state, b.when);
 }
 
 function drawBriefings(state: GameState, rng: Rng): void {
@@ -213,6 +233,7 @@ function endSeason(state: GameState, rng: Rng): void {
   resolveOrders(state, rng);
   upkeep(state, rng);
   threats(state, rng);
+  arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
   court(state, rng);
   checkEnd(state);
@@ -221,6 +242,22 @@ function endSeason(state: GameState, rng: Rng): void {
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
   drawBriefings(state, rng);
+}
+
+function arrivals(state: GameState, rng: Rng): void {
+  const unarrived: Office[] = ['warleader', 'speaker'];
+  for (const office of unarrived) {
+    if (state.characters.some((c) => c.office === office)) continue;
+    const def = ARRIVALS.find(
+      (a) => a.office === office && a.era === state.era && matchesCondition(state, a.when),
+    );
+    if (!def) continue;
+    const fresh = makeCharacter(rng, state, office);
+    state.nextId++;
+    state.characters.push(fresh);
+    assignRivals(rng, state.characters);
+    log(state, 'court', fill(def.logText, state, fresh), fresh.id);
+  }
 }
 
 function resolveOrders(state: GameState, rng: Rng): void {
@@ -301,6 +338,7 @@ function threats(state: GameState, rng: Rng): void {
     Math.floor(r.warriors * (state.techs.includes('bronze') ? 1.5 : 1)) +
     (state.flags.includes('palisade') ? 10 : 0);
   if (!rng.chance((state.rivalStrength - defense) * 2 + 5)) return;
+  if (!state.flags.includes('rival-threat')) state.flags.push('rival-threat');
   const wl = living(state).find((c) => c.office === 'warleader');
   const repelled = defense * 10 >= state.rivalStrength * 8;
   const losses: Partial<Resources> = repelled

@@ -237,7 +237,8 @@ function AdvisorAtFire({
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
-  const p = ring(i, n, 112, -Math.PI / 2 + Math.PI / n);
+  const offset = n === 2 ? -Math.PI / 4 : -Math.PI / 2 + Math.PI / n;
+  const p = ring(i, n, 112, offset);
   const mood = c.favor > 20 ? 'warm' : c.favor < -20 ? 'cold' : c.fear > 40 ? 'afraid' : 'neutral';
   return (
     // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene

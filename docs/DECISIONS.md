@@ -193,3 +193,13 @@ multi-step decision scene with no dexterity. Set pieces shrink as the polity gro
 hands-on in the tribal era, a commander's dispatches with a couple of calls later. The great hunt
 is the first set piece. **Alternatives:** a full mini-game per domain (too much to build and
 balance, splits focus from delegation); one uniform briefing format (too flat). **By:** Mike.
+
+### D-025 · 2026-11-26 · Council of two start with office arrivals and seeded backstory
+
+**Decision:** Start game with 2 advisors (Keeper of Lore and Hunt Master), seeding one of three
+backstory flags (`predecessor_favoured_hunter`, `elder_owed_a_debt`, `elder_resented_predecessor`).
+War Leader and Speaker to Strangers arrive dynamically at season end upon threat/parley condition triggers
+defined in content data (`ARRIVALS`). Briefings filter by living presenters; camp SVG scales across 2-4 advisors.
+Balance simulation with 500 sensible bot playthroughs confirms 36.0% win rate and 14.6% coup rate, well within
+the D-008 contract bands. **Why:** Mike's vision for an inherited chief opening where the growing council
+acts as a tutorial introducing systems one at a time (D-015, #11). **By:** Claude.

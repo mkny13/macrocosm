@@ -89,8 +89,22 @@ export const techSchema = z
   })
   .strict();
 
+export const arrivalSchema = z
+  .object({
+    office: z.enum(['warleader', 'speaker']),
+    era: z.enum(['tribal', 'chiefdom']).default('tribal'),
+    title: z.string().min(1),
+    when: conditionSchema.default({}),
+    logText: z.string().min(1),
+  })
+  .strict();
+
 export type BriefingDef = z.infer<typeof briefingSchema>;
 export type OptionDef = z.infer<typeof optionSchema>;
 export type TechDef = z.infer<typeof techSchema>;
+export type ConditionDef = z.infer<typeof conditionSchema>;
+export type ArrivalDef = z.infer<typeof arrivalSchema>;
 export type BriefingInput = z.input<typeof briefingSchema>;
 export type TechInput = z.input<typeof techSchema>;
+export type ConditionInput = z.input<typeof conditionSchema>;
+export type ArrivalInput = z.input<typeof arrivalSchema>;

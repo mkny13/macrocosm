@@ -2,6 +2,8 @@
 export { AGENDA_HINT, describeLevel, effectiveCompetence, OFFICE_TITLE } from './characters.ts';
 export {
   ATTENTION_PER_SEASON,
+  BACKSTORY_FLAGS,
+  type BackstoryFlag,
   hashState,
   MAX_TURNS,
   newGame,
@@ -9,6 +11,7 @@ export {
   presenterOf,
   reduce,
   SEASONS,
+  STARTING_OFFICES,
   seasonOf,
   WIN_POPULATION,
   yearOf,
