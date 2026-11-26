@@ -197,6 +197,18 @@ describe('dossierOf selector', () => {
     expect(banishedDossier.treatments[0]!.text).toContain(`You banish ${banishedAdvisor.name}`);
   });
 
+  it('keeps "acted alone" entries (no orders given) under reports', () => {
+    let state = newGame(1);
+    state = reduce(state, { type: 'endSeason' });
+    const alone = state.log.filter((l) => l.text.startsWith('With no word from you'));
+    expect(alone.length).toBeGreaterThan(0);
+    for (const l of alone) {
+      const d = dossierOf(state, l.characterId!);
+      expect(d.reports.map((r) => r.text)).toContain(l.text);
+      expect(d.treatments.map((r) => r.text)).not.toContain(l.text);
+    }
+  });
+
   it('includes whispers spoken by the advisor and whispers naming the advisor', () => {
     const state = newGame(1);
     const [c1, c2, c3] = state.characters;

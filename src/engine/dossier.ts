@@ -30,7 +30,12 @@ export function dossierOf(state: GameState, characterId: string): AdvisorDossier
     const entry = state.log[i]!;
 
     // 1. Reports: missions delegated to the character and threat reports they delivered.
-    if (entry.characterId === characterId && (entry.kind === 'report' || entry.kind === 'threat')) {
+    if (
+      entry.characterId === characterId &&
+      (entry.kind === 'report' ||
+        entry.kind === 'threat' ||
+        (entry.kind === 'court' && entry.text.startsWith('With no word from you')))
+    ) {
       reports.push({ turn: entry.turn, text: entry.text, kind: entry.kind });
     }
 
