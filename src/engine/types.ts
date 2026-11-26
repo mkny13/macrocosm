@@ -166,6 +166,19 @@ export interface GameState {
 
 export type Treatment = 'praise' | 'reward' | 'rebuke' | 'banish';
 
+export interface DossierEntry {
+  turn: number;
+  text: string;
+  kind?: LogKind;
+}
+
+export interface AdvisorDossier {
+  reports: DossierEntry[];
+  exposures: DossierEntry[];
+  treatments: DossierEntry[];
+  whispers: DossierEntry[];
+}
+
 export type Action =
   | { type: 'order'; order: Order }
   | { type: 'cancelOrder'; instanceId: string }

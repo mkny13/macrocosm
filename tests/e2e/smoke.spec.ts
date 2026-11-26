@@ -33,6 +33,32 @@ test('an advisor dossier opens from the camp and closes', async ({ page }) => {
   await expect(sheet).toBeHidden();
 });
 
+test('advisor dossier renders grouped history sections and fits phone width without overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page
+    .getByRole('button', { name: /open dossier/ })
+    .first()
+    .click();
+  const sheet = page.getByTestId('advisor');
+  await expect(sheet).toBeVisible();
+
+  await expect(sheet.getByRole('heading', { name: 'Reports' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Exposures' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Treatments' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Whispers' })).toBeVisible();
+
+  await sheet.getByRole('button', { name: 'Praise' }).click();
+  await expect(sheet.getByText(/You praise/)).toBeVisible();
+  await expect(sheet.locator('.memory .kind').first()).toHaveText(/y1/);
+
+  const overflow = await sheet.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(overflow).toBe(false);
+});
+
 test('the game survives a reload (autosave)', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Begin' }).click();
