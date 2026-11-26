@@ -82,3 +82,77 @@ CREDITS.md. Plain SVG + React, no canvas or game engine (keeps D-001). **Why:** 
 more visual ui with the chat on the side". **Alternatives:** a tile map (Pixi/Phaser) is heavier and
 premature for one camp; it can come with the chiefdom map in M2. **By:** Mike (direction), Claude
 (execution).
+
+### D-013 · 2026-11-26 · One endless, dynastic campaign; triumphs instead of victories
+
+**Decision:** No turn limit. One campaign from nomadic band to planetary government, played at
+Mike's pace. The chief ages and dies; you continue as the heir, who must win the council again.
+Milestones (uniting the clans, a city, a kingdom, each strategy's peaks) are triumphs you play past.
+You lose only when your line ends or the people scatter. **Why:** Mike: "endless, if I choose play
+it slow"; dynasty makes succession the recurring betrayal engine and fits the inherited-chief start.
+**Alternatives:** era chapters of 30-45 minutes (rejected), short roguelike runs (rejected),
+an ageless ruler (rejected). **By:** Mike (design interview, DESIGN.md 7.1, 7.3).
+
+### D-014 · 2026-11-26 · Zoom out: hands-on when small, strategic through delegates when large
+
+**Decision:** Every system starts tactical and direct and becomes strategic and delegated as the
+polity grows. Fine-grained options disappear with scale. Turn length grows by era (season, then
+year, then longer), declared by era content. **Why:** Mike's governing principle for the whole
+game. **By:** Mike (DESIGN.md 7.2).
+
+### D-015 · 2026-11-26 · Opening: an inherited chief of a nomadic band, with a council of two
+
+**Decision:** Start as an inherited chief with a council that has history. The band is nomadic and
+travels together; settling is the first great turning point. The council starts with an elder and
+a hunter; the war leader and speaker arrive when first needed. Other clans are neighbours (trade,
+marriage, joining, feuds), not only raiders. Two or three "voices of the people" have moods.
+**Why:** Mike wants the first ten minutes to feel like Oregon Trail or Civ's opening turns:
+survival and sustenance, introducing culture, tech, clan politics, environment and exploration
+gradually, not only violence. A growing council is the tutorial. **Alternatives:** founder draft,
+usurper start, settled start, all four advisors at once (all rejected for the default; a "full
+council" start may come later). **By:** Mike (DESIGN.md 7.3, 7.4).
+
+### D-016 · 2026-11-26 · The map is a graph of reported places, not a tile board
+
+**Decision:** Geography is data: a graph of named places (nodes with true attributes like game,
+water, shelter, danger, and who lives there) linked by routes (distance, hazards). The player sees
+only the **believed** version, built from scouts' reports; arriving at a place reveals its truth.
+Places live in `src/content` (zod-validated) and in `GameState` as true + believed records, same
+pattern as `resources`/`believed`. The UI draws it as a hand-drawn-style SVG of reports. No tile
+map, pathfinding or unit movement. **Why:** exploration through delegates is the core mechanic
+applied to geography (Mike: yes to scouts and a believed map); a graph is enough for migration,
+scouting and war fronts, stays pure and testable, and avoids a map that invites unit control.
+**Alternatives:** hex/tile map with Pixi or Phaser (heavier, invites direct control; revisit only
+if later eras need it). **By:** Claude (data model), Mike (the design).
+
+### D-017 · 2026-11-26 · Coups are crises you play out; betrayal must be fair in hindsight
+
+**Decision:** A coup that succeeds triggers a final crisis briefing (flee, fight, bargain) with odds
+set by who actually stayed loyal; the reveal happens there. Every betrayal must be traceable to
+clues the player had. **Why:** Mike chose the played-out crisis; hindsight fairness keeps betrayal
+dramatic rather than arbitrary. **By:** Mike.
+
+### D-018 · 2026-11-26 · Many strategies, each breeding its own traitors; war by objective, commander, leash
+
+**Decision:** Conqueror, traders, religious centre, scientific leader, industrial powerhouse and
+neutral diplomat must all be playable (more later). Each empowers a different group that becomes
+your main risk. Strategies emerge from investment, not a menu. War is waged by choosing objective,
+commander and leash (tight: obeys, can't adapt; loose: adapts, chases glory); both styles are valid,
+and tactical choices fade with scale. **Why:** Mike wants Civ-style strategic variety; tying each
+path to its own betrayal keeps variety inside the core mechanic. **By:** Mike.
+
+### D-019 · 2026-11-26 · Truth is rare and costly; measures are only as good as institutions
+
+**Decision:** Information channels grow by era, each biased. Certainty comes only from costly
+sources (census, audit, seeing for yourself). Later "objective" measures (output, approval) carry a
+hidden quality set by investment: strong bureaucracy makes them reliable, brutal totalitarianism
+makes them flattering and empty. Personal journeys, with a regent left behind, begin only after
+settling (in the tribal era the band moves together). **By:** Mike.
+
+### D-020 · 2026-11-26 · Era changes and discoveries are decisions made through people
+
+**Decision:** An era change is the player's choice once conditions are met, contested by the
+council, and the political system is chosen at that moment; transitions are the most coup-prone
+times. Discoveries come from advisors' pitches (coloured by their agendas) that you back or bury,
+plus organic growth from what the band does. **Alternatives:** automatic era thresholds; a
+Civ-style pick-from-tree. **By:** Mike.

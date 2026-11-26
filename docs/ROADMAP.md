@@ -3,7 +3,7 @@
 _Updated 2026-11-26. Each milestone ends with something Mike can play. Items become GitHub issues;
 Mahler works them. Mark items done here when they merge._
 
-## M0 · Bootstrap (this PR) ✅
+## M0 · Bootstrap ✅
 
 - [x] Repo, CLAUDE.md, design docs, decisions log, agent kickoff prompts, Mahler contract
 - [x] Deterministic engine: advisors, delegation pipeline, fog of court, census, plots, coups
@@ -11,41 +11,61 @@ Mahler works them. Mark items done here when they merge._
 - [x] PWA + single-file playtest build, autosave
 - [x] Tests: unit, property, replay, balance bands, purity; Playwright smoke; CI = `npm run verify`
 
-## M1 · Make the tribal era feel good (next, driven by Mike's playtest notes)
+## M1 · The road: survival on the move (next)
 
-- [ ] Season summary screen: what you ordered vs. what you were told, before the next briefings
-- [ ] Advisor dossier: history of their reports, exposures, your treatments of them
-- [ ] More briefings (target 30) so seasons rarely repeat; recurring characters and threads
-- [ ] Advisors comment on each other's proposals (second opinions that may be self-serving)
-- [ ] Explain the stakes: subtle hints of risk in briefings without revealing odds
-- [ ] Hosting decision and a stable play URL (installable PWA on Android/Mac)
-- [ ] Sound and small animations (optional)
+The opening Mike described (DESIGN.md 7.4): an inherited chief leading a nomadic band, Oregon Trail
+meets Civ's first turns. Each item is a separate issue and leaves the game playable.
 
-## M2 · Chiefdom era
+- [ ] Stable play URL on Cloudflare Pages (#7)
+- [ ] Endless play: no turn limit; the Gathering of Clans becomes a triumph you can play past (D-013)
+- [ ] Council of two: start with elder and hunter; war leader and speaker join when first needed; inherited-chief backstory (D-015)
+- [ ] Places and the believed map: places/routes as content data, true vs. believed, drawn as a map of reports (D-016)
+- [ ] Scouts: send someone to look; their report fills the map, honestly or not (D-016)
+- [ ] Migration: decide when to move and where; route hazards; arriving reveals the truth of a place
+- [ ] The land changes: herds move, weather turns, sickness, fire; events depend on season and place
+- [ ] Season summary: what you ordered vs. what you were told (#3)
 
-- [ ] Era transition instead of game end; new offices (Steward, Priest, Envoy, Champion)
-- [ ] First institution: council of elders that can veto or demand
-- [ ] Information channels: a "scribe" with their own bias; rumor vs. record
-- [ ] Multiple rival polities; diplomacy as delegated missions
-- [ ] Tech web data format that scales to later eras
+## M2 · Clans and culture
 
-## M3 · Conversations
+- [ ] Other clans as neighbours: shared grounds, trade, marriage alliances, a clan asking to join, feuds
+- [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for
+- [ ] Discoveries as pitches you back or bury, plus organic growth from what the band does (D-020)
+- [ ] Standing agenda: one or two yearly priorities advisors pursue on their own (DESIGN.md 7.5)
+- [ ] Advisor dossier (#4), second opinions (#6)
+- [ ] Grow tribal content toward 30+ briefings, rewritten for life on the move (#5)
 
-- [ ] Advisor audiences: multi-step dialogue trees (scripted; possibly inkjs)
-- [ ] LLM prototype behind a flag (D-011): free-text orders mapped to engine actions with clarification;
-      advisor voice generated from engine facts. Free first: try an in-browser model (WebLLM) behind
+## M3 · Blood and succession
+
+- [ ] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017)
+- [ ] The chief ages and dies; the heir must win the council again (D-013)
+- [ ] War by objective, commander and leash; in this era the chief can lead in person (D-018)
+
+## M4 · Settling down: the first transition
+
+- [ ] Settling is your decision once conditions allow; the council fights over it (D-020)
+- [ ] Choose the first political system (council of elders or hereditary chief)
+- [ ] Chiefdom offices (Steward, Priest, Envoy, Champion); turns become years (D-014)
+- [ ] Personal journeys with a regent left behind (D-019); a scribe as the first biased channel
+
+## M5 · Conversations
+
+- [ ] Audiences: summon anyone, ask or order outside the inbox (scripted first; possibly inkjs)
+- [ ] LLM prototype behind a flag (D-011): free-text orders mapped to engine actions with
+      clarification; advisor voice generated from engine facts. Free first (WebLLM) behind
       `src/llm/provider.ts`; the game must still work fully offline with no model.
 
-## M4+ · Scale
+## M6+ · Scale
 
-City-state → kingdom → empire/republic → nation → planet. Political systems as institution bundles,
-multiple victory paths (conquest, prosperity, culture, science, legitimacy), succession and
-dynasties, and save slots / cloud sync.
+City-state → kingdom → empire/republic → nation → planet. Strategies that breed their own traitors
+(DESIGN.md 7.8), information channels and measures whose quality depends on institutions (7.9),
+political systems as institution bundles (7.10), save slots and cloud sync.
 
 ## Open questions for Mike
 
-1. Hosting: Cloudflare Pages (free, private repo OK) vs. keep sharing builds as private links?
+1. ~~Hosting~~ Decided 2026-11-26: Cloudflare Pages (#7).
 2. ~~Tone~~ Decided 2026-11-26: **dramatic** (D-010, docs/WRITING.md).
-3. Should the player character age and die, with succession as a mechanic?
+3. ~~Aging and succession~~ Decided 2026-11-26: dynasty (D-013).
 4. ~~LLM cost~~ Decided 2026-11-26: free and optional, swappable provider (D-011).
-5. Mike will describe "the first ten minutes" (council, a typical decision, what betrayal feels like) later.
+5. ~~The first ten minutes~~ Decided 2026-11-26: survival on the move (D-015).
+6. Setting: real Earth prehistory (real geography, real animals) or an invented world that rhymes with it?
+7. How much should raising the heir matter (a few choices, or a real sub-game)?

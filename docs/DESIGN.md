@@ -84,24 +84,164 @@ without Pottery. Growth when food exceeds population (not in winter). Starvation
 cohesion. The Ash Clan grows 0-4 strength per season and raids when stronger than your defense.
 
 **Win:** host or force the Gathering of Clans (needs Oral Law and 100+ people) and reach 110 people.
-**Lose:** fewer than 15 people, cohesion 0, a successful coup, or 80 seasons pass.
+**Lose:** fewer than 15 people, cohesion 0, a successful coup, or 80 seasons pass. (Planned to change: endless campaign, coups as crises, see 7.1 and 7.6.)
 
 Tuning target (bots, enforced by tests): a sensible bot wins 20-70%, a random bot clearly less;
 coups 2-40% of games. Current: sensible ≈39%, random ≈11%, coups ≈10-16%.
 
-## 7. Eras and scale [planned]
+## 7. Campaign design [planned]
 
-Each era changes three things: **offices** (who you can delegate to), **channels** (how information
-reaches you: rumor → scribes → spies → press → polling → intelligence agencies, each with its own
-bias), and **institutions** (rules that constrain you: councils of elders, law codes, senates,
-constitutions, courts). Political systems are institution bundles (chiefdom, monarchy, oligarchy,
-republic, theocracy, one-party state, democracy, technocracy).
+_Agreed with Mike in the design interview of 2026-11-26 (DECISIONS D-013 to D-020). This is the
+target the roadmap builds toward. Sections 1-6 describe what exists today; where they differ, this
+section wins and the difference is a roadmap item._
 
-Tech is a web of discoveries, each unlocked by a _decision about what to pursue_ plus an advisor's
-execution, so research is also subject to agendas.
+### 7.1 The shape of a game
 
-Victory paths [planned]: conquest, prosperity, culture/legacy, science (planetary project), and
-**legitimacy** (be the first ruler of a planetary government that consents to your rule).
+- **One endless campaign, played at your pace.** No turn limit (MAX_TURNS goes). It runs from a
+  nomadic band to planetary government for as long as Mike wants to keep playing.
+- **Triumphs, not victories.** Big milestones (uniting the clans, founding a city, a kingdom, a
+  planetary government, and each strategy's own peaks) get a dramatic moment and a "continue"
+  button. The game is lost only when **your line ends** (no acceptable heir) or **the people scatter**
+  (population or cohesion collapse).
+- **Time compresses as the world grows.** A turn is a season in the tribal era, a year in settled
+  eras, and longer later. Era content declares its own turn length.
+
+### 7.2 The governing principle: zoom out
+
+The game starts small, tactical and hands-on, and becomes strategic and delegated as it grows. A
+band chief chooses which valley to hunt. An emperor chooses a war aim and a general. Fine-grained
+options **disappear by scale**, not by menu: the bigger the polity, the fewer details reach the
+leader and the more must go through someone else. This applies to every system (food, war,
+exploration, discovery, diplomacy). When designing a new briefing, ask: "at this scale, would the
+ruler really decide this, or only hear about it?"
+
+### 7.3 Who you are
+
+- **An inherited chief.** You start in a seat someone else held. The council already has history
+  with you and with your predecessor: debts, grudges, a favourite. Starting characters get a short
+  shared backstory (seeded flags) that early briefings refer to.
+- **A dynasty.** Your chief ages and dies (illness, battle, old age, the occasional knife). You
+  continue as the heir. Loyalty to the old chief does not transfer: the heir must win the council
+  again, and succession is the most dangerous moment in any reign. Heirs have traits too, partly
+  shaped by how you raised them. Keep family mechanics light (heir, spouse, a rival claimant), not a
+  full family tree.
+
+### 7.4 The opening: survival on the move (tribal era)
+
+Like Oregon Trail or Civ's first turns: about survival and sustenance, not only threat and violence.
+The first hour gradually introduces culture, technology, relations inside and between clans,
+a changing environment, and exploration.
+
+- **Nomadic start.** The band follows the herds. Core early decisions: when to move, where to go,
+  what to carry, who to leave behind. Hazards come from the land and seasons: river crossings,
+  passes, a hard winter, a failed migration of the herds, sickness, fire.
+- **The whole band travels together.** In the tribal era the chief never leaves alone; at least all
+  hunters and warriors travel with them. (Personal journeys with a regent left in charge come only
+  after settling. See 7.9.)
+- **Settling down is the first great turning point.** It is the player's decision once conditions
+  allow (a good place known, enough people, the right discoveries). The council splits over it.
+  It ends the nomadic era (see 7.10).
+- **Exploration is delegated.** You never see new land yourself in this era. You send scouts; they
+  report back. The **map is "the world as you have been told"**: named places with what scouts
+  claimed about them (game, water, shelter, strangers' smoke). Scouts can be wrong, lazy, or lying
+  to steer the band where they want it. The map is a picture of reports, never a board you move
+  pieces on. Arriving somewhere reveals the truth about it (a small, local census).
+- **The council grows as the tutorial.** You start with two advisors: an **elder** (lore,
+  tradition) and a **hunter** (food). New offices arrive when the need does: a **war leader** when
+  you first meet hostile strangers, a **speaker** when you first trade or treat with another clan.
+  Each arrival is a story beat. Later, an optional "full council" start for experienced play.
+- **Voices of the people.** Inside the band, two or three groups (the elders, the young hunters,
+  the mothers) each have a mood. Advisors claim to speak for them, sometimes falsely. Moods feed
+  cohesion and can make or break a big decision like settling.
+- **Other clans are neighbours, not only enemies.** Shared hunting grounds, trade, marriage
+  alliances, a weaker clan asking to join you, feuds that last generations, and yes, raids.
+
+### 7.5 What you decide each turn
+
+1. **Briefings** (the inbox, as now): matters brought to you, each with options and a delegate.
+2. **A standing agenda** (first addition): once a year you set one or two priorities ("find iron",
+   "make peace with the river clan"). Advisors pursue them between briefings without being asked,
+   each in their own way, and some quietly bend them. Agenda progress arrives as reports, which
+   can be spun.
+3. **Audiences** (later, the bridge to natural language): summon anyone, ask a question or give an
+   order outside the inbox.
+4. **Tending the court** (as now): praise, reward, rebuke, banish.
+
+### 7.6 Betrayal
+
+- **A successful coup is a crisis you play out**, not an instant game over: one last briefing (flee,
+  fight, bargain), with odds set by who actually stayed loyal. The reveal happens there, in the
+  scene. Losing the crisis can still end the reign (and if there is no heir, the game).
+- **Every betrayal must make sense in hindsight.** The clues were in your reports, whispers and
+  census discrepancies. The game-over or reign-over screen shows the trail.
+- **Every strategy breeds its own traitors** (7.8).
+
+### 7.7 War
+
+You choose the **objective** (raid, take the hunting grounds, break them), the **commander**, and
+the **leash**:
+
+- A **tight leash** means the commander follows orders exactly and cannot adapt (the Charge of the
+  Light Brigade failure mode).
+- A **loose leash** lets the commander adapt, and also chase their own glory.
+
+Both are valid play styles: some rulers are hands-on war leaders, some delegate the details. In the
+tribal era the chief may lead in person (the band travels together anyway). As scale grows, tactical
+choices disappear (7.2) and war becomes strategic: aims, commanders, supply, and timing. Reports
+come back during a campaign; the front on the map is the front *as reported*. Victorious generals
+grow popular, and popular generals grow dangerous.
+
+### 7.8 Strategies: every strategy breeds its own traitors
+
+Many strategies must be playable, as in Civ: bloodthirsty conqueror, peaceful traders, religious
+centre, scientific leader, industrial powerhouse, neutral diplomat (more can come later). The
+unifying rule: **each path empowers a different group, and that group becomes your biggest risk.**
+
+| Strategy | Who it empowers | How they threaten you |
+|---|---|---|
+| Conqueror | Generals, warriors | Kingmakers; a popular general marches home |
+| Religious centre | Priests | Declare you unfit; the faithful follow them, not you |
+| Traders | Merchants | Buy loyalty out from under you; fund rivals |
+| Scientific leader | Scholars | Hold knowledge you cannot check; their own projects |
+| Industrial powerhouse | Magnates and workers | Both learn their power; strikes and cartels |
+| Neutral diplomat | Envoys | Play both sides; sell you out to a foreign court |
+
+Each strategy has its own triumphs (7.1), offices, and briefings. A strategy is not chosen from a
+menu; it emerges from what you invest in and whom you empower.
+
+### 7.9 Information and truth
+
+- **Channels grow by era:** rumour → scribes → spies → a press → polls → intelligence agencies.
+  Each has its own bias. Truth comes from comparing sources.
+- **Certainty stays rare and costly:** the census, an audit, or seeing for yourself on a journey.
+  Personal journeys (settled eras on) reveal truth where you go, but someone rules while you're
+  away: you choose the regent, reports reach you late and filtered, and a regent may decide they
+  like the seat.
+- **"Objective" measures are only as good as the institutions that produce them.** Later eras show
+  numbers like output (GDP) and approval. Their accuracy depends on investment: a strong bureaucracy
+  makes them reliable; brutal totalitarianism makes people tell the state what it wants to hear,
+  so the numbers look great and mean little. Each measure has a hidden quality the player can only
+  infer.
+
+### 7.10 Eras and political systems
+
+- **An era change is your decision**, available once conditions are met (settle down, crown
+  yourself, found a republic). The council fights over it.
+- **You choose the political system at the transition** (council of elders or hereditary chief;
+  kingdom or republic; and so on). A political system is a bundle of institutions that decides who
+  holds power legitimately and what can constrain you.
+- **Transitions are the most coup-prone moments** in the game.
+- Each era changes offices, information channels, institutions, and turn length.
+
+### 7.11 Discoveries
+
+- **Advisors pitch ideas; you back or bury them.** Each pitch is coloured by the advisor's agenda:
+  the elder resists novelty, the hunter wants better spears. Backing an idea delegates the work,
+  so research passes through the delegation pipeline too.
+- **Organic growth:** what the band does shapes which ideas appear and lets some discoveries
+  happen without anyone choosing them (lots of fishing leads to nets; a river camp leads to
+  pottery).
+- The tech web exists as data, but the player only sees it through people.
 
 ## 8. Natural language [planned]
 
