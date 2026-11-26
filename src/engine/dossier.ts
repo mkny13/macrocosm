@@ -47,7 +47,7 @@ export function dossierOf(state: GameState, characterId: string): AdvisorDossier
     // 4. Whispers: warnings and accusations spoken by or naming the advisor.
     if (
       entry.kind === 'whisper' &&
-      (entry.characterId === characterId || (namePattern !== null && namePattern.test(entry.text)))
+      (entry.characterId === characterId || (namePattern?.test(entry.text) ?? false))
     ) {
       whispers.push({ turn: entry.turn, text: entry.text, kind: entry.kind });
     }

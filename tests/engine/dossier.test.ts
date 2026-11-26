@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  dossierOf,
-  newGame,
-  reduce,
-} from '../../src/engine/index.ts';
-import type { GameState } from '../../src/engine/types.ts';
+import { dossierOf, newGame, reduce } from '../../src/engine/index.ts';
 
 describe('dossierOf selector', () => {
   it('returns empty dossier for character with no history', () => {

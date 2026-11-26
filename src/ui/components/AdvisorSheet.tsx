@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  type AdvisorDossier,
   type Character,
   describeLevel,
+  dossierOf,
   type GameState,
   OFFICE_TITLE,
   SEASONS,
@@ -11,6 +13,17 @@ import {
 } from '../../engine/index.ts';
 import { competenceWord } from './CouncilChat.tsx';
 import { Portrait } from './Portrait.tsx';
+
+const DOSSIER_SECTIONS: {
+  key: keyof AdvisorDossier;
+  title: string;
+  empty: string;
+}[] = [
+  { key: 'reports', title: 'Reports', empty: 'No missions or threat reports on record.' },
+  { key: 'exposures', title: 'Exposures', empty: 'Never caught lying or scheming.' },
+  { key: 'treatments', title: 'Treatments', empty: 'No honors or rebukes recorded.' },
+  { key: 'whispers', title: 'Whispers', empty: 'No warnings or accusations recorded.' },
+];
 
 const TREATMENTS: { t: Treatment; label: string; title: string }[] = [
   { t: 'praise', label: 'Praise', title: 'Raises favor and loyalty, eases fear.' },
@@ -70,10 +83,7 @@ export function AdvisorSheet({
       describeLevel(p.honesty, ['seems a liar', 'seems guarded', 'seems candid', 'seems truthful']),
     ],
   ];
-  const history = state.log
-    .filter((l) => l.characterId === c.id)
-    .slice(-8)
-    .reverse();
+  const dossier = dossierOf(state, c.id);
   const canAct = state.attention > 0;
 
   return (
@@ -147,20 +157,30 @@ export function AdvisorSheet({
           {!canAct && <span className="muted small">No attention left this season.</span>}
         </div>
         <h3>What you remember</h3>
-        {history.length === 0 ? (
-          <p className="muted">Nothing yet.</p>
-        ) : (
-          <ul className="memory">
-            {history.map((l) => (
-              <li key={`${l.turn}-${l.kind}-${l.text}`}>
-                <span className="kind">
-                  {SEASONS[seasonOf(l.turn)]} y{yearOf(l.turn)}
-                </span>
-                {l.text}
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="dossier-groups">
+          {DOSSIER_SECTIONS.map(({ key, title, empty }) => {
+            const entries = dossier[key];
+            return (
+              <section key={key} className="dossier-section" data-testid={`dossier-${key}`}>
+                <h4>{title}</h4>
+                {entries.length === 0 ? (
+                  <p className="muted small empty">{empty}</p>
+                ) : (
+                  <ul className="memory">
+                    {entries.map((entry) => (
+                      <li key={`${entry.turn}-${entry.kind ?? ''}-${entry.text}`}>
+                        <span className="kind">
+                          {SEASONS[seasonOf(entry.turn)]} y{yearOf(entry.turn)}
+                        </span>
+                        <span className="entry-text">{entry.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
