@@ -20,6 +20,7 @@ export const ATTENTION_PER_SEASON = 2;
 export const BRIEFINGS_PER_SEASON = 2;
 export const MAX_TURNS = 80;
 export const WIN_POPULATION = 110;
+export const TRIUMPH_GATHERING = 'gathering-of-clans';
 
 export const seasonOf = (turn: number) => turn % 4;
 export const yearOf = (turn: number) => Math.floor(turn / 4) + 1;
@@ -35,7 +36,7 @@ function log(state: GameState, kind: LogKind, text: string, characterId?: string
 export function newGame(seed: number): GameState {
   const rng = Rng.fromSeed(seed);
   const state: GameState = {
-    version: 1,
+    version: 2,
     seed,
     rng: [],
     turn: 0,
@@ -55,6 +56,8 @@ export function newGame(seed: number): GameState {
     log: [],
     status: { kind: 'playing' },
     nextId: 1,
+    triumphs: [],
+    activeTriumph: null,
   };
   state.tribeName = `the ${makeName(rng)} people`;
   state.leaderName = makeName(rng);
@@ -119,6 +122,7 @@ export function presenterOf(state: GameState, b: BriefingDef): Character | undef
 /** Apply a player action. Pure: returns a new state; invalid actions return the input unchanged. */
 export function reduce(prev: GameState, action: Action): GameState {
   if (prev.status.kind !== 'playing') return prev;
+  if (action.type === 'acknowledgeTriumph' && !prev.activeTriumph) return prev;
   const state = structuredClone(prev);
   const rng = Rng.fromState(state.rng);
   switch (action.type) {
@@ -146,6 +150,9 @@ export function reduce(prev: GameState, action: Action): GameState {
     }
     case 'endSeason':
       endSeason(state, rng);
+      break;
+    case 'acknowledgeTriumph':
+      state.activeTriumph = null;
       break;
   }
   state.rng = rng.state();
@@ -463,23 +470,22 @@ function court(state: GameState, rng: Rng): void {
 function checkEnd(state: GameState): void {
   if (state.status.kind !== 'playing') return;
   const r = state.resources;
-  if (state.flags.includes('clans-joined') && r.population >= WIN_POPULATION) {
-    state.status = {
-      kind: 'won',
-      reason: `The clans unite under ${state.leaderName}. A chiefdom is born.`,
-    };
-    log(state, 'era', state.status.reason);
-  } else if (r.population < 15) {
+  if (
+    state.flags.includes('clans-joined') &&
+    r.population >= WIN_POPULATION &&
+    !state.triumphs.some((t) => t.id === TRIUMPH_GATHERING)
+  ) {
+    state.triumphs.push({ id: TRIUMPH_GATHERING, turn: state.turn });
+    state.activeTriumph = TRIUMPH_GATHERING;
+    log(state, 'era', `The clans unite under ${state.leaderName}. A chiefdom is born.`);
+  }
+
+  if (r.population < 15) {
     state.status = { kind: 'lost', reason: 'Too few of your people remain. The tribe is no more.' };
   } else if (r.cohesion <= 0) {
     state.status = {
       kind: 'lost',
       reason: 'The families drift apart to other fires. Your tribe has scattered.',
-    };
-  } else if (state.turn + 1 >= MAX_TURNS) {
-    state.status = {
-      kind: 'lost',
-      reason: 'You grow old before the clans unite. Your name is forgotten.',
     };
   }
   if (state.status.kind === 'lost') log(state, 'era', state.status.reason);

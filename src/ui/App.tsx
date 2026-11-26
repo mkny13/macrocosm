@@ -3,7 +3,7 @@ import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
-import { GameOver, Title } from './components/Screens.tsx';
+import { GameOver, Title, Triumph } from './components/Screens.tsx';
 import { useGame } from './store.ts';
 
 export function App() {
@@ -12,6 +12,8 @@ export function App() {
   if (!state) return <Title onStart={start} />;
   if (state.status.kind !== 'playing')
     return <GameOver state={state} onNew={() => start()} onQuit={quit} />;
+  if (state.activeTriumph)
+    return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
   const advisor = state.characters.find((c) => c.id === selected && c.alive);
 
   return (

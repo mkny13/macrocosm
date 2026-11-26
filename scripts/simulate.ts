@@ -1,26 +1,38 @@
 // Balance simulator: plays many games with bots and prints outcome statistics.
 // Usage: npm run simulate -- [games=500] [bot=sensible|random]
+
 import { newGame } from '../src/engine/game.ts';
+import { TRIUMPH_GATHERING } from '../src/engine/index.ts';
 import { playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
 
 const games = Number(process.argv[2] ?? 500);
 const bot = process.argv[3] === 'random' ? randomBot : sensibleBot;
 const reasons = new Map<string, number>();
-let won = 0;
+let gathered = 0;
+let coups = 0;
+let collapses = 0;
 let turns = 0;
 let lies = 0;
 let misunderstandings = 0;
 let diversions = 0;
 let orders = 0;
 for (let seed = 1; seed <= games; seed++) {
-  const { state } = playGame(newGame(seed), bot, seed * 7919);
-  if (state.status.kind === 'won') won++;
+  const { state } = playGame(newGame(seed), bot, seed * 7919, 80);
+  const hasGathering = state.triumphs.some((t) => t.id === TRIUMPH_GATHERING);
+  if (hasGathering) gathered++;
+  if (state.status.kind === 'lost') {
+    if (state.status.reason.includes('seized power')) {
+      coups++;
+    } else {
+      collapses++;
+    }
+  }
   const key =
-    state.status.kind === 'playing'
-      ? 'unfinished'
-      : state.status.kind === 'won'
-        ? 'won: chiefdom founded'
-        : state.status.reason.replace(/^\S+ seized power.*/, 'lost: coup');
+    state.status.kind === 'lost'
+      ? state.status.reason.replace(/^\S+ seized power.*/, 'lost: coup')
+      : hasGathering
+        ? 'playing: gathered clans'
+        : 'playing: unfinished';
   reasons.set(key, (reasons.get(key) ?? 0) + 1);
   turns += state.turn;
   for (const r of state.resolutions) {
@@ -31,7 +43,9 @@ for (let seed = 1; seed <= games; seed++) {
   }
 }
 const pct = (n: number, d: number) => `${((100 * n) / Math.max(1, d)).toFixed(1)}%`;
-console.log(`games=${games} won=${pct(won, games)} avgTurns=${(turns / games).toFixed(1)}`);
+console.log(
+  `games=${games} gathering=${pct(gathered, games)} coups=${pct(coups, games)} collapses=${pct(collapses, games)} avgTurns=${(turns / games).toFixed(1)}`,
+);
 console.log(
   `per order: lied=${pct(lies, orders)} misunderstood=${pct(misunderstandings, orders)} diverted=${pct(diversions, orders)}`,
 );

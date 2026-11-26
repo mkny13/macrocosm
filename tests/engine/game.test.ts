@@ -1,7 +1,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
-import { hashState, MAX_TURNS, newGame, OFFICES, reduce } from '../../src/engine/game.ts';
+import {
+  hashState,
+  MAX_TURNS,
+  newGame,
+  OFFICES,
+  reduce,
+  TRIUMPH_GATHERING,
+  WIN_POPULATION,
+} from '../../src/engine/index.ts';
 import type { GameState } from '../../src/engine/types.ts';
 import { playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
 
@@ -26,6 +34,8 @@ function checkInvariants(s: GameState) {
     expect(c.favor).toBeLessThanOrEqual(100);
   }
   expect(s.attention).toBeGreaterThanOrEqual(0);
+  expect(Array.isArray(s.triumphs)).toBe(true);
+  expect(s.version).toBe(2);
 }
 
 describe('newGame', () => {
@@ -34,6 +44,8 @@ describe('newGame', () => {
     expect(s.characters).toHaveLength(4);
     expect(s.pending.length).toBeGreaterThan(0);
     expect(s.status.kind).toBe('playing');
+    expect(s.triumphs).toEqual([]);
+    expect(s.activeTriumph).toBeNull();
     checkInvariants(s);
   });
 
@@ -151,18 +163,65 @@ describe('determinism and saves', () => {
   });
 });
 
+describe('endless play and triumphs', () => {
+  it('does not end the game when reaching MAX_TURNS (80 seasons)', () => {
+    const s = newGame(10);
+    s.turn = MAX_TURNS;
+    for (const c of s.characters) {
+      c.traits.loyalty = 100;
+      c.plotting = 0;
+    }
+    s.resources.food = 1000;
+    s.believed.food = 1000;
+    s.resources.cohesion = 80;
+    s.believed.cohesion = 80;
+    const next = reduce(s, { type: 'endSeason' });
+    expect(next.turn).toBe(MAX_TURNS + 1);
+    expect(next.status.kind).toBe('playing');
+  });
+
+  it('reaching the Gathering records triumph and sets activeTriumph, leaving status as playing', () => {
+    let s = newGame(1);
+    s.flags.push('clans-joined');
+    s.resources.population = WIN_POPULATION;
+    s.believed.population = WIN_POPULATION;
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.status.kind).toBe('playing');
+    expect(s.activeTriumph).toBe(TRIUMPH_GATHERING);
+    expect(s.triumphs).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: TRIUMPH_GATHERING })]),
+    );
+  });
+
+  it('acknowledgeTriumph clears activeTriumph and allows play to continue', () => {
+    let s = newGame(1);
+    s.flags.push('clans-joined');
+    s.resources.population = WIN_POPULATION;
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.activeTriumph).toBe(TRIUMPH_GATHERING);
+    const afterAck = reduce(s, { type: 'acknowledgeTriumph' });
+    expect(afterAck.activeTriumph).toBeNull();
+    expect(afterAck.triumphs).toHaveLength(1);
+    expect(afterAck.status.kind).toBe('playing');
+  });
+
+  it('acknowledgeTriumph returns unchanged state when no triumph is active', () => {
+    const s = newGame(1);
+    const same = reduce(s, { type: 'acknowledgeTriumph' });
+    expect(same).toBe(s);
+  });
+});
+
 describe('property: any seed, any bot', () => {
-  it('keeps invariants every season and always ends by the turn limit', () => {
+  it('keeps invariants every season across arbitrary seeds', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 2 ** 31 - 1 }), fc.boolean(), (seed, random) => {
         const bot = random ? randomBot : sensibleBot;
         let s = newGame(seed);
         checkInvariants(s);
-        const { state } = playGame(s, bot, seed ^ 0x5bd1e995, MAX_TURNS + 5);
+        const { state } = playGame(s, bot, seed ^ 0x5bd1e995, 40);
         s = state;
         checkInvariants(s);
-        expect(s.status.kind).not.toBe('playing');
-        expect(s.turn).toBeLessThan(MAX_TURNS);
       }),
       { numRuns: 60 },
     );

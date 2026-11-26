@@ -50,6 +50,35 @@ export function Title({ onStart }: { onStart: (seed?: number) => void }) {
   );
 }
 
+export function Triumph({ state, onContinue }: { state: GameState; onContinue: () => void }) {
+  return (
+    <div className="title">
+      <h1>A Triumph: The Gathering of Clans</h1>
+      <p className="tagline">The first great turning point of your people.</p>
+      <div className="paper">
+        <p className="big">
+          The fires of a dozen clans burn together under the night sky. For the first time in
+          memory, the valleys answer to a single voice: {state.leaderName}'s. The people of{' '}
+          {state.tribeName} are no longer a scattered band; a chiefdom is born.
+        </p>
+        <p className="muted">
+          Year {yearOf(state.turn)} · seed {state.seed} · {state.resources.population} people
+          gathered
+        </p>
+        <p>
+          Yet a chiefdom is heavier than a tribe. Other clans watch from beyond the hills, and
+          within your council, ambition only grows. Your people await your command.
+        </p>
+        <div className="actions">
+          <button type="button" className="primary" onClick={onContinue}>
+            Continue ruling
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GameOver({
   state,
   onNew,
@@ -59,13 +88,12 @@ export function GameOver({
   onNew: () => void;
   onQuit: () => void;
 }) {
-  const won = state.status.kind === 'won';
-  const reason = state.status.kind === 'playing' ? '' : state.status.reason;
+  const reason = state.status.kind === 'lost' ? state.status.reason : '';
   const name = (id: string) => state.characters.find((c) => c.id === id)?.name ?? '?';
   const notable = state.resolutions.filter((r) => r.lied || r.diverted || r.misunderstood);
   return (
     <div className="title">
-      <h1>{won ? 'A chiefdom is born' : 'The end of your rule'}</h1>
+      <h1>The end of your rule</h1>
       <div className="paper">
         <p className="big">{reason}</p>
         <p className="muted">

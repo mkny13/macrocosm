@@ -54,14 +54,24 @@ export const sensibleBot: Bot = (state, rng) => {
 };
 
 /** Play a whole game. Returns the final state and every action taken (for replays). */
-export function playGame(state: GameState, bot: Bot, botSeed: number, maxTurns = 200) {
+export function playGame(state: GameState, bot: Bot, botSeed: number, maxTurns = 80) {
   const rng = Rng.fromSeed(botSeed);
   const actions: Action[] = [];
   let s = state;
   for (let i = 0; i < maxTurns && s.status.kind === 'playing'; i++) {
+    if (s.activeTriumph) {
+      const ack: Action = { type: 'acknowledgeTriumph' };
+      actions.push(ack);
+      s = reduce(s, ack);
+    }
     for (const a of [...bot(s, rng), { type: 'endSeason' } as const]) {
       actions.push(a);
       s = reduce(s, a);
+      if (s.activeTriumph) {
+        const ack: Action = { type: 'acknowledgeTriumph' };
+        actions.push(ack);
+        s = reduce(s, ack);
+      }
     }
   }
   return { state: s, actions };

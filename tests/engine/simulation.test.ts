@@ -1,31 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { newGame } from '../../src/engine/game.ts';
+import { newGame, TRIUMPH_GATHERING } from '../../src/engine/index.ts';
 import { playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
 
-// Balance guardrails. If a content or rules change pushes these outside the bands,
-// either the change is wrong or the bands need a deliberate update (log it in docs/DECISIONS.md).
-function winRate(bot: typeof sensibleBot, games: number) {
-  let won = 0;
+// Balance guardrails evaluated over an 80-season horizon (see docs/DECISIONS.md D-025).
+// If a content or rules change pushes these outside the bands,
+// either the change is wrong or the bands need a deliberate update.
+function evaluateHorizon(bot: typeof sensibleBot, games: number) {
+  let gathered = 0;
   let coups = 0;
   for (let seed = 1; seed <= games; seed++) {
-    const { state } = playGame(newGame(seed), bot, seed * 31);
-    if (state.status.kind === 'won') won++;
+    const { state } = playGame(newGame(seed), bot, seed * 31, 80);
+    if (state.triumphs.some((t) => t.id === TRIUMPH_GATHERING)) gathered++;
     if (state.status.kind === 'lost' && state.status.reason.includes('seized power')) coups++;
   }
-  return { won: won / games, coups: coups / games };
+  return { gathered: gathered / games, coups: coups / games };
 }
 
-describe('balance bands (bots)', () => {
-  const sensible = winRate(sensibleBot, 150);
-  const random = winRate(randomBot, 150);
+describe('balance bands (bots, 80-season horizon)', () => {
+  const sensible = evaluateHorizon(sensibleBot, 150);
+  const random = evaluateHorizon(randomBot, 150);
 
-  it('a sensible ruler wins sometimes, but not always', () => {
-    expect(sensible.won).toBeGreaterThan(0.2);
-    expect(sensible.won).toBeLessThan(0.7);
+  it('a sensible ruler reaches the Gathering triumph sometimes, but not always', () => {
+    expect(sensible.gathered).toBeGreaterThan(0.2);
+    expect(sensible.gathered).toBeLessThan(0.7);
   });
 
   it('ruling carelessly is clearly worse', () => {
-    expect(random.won).toBeLessThan(sensible.won - 0.1);
+    expect(random.gathered).toBeLessThan(sensible.gathered - 0.1);
   });
 
   it('coups are a real threat, but not the only way to lose', () => {

@@ -83,10 +83,10 @@ consumption = population/2 + warriors×0.3. Surplus beyond 2× population rots; 
 without Pottery. Growth when food exceeds population (not in winter). Starvation kills people and
 cohesion. The Ash Clan grows 0-4 strength per season and raids when stronger than your defense.
 
-**Win:** host or force the Gathering of Clans (needs Oral Law and 100+ people) and reach 110 people.
-**Lose:** fewer than 15 people, cohesion 0, a successful coup, or 80 seasons pass. (Planned to change: endless campaign, coups as crises, see 7.1 and 7.6.)
+**Triumph:** host or force the Gathering of Clans (needs Oral Law and 100+ people) and reach 110 people. Reaching it is a milestone you play past.
+**Lose:** fewer than 15 people, cohesion 0, or a successful coup. There is no turn limit (D-013). (Coups become playable crises in M3, see 7.1 and 7.6.)
 
-Tuning target (bots, enforced by tests): a sensible bot wins 20-70%, a random bot clearly less;
+Tuning target (bots over 80-season horizon, enforced by tests): a sensible bot reaches the Gathering triumph in 20-70%, a random bot clearly less (at least 10 percentage points lower);
 coups 2-40% of games. Current: sensible ≈39%, random ≈11%, coups ≈10-16%.
 
 ## 7. Campaign design [planned]

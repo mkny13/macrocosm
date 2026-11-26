@@ -193,3 +193,13 @@ multi-step decision scene with no dexterity. Set pieces shrink as the polity gro
 hands-on in the tribal era, a commander's dispatches with a couple of calls later. The great hunt
 is the first set piece. **Alternatives:** a full mini-game per domain (too much to build and
 balance, splits focus from delegation); one uniform briefing format (too flat). **By:** Mike.
+
+### D-025 · 2026-11-26 · Balance bands evaluated over an 80-season horizon for endless play
+
+**Decision:** With the removal of `MAX_TURNS` as an automatic loss condition (D-013), balance bands
+and bot simulations are evaluated over an 80-season horizon. The sensible bot reaches the Gathering
+of Clans triumph in 20-70% of runs within 80 seasons, the random bot achieves at least 10 percentage
+points lower, and coup rates remain between 2-40%. Reaching the Gathering records a triumph and sets
+`activeTriumph`, but play continues seamlessly after acknowledgment. **Why:** Eliminates the arbitrary
+turn limit while retaining regression guardrails for tribal era progression and pacing. Amends D-008.
+**By:** Claude (per Mike's design interview, D-013, issue #10).
