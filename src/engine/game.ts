@@ -431,12 +431,7 @@ function census(state: GameState, rng: Rng): void {
 function court(state: GameState, rng: Rng): void {
   const council = living(state);
 
-  // Team social effects: heavy load on any advisor fuels fear across council
-  if (council.some((c) => c.load >= 3)) {
-    for (const c of council) {
-      c.fear = clamp(c.fear + 2, 0, 100);
-    }
-  }
+  const heavyLoad = council.some((c) => c.load >= 3);
 
   // Passed-over rivals lose favor when their rival is heavily loaded
   for (const c of council) {
@@ -446,14 +441,6 @@ function court(state: GameState, rng: Rng): void {
         c.favor = clamp(c.favor - 4, -100, 100);
         log(state, 'court', `${c.name} resents ${rival.name}'s favour with you.`, c.id);
       }
-    }
-  }
-
-  // Advisors idle for 3+ seasons lose skill and interest
-  for (const c of council) {
-    if (c.idleSeasons >= 3) {
-      c.traits.competence = clamp(c.traits.competence - 1, 0, 100);
-      c.traits.loyalty = clamp(c.traits.loyalty - 2, 0, 100);
     }
   }
 
@@ -482,6 +469,14 @@ function court(state: GameState, rng: Rng): void {
     }
   }
 
+  // Advisors idle for 3+ seasons lose skill and interest
+  for (const c of council) {
+    if (c.idleSeasons >= 3) {
+      c.traits.competence = clamp(c.traits.competence - 1, 0, 100);
+      c.traits.loyalty = clamp(c.traits.loyalty - 2, 0, 100);
+    }
+  }
+
   // Decay load at season end
   for (const c of council) {
     c.load = Math.max(0, Math.floor(c.load / 2));
@@ -490,7 +485,7 @@ function court(state: GameState, rng: Rng): void {
   for (const c of council) {
     const target = 50 + c.favor / 2;
     c.traits.loyalty = clamp(c.traits.loyalty + Math.sign(target - c.traits.loyalty), 0, 100);
-    c.fear = clamp(c.fear - 2, 0, 100);
+    c.fear = clamp(c.fear - 2 + (heavyLoad ? 2 : 0), 0, 100);
     if (c.power > 20) c.power = clamp(c.power - 1, 0, 100);
     c.favor = clamp(c.favor - Math.sign(c.favor) * 2, -100, 100);
     if (c.power > 50 && rng.chance(30)) c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);

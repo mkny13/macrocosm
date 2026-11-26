@@ -33,5 +33,6 @@ export {
   STARTING_PLACE_ID,
 } from './places.ts';
 export { type Odds, odds, resolveOrder } from './resolve.ts';
+export { isCurrentSave } from './save.ts';
 export { fill, RIVAL_NAME } from './text.ts';
 export type * from './types.ts';

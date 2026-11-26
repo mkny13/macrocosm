@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeFatigue,
   effectiveCompetence,
+  isCurrentSave,
   makeCharacter,
   newGame,
   reduce,
@@ -276,6 +277,43 @@ describe('load, burnout and growth', () => {
       // Hunter gains 2 fear from elder having load >= 3 (minus regular fear decay of 2 = net 0 or higher)
       // Without load >= 3, fear decays by 2. With load >= 3, fear gains +2 before decay or net +2
       expect(nextHunter.fear).toBeGreaterThan(prevHunterFear - 2);
+    });
+  });
+
+  describe('review fixes', () => {
+    it('rejects saves whose characters lack load fields', () => {
+      const state = newGame(30);
+      expect(isCurrentSave(state)).toBe(true);
+      const old = JSON.parse(JSON.stringify(state));
+      delete old.characters[0].load;
+      expect(isCurrentSave(old)).toBe(false);
+    });
+
+    it('council-wide fear really rises when an advisor carries 3+ matters', () => {
+      const run = (load: number) => {
+        const state = newGame(31);
+        state.pending = [];
+        state.orders = [];
+        const elder = state.characters.find((c) => c.office === 'elder')!;
+        elder.load = load;
+        const next = reduce(state, { type: 'endSeason' });
+        return next.characters.find((c) => c.office === 'huntmaster')!.fear;
+      };
+      expect(run(3)).toBe(run(0) + 2);
+    });
+
+    it('rust starts after the third completed idle season', () => {
+      const state = newGame(32);
+      state.pending = [];
+      state.orders = [];
+      const elder = state.characters.find((c) => c.office === 'elder')!;
+      elder.idleSeasons = 2;
+      elder.load = 0;
+      const prevComp = elder.traits.competence;
+      const next = reduce(state, { type: 'endSeason' });
+      const e = next.characters.find((c) => c.id === elder.id)!;
+      expect(e.idleSeasons).toBe(3);
+      expect(e.traits.competence).toBe(prevComp - 1);
     });
   });
 });
