@@ -80,7 +80,7 @@ describe('dossierOf selector', () => {
     // Exposures must be completely empty while unexposed
     expect(hiddenDossier.exposures).toHaveLength(0);
 
-    // Case 2: exposed by winter census
+    // Case 2: exposed lie by winter census
     state.resolutions[0]!.exposed = true;
     state.log.push({
       turn: 4,
@@ -93,14 +93,79 @@ describe('dossierOf selector', () => {
     expect(revealedDossier.exposures).toHaveLength(1);
     expect(revealedDossier.exposures[0]!.turn).toBe(4);
     expect(revealedDossier.exposures[0]!.text).toContain('lied about "Elk Hunt"');
+
+    // Case 3: unexposed diversion - advisor diverted orders to serve themselves, but not yet exposed
+    const speaker = state.characters.find((c) => c.office === 'speaker')!;
+    state.log.push({
+      turn: 2,
+      kind: 'report',
+      characterId: speaker.id,
+      text: `${speaker.name}: "We spoke to the elders alone. It went well." (+5 knowledge)`,
+    });
+    state.resolutions.push({
+      turn: 2,
+      instanceId: 'inst-2',
+      briefingId: 'council-whispers',
+      orderedOptionId: 'consult-council',
+      executedOptionId: 'speak-alone',
+      delegateId: speaker.id,
+      misunderstood: false,
+      diverted: true,
+      outcome: 'success',
+      reportedOutcome: 'success',
+      lied: false,
+      trueEffects: { resources: { knowledge: 5 }, delegate: { power: 5 } },
+      reportedEffects: { resources: { knowledge: 5 } },
+      exposed: false,
+    });
+
+    const hiddenSpeakerDossier = dossierOf(state, speaker.id);
+    expect(hiddenSpeakerDossier.reports).toHaveLength(1);
+    expect(hiddenSpeakerDossier.reports[0]!.text).toContain('spoke to the elders alone');
+    // Unexposed diversion must not reveal diversion, true effects or ordered option
+    expect(hiddenSpeakerDossier.reports[0]!.text).not.toContain('consult-council');
+    expect(hiddenSpeakerDossier.reports[0]!.text).not.toContain('diverted');
+    expect(hiddenSpeakerDossier.reports[0]!.text).not.toContain('bent your order');
+    // Exposures must be completely empty while unexposed
+    expect(hiddenSpeakerDossier.exposures).toHaveLength(0);
+
+    // Case 4: exposed diversion by winter census
+    state.resolutions[1]!.exposed = true;
+    state.log.push({
+      turn: 4,
+      kind: 'census',
+      characterId: speaker.id,
+      text: `The census shows ${speaker.name} bent your order on "Council Whispers" to serve their own ends.`,
+    });
+
+    const revealedSpeakerDossier = dossierOf(state, speaker.id);
+    expect(revealedSpeakerDossier.exposures).toHaveLength(1);
+    expect(revealedSpeakerDossier.exposures[0]!.turn).toBe(4);
+    expect(revealedSpeakerDossier.exposures[0]!.text).toContain(
+      'bent your order on "Council Whispers"',
+    );
+
+    // Case 5: exposure from coup attempt
+    state.log.push({
+      turn: 5,
+      kind: 'coup',
+      characterId: speaker.id,
+      text: `${speaker.name} refuses exile. Warriors loyal to them fight before fleeing.`,
+    });
+    const coupDossier = dossierOf(state, speaker.id);
+    expect(coupDossier.exposures).toHaveLength(2);
+    expect(coupDossier.exposures[0]!.turn).toBe(5);
+    expect(coupDossier.exposures[0]!.text).toContain('refuses exile');
   });
 
   it('records ruler treatments (praise, reward, rebuke, banish) and ignores other court entries', () => {
     let state = newGame(1);
+    state.attention = 3;
     const target = state.characters[0]!;
 
     state = reduce(state, { type: 'treat', characterId: target.id, treatment: 'praise' });
     state = reduce(state, { type: 'treat', characterId: target.id, treatment: 'reward' });
+    state = reduce(state, { type: 'treat', characterId: target.id, treatment: 'rebuke' });
 
     // Add unrelated court entry
     state.log.push({
@@ -111,10 +176,13 @@ describe('dossierOf selector', () => {
     });
 
     const dossier = dossierOf(state, target.id);
-    expect(dossier.treatments).toHaveLength(2);
-    // Newest first
-    expect(dossier.treatments[0]!.text).toContain('You reward');
-    expect(dossier.treatments[1]!.text).toContain('You praise');
+    expect(dossier.treatments).toHaveLength(3);
+    // Newest first: rebuke, reward, praise
+    expect(dossier.treatments[0]!.text).toContain(
+      `You rebuke ${target.name} in front of everyone.`,
+    );
+    expect(dossier.treatments[1]!.text).toContain(`You reward ${target.name} with meat and furs.`);
+    expect(dossier.treatments[2]!.text).toContain(`You praise ${target.name} before the council.`);
 
     // Test banish on another advisor
     let banishState = newGame(2);
