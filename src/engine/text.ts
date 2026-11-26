@@ -1,4 +1,4 @@
-import { type BriefingDef, getBriefing } from '../content/index.ts';
+import { type BriefingDef, getBriefing, type OptionDef } from '../content/index.ts';
 import type { Character, GameState, Outcome, Resolution, ResourceDelta } from './types.ts';
 
 // Deterministic text templates. A future LLM layer may rephrase these, but it
@@ -28,9 +28,15 @@ export function deltaText(d: ResourceDelta | undefined): string {
 }
 
 /** What the delegate tells you. Never mentions diversion; may contain a lie. */
-export function reportText(state: GameState, r: Resolution, c: Character): string {
+export function reportText(
+  state: GameState,
+  r: Resolution,
+  c: Character,
+  options?: OptionDef[],
+): string {
   const b: BriefingDef = getBriefing(r.briefingId);
-  const executed = b.options.find((o) => o.id === r.executedOptionId);
+  const opts = options ?? b.options;
+  const executed = opts.find((o) => o.id === r.executedOptionId);
   const did = fill(executed?.done ?? 'did as asked', state, c);
   const how = OUTCOME_WORDS[r.reportedOutcome];
   const confusion = r.misunderstood ? ' "Just as you commanded."' : '';

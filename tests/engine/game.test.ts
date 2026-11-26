@@ -41,7 +41,7 @@ function checkInvariants(s: GameState) {
   }
   expect(s.attention).toBeGreaterThanOrEqual(0);
   expect(Array.isArray(s.triumphs)).toBe(true);
-  expect(s.version).toBe(2);
+  expect(s.version).toBe(3);
   expect(s.world).toBeDefined();
   expect(typeof s.world.here).toBe('string');
   expect(s.world.places[s.world.here]).toBeDefined();

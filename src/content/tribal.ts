@@ -41,6 +41,41 @@ export const TRIBAL_TECHS: TechInput[] = [
 
 export const TRIBAL_BRIEFINGS: BriefingInput[] = [
   {
+    id: 'break-camp',
+    era: 'tribal',
+    title: 'Break camp?',
+    presenter: 'huntmaster',
+    weight: 8,
+    routeOptions: true,
+    body: '{presenter} kicks a cold brand from the hearth. "Game thins across the valley; the tracks we follow grow days old. We should pack the skins and move before the herd outpaces us. But the elder warns the stones of our fathers will curse us if we abandon this ground."',
+    options: [
+      {
+        id: 'stay',
+        label: 'Hold the camp here another season.',
+        clarity: 90,
+        difficulty: 20,
+        delegates: ['elder', 'huntmaster'],
+        tempts: ['tradition'],
+        success: {},
+        partial: {},
+        failure: {},
+        done: 'kept camp where it was',
+      },
+      {
+        id: 'move',
+        label: 'Break camp and follow the game.',
+        clarity: 80,
+        difficulty: 40,
+        delegates: ['huntmaster', 'elder'],
+        tempts: ['glory'],
+        success: {},
+        partial: {},
+        failure: {},
+        done: 'led the march to new hunting grounds',
+      },
+    ],
+  },
+  {
     id: 'great-hunt',
     era: 'tribal',
     title: 'The herds move north',

@@ -19,7 +19,7 @@ describe('loadSave', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('resumes a current save that has world state', () => {
-    store['macrocosm.save.v2'] = JSON.stringify(newGame(1));
+    store['macrocosm.save.v3'] = JSON.stringify(newGame(1));
     expect(loadSave()?.world.here).toBeTruthy();
   });
 
