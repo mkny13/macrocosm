@@ -1,0 +1,39 @@
+// Balance simulator: plays many games with bots and prints outcome statistics.
+// Usage: npm run simulate -- [games=500] [bot=sensible|random]
+import { newGame } from '../src/engine/game.ts';
+import { playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
+
+const games = Number(process.argv[2] ?? 500);
+const bot = process.argv[3] === 'random' ? randomBot : sensibleBot;
+const reasons = new Map<string, number>();
+let won = 0;
+let turns = 0;
+let lies = 0;
+let misunderstandings = 0;
+let diversions = 0;
+let orders = 0;
+for (let seed = 1; seed <= games; seed++) {
+  const { state } = playGame(newGame(seed), bot, seed * 7919);
+  if (state.status.kind === 'won') won++;
+  const key =
+    state.status.kind === 'playing'
+      ? 'unfinished'
+      : state.status.kind === 'won'
+        ? 'won: chiefdom founded'
+        : state.status.reason.replace(/^\S+ seized power.*/, 'lost: coup');
+  reasons.set(key, (reasons.get(key) ?? 0) + 1);
+  turns += state.turn;
+  for (const r of state.resolutions) {
+    orders++;
+    if (r.lied) lies++;
+    if (r.misunderstood) misunderstandings++;
+    if (r.diverted) diversions++;
+  }
+}
+const pct = (n: number, d: number) => `${((100 * n) / Math.max(1, d)).toFixed(1)}%`;
+console.log(`games=${games} won=${pct(won, games)} avgTurns=${(turns / games).toFixed(1)}`);
+console.log(
+  `per order: lied=${pct(lies, orders)} misunderstood=${pct(misunderstandings, orders)} diverted=${pct(diversions, orders)}`,
+);
+for (const [k, v] of [...reasons.entries()].sort((a, b) => b[1] - a[1]))
+  console.log(`  ${pct(v, games).padStart(6)}  ${k}`);

@@ -1,0 +1,166 @@
+// Core game types. The engine is pure and deterministic: no Date, no Math.random,
+// integers only, no iteration over unordered collections without sorting.
+// UI and (future) LLM layers read this state; only engine functions change it.
+
+export type Era = 'tribal' | 'chiefdom';
+
+/** Offices a character can hold in the tribal era. Later eras add more. */
+export type Office = 'elder' | 'warleader' | 'huntmaster' | 'speaker';
+
+/** What a character secretly wants. Drives how they bend your orders. */
+export type Agenda = 'glory' | 'wealth' | 'tradition' | 'power';
+
+export interface Traits {
+  /** 0-100. How well they execute and how well they understand orders. */
+  competence: number;
+  /** 0-100. Attachment to you personally. */
+  loyalty: number;
+  /** 0-100. Desire for more power. */
+  ambition: number;
+  /** 0-100. Willingness to report bad news truthfully. */
+  honesty: number;
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  office: Office;
+  /** Hidden from the player. The UI shows `perceived` instead. */
+  traits: Traits;
+  agenda: Agenda;
+  /** What the player believes about this character's traits (fuzzy, updates with evidence). */
+  perceived: Traits;
+  /** -100..100. How the player has treated them (praise, rewards vs rebukes). */
+  favor: number;
+  /** 0-100. How much they fear you. Suppresses plotting but encourages lying. */
+  fear: number;
+  /** 0-100. Influence accumulated through delegated responsibility. */
+  power: number;
+  /** id of the rival they resent most, if any. */
+  rivalId: string | null;
+  /** Turns of active plotting. >0 means a conspiracy is forming. */
+  plotting: number;
+  alive: boolean;
+  /** Turn they joined the council. */
+  since: number;
+}
+
+export interface Resources {
+  food: number;
+  population: number;
+  warriors: number;
+  /** 0-100. Social cohesion; at 0 the tribe scatters. */
+  cohesion: number;
+  knowledge: number;
+}
+
+export type ResourceKey = keyof Resources;
+
+export type Outcome = 'success' | 'partial' | 'failure';
+
+/** A single numeric change, keyed by resource. */
+export type ResourceDelta = Partial<Record<ResourceKey, number>>;
+
+export interface Effects {
+  resources?: ResourceDelta;
+  /** Change to the rival tribe's strength (hidden). */
+  rivalStrength?: number;
+  /** Flags set true (or false with a leading '!'). */
+  flags?: string[];
+  /** Tech ids granted. */
+  techs?: string[];
+  /** Adjust the delegate's own stats. */
+  delegate?: { power?: number; loyalty?: number; favor?: number; ambition?: number };
+}
+
+export interface Pending {
+  briefingId: string;
+  /** Instance id unique per game, so the same briefing can recur. */
+  instanceId: string;
+  turn: number;
+}
+
+export interface Order {
+  instanceId: string;
+  optionId: string;
+  /** Character chosen to carry it out. */
+  delegateId: string;
+}
+
+/** What actually happened, recorded for the post-game reveal and tests. */
+export interface Resolution {
+  turn: number;
+  instanceId: string;
+  briefingId: string;
+  orderedOptionId: string;
+  executedOptionId: string;
+  delegateId: string;
+  misunderstood: boolean;
+  diverted: boolean;
+  outcome: Outcome;
+  reportedOutcome: Outcome;
+  lied: boolean;
+  trueEffects: Effects;
+  reportedEffects: Effects;
+  /** Whether the truth has been uncovered (by census or informant). */
+  exposed: boolean;
+}
+
+export type LogKind =
+  | 'report'
+  | 'season'
+  | 'census'
+  | 'whisper'
+  | 'court'
+  | 'coup'
+  | 'era'
+  | 'tech'
+  | 'threat';
+
+export interface LogEntry {
+  turn: number;
+  kind: LogKind;
+  text: string;
+  /** Character speaking or concerned, if any. */
+  characterId?: string;
+}
+
+export type GameStatus =
+  | { kind: 'playing' }
+  | { kind: 'won'; reason: string }
+  | { kind: 'lost'; reason: string };
+
+export interface GameState {
+  version: 1;
+  seed: number;
+  /** Serialized pure-rand xoroshiro128plus state. */
+  rng: number[];
+  turn: number;
+  era: Era;
+  tribeName: string;
+  leaderName: string;
+  /** Ground truth. */
+  resources: Resources;
+  /** What the player has been told. Synced to truth by the yearly census. */
+  believed: Resources;
+  rivalStrength: number;
+  characters: Character[];
+  techs: string[];
+  flags: string[];
+  pending: Pending[];
+  orders: Order[];
+  /** Attention points left this season for treating council members. */
+  attention: number;
+  resolutions: Resolution[];
+  log: LogEntry[];
+  status: GameStatus;
+  nextId: number;
+}
+
+export type Treatment = 'praise' | 'reward' | 'rebuke' | 'banish';
+
+export type Action =
+  | { type: 'order'; order: Order }
+  | { type: 'cancelOrder'; instanceId: string }
+  | { type: 'treat'; characterId: string; treatment: Treatment }
+  | { type: 'endSeason' };

@@ -1,0 +1,16 @@
+# Macrocosm's verify/release contract for Mahler (see github.com/mkny13/mahler DESIGN D11).
+# Agents read this. Humans: see docs/agents/MAHLER_SETUP.md.
+
+[verify]
+fast = "npm run verify:fast"
+full = "npm run verify"
+
+[release]
+# Merging to main is the release. CI uploads a single-file playtest build as an artifact.
+how = "merge to main"
+
+[environments]
+prod = "none yet (local play only). Saves live in the player's browser localStorage."
+
+[data]
+# No server, no database. Game state is a JSON blob in localStorage key macrocosm.save.v1.

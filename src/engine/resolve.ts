@@ -1,0 +1,172 @@
+import { type BriefingDef, getBriefing, type OptionDef } from '../content/index.ts';
+import { effectiveCompetence } from './characters.ts';
+import { clamp, type Rng } from './rng.ts';
+import type {
+  Character,
+  Effects,
+  GameState,
+  Outcome,
+  Pending,
+  Resolution,
+  ResourceKey,
+  Resources,
+} from './types.ts';
+
+// The delegation pipeline: the heart of the game.
+//
+//   order ──► 1. interpretation (may misunderstand → executes a different option)
+//         ──► 2. agenda       (may divert the order to serve themselves)
+//         ──► 3. execution    (competence vs difficulty → success/partial/failure)
+//         ──► 4. report       (may lie about a bad result, out of fear or dishonesty)
+//
+// True effects change `resources`; reported effects change `believed`.
+// Every probability is exposed in `odds()` so the UI, tests and tuning tools agree.
+
+export interface Odds {
+  understand: number;
+  divert: number;
+  success: number;
+  partial: number;
+  lieIfBad: number;
+}
+
+export function odds(c: Character, opt: OptionDef, briefing: BriefingDef): Odds {
+  const comp = effectiveCompetence(c, opt.delegates);
+  const t = c.traits;
+  const understand =
+    briefing.options.length > 1 ? clamp(30 + opt.clarity * 0.4 + comp * 0.4, 5, 98) : 100;
+  const tempted = opt.tempts.includes(c.agenda);
+  const restless = t.ambition - t.loyalty;
+  const divert =
+    tempted || restless > 20
+      ? clamp((tempted ? 20 : 0) + restless / 2 + c.power / 5 - c.fear / 4 - c.favor / 10, 0, 60)
+      : 0;
+  const success = clamp(50 + comp - opt.difficulty, 5, 95);
+  const partial = clamp(25, 0, 100 - success);
+  const lieIfBad = clamp((100 - t.honesty) * 0.6 + c.fear * 0.4 - c.favor / 5, 0, 90);
+  return { understand, divert, success, partial, lieIfBad };
+}
+
+const LEVEL: Outcome[] = ['failure', 'partial', 'success'];
+const downgrade = (o: Outcome): Outcome => LEVEL[Math.max(0, LEVEL.indexOf(o) - 1)] as Outcome;
+
+export function mergeEffects(a: Effects, b: Effects | undefined): Effects {
+  if (!b) return a;
+  const resources: Partial<Record<ResourceKey, number>> = { ...(a.resources ?? {}) };
+  for (const [k, v] of Object.entries(b.resources ?? {}) as [ResourceKey, number][]) {
+    resources[k] = (resources[k] ?? 0) + v;
+  }
+  return {
+    resources,
+    rivalStrength: (a.rivalStrength ?? 0) + (b.rivalStrength ?? 0),
+    flags: [...(a.flags ?? []), ...(b.flags ?? [])],
+    techs: [...(a.techs ?? []), ...(b.techs ?? [])],
+    delegate: {
+      power: (a.delegate?.power ?? 0) + (b.delegate?.power ?? 0),
+      loyalty: (a.delegate?.loyalty ?? 0) + (b.delegate?.loyalty ?? 0),
+      favor: (a.delegate?.favor ?? 0) + (b.delegate?.favor ?? 0),
+      ambition: (a.delegate?.ambition ?? 0) + (b.delegate?.ambition ?? 0),
+    },
+  };
+}
+
+const RESOURCE_CAP: Record<ResourceKey, number> = {
+  food: 9999,
+  population: 9999,
+  warriors: 9999,
+  cohesion: 100,
+  knowledge: 9999,
+};
+
+export function applyResources(target: Resources, delta: Effects['resources']): void {
+  for (const [k, v] of Object.entries(delta ?? {}) as [ResourceKey, number][]) {
+    target[k] = clamp(target[k] + v, 0, RESOURCE_CAP[k]);
+  }
+}
+
+/** Apply true effects to the world (techs, flags, rival, delegate stats). Mutates state. */
+export function applyTrueEffects(state: GameState, delegate: Character, fx: Effects): void {
+  applyResources(state.resources, fx.resources);
+  state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
+  for (const f of fx.flags ?? []) {
+    if (f.startsWith('!')) state.flags = state.flags.filter((x) => x !== f.slice(1));
+    else if (!state.flags.includes(f)) state.flags.push(f);
+  }
+  for (const t of fx.techs ?? []) if (!state.techs.includes(t)) state.techs.push(t);
+  const d = fx.delegate;
+  if (d) {
+    delegate.power = clamp(delegate.power + (d.power ?? 0), 0, 100);
+    delegate.traits.loyalty = clamp(delegate.traits.loyalty + (d.loyalty ?? 0), 0, 100);
+    delegate.favor = clamp(delegate.favor + (d.favor ?? 0), -100, 100);
+    delegate.traits.ambition = clamp(delegate.traits.ambition + (d.ambition ?? 0), 0, 100);
+  }
+}
+
+/**
+ * Resolve one order. Mutates `state` (resources, believed, delegate) and returns the record.
+ * `forced` marks orders the council carried out on its own because the leader gave none.
+ */
+export function resolveOrder(
+  state: GameState,
+  rng: Rng,
+  pending: Pending,
+  optionId: string,
+  delegate: Character,
+): Resolution {
+  const briefing = getBriefing(pending.briefingId);
+  const ordered = briefing.options.find((o) => o.id === optionId);
+  if (!ordered) throw new Error(`Option ${optionId} not in ${briefing.id}`);
+  const p = odds(delegate, ordered, briefing);
+
+  // 1. Interpretation
+  const misunderstood = !rng.chance(p.understand);
+  const executed = misunderstood
+    ? rng.pick(briefing.options.filter((o) => o.id !== ordered.id))
+    : ordered;
+  const pe = misunderstood ? odds(delegate, executed, briefing) : p;
+
+  // 2. Agenda
+  const diverted = rng.chance(pe.divert);
+
+  // 3. Execution
+  const roll = rng.int(1, 100);
+  let outcome: Outcome =
+    roll <= pe.success ? 'success' : roll <= pe.success + pe.partial ? 'partial' : 'failure';
+  if (diverted) outcome = downgrade(outcome);
+  let trueFx: Effects = executed[outcome];
+  if (diverted) trueFx = mergeEffects(trueFx, executed.divert ?? { delegate: { power: 5 } });
+
+  // 4. Report. Misunderstanding is honest: they report what they believe you asked.
+  // Diversion is always concealed. Bad results may be dressed up as success.
+  const bad = outcome !== 'success';
+  const lied = bad && rng.chance(p.lieIfBad);
+  const reportedOutcome: Outcome = lied ? 'success' : outcome;
+  const reportedFx: Effects = { resources: executed[reportedOutcome].resources ?? {} };
+
+  applyTrueEffects(state, delegate, trueFx);
+  applyResources(state.believed, reportedFx.resources);
+
+  // Delegation itself confers influence; experience sharpens skill a little.
+  delegate.power = clamp(delegate.power + 2, 0, 100);
+  if (rng.chance(25)) delegate.traits.competence = clamp(delegate.traits.competence + 1, 0, 100);
+  // Your opinion of them follows what you were told.
+  const shift = reportedOutcome === 'success' ? 4 : reportedOutcome === 'partial' ? 0 : -5;
+  delegate.perceived.competence = clamp(delegate.perceived.competence + shift, 0, 100);
+
+  return {
+    turn: state.turn,
+    instanceId: pending.instanceId,
+    briefingId: briefing.id,
+    orderedOptionId: ordered.id,
+    executedOptionId: executed.id,
+    delegateId: delegate.id,
+    misunderstood,
+    diverted,
+    outcome,
+    reportedOutcome,
+    lied,
+    trueEffects: trueFx,
+    reportedEffects: reportedFx,
+    exposed: false,
+  };
+}
