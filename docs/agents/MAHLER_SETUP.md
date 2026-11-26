@@ -6,24 +6,25 @@ contract in [`.mahler/project.toml`](../../.mahler/project.toml).
 
 ## One-time setup on the Mac mini (Mike)
 
-1. Clone the repo where Mahler can reach it, and install dependencies once:
+1. Clone the repo where Mahler can reach it, and install dependencies once (done 2026-11-26):
 
    ```bash
-   git clone https://github.com/mkny13/macrocosm- ~/Code/macrocosm
-   cd ~/Code/macrocosm && npm ci && npx playwright install chromium
+   git clone https://github.com/mkny13/macrocosm /Volumes/ExtSSD160/scripts/macrocosm
+   cd /Volumes/ExtSSD160/scripts/macrocosm && npm ci && npx playwright install chromium
    ```
 
-2. Add this block to `~/.mahler/config.toml` (adjust `path`; if the repo is renamed to drop the
-   trailing dash, update `repo`):
+2. Add this block to `~/.mahler/config.toml` (this is the block in use):
 
    ```toml
    [projects.macrocosm]
    enabled = true
-   repo = "mkny13/macrocosm-"
-   path = "/Users/<you>/Code/macrocosm"
-   max_parallel = 1           # raise to 2 once the engine/content split proves stable
+   routing_mode = "measured"
+   repo = "mkny13/macrocosm"
+   path = "/Volumes/ExtSSD160/scripts/macrocosm"
+   max_parallel = 1                # raise to 2 once the engine/content split proves stable
+   worktree_root = "/Volumes/ExtSSD160/.mahler-worktrees"
+   setup = "npm ci --prefer-offline"
    verify = "npm run verify"
-   smoke = ""
    review_context = "Single-player browser game. Engine in src/engine must stay pure and deterministic; see CLAUDE.md."
    ```
 
