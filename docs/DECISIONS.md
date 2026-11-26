@@ -242,3 +242,11 @@ chief, rule by the shrine. Whether everyone settles is a roll with a range of ou
 become a neighbour with a grudge. Staying put brings crowding sickness, land and water quarrels,
 inescapable bad harvests, and raiders who know where you live. Every system must scale up and carry
 long-term consequences. **By:** Mike.
+
+### D-027 · 2026-11-26 · Motives change; departments get priorities and resources; the leash is read, not set
+
+**Decision:** Advisors' motives change through events (arcs). In cabinet-scale play the player
+directs departments with priorities and resources. Latitude ("leash") is never an explicit control:
+each subordinate infers it from how specific your goals are and how you respond to initiative and
+deviation (rebukes, praise, overruling), filtered by their quirks. This refines D-018: war's tight
+and loose leash are how a commander reads you, not a switch on the order. **By:** Mike.

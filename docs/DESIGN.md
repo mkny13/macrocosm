@@ -365,9 +365,17 @@ backed by someone (an advisor, a family, a faction). Choosing one disappoints th
 
 **Delegation scales up too** (7.2). In the band, you hand each matter to someone. In a settled
 village, the main offices own their domains. In a kingdom or a state, it becomes a cabinet: you
-**staff** departments, **direct** them (priorities, resources, how much leash), and **replace**
+**staff** departments, **direct** them (**priorities** and **resources**), and **replace**
 their heads. You stop assigning individual tasks; you choose people and set direction, and the
 consequences arrive through how their departments perform and report.
+
+**The leash is not a dial** (Mike, 2026-11-26). How much freedom a subordinate takes is never a
+setting the player turns. It is communicated, and read by the subordinate: how specific your goals
+are, whether you rebuke them for improvising or praise their initiative, whether you overrule them,
+how you reacted last time they deviated. Each advisor forms their own sense of how tightly you hold
+them (a hidden value that moves with these signals and with their quirks: a proud advisor takes
+more rope than you meant to give). This applies everywhere, including war (7.7): "tight" and
+"loose" describe how a commander has learned to read you, not a switch on the order.
 
 ### 7.15 Settling down: the first settled era
 
