@@ -1,5 +1,5 @@
-import { type BriefingDef, getBriefing, type OptionDef } from '../content/index.ts';
-import { effectiveCompetence } from './characters.ts';
+import { type BriefingDef, getBriefing, getMotivator, type OptionDef } from '../content/index.ts';
+import { effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
 import { clamp, type Rng } from './rng.ts';
 import type {
   Character,
@@ -15,7 +15,7 @@ import type {
 // The delegation pipeline: the heart of the game.
 //
 //   order ──► 1. interpretation (may misunderstand → executes a different option)
-//         ──► 2. agenda       (may divert the order to serve themselves)
+//         ──► 2. motivator    (may divert the order to serve themselves)
 //         ──► 3. execution    (competence vs difficulty → success/partial/failure)
 //         ──► 4. report       (may lie about a bad result, out of fear or dishonesty)
 //
@@ -35,10 +35,11 @@ export function odds(c: Character, opt: OptionDef, briefing: BriefingDef): Odds 
   const t = c.traits;
   const understand =
     briefing.options.length > 1 ? clamp(30 + opt.clarity * 0.4 + comp * 0.4, 5, 98) : 100;
-  const tempted = opt.tempts.includes(c.agenda);
+  const mDef = getMotivator(c.motivator);
+  const tempted = opt.tempts.includes(c.motivator);
   const restless = t.ambition - t.loyalty;
   const divert =
-    tempted || restless > 20
+    mDef.canDivert && (tempted || restless > 20)
       ? clamp((tempted ? 20 : 0) + restless / 2 + c.power / 5 - c.fear / 4 - c.favor / 10, 0, 60)
       : 0;
   const success = clamp(50 + comp - opt.difficulty, 5, 95);
@@ -152,6 +153,21 @@ export function resolveOrder(
 
   // Delegation itself confers influence.
   delegate.power = clamp(delegate.power + 2, 0, 100);
+
+  // Hidden talent reveal when acting outside their office
+  for (const talent of delegate.talents) {
+    if (talent !== delegate.office && executed.delegates.includes(talent)) {
+      if (!delegate.perceived.talents.includes(talent)) {
+        delegate.perceived.talents.push(talent);
+        state.log.push({
+          turn: state.turn,
+          kind: 'court',
+          text: `Who knew ${delegate.name} could ${OFFICE_DOMAIN[talent]}?`,
+          characterId: delegate.id,
+        });
+      }
+    }
+  }
 
   // In-domain success grants experience; stretch tasks (difficulty > competence) grant double.
   // Reaching milestones permanently increases traits.competence (capped at 95).

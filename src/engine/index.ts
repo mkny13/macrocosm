@@ -1,10 +1,11 @@
 // Public engine API. UI and tools import from here only.
 export {
-  AGENDA_HINT,
   describeFatigue,
   describeLevel,
   effectiveCompetence,
+  MOTIVATOR_HINT,
   makeCharacter,
+  OFFICE_DOMAIN,
   OFFICE_TITLE,
 } from './characters.ts';
 export { dossierOf } from './dossier.ts';

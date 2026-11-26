@@ -4,6 +4,7 @@ import {
   type BriefingDef,
   type ConditionDef,
   getBriefing,
+  getMotivator,
 } from '../content/index.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
 import {
@@ -204,13 +205,17 @@ export function reduce(prev: GameState, action: Action): GameState {
 
 function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
   const others = living(state).filter((o) => o.id !== c.id);
+  const mDef = getMotivator(c.motivator);
   switch (t) {
-    case 'praise':
-      c.favor = clamp(c.favor + 10, -100, 100);
-      c.traits.loyalty = clamp(c.traits.loyalty + 3, 0, 100);
+    case 'praise': {
+      const favorBonus = mDef.praiseReaction?.favorBonus ?? 0;
+      const loyaltyBonus = mDef.praiseReaction?.loyaltyBonus ?? 0;
+      c.favor = clamp(c.favor + 10 + favorBonus, -100, 100);
+      c.traits.loyalty = clamp(c.traits.loyalty + 3 + loyaltyBonus, 0, 100);
       c.fear = clamp(c.fear - 3, 0, 100);
       log(state, 'court', `You praise ${c.name} before the council.`, c.id);
       break;
+    }
     case 'reward':
       applyResources(state.resources, { food: -10 });
       applyResources(state.believed, { food: -10 });
@@ -220,13 +225,16 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
       log(state, 'court', `You reward ${c.name} with meat and furs.`, c.id);
       break;
-    case 'rebuke':
-      c.favor = clamp(c.favor - 15, -100, 100);
+    case 'rebuke': {
+      const favorBonus = mDef.rebukeReaction?.favorBonus ?? 0;
+      const loyaltyBonus = mDef.rebukeReaction?.loyaltyBonus ?? 0;
+      c.favor = clamp(c.favor - 15 + favorBonus, -100, 100);
       c.fear = clamp(c.fear + 12, 0, 100);
-      c.traits.loyalty = clamp(c.traits.loyalty - 4, 0, 100);
+      c.traits.loyalty = clamp(c.traits.loyalty - 4 + loyaltyBonus, 0, 100);
       for (const o of others) o.fear = clamp(o.fear + 2, 0, 100);
       log(state, 'court', `You rebuke ${c.name} in front of everyone.`, c.id);
       break;
+    }
     case 'banish': {
       c.alive = false;
       c.plotting = 0;
@@ -304,7 +312,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
       const presenter = presenterOf(state, b);
       if (!presenter) continue;
       const opt =
-        availableOptions.find((o) => o.tempts.includes(presenter.agenda)) ?? availableOptions[0];
+        availableOptions.find((o) => o.tempts.includes(presenter.motivator)) ?? availableOptions[0];
       if (!opt) continue;
       order = { instanceId: p.instanceId, optionId: opt.id, delegateId: presenter.id };
       delegate = presenter;
@@ -515,14 +523,19 @@ function court(state: GameState, rng: Rng): void {
     c.favor = clamp(c.favor - Math.sign(c.favor) * 2, -100, 100);
     if (c.power > 50 && rng.chance(30)) c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
 
-    const discontent =
-      c.traits.ambition + c.power / 2 - c.traits.loyalty - c.fear / 2 - c.favor / 4;
-    if (c.plotting === 0) {
-      if (discontent > 30 && rng.chance(Math.min(25, (discontent - 30) / 2))) c.plotting = 1;
-    } else if (discontent < 15 && rng.chance(50)) {
+    const mDef = getMotivator(c.motivator);
+    if (!mDef.canPlot) {
       c.plotting = 0;
     } else {
-      c.plotting++;
+      const discontent =
+        c.traits.ambition + c.power / 2 - c.traits.loyalty - c.fear / 2 - c.favor / 4;
+      if (c.plotting === 0) {
+        if (discontent > 30 && rng.chance(Math.min(25, (discontent - 30) / 2))) c.plotting = 1;
+      } else if (discontent < 15 && rng.chance(50)) {
+        c.plotting = 0;
+      } else {
+        c.plotting++;
+      }
     }
   }
 

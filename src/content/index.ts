@@ -22,6 +22,8 @@ export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSche
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));
 export const ARRIVALS: readonly ArrivalDef[] = TRIBAL_ARRIVALS.map((a) => arrivalSchema.parse(a));
 
+export * from './motivators.ts';
+
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));

@@ -6,6 +6,7 @@ import {
   describeLevel,
   dossierOf,
   type GameState,
+  MOTIVATOR_HINT,
   OFFICE_TITLE,
   SEASONS,
   seasonOf,
@@ -119,6 +120,12 @@ export function AdvisorSheet({
             <div className="muted small">
               Carrying {c.load} matter{c.load === 1 ? '' : 's'} · {describeFatigue(c)}
             </div>
+            <div className="muted small">Bearing: {MOTIVATOR_HINT[c.motivator]}</div>
+            {c.perceived.talents.length > 0 && (
+              <div className="muted small" data-testid="revealed-talents">
+                Revealed talent: {c.perceived.talents.map((t) => OFFICE_TITLE[t]).join(', ')}
+              </div>
+            )}
           </div>
         </div>
         <ul className="traits">

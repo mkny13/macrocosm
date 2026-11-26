@@ -9,8 +9,17 @@ export type Era = 'tribal' | 'chiefdom';
 /** Offices a character can hold in the tribal era. Later eras add more. */
 export type Office = 'elder' | 'warleader' | 'huntmaster' | 'speaker';
 
-/** What a character secretly wants. Drives how they bend your orders. */
-export type Agenda = 'glory' | 'wealth' | 'tradition' | 'power';
+/** Hidden motivator driving how an advisor acts, what tempts them, and their loyalties. */
+export type Motivator =
+  | 'duty'
+  | 'kin'
+  | 'faith'
+  | 'craft'
+  | 'recognition'
+  | 'glory'
+  | 'wealth'
+  | 'power'
+  | 'tradition';
 
 export interface Traits {
   /** 0-100. How well they execute and how well they understand orders. */
@@ -29,9 +38,11 @@ export interface Character {
   office: Office;
   /** Hidden from the player. The UI shows `perceived` instead. */
   traits: Traits;
-  agenda: Agenda;
-  /** What the player believes about this character's traits (fuzzy, updates with evidence). */
-  perceived: Traits;
+  motivator: Motivator;
+  /** Hidden domain talents outside their primary office. */
+  talents: Office[];
+  /** What the player believes about this character's traits and discovered talents. */
+  perceived: Traits & { talents: Office[] };
   /** -100..100. How the player has treated them (praise, rewards vs rebukes). */
   favor: number;
   /** 0-100. How much they fear you. Suppresses plotting but encourages lying. */

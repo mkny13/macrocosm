@@ -4,7 +4,17 @@ import { z } from 'zod';
 // by editing src/content/*.ts; `tests/content.test.ts` validates everything.
 
 const office = z.enum(['elder', 'warleader', 'huntmaster', 'speaker']);
-const agenda = z.enum(['glory', 'wealth', 'tradition', 'power']);
+const motivator = z.enum([
+  'duty',
+  'kin',
+  'faith',
+  'craft',
+  'recognition',
+  'glory',
+  'wealth',
+  'power',
+  'tradition',
+]);
 const resourceKey = z.enum(['food', 'population', 'warriors', 'cohesion', 'knowledge']);
 const pct = z.number().int().min(0).max(100);
 
@@ -37,8 +47,8 @@ export const optionSchema = z
     difficulty: pct,
     /** Offices allowed to carry it out. First is the natural choice. */
     delegates: z.array(office).min(1),
-    /** Agendas that will be tempted to bend this order to their own ends. */
-    tempts: z.array(agenda).default([]),
+    /** Motivators that will be tempted to bend this order to their own ends. */
+    tempts: z.array(motivator).default([]),
     success: effectsSchema,
     partial: effectsSchema,
     failure: effectsSchema,

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { BRIEFINGS } from '../../content/index.ts';
 import {
-  AGENDA_HINT,
   type GameState,
+  MOTIVATOR_HINT,
   OFFICE_TITLE,
   SEASONS,
   seasonOf,
@@ -133,7 +133,8 @@ export function GameOver({
               <Portrait c={c} size={40} /> <strong>{c.name}</strong> ({OFFICE_TITLE[c.office]}
               {c.alive ? '' : ', gone'}): skill {c.traits.competence}, loyalty {c.traits.loyalty},
               ambition {c.traits.ambition}, honesty {c.traits.honesty}. Secretly{' '}
-              {AGENDA_HINT[c.agenda]}.
+              {MOTIVATOR_HINT[c.motivator]}. Talents:{' '}
+              {c.talents.map((t) => OFFICE_TITLE[t]).join(', ')}.
             </li>
           ))}
         </ul>

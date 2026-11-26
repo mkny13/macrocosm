@@ -32,10 +32,11 @@ New offices arrive dynamically as needs arise:
 Each advisor holds one office (tribal era: Keeper of Lore, War Leader, Hunt Master, Speaker to
 Strangers) and has:
 
-| Hidden (truth)                                 | Visible (impression)                                     | Relationship                                   |
-| ---------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------- |
-| competence, loyalty, ambition, honesty (0-100) | `perceived` copies, fuzzed at start, updated by evidence | favor (-100..100), fear (0-100), power (0-100) |
-| secret agenda: glory, wealth, tradition, power |                                                          | rival (another advisor)                        |
+| Hidden (truth)                                                                           | Visible (impression)                                                      | Relationship                                   |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------- |
+| competence, loyalty, ambition, honesty (0-100)                                           | `perceived` copies, fuzzed at start, updated by evidence                  | favor (-100..100), fear (0-100), power (0-100) |
+| secret motivator: duty, kin, faith, craft, recognition, glory, wealth, power, tradition  | behavioral hints in words ("speaks of duty", "kindles at tales of daring")| rival (another advisor)                        |
+| hidden talents: domain competence outside primary office                                 | `perceived.talents`: discovered when tasked out-of-office                 |                                                |
 
 The UI only shows impressions, in words ("seems capable"). The truth is revealed on the game-over
 screen, which doubles as the game's teaching moment.
@@ -47,12 +48,17 @@ screen, which doubles as the game's teaching moment.
 1. **Interpretation.** `understand = 30 + clarity×0.4 + competence×0.4` (5..98). Failing it means
    the delegate executes a _different_ option from the same briefing, and honestly reports it as
    what you asked ("Just as you commanded."). The player can notice the mismatch.
-2. **Agenda.** If the option tempts their agenda, or their ambition exceeds loyalty by 20+, they may
-   divert it: `20(if tempted) + (ambition−loyalty)/2 + power/5 − fear/4 − favor/10`, max 60%.
+2. **Motivator.** Each advisor is driven by a hidden motivator (duty, kin, faith, craft, recognition,
+   glory, wealth, power, tradition), most of which are non-threatening. Duty and craft never divert orders
+   for self-interest (0% diversion). For other motivators, if the option tempts their motivator, or their
+   ambition exceeds loyalty by 20+, they may divert it:
+   `20(if tempted) + (ambition−loyalty)/2 + power/5 − fear/4 − favor/10`, max 60%.
    Diversion downgrades the outcome one step and adds the option's `divert` effects (usually power
    for them, a cost for you). It is always concealed.
 3. **Execution.** `success = 50 + competence − difficulty` (5..95), then 25% partial, else failure.
-   Acting outside one's office costs competence (−10 if listed as able, −25 if not).
+   Acting outside one's office costs competence (−10 if listed as able, −25 if not), but this penalty is
+   waived if the advisor has a hidden talent matching the office. Successfully executing a talent task
+   reveals the talent to the player.
 4. **Report.** On a bad outcome they may lie and claim success:
    `(100−honesty)×0.6 + fear×0.4 − favor/5`, max 90%. Fear makes people lie; favor makes them honest.
 
@@ -75,13 +81,15 @@ Each season: loyalty drifts toward `50 + favor/2`; fear and favor decay; power a
 powerful advisors grow more ambitious.
 
 - **Discontent** = `ambition + power/2 − loyalty − fear/2 − favor/4`. Above 30 a plot may begin.
+  Advisors driven by duty or craft never plot coups (their plot count remains 0).
 - **Plots** last 4 seasons before a coup. Discontent falling below 15 may end one.
 - **Whispers:** loyal, honest advisors may warn you of a plot. Ambitious advisors may falsely accuse
   their rival. The player must judge the informant.
 - **Coups:** attack = plotter power + d30 (+10 for the War Leader) vs. defense = 30 + cohesion/4 +
   half the power of loyal non-plotters. Success ends the game. Failure kills the plotter and frightens everyone.
 
-Treatments: **praise** (+favor, +loyalty, −fear), **reward** (10 food; +favor, +loyalty, +power,
+Treatments: **praise** (+favor, +loyalty, −fear; advisors motivated by recognition gain extra favor and loyalty),
+**reward** (10 food; +favor, +loyalty, +power,
 +ambition), **rebuke** (+fear for them and a little for all, −favor, −loyalty), **banish** (replace them;
 everyone's fear rises; a powerful exile may fight on the way out).
 

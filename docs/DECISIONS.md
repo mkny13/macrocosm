@@ -295,3 +295,25 @@ slot from other matters. Tuned to a gentler wear-out and briefing weight 4; sens
 Gathering and 16.7% coups over 150 games (80-season horizon), inside the existing bands, so the bands are
 unchanged. `tests/engine/game.test.ts` was edited in two places: the version assertion (2 to 3) and the
 misunderstood-order check, which now accepts route briefings' built `move:` options. **By:** Claude.
+
+### D-031 · 2026-11-26 · Motivators and hidden talents: not every advisor is a threat (issue #38)
+
+**Decision:** Replace the 4 dark agendas (`glory`, `wealth`, `tradition`, `power`) with 9 hidden
+**motivators** (`duty`, `kin`, `faith`, `craft`, `recognition`, `glory`, `wealth`, `power`, `tradition`).
+1. **Classification & Generation:** ~50% of generated characters receive non-threatening motivators
+   (`duty`, `kin`, `faith`, `craft`, `recognition`).
+2. **Diversion:** Advisors driven by `duty` or `craft` never divert orders for self-interest (0% diversion
+   chance in delegation odds). Other motivators divert only when tempted or restless.
+3. **Hidden Talents:** Each character rolls 1 hidden talent in an office outside their primary office
+   (`Character.talents`). Tasking an advisor in their talent domain waives the out-of-office competence
+   penalty. Doing so reveals the talent (`Character.perceived.talents`) and logs an impression note
+   ("Who knew {name} could {domain}?").
+4. **Treatment Reactions & Plotting:** Recognition advisors gain increased loyalty (+8 vs +3) and favor (+20 vs +10)
+   on praise. Duty and craft advisors never plot coups (`plotting` stays 0).
+5. **Impression & Truth:** Demeanor hints (`MOTIVATOR_HINT`) provide behavioral flavor without leaking hidden
+   truth; game-over screen reveals the true motivator and all talents.
+6. **Balance:** Evaluated across 500 sensible bot playthroughs over an 80-season horizon: Gathering 28.4%
+   (contract band 20-70%), coups 9.0% (contract band 2-40%), average turns 51.1. Diversions drop to 4.1% per order,
+   making the council feel diverse and believable rather than universally treacherous.
+**Why:** Realizes Mike's design principle from DESIGN.md 7.14 and D-025 that people are the heart of the game
+and not everyone is an adversary waiting to betray you. **By:** Claude.
