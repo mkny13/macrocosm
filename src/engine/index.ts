@@ -1,5 +1,6 @@
 // Public engine API. UI and tools import from here only.
 export { AGENDA_HINT, describeLevel, effectiveCompetence, OFFICE_TITLE } from './characters.ts';
+export { dossierOf } from './dossier.ts';
 export {
   ATTENTION_PER_SEASON,
   hashState,

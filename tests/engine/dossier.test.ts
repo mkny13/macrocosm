@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import {
+  dossierOf,
+  newGame,
+  reduce,
+} from '../../src/engine/index.ts';
+import type { GameState } from '../../src/engine/types.ts';
+
+describe('dossierOf selector', () => {
+  it('returns empty dossier for character with no history', () => {
+    const state = newGame(1);
+    const advisor = state.characters[0]!;
+    const dossier = dossierOf(state, advisor.id);
+
+    expect(dossier.reports).toEqual([]);
+    expect(dossier.exposures).toEqual([]);
+    expect(dossier.treatments).toEqual([]);
+    expect(dossier.whispers).toEqual([]);
+  });
+
+  it('collects delegated mission reports and threat reports under reports', () => {
+    const state = newGame(1);
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const warleader = state.characters.find((c) => c.office === 'warleader')!;
+
+    state.log.push({
+      turn: 1,
+      kind: 'report',
+      characterId: elder.id,
+      text: `${elder.name}: "We gathered medicinal herbs. A great success." (+10 food)`,
+    });
+    state.log.push({
+      turn: 2,
+      kind: 'threat',
+      characterId: warleader.id,
+      text: `The Red Spear raided at dawn. ${warleader.name} reports: "We drove them off."`,
+    });
+
+    const elderDossier = dossierOf(state, elder.id);
+    expect(elderDossier.reports).toHaveLength(1);
+    expect(elderDossier.reports[0]!.turn).toBe(1);
+    expect(elderDossier.reports[0]!.text).toContain('gathered medicinal herbs');
+
+    const warleaderDossier = dossierOf(state, warleader.id);
+    expect(warleaderDossier.reports).toHaveLength(1);
+    expect(warleaderDossier.reports[0]!.turn).toBe(2);
+    expect(warleaderDossier.reports[0]!.text).toContain('The Red Spear raided at dawn');
+  });
+
+  it('exposes lies and diversions only when exposed by census, never leaking unexposed data', () => {
+    const state = newGame(1);
+    const huntmaster = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    // Case 1: unexposed lie - advisor reported success, but actually lied
+    state.log.push({
+      turn: 1,
+      kind: 'report',
+      characterId: huntmaster.id,
+      text: `${huntmaster.name}: "We tracked the great elk. A great success." (+15 food)`,
+    });
+    // Record in resolutions with exposed: false
+    state.resolutions.push({
+      turn: 1,
+      instanceId: 'inst-1',
+      briefingId: 'elk-hunt',
+      orderedOptionId: 'hunt',
+      executedOptionId: 'hunt',
+      delegateId: huntmaster.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: { resources: { food: -10 } },
+      reportedEffects: { resources: { food: 15 } },
+      exposed: false,
+    });
+
+    const hiddenDossier = dossierOf(state, huntmaster.id);
+    // Reports show only the reported outcome, not the lie or true effects
+    expect(hiddenDossier.reports).toHaveLength(1);
+    expect(hiddenDossier.reports[0]!.text).toContain('A great success');
+    expect(hiddenDossier.reports[0]!.text).not.toContain('failure');
+    expect(hiddenDossier.reports[0]!.text).not.toContain('lied');
+    // Exposures must be completely empty while unexposed
+    expect(hiddenDossier.exposures).toHaveLength(0);
+
+    // Case 2: exposed by winter census
+    state.resolutions[0]!.exposed = true;
+    state.log.push({
+      turn: 4,
+      kind: 'census',
+      characterId: huntmaster.id,
+      text: `The census shows ${huntmaster.name} lied about "Elk Hunt". It did not go well at all.`,
+    });
+
+    const revealedDossier = dossierOf(state, huntmaster.id);
+    expect(revealedDossier.exposures).toHaveLength(1);
+    expect(revealedDossier.exposures[0]!.turn).toBe(4);
+    expect(revealedDossier.exposures[0]!.text).toContain('lied about "Elk Hunt"');
+  });
+
+  it('records ruler treatments (praise, reward, rebuke, banish) and ignores other court entries', () => {
+    let state = newGame(1);
+    const target = state.characters[0]!;
+
+    state = reduce(state, { type: 'treat', characterId: target.id, treatment: 'praise' });
+    state = reduce(state, { type: 'treat', characterId: target.id, treatment: 'reward' });
+
+    // Add unrelated court entry
+    state.log.push({
+      turn: state.turn,
+      kind: 'court',
+      characterId: target.id,
+      text: `With no word from you, ${target.name} acted on "Strangers at the River" alone.`,
+    });
+
+    const dossier = dossierOf(state, target.id);
+    expect(dossier.treatments).toHaveLength(2);
+    // Newest first
+    expect(dossier.treatments[0]!.text).toContain('You reward');
+    expect(dossier.treatments[1]!.text).toContain('You praise');
+
+    // Test banish on another advisor
+    let banishState = newGame(2);
+    const banishedAdvisor = banishState.characters[1]!;
+    banishState = reduce(banishState, {
+      type: 'treat',
+      characterId: banishedAdvisor.id,
+      treatment: 'banish',
+    });
+    const banishedDossier = dossierOf(banishState, banishedAdvisor.id);
+    expect(banishedDossier.treatments).toHaveLength(1);
+    expect(banishedDossier.treatments[0]!.text).toContain(`You banish ${banishedAdvisor.name}`);
+  });
+
+  it('includes whispers spoken by the advisor and whispers naming the advisor', () => {
+    const state = newGame(1);
+    const [c1, c2, c3] = state.characters;
+    expect(c1).toBeDefined();
+    expect(c2).toBeDefined();
+    expect(c3).toBeDefined();
+
+    // c1 speaks warning about c2
+    state.log.push({
+      turn: 2,
+      kind: 'whisper',
+      characterId: c1!.id,
+      text: `${c1!.name} whispers: "${c2!.name} meets with armed men after dark."`,
+    });
+
+    // c3 speaks warning about c1
+    state.log.push({
+      turn: 3,
+      kind: 'whisper',
+      characterId: c3!.id,
+      text: `${c3!.name} whispers: "Watch ${c1!.name}. They speak against you."`,
+    });
+
+    // c1's dossier: spoken by c1 (turn 2) and naming c1 (turn 3)
+    const dossier1 = dossierOf(state, c1!.id);
+    expect(dossier1.whispers).toHaveLength(2);
+    expect(dossier1.whispers[0]!.turn).toBe(3); // newest first
+    expect(dossier1.whispers[0]!.text).toContain(`Watch ${c1!.name}`);
+    expect(dossier1.whispers[1]!.turn).toBe(2);
+    expect(dossier1.whispers[1]!.text).toContain(`${c1!.name} whispers`);
+
+    // c2's dossier: named in c1's whisper
+    const dossier2 = dossierOf(state, c2!.id);
+    expect(dossier2.whispers).toHaveLength(1);
+    expect(dossier2.whispers[0]!.text).toContain(`${c2!.name} meets with armed men`);
+
+    // c3's dossier: spoken by c3
+    const dossier3 = dossierOf(state, c3!.id);
+    expect(dossier3.whispers).toHaveLength(1);
+    expect(dossier3.whispers[0]!.text).toContain(`${c3!.name} whispers`);
+  });
+
+  it('orders entries newest first', () => {
+    const state = newGame(1);
+    const c = state.characters[0]!;
+
+    state.log.push({
+      turn: 1,
+      kind: 'report',
+      characterId: c.id,
+      text: `${c.name}: "First report."`,
+    });
+    state.log.push({
+      turn: 3,
+      kind: 'report',
+      characterId: c.id,
+      text: `${c.name}: "Second report."`,
+    });
+
+    const dossier = dossierOf(state, c.id);
+    expect(dossier.reports).toHaveLength(2);
+    expect(dossier.reports[0]!.turn).toBe(3);
+    expect(dossier.reports[0]!.text).toBe(`${c.name}: "Second report."`);
+    expect(dossier.reports[1]!.turn).toBe(1);
+    expect(dossier.reports[1]!.text).toBe(`${c.name}: "First report."`);
+  });
+
+  it('handles unknown character gracefully', () => {
+    const state = newGame(1);
+    const dossier = dossierOf(state, 'unknown-id');
+    expect(dossier.reports).toEqual([]);
+    expect(dossier.exposures).toEqual([]);
+    expect(dossier.treatments).toEqual([]);
+    expect(dossier.whispers).toEqual([]);
+  });
+});
