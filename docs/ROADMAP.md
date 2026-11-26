@@ -44,6 +44,7 @@ dynasties, and save slots / cloud sync.
 ## Open questions for Mike
 
 1. Hosting: Cloudflare Pages (free, private repo OK) vs. keep sharing builds as private links?
-2. Tone: grounded-historical (current) or more mythic/fantastical as eras progress?
+2. ~~Tone~~ Decided 2026-11-26: **dramatic** (D-010, docs/WRITING.md).
 3. Should the player character age and die, with succession as a mechanic?
 4. LLM conversations later: OK to require an API key or a small paid backend?
+5. Mike will describe "the first ten minutes" (council, a typical decision, what betrayal feels like) later.

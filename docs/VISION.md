@@ -41,6 +41,30 @@ further away.
 - Not a pure narrative game. A real simulation runs underneath, and replays are deterministic.
 - Not multiplayer.
 
+## Mike's touchstones (2026-11-26)
+
+Mike's favourites, and what each suggests for this game. When a design choice is unclear, ask
+"which of these would it feel like?"
+
+| Touchstone | What to take from it |
+|---|---|
+| Civ 6 | The scale arc, tech and civic trees, many victory paths, "one more turn" |
+| Risk, Panzer General | War is a central pillar with clear, legible stakes. Generals and campaigns matter. |
+| Final Fantasy Tactics | Political intrigue, named characters with loyalties, betrayal as the big dramatic beat |
+| Catan, Dominion | A small, readable economy; engine-building; short turns; rules you learn in minutes |
+| D&D, Shadowrun | Character sheets with traits, factions and corporations, deniable "runs" (covert ops delegated to people you can't fully trust) |
+| Military history | Friction and fog of war: orders garbled down the chain, the Charge of the Light Brigade as a design case |
+| Orson Scott Card (*Ender's Game*) | Command through subordinates; the cost of being the one who decides |
+| Neal Stephenson, Charles Stross | Institutions, information economies, corporate states, bureaucracies with their own agendas; a late game that gets strange (planetary and post-singularity governance) |
+
+Not reference points yet: Suzerain, Crusader Kings, Democracy, Frostpunk (Mike hasn't played them).
+
+## Tone: dramatic
+
+Chosen by Mike 2026-11-26. Stakes are high and personal. Advisors are characters with pride, fear
+and ambition, and they speak like it. Betrayals land as reveals, victories as earned triumphs.
+Grounded in how power really works, never jokey or satirical. See docs/WRITING.md for the voice guide.
+
 ## How we build it
 
 The build process mirrors the game: Mike directs, Claude and Mahler execute and report back. Small

@@ -53,3 +53,10 @@ Sensible bot wins 20-70%, random bot at least 10 points lower, coups 2-40% of ga
 
 **Why:** Mahler's model is issue → isolated worktree → PR → CI → review → merge. The repo declares
 its verify contract in `.mahler/project.toml`. **By:** Mike (Mahler is his orchestrator).
+
+### D-010 · 2026-11-26 · Tone is dramatic; Mike's touchstones guide design
+
+**Why:** Mike chose "dramatic" over grounded-historical or satirical, and named his favourites:
+Risk, Final Fantasy Tactics, Panzer General, Civ 6, Catan, Dominion, D&D, Shadowrun, military history,
+Stephenson, Orson Scott Card, Stross. Recorded in docs/VISION.md with what each implies; voice rules
+in docs/WRITING.md. **By:** Mike.
