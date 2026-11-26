@@ -67,8 +67,6 @@ political systems as institution bundles (7.10), save slots and cloud sync.
 3. ~~Aging and succession~~ Decided 2026-11-26: dynasty (D-013).
 4. ~~LLM cost~~ Decided 2026-11-26: free and optional, swappable provider (D-011).
 5. ~~The first ten minutes~~ Decided 2026-11-26: survival on the move (D-015).
-6. ~~Setting~~ Decided 2026-11-26: real Earth (D-021). Still open: which region and date to open in.
+6. ~~Setting~~ Decided 2026-11-26: real Earth, opening in the Levant about 12,000 years ago (D-021, D-022).
 7. ~~Heir depth~~ Decided 2026-11-26: no heirs early; light heirs arrive with hereditary institutions (D-021).
-8. Succession in a democracy (DESIGN.md 7.12): when you lose an election, do you play a short
-   opposition interlude until the next vote, keep playing as the state whoever wins, or lose unless
-   your party returns? And can a democratic leader try to stay past their term (the autocrat path)?
+8. ~~Succession in a democracy~~ Decided 2026-11-26: opposition interlude after a lost election; autocrat path allowed; protégés stay loyal (D-022).

@@ -166,3 +166,12 @@ a successor when the chief dies and you continue as them; managed heirs arrive w
 institutions. Succession generally follows the political system chosen at the last transition; the
 democratic case is still under discussion (DESIGN.md 7.12). Amends D-013 ("dynasty" now means "a
 line of rulers"). **By:** Mike.
+
+### D-022 · 2026-11-26 · Democratic succession; opening in the Levant
+
+**Decision:** In elective systems you play the mantle, not the person. Losing an election starts a
+short, compressed opposition interlude until the next vote. A democratic leader may try to stay
+past their term (the autocrat path), which empowers the security services as the next threat.
+Chosen protégés do not betray your platform. The game opens in the Levant about 12,000 years ago.
+**Alternatives:** keep playing as the state whoever wins; lose unless the party returns in time;
+protégé betrayal (all rejected). **By:** Mike (DESIGN.md 7.4, 7.12).

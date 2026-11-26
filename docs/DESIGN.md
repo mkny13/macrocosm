@@ -134,7 +134,9 @@ ruler really decide this, or only hear about it?"
 
 **Setting: real Earth** (Mike, 2026-11-26). Real geography, climate, animals and plants, and a
 believable order of discoveries; history diverges from the start, and no real historical people
-appear. The opening region and date are a content choice (see ROADMAP open questions).
+appear. The game opens in the **Levant, about 12,000 years ago**, as the Ice Age ends: where people first
+settled down, so the first great turning point lines up with real history. Other regions may come
+later as alternate starts.
 
 Like Oregon Trail or Civ's first turns: about survival and sustenance, not only threat and violence.
 The first hour gradually introduces culture, technology, relations inside and between clans,
@@ -251,7 +253,7 @@ menu; it emerges from what you invest in and whom you empower.
   pottery).
 - The tech web exists as data, but the player only sees it through people.
 
-### 7.12 Succession when you are not a monarch [open, under discussion]
+### 7.12 Succession when you are not a monarch [planned]
 
 Mike's question (2026-11-26): if I become a democratic leader, how does succession work? Working
 proposal: **you play the mantle, not the person.** Your "line" is whoever carries your cause in
@@ -259,8 +261,16 @@ the system you built: an heir in a monarchy, a protégé or party successor in a
 successor in a theocracy or one-party state. The same core mechanic applies: the successor must win
 over whoever holds power under that system (nobles, the party, the priesthood, voters). Elections
 are the democratic version of succession, and the voters are the council you cannot rebuke.
-Losing office does not end the game by itself; open options for what happens then are tracked in
-ROADMAP open questions. The game ends only when your line or cause is extinguished.
+Decided with Mike (2026-11-26, D-022):
+
+- **Losing an election starts an opposition interlude**: a few compressed turns out of power
+  (leaks, allies, scandals, a shadow council), then the next vote. Win and you return; the game
+  ends only when your line or cause is extinguished.
+- **The autocrat's path is open.** A democratic leader can try to stay past their term (emergency
+  powers, a pliant court, a postponed vote). It is its own strategy, and it breeds its own traitors:
+  the security services and enforcers it empowers become the next threat.
+- **Protégés do not betray your platform** once elected. Your chosen successor carries your cause;
+  betrayal in democracies comes from elsewhere (party rivals, the press, the security services).
 
 ## 8. Natural language [planned]
 
