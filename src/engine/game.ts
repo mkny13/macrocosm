@@ -430,6 +430,63 @@ function census(state: GameState, rng: Rng): void {
 
 function court(state: GameState, rng: Rng): void {
   const council = living(state);
+
+  // Team social effects: heavy load on any advisor fuels fear across council
+  if (council.some((c) => c.load >= 3)) {
+    for (const c of council) {
+      c.fear = clamp(c.fear + 2, 0, 100);
+    }
+  }
+
+  // Passed-over rivals lose favor when their rival is heavily loaded
+  for (const c of council) {
+    if (c.load === 0 && c.rivalId) {
+      const rival = byId(state, c.rivalId);
+      if (rival?.alive && rival.load >= 2) {
+        c.favor = clamp(c.favor - 4, -100, 100);
+        log(state, 'court', `${c.name} resents ${rival.name}'s favour with you.`, c.id);
+      }
+    }
+  }
+
+  // Advisors idle for 3+ seasons lose skill and interest
+  for (const c of council) {
+    if (c.idleSeasons >= 3) {
+      c.traits.competence = clamp(c.traits.competence - 1, 0, 100);
+      c.traits.loyalty = clamp(c.traits.loyalty - 2, 0, 100);
+    }
+  }
+
+  // Fatigue accumulation, burnout, and rest recovery
+  for (const c of council) {
+    if (c.load > c.capacity) {
+      const prevFatigue = c.fatigue;
+      c.fatigue = clamp(c.fatigue + 25, 0, 100);
+      c.idleSeasons = 0;
+      if (c.fatigue >= 75 || (prevFatigue >= 25 && c.fatigue >= 50)) {
+        c.burnout = true;
+        c.traits.loyalty = clamp(c.traits.loyalty - 5, 0, 100);
+        log(state, 'court', `${c.name} has burned out from exhaustion and strain.`, c.id);
+      }
+    } else if (c.load === 0) {
+      c.fatigue = clamp(c.fatigue - 35, 0, 100);
+      c.idleSeasons += 1;
+      if (c.idleSeasons >= 2 || (c.idleSeasons >= 1 && c.fatigue === 0)) {
+        if (c.burnout) {
+          c.burnout = false;
+          log(state, 'court', `${c.name} has rested and recovered from burnout.`, c.id);
+        }
+      }
+    } else {
+      c.idleSeasons = 0;
+    }
+  }
+
+  // Decay load at season end
+  for (const c of council) {
+    c.load = Math.max(0, Math.floor(c.load / 2));
+  }
+
   for (const c of council) {
     const target = 50 + c.favor / 2;
     c.traits.loyalty = clamp(c.traits.loyalty + Math.sign(target - c.traits.loyalty), 0, 100);

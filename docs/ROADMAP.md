@@ -31,7 +31,7 @@ meets Civ's first turns. Each item is a separate issue and leaves the game playa
 People first (DESIGN.md 7.14, D-025), the part Mike called one of the keys to the game:
 
 - [ ] Motivators instead of only dark agendas, plus hidden talents (#38)
-- [ ] Load, burnout and growth: stars get stretched, the passed-over notice, people grow into trust (#39)
+- [x] Load, burnout and growth: stars get stretched, the passed-over notice, people grow into trust (#39)
 - [ ] Debts and grudges: advisors remember what you did, and quirks colour how they act (#40)
 - [ ] Appointing is political: candidates with backers when an office opens (#41)
 - [ ] Motives that change through events (advisor arcs)

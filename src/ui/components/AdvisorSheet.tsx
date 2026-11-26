@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   type AdvisorDossier,
   type Character,
+  describeFatigue,
   describeLevel,
   dossierOf,
   type GameState,
@@ -114,6 +115,9 @@ export function AdvisorSheet({
               Standing {describeLevel(c.power, ['minor', 'respected', 'powerful', 'dominant'])} ·
               regards you {c.favor > 20 ? 'warmly' : c.favor < -20 ? 'coldly' : 'neutrally'}
               {c.fear > 40 ? ', and fears you' : ''}
+            </div>
+            <div className="muted small">
+              Carrying {c.load} matter{c.load === 1 ? '' : 's'} · {describeFatigue(c)}
             </div>
           </div>
         </div>

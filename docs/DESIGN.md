@@ -330,22 +330,29 @@ Mike (2026-11-26): getting advisors right is one of the keys to the game. Every 
 assignment has pluses and minuses, and the second- and third-order effects on loyalty and
 performance are where the game lives.
 
-**Assignments have costs beyond the task.**
+**Assignments have costs beyond the task [built].**
 
 - **Stars get stretched.** Leaning on your best person works, until it doesn't. Each advisor has a
-  **load** (tasks held this season and recent seasons). Over their capacity, competence drops,
-  mistakes rise, and sustained overload causes **burnout** (a lasting drop until rested). An
-  overloaded star can fail at exactly the moment you need them.
-- **Everyone else notices.** Committing to one person changes the rest of the team: the passed-over
-  lose favor and may grow jealous of the favourite (rivalry), the idle lose skill and interest, and
-  a court that sees one name everywhere reads it as that person's power growing.
-- **People grow into trust.** Giving someone tasks they can do builds **experience**: competence
-  rises in that domain, and so does confidence. Stretching someone slightly beyond their skill can
-  make them better, or break them.
-- **Their failures are yours.** When someone you built up fails publicly, it costs your standing
-  with the people and the council, more so the more visibly you backed them.
-- The player sees **load** (who is carrying what) but not fatigue or capacity directly; those show
-  as signs ("he has not slept since the river crossing").
+  **load** (tasks held this season and decaying recent burden) and hidden **capacity** (2-3 matters/season).
+  Above capacity, effective competence drops (-10 per excess task). When fatigue rises above 50,
+  competence drops by an additional -10. Sustained overload (+25 fatigue per season) triggers **burnout**
+  at fatigue >= 75 or after 2 consecutive overloaded seasons, imposing a -20 competence penalty and
+  loyalty drop until the advisor rests for 1-2 seasons (`load === 0` reduces fatigue by 35/season and
+  increments `idleSeasons`; 1-2 seasons of zero-load rest clears burnout). Load decays at season end
+  (`floor(load / 2)`).
+- **Everyone else notices.** Committing to one person changes the rest of the team: a passed-over advisor
+  (`load === 0`) whose rival holds `load >= 2` loses 4 favor and resents the favourite. Concentrating
+  3+ matters on one person fuels 2 fear across the council. Advisors left idle for 3+ seasons suffer
+  competence decay (-1/season) and loyalty decay (-2/season).
+- **People grow into trust.** Giving someone in-domain tasks they can do builds **experience** on success
+  (+1 exp; reaching 2-exp milestones permanently raises competence by +1, capped at 95). Stretch tasks
+  (where difficulty exceeds competence) grant double experience (+2 exp) on success.
+- **Their failures are yours.** When a heavily backed advisor (`load >= 2` or `favor >= 20`) fails an
+  order, ruler standing drops: tribe cohesion falls by 4 and other living council members lose 5 favor.
+- **Visibility:** The player sees visible load counts ("carrying N matters") on delegate selection buttons
+  and dossier sheets. Capacity and numerical fatigue remain hidden, showing only through qualitative
+  behavioral signs ("alert and fresh", "bearing the pace steadily", "showing strain, eyes weary", or
+  "has not slept since the crossing; hollow-eyed with exhaustion").
 
 **Not everyone is a threat.** Hidden motives are not all dark. Each advisor has a hidden
 **motivator**, and most are not dangerous:

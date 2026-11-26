@@ -79,6 +79,12 @@ export function makeCharacter(
     plotting: 0,
     alive: true,
     since: state.turn,
+    load: 0,
+    fatigue: 0,
+    capacity: rng.int(2, 3),
+    burnout: false,
+    idleSeasons: 0,
+    experience: 0,
   };
 }
 
@@ -92,11 +98,40 @@ export function assignRivals(rng: Rng, chars: Character[]): void {
   }
 }
 
-/** Effective competence for a task: reduced when acting outside their office. */
+/** Effective competence for a task: reduced when acting outside their office, overloaded, fatigued, or burnt out. */
 export function effectiveCompetence(c: Character, allowed: readonly Office[]): number {
-  if (allowed[0] === c.office) return c.traits.competence;
-  if (allowed.includes(c.office)) return c.traits.competence - 10;
-  return c.traits.competence - 25;
+  let comp = c.traits.competence;
+  if (allowed[0] === c.office) {
+    // natural fit
+  } else if (allowed.includes(c.office)) {
+    comp -= 10;
+  } else {
+    comp -= 25;
+  }
+  if (c.load > c.capacity) {
+    comp -= (c.load - c.capacity) * 10;
+  }
+  if (c.fatigue > 50) {
+    comp -= 10;
+  }
+  if (c.burnout) {
+    comp -= 20;
+  }
+  return clamp(comp, 0, 100);
+}
+
+/** Describe an advisor's fatigue in words based on fatigue and burnout. */
+export function describeFatigue(c: Character): string {
+  if (c.burnout || c.fatigue >= 75) {
+    return 'has not slept since the crossing; hollow-eyed with exhaustion';
+  }
+  if (c.fatigue >= 50) {
+    return 'showing strain, eyes weary';
+  }
+  if (c.fatigue >= 25) {
+    return 'bearing the pace steadily';
+  }
+  return 'alert and fresh';
 }
 
 export function living(state: GameState): Character[] {

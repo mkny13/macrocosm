@@ -260,3 +260,25 @@ defined in content data (`ARRIVALS`). Briefings filter by living presenters; cam
 Balance simulation with 500 sensible bot playthroughs confirms 36.0% win rate and 14.6% coup rate, well within
 the D-008 contract bands. **Why:** Mike's vision for an inherited chief opening where the growing council
 acts as a tutorial introducing systems one at a time (D-015, #11). **By:** Claude.
+
+### D-029 · 2026-11-26 · Load, burnout, growth, and team effects (issue #39)
+
+**Decision:** Advisors track visible `load` and hidden `capacity` (2-3), `fatigue` (0-100), `burnout`,
+`idleSeasons`, and `experience`.
+1. **Load and Burnout:** Overloading past capacity penalizes effective competence (-10 per excess task).
+   Fatigue > 50 inflicts -10 competence; fatigue >= 75 or 2 consecutive overloaded seasons triggers burnout
+   (-20 competence and loyalty penalty). Resting at `load === 0` drops fatigue by 35/season; 1-2 seasons of
+   rest clears burnout. Load decays at season end (`floor(load / 2)`).
+2. **Team effects & Idling:** Passed-over rivals (`load === 0` while rival has `load >= 2`) lose 4 favor and
+   resent the favourite. Concentrating 3+ matters on an advisor adds 2 fear across the council. Advisors
+   idle for 3+ seasons suffer competence decay (-1/season) and loyalty decay (-2/season).
+3. **Growth & Trust:** In-domain successes grant 1 experience (milestone every 2 exp permanently increases
+   competence by +1, capped at 95). Stretch tasks (difficulty > competence) grant double experience (+2 exp).
+4. **Backing costs:** Heavily backed advisors (`load >= 2` or `favor >= 20`) who fail an order reduce cohesion
+   by 4 and deduct 5 favor from other living council members.
+5. **Visibility:** Load is visible ("carrying N matters") on delegate buttons and the advisor dossier sheet;
+   fatigue and capacity remain hidden, revealed only through qualitative behavioral phrases.
+6. **Balance:** `sensibleBot` stays within 80-season balance bands (20-70% wins, 2-40% coups), achieving 28.7%
+   Gathering wins and 21.3% coups over 150 games. `favouriteBot` (delegating everything to the single highest-perceived
+   advisor) severely underperforms at 12.7% Gathering wins and 56.0% coups due to burnout and team backlash.
+**Why:** Systemic consequences for delegation choices per DESIGN.md 7.14 and D-025. **By:** Claude.

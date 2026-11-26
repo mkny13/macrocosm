@@ -1,12 +1,13 @@
 // Balance simulator: plays many games with bots and prints outcome statistics.
-// Usage: npm run simulate -- [games=500] [bot=sensible|random]
+// Usage: npm run simulate -- [games=500] [bot=sensible|random|favourite]
 
 import { newGame } from '../src/engine/game.ts';
 import { TRIUMPH_GATHERING } from '../src/engine/index.ts';
-import { playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
+import { favouriteBot, playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
 
 const games = Number(process.argv[2] ?? 500);
-const bot = process.argv[3] === 'random' ? randomBot : sensibleBot;
+const botName = process.argv[3];
+const bot = botName === 'random' ? randomBot : botName === 'favourite' ? favouriteBot : sensibleBot;
 const reasons = new Map<string, number>();
 let gathered = 0;
 let coups = 0;

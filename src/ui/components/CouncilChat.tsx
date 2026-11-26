@@ -276,7 +276,8 @@ function BriefingThread({
                       <span>
                         <strong>{c.name}</strong>
                         <span className="muted">
-                          {fit}, {competenceWord(c.perceived.competence)}
+                          {fit}, {competenceWord(c.perceived.competence)} · carrying {c.load} matter
+                          {c.load === 1 ? '' : 's'}
                         </span>
                       </span>
                     </button>

@@ -45,6 +45,18 @@ export interface Character {
   alive: boolean;
   /** Turn they joined the council. */
   since: number;
+  /** Current tasks held plus decaying recent burden. */
+  load: number;
+  /** 0-100 accumulated strain. */
+  fatigue: number;
+  /** Hidden per-advisor threshold before strain builds (e.g. 2-3 matters/season). */
+  capacity: number;
+  /** Burnout flag resulting from sustained overload. */
+  burnout: boolean;
+  /** Consecutive seasons with 0 tasks. */
+  idleSeasons: number;
+  /** Accumulated domain experience. */
+  experience: number;
 }
 
 export interface Resources {

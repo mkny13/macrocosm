@@ -21,16 +21,43 @@ export const randomBot: Bot = (state, rng) => {
   });
 };
 
-/** Delegates to the natural office holder and praises the lowest-favor advisor. */
+/** Distributes tasks across eligible council members to avoid overloading any single advisor. */
 export const sensibleBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
+  const assigned = new Map<string, number>(council.map((c) => [c.id, c.load]));
+
   const actions: Action[] = state.pending.map((p) => {
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
     const opt = rng.pick(b?.options ?? []);
-    const natural = council.find((c) => c.office === opt.delegates[0]) ?? rng.pick(council);
+    const canDo = council.filter((c) => opt.delegates.includes(c.office));
+    const candidates = canDo.length > 0 ? canDo : council;
+
+    // Pick candidate avoiding burnout, then lowest assigned load, then natural fit / competence
+    const sorted = [...candidates].sort((a, b) => {
+      const burnA = a.burnout ? 1 : 0;
+      const burnB = b.burnout ? 1 : 0;
+      if (burnA !== burnB) return burnA - burnB;
+
+      const loadA = assigned.get(a.id) ?? 0;
+      const loadB = assigned.get(b.id) ?? 0;
+      if (loadA !== loadB) return loadA - loadB;
+
+      const natA = opt.delegates[0] === a.office ? 1 : 0;
+      const natB = opt.delegates[0] === b.office ? 1 : 0;
+      if (natA !== natB) return natB - natA;
+
+      const compDiff = b.perceived.competence - a.perceived.competence;
+      if (compDiff !== 0) return compDiff;
+
+      return a.id.localeCompare(b.id);
+    });
+
+    const chosen = sorted[0] ?? rng.pick(council);
+    assigned.set(chosen.id, (assigned.get(chosen.id) ?? 0) + 1);
+
     return {
       type: 'order',
-      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: natural.id },
+      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: chosen.id },
     };
   });
   // React to whispers from this season: rebuke the accused if the informant seems honest.
@@ -48,6 +75,28 @@ export const sensibleBot: Bot = (state, rng) => {
       characterId: accused.id,
       treatment: accused.power > 45 ? 'rebuke' : 'banish',
     });
+  const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
+  if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
+  return actions;
+};
+
+/** Always delegates to the highest-perceived-competence advisor, testing that over-reliance triggers burnout. */
+export const favouriteBot: Bot = (state, rng) => {
+  const council = state.characters.filter((c) => c.alive);
+  const favourite = [...council].sort(
+    (a, b) => b.perceived.competence - a.perceived.competence || a.id.localeCompare(b.id),
+  )[0];
+
+  const actions: Action[] = state.pending.map((p) => {
+    const b = BRIEFINGS.find((x) => x.id === p.briefingId);
+    const opt = rng.pick(b?.options ?? []);
+    const delegate = favourite ?? rng.pick(council);
+    return {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },
+    };
+  });
+
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
   if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
   return actions;

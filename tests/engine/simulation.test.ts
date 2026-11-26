@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, TRIUMPH_GATHERING } from '../../src/engine/index.ts';
-import { playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
+import { favouriteBot, playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
 
 // Balance guardrails evaluated over an 80-season horizon (see docs/DECISIONS.md D-025).
 // If a content or rules change pushes these outside the bands,
@@ -18,6 +18,7 @@ function evaluateHorizon(bot: typeof sensibleBot, games: number) {
 
 describe('balance bands (bots, 80-season horizon)', () => {
   const sensible = evaluateHorizon(sensibleBot, 150);
+  const favourite = evaluateHorizon(favouriteBot, 150);
   const random = evaluateHorizon(randomBot, 150);
 
   it('a sensible ruler reaches the Gathering triumph sometimes, but not always', () => {
@@ -27,6 +28,10 @@ describe('balance bands (bots, 80-season horizon)', () => {
 
   it('ruling carelessly is clearly worse', () => {
     expect(random.gathered).toBeLessThan(sensible.gathered - 0.1);
+  });
+
+  it('over-relying on a favourite is worse than distributing load sensibly', () => {
+    expect(favourite.gathered).toBeLessThan(sensible.gathered);
   });
 
   it('coups are a real threat, but not the only way to lose', () => {
