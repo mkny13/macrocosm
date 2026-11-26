@@ -39,7 +39,7 @@ further away.
 
 The game starts small and hands-on: a nomadic band, where the chief picks the valley and the hunt.
 As the people grow, details stop reaching the ruler and every decision passes through more hands,
-until the player is choosing war aims and policies, not routes. One endless, dynastic campaign
+until the player is choosing war aims and policies, not routes. One endless campaign, a line of rulers,
 carries the player from that band to planetary government, at whatever pace Mike likes. Many
 strategies work (conqueror, traders, faith, science, industry, neutral diplomacy), and each one
 empowers the people most likely to betray you. Full design: DESIGN.md section 7.

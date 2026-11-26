@@ -156,3 +156,13 @@ council, and the political system is chosen at that moment; transitions are the 
 times. Discoveries come from advisors' pitches (coloured by their agendas) that you back or bury,
 plus organic growth from what the band does. **Alternatives:** automatic era thresholds; a
 Civ-style pick-from-tree. **By:** Mike.
+
+### D-021 · 2026-11-26 · Real Earth setting; heirs only in later eras; succession follows the system
+
+**Decision:** The world is real Earth: real geography, climate, animals and plants, and a believable
+order of discoveries, with history diverging from the start and no real historical people. Places
+content (D-016) uses real geography. Heirs do not matter early: in the tribal era the band acclaims
+a successor when the chief dies and you continue as them; managed heirs arrive with hereditary
+institutions. Succession generally follows the political system chosen at the last transition; the
+democratic case is still under discussion (DESIGN.md 7.12). Amends D-013 ("dynasty" now means "a
+line of rulers"). **By:** Mike.
