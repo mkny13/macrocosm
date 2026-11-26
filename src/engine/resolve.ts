@@ -116,6 +116,8 @@ export function resolveOrder(
   const briefing = getBriefing(pending.briefingId);
   const ordered = briefing.options.find((o) => o.id === optionId);
   if (!ordered) throw new Error(`Option ${optionId} not in ${briefing.id}`);
+  delegate.load += 1;
+  delegate.idleSeasons = 0;
   const p = odds(delegate, ordered, briefing);
 
   // 1. Interpretation
@@ -146,9 +148,39 @@ export function resolveOrder(
   applyTrueEffects(state, delegate, trueFx);
   applyResources(state.believed, reportedFx.resources);
 
-  // Delegation itself confers influence; experience sharpens skill a little.
+  // Delegation itself confers influence.
   delegate.power = clamp(delegate.power + 2, 0, 100);
-  if (rng.chance(25)) delegate.traits.competence = clamp(delegate.traits.competence + 1, 0, 100);
+
+  // In-domain success grants experience; stretch tasks (difficulty > competence) grant double.
+  // Reaching milestones permanently increases traits.competence (capped at 95).
+  const inDomain = executed.delegates.includes(delegate.office);
+  if (inDomain && outcome === 'success') {
+    const isStretch = executed.difficulty > delegate.traits.competence;
+    const expGain = isStretch ? 2 : 1;
+    const oldMilestones = Math.floor(delegate.experience / 2);
+    delegate.experience += expGain;
+    const newMilestones = Math.floor(delegate.experience / 2);
+    const compGain = newMilestones - oldMilestones;
+    if (compGain > 0) {
+      delegate.traits.competence = Math.min(95, delegate.traits.competence + compGain);
+    }
+  }
+
+  // Backing costs: heavily backed advisor (load >= 2 or favor >= 20) failing publicly hurts cohesion and council favor
+  if ((delegate.load >= 2 || delegate.favor >= 20) && outcome === 'failure') {
+    applyResources(state.resources, { cohesion: -4 });
+    applyResources(state.believed, { cohesion: -4 });
+    for (const other of state.characters.filter((c) => c.alive && c.id !== delegate.id)) {
+      other.favor = clamp(other.favor - 5, -100, 100);
+    }
+    state.log.push({
+      turn: state.turn,
+      kind: 'court',
+      text: `${delegate.name}'s failure as your trusted advisor damages standing: cohesion falls and the council loses favor.`,
+      characterId: delegate.id,
+    });
+  }
+
   // Your opinion of them follows what you were told.
   const shift = reportedOutcome === 'success' ? 4 : reportedOutcome === 'partial' ? 0 : -5;
   delegate.perceived.competence = clamp(delegate.perceived.competence + shift, 0, 100);

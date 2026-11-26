@@ -1,5 +1,12 @@
 // Public engine API. UI and tools import from here only.
-export { AGENDA_HINT, describeLevel, effectiveCompetence, OFFICE_TITLE } from './characters.ts';
+export {
+  AGENDA_HINT,
+  describeFatigue,
+  describeLevel,
+  effectiveCompetence,
+  makeCharacter,
+  OFFICE_TITLE,
+} from './characters.ts';
 export { dossierOf } from './dossier.ts';
 export {
   ATTENTION_PER_SEASON,
@@ -25,6 +32,7 @@ export {
   revealPlace,
   STARTING_PLACE_ID,
 } from './places.ts';
-export { type Odds, odds } from './resolve.ts';
+export { type Odds, odds, resolveOrder } from './resolve.ts';
+export { isCurrentSave } from './save.ts';
 export { fill, RIVAL_NAME } from './text.ts';
 export type * from './types.ts';
