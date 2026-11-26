@@ -112,9 +112,11 @@ export function resolveOrder(
   pending: Pending,
   optionId: string,
   delegate: Character,
+  options?: OptionDef[],
 ): Resolution {
   const briefing = getBriefing(pending.briefingId);
-  const ordered = briefing.options.find((o) => o.id === optionId);
+  const opts = options ?? pending.options ?? briefing.options;
+  const ordered = opts.find((o) => o.id === optionId);
   if (!ordered) throw new Error(`Option ${optionId} not in ${briefing.id}`);
   delegate.load += 1;
   delegate.idleSeasons = 0;
@@ -123,7 +125,7 @@ export function resolveOrder(
   // 1. Interpretation
   const misunderstood = !rng.chance(p.understand);
   const executed = misunderstood
-    ? rng.pick(briefing.options.filter((o) => o.id !== ordered.id))
+    ? (rng.pick(opts.filter((o) => o.id !== ordered.id)) ?? ordered)
     : ordered;
   const pe = misunderstood ? odds(delegate, executed, briefing) : p;
 

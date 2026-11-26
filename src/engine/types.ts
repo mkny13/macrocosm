@@ -1,4 +1,4 @@
-import type { PlaceDef, PlaceKind, PlaceTraits } from '../content/index.ts';
+import type { OptionDef, PlaceDef, PlaceKind, PlaceTraits } from '../content/index.ts';
 
 // Core game types. The engine is pure and deterministic: no Date, no Math.random,
 // integers only, no iteration over unordered collections without sorting.
@@ -92,6 +92,7 @@ export interface Pending {
   /** Instance id unique per game, so the same briefing can recur. */
   instanceId: string;
   turn: number;
+  options?: OptionDef[];
 }
 
 export interface Order {
@@ -149,7 +150,15 @@ export interface Triumph {
   turn: number;
 }
 
-export type PlaceTruth = PlaceDef;
+export type PlaceTruth = PlaceDef & {
+  baseGame?: number;
+  seasonsStayed?: number;
+};
+
+export interface TravelState {
+  to: string;
+  seasonsLeft: number;
+}
 
 export interface PlaceBelief {
   id: string;
@@ -162,12 +171,13 @@ export interface PlaceBelief {
 
 export interface WorldState {
   here: string;
+  travel?: TravelState;
   places: Record<string, PlaceTruth>;
   believed: Record<string, PlaceBelief | undefined>;
 }
 
 export interface GameState {
-  version: 2;
+  version: 3;
   seed: number;
   /** Serialized pure-rand xoroshiro128plus state. */
   rng: number[];

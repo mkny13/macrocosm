@@ -13,7 +13,8 @@ export const randomBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
   return state.pending.map((p) => {
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
-    const opt = rng.pick(b?.options ?? []);
+    const options = p.options ?? b?.options ?? [];
+    const opt = rng.pick(options);
     return {
       type: 'order',
       order: { instanceId: p.instanceId, optionId: opt.id, delegateId: rng.pick(council).id },
@@ -28,7 +29,21 @@ export const sensibleBot: Bot = (state, rng) => {
 
   const actions: Action[] = state.pending.map((p) => {
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
-    const opt = rng.pick(b?.options ?? []);
+    const options = p.options ?? b?.options ?? [];
+    let opt = options[0] as (typeof options)[number];
+
+    if (b?.routeOptions) {
+      // Believed info only: move when a neighbour's believed game is clearly better or here is worn out.
+      const hereGame = state.world.believed[state.world.here]?.traits.game ?? 50;
+      const best = options
+        .filter((o) => o.id.startsWith('move:'))
+        .map((o) => ({ o, game: state.world.believed[o.id.slice(5)]?.traits.game ?? 0 }))
+        .sort((x, y) => y.game - x.game || x.o.id.localeCompare(y.o.id))[0];
+      const shouldMove = best && (hereGame <= 30 || best.game >= hereGame + 10);
+      opt = shouldMove ? best.o : (options.find((o) => o.id === 'stay') ?? opt);
+    } else {
+      opt = rng.pick(options);
+    }
     const canDo = council.filter((c) => opt.delegates.includes(c.office));
     const candidates = canDo.length > 0 ? canDo : council;
 

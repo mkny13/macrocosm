@@ -76,6 +76,7 @@ export const briefingSchema = z
     /** Template: {presenter} {tribe} {leader} {rival} are substituted. */
     body: z.string().min(1),
     options: z.array(optionSchema).min(2),
+    routeOptions: z.boolean().default(false),
   })
   .strict();
 

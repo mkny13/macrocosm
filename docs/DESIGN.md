@@ -179,6 +179,18 @@ a changing environment, and exploration.
 - **Other clans are neighbours, not only enemies.** Shared hunting grounds, trade, marriage
   alliances, a weaker clan asking to join you, feuds that last generations, and yes, raids.
 
+**Migration: stay or move [built].** A recurring "Break camp?" briefing (presented by the hunter;
+elder may argue the other side) offers `stay` plus one `move:<place>` option per known neighbour of
+the current place, labelled with the *believed* name and trip length. It uses the normal order
+pipeline (delegate, clarity, difficulty, agenda temptation). A successful or partial move order
+starts a journey; a failure means the band stays this season. Travel takes
+`max(1, ceil(days / DAYS_PER_SEASON))` seasons (`DAYS_PER_SEASON = 4`). Each season on the road
+costs `ROAD_FOOD_COST` (3) food and place-based food production does not apply. On arrival the
+place's truth is revealed (belief becomes truth) and the band's `here` changes. Places wear out:
+each season the band stays, the true `game` falls by 1 down to a floor of 35, and it recovers
+by 1 per season (up to its original value) while the band is away. The bot, like the player,
+decides on believed values only.
+
 ### 7.5 What you decide each turn
 
 1. **Briefings** (the inbox, as now): matters brought to you, each with options and a delegate.

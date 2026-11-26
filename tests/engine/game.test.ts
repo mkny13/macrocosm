@@ -41,7 +41,7 @@ function checkInvariants(s: GameState) {
   }
   expect(s.attention).toBeGreaterThanOrEqual(0);
   expect(Array.isArray(s.triumphs)).toBe(true);
-  expect(s.version).toBe(2);
+  expect(s.version).toBe(3);
   expect(s.world).toBeDefined();
   expect(typeof s.world.here).toBe('string');
   expect(s.world.places[s.world.here]).toBeDefined();
@@ -183,7 +183,10 @@ describe('the fog of court', () => {
       for (const r of state.resolutions.filter((x) => x.misunderstood)) {
         seen++;
         expect(r.executedOptionId).not.toBe(r.orderedOptionId);
-        expect(getBriefing(r.briefingId).options.map((o) => o.id)).toContain(r.executedOptionId);
+        const b = getBriefing(r.briefingId);
+        // Route briefings build their options when drawn (`move:<placeId>`).
+        if (b.routeOptions) expect(r.executedOptionId).toMatch(/^(stay|move:)/);
+        else expect(b.options.map((o) => o.id)).toContain(r.executedOptionId);
       }
     }
     expect(seen).toBeGreaterThan(0);

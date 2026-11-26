@@ -187,15 +187,16 @@ function BriefingThread({
   const [editing, setEditing] = useState(!order);
   if (!p) return null;
   const b = getBriefing(p.briefingId);
+  const options = p.options ?? b.options;
   const presenter = presenterOf(state, b);
   const council = state.characters.filter((c) => c.alive);
-  const opt = b.options.find((o) => o.id === optionId);
+  const opt = options.find((o) => o.id === optionId);
   const delegate = council.find((c) => c.id === (order?.delegateId ?? delegateId));
-  const ordered = b.options.find((o) => o.id === order?.optionId);
+  const ordered = options.find((o) => o.id === order?.optionId);
 
   const choose = (id: string) => {
     setOptionId(id);
-    const o = b.options.find((x) => x.id === id);
+    const o = options.find((x) => x.id === id);
     const natural =
       council.find((c) => c.office === o?.delegates[0]) ??
       council.find((c) => o?.delegates.includes(c.office)) ??
@@ -241,7 +242,7 @@ function BriefingThread({
         <div className="reply">
           <div className="reply-label">Your decision</div>
           <div className="choices">
-            {b.options.map((o) => (
+            {options.map((o) => (
               <button
                 type="button"
                 aria-pressed={optionId === o.id}

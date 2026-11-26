@@ -26,6 +26,20 @@ export {
   yearOf,
 } from './game.ts';
 export {
+  BREAK_CAMP_BRIEFING_ID,
+  buildMigrationOptions,
+  DAYS_PER_SEASON,
+  GAME_DEPLETION_RATE,
+  GAME_FLOOR,
+  GAME_RECOVERY_RATE,
+  getRouteBetween,
+  handleMigrationOrder,
+  processTravel,
+  ROAD_FOOD_COST,
+  travelSeasons,
+  updatePlaceDepletion,
+} from './migration.ts';
+export {
   getNeighbors,
   getRoutes,
   initWorld,
