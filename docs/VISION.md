@@ -35,9 +35,18 @@ Each era adds offices, institutions and information channels (scribes, spies, a 
 intelligence agencies), each with its own distortions. The court gets bigger and the truth gets
 further away.
 
+## Zoom out (Mike, 2026-11-26)
+
+The game starts small and hands-on: a nomadic band, where the chief picks the valley and the hunt.
+As the people grow, details stop reaching the ruler and every decision passes through more hands,
+until the player is choosing war aims and policies, not routes. One endless, dynastic campaign
+carries the player from that band to planetary government, at whatever pace Mike likes. Many
+strategies work (conqueror, traders, faith, science, industry, neutral diplomacy), and each one
+empowers the people most likely to betray you. Full design: DESIGN.md section 7.
+
 ## What it is not
 
-- Not a tactics game. No maps you click units across (a map may exist as an information display).
+- Not a tactics game. No maps you click units across. The map shows the world as you have been told it.
 - Not a pure narrative game. A real simulation runs underneath, and replays are deterministic.
 - Not multiplayer.
 
