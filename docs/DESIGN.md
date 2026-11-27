@@ -424,8 +424,15 @@ wealth-seeker made rich turns to glory, a soldier who loses a son turns to kin. 
 other ("you shamed me before the council", "you kept your word about my son"). Memories fade
 unless renewed, drive choices, whispers and reports, and later feed the conversation layer.
 
-**Appointing is political.** When an office opens, two or three candidates are put forward, each
-backed by someone (an advisor, a family, a faction). Choosing one disappoints the others' backers.
+**Appointing is political [built].** When an office opens (via banishment, failed coup death, or
+dynamic office arrival), two or three candidates are put forward, each backed by someone (another
+living advisor or a clan faction like Elders, Hearth Keepers, Hunters, Warriors, Gatherers).
+Candidates show 1–2 word impression descriptors describing background and demeanor while numeric
+stats remain concealed. Choosing one pleases their backer (+5 to +10 favor for advisor, +5 cohesion
+for clan faction) and disappoints rival living advisor backers (-5 to -10 favor) or factions (-2
+cohesion). The appointed candidate gains a starting loyalty bonus (+5 to +10). Until filled, the
+office remains vacant, and tasks requiring that office incur an out-of-office competence penalty
+(-25) when reassigned to another advisor.
 
 **Delegation scales up too** (7.2). In the band, you hand each matter to someone. In a settled
 village, the main offices own their domains. In a kingdom or a state, it becomes a cabinet: you

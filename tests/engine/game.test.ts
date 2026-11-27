@@ -23,12 +23,20 @@ function checkInvariants(s: GameState) {
   }
   const alive = s.characters.filter((c) => c.alive);
   if (s.status.kind === 'playing') {
-    expect(alive.length).toBeGreaterThanOrEqual(2);
-    expect(alive.length).toBeLessThanOrEqual(4);
-    const offices = alive.map((c) => c.office);
-    expect(new Set(offices).size).toBe(offices.length);
-    expect(offices).toContain('elder');
-    expect(offices).toContain('huntmaster');
+    const hasPendingAppointment = s.pending.some((p) => p.candidates && p.office);
+    if (!hasPendingAppointment) {
+      expect(alive.length).toBeGreaterThanOrEqual(2);
+      expect(alive.length).toBeLessThanOrEqual(4);
+      const offices = alive.map((c) => c.office);
+      expect(new Set(offices).size).toBe(offices.length);
+      expect(offices).toContain('elder');
+      expect(offices).toContain('huntmaster');
+    } else {
+      expect(alive.length).toBeGreaterThanOrEqual(1);
+      expect(alive.length).toBeLessThanOrEqual(4);
+      const offices = alive.map((c) => c.office);
+      expect(new Set(offices).size).toBe(offices.length);
+    }
   }
   for (const c of s.characters) {
     const numericValues = [
@@ -94,6 +102,17 @@ describe('council growth and office arrivals', () => {
     // Artificially trigger threat threshold
     s.rivalStrength = 16;
     s = reduce(s, { type: 'endSeason' });
+    const appoint = s.pending.find(
+      (p) => p.office === 'warleader' || p.briefingId === 'appoint-warleader',
+    );
+    expect(appoint).toBeDefined();
+    expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
+    expect(s.characters.some((c) => c.office === 'warleader' && c.alive)).toBe(false);
+    s = reduce(s, {
+      type: 'appoint',
+      instanceId: appoint!.instanceId,
+      candidateId: appoint!.candidates![0]!.id,
+    });
     const wl = s.characters.find((c) => c.office === 'warleader' && c.alive);
     expect(wl).toBeDefined();
     expect(
@@ -113,6 +132,17 @@ describe('council growth and office arrivals', () => {
     // Advance seasons until trade/parley trigger (turn 2)
     s = reduce(s, { type: 'endSeason' });
     s = reduce(s, { type: 'endSeason' });
+    const appoint = s.pending.find(
+      (p) => p.office === 'speaker' || p.briefingId === 'appoint-speaker',
+    );
+    expect(appoint).toBeDefined();
+    expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
+    expect(s.characters.some((c) => c.office === 'speaker' && c.alive)).toBe(false);
+    s = reduce(s, {
+      type: 'appoint',
+      instanceId: appoint!.instanceId,
+      candidateId: appoint!.candidates![0]!.id,
+    });
     const speaker = s.characters.find((c) => c.office === 'speaker' && c.alive);
     expect(speaker).toBeDefined();
     expect(
@@ -166,7 +196,17 @@ describe('reduce', () => {
     s = reduce(s, { type: 'treat', characterId: target.id, treatment: 'banish' });
     const alive = s.characters.filter((c) => c.alive);
     expect(alive.some((c) => c.id === target.id)).toBe(false);
-    expect(alive.filter((c) => c.office === target.office)).toHaveLength(1);
+    expect(alive.filter((c) => c.office === target.office)).toHaveLength(0);
+    const appoint = s.pending.find(
+      (p) => p.office === target.office || p.briefingId === `appoint-${target.office}`,
+    );
+    expect(appoint).toBeDefined();
+    s = reduce(s, {
+      type: 'appoint',
+      instanceId: appoint!.instanceId,
+      candidateId: appoint!.candidates![0]!.id,
+    });
+    expect(s.characters.filter((c) => c.alive && c.office === target.office)).toHaveLength(1);
   });
 
   it('resolves every pending briefing at season end and draws new ones', () => {

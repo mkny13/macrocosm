@@ -7,7 +7,6 @@ import {
   reduce,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import type { Candidate, GameState } from '../../src/engine/types.ts';
 import { randomBot, sensibleBot } from '../../src/sim/bots.ts';
 
 describe('Political appointments (issue #41)', () => {
@@ -82,9 +81,19 @@ describe('Political appointments (issue #41)', () => {
     it('creates an appointment briefing and leaves office vacant when coup plotter dies', () => {
       let state = newGame(7);
       const hunter = state.characters.find((c) => c.office === 'huntmaster' && c.alive)!;
-      // Artificially trigger coup condition
+      const elder = state.characters.find((c) => c.office === 'elder' && c.alive)!;
+      // Make elder loyal and strong so council defense crushes the coup
+      elder.traits.loyalty = 90;
+      elder.power = 80;
+      elder.plotting = 0;
+
+      // Artificially trigger coup condition for hunter with low power
+      hunter.motivator = 'power';
+      hunter.traits.ambition = 90;
+      hunter.traits.loyalty = 10;
+      hunter.favor = -50;
       hunter.plotting = 4;
-      hunter.power = 10; // Low power so coup fails against defense
+      hunter.power = 5;
       state.resources.cohesion = 80;
 
       state = reduce(state, { type: 'endSeason' });
@@ -177,7 +186,7 @@ describe('Political appointments (issue #41)', () => {
       for (const other of candidates.slice(1)) {
         if (other.backer.kind === 'advisor' && other.backer.id !== chosenBacker.id) {
           const rivalAdv = state.characters.find((c) => c.id === other.backer.id);
-          if (rivalAdv && rivalAdv.alive) {
+          if (rivalAdv?.alive) {
             expect(rivalAdv.favor).toBeLessThanOrEqual(initialElderFavor - 5);
           }
         }
@@ -214,7 +223,7 @@ describe('Political appointments (issue #41)', () => {
 
   describe('out-of-office competence penalty during vacancy', () => {
     it('penalizes other advisors by -25 when the primary delegate office is vacant', () => {
-      let state = newGame(20);
+      const state = newGame(20);
       const elder = state.characters.find((c) => c.office === 'elder' && c.alive)!;
       elder.talents = []; // Ensure no hidden talent
       elder.load = 0;
@@ -270,6 +279,25 @@ describe('Political appointments (issue #41)', () => {
           (p) => p.office === 'huntmaster' || p.briefingId === 'appoint-huntmaster',
         ),
       ).toBe(false);
+
+      // Also verify randomBot selects candidates
+      let randomState = newGame(33);
+      const randomHm = randomState.characters.find((c) => c.office === 'huntmaster' && c.alive)!;
+      randomState = reduce(randomState, {
+        type: 'treat',
+        characterId: randomHm.id,
+        treatment: 'banish',
+      });
+      const randomActions = randomBot(randomState, rng);
+      const randomAppoint = randomActions.find(
+        (a) =>
+          a.type === 'appoint' ||
+          (a.type === 'order' &&
+            randomState.pending.find((p) => p.instanceId === a.order.instanceId)?.candidates),
+      );
+      expect(randomAppoint).toBeDefined();
+      randomState = reduce(randomState, randomAppoint!);
+      expect(randomState.characters.some((c) => c.office === 'huntmaster' && c.alive)).toBe(true);
     });
   });
 

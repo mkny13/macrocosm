@@ -90,6 +90,7 @@ export const briefingSchema = z
     options: z.array(optionSchema).min(2),
     routeOptions: z.boolean().default(false),
     scoutOptions: z.boolean().default(false),
+    appointment: z.boolean().default(false),
   })
   .strict();
 

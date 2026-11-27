@@ -1,6 +1,14 @@
 import { NON_THREATENING_MOTIVATORS, THREATENING_MOTIVATORS } from '../content/index.ts';
 import { clamp, type Rng } from './rng.ts';
-import type { Character, GameState, Motivator, Office, Traits } from './types.ts';
+import type {
+  Candidate,
+  CandidateBacker,
+  Character,
+  GameState,
+  Motivator,
+  Office,
+  Traits,
+} from './types.ts';
 
 const ONSETS = [
   'K',
@@ -120,15 +128,119 @@ export function assignRivals(rng: Rng, chars: Character[]): void {
   }
 }
 
+export const CLAN_FACTIONS: readonly { id: string; name: string }[] = [
+  { id: 'elders', name: 'Clan Elders' },
+  { id: 'hearth', name: 'Hearth Keepers' },
+  { id: 'hunters', name: 'Hunters of the Ridge' },
+  { id: 'warriors', name: 'Young Warriors' },
+  { id: 'gatherers', name: 'Gatherers and Foragers' },
+];
+
+const IMPRESSION_WORDS: readonly string[] = [
+  'steady',
+  'watchful',
+  'plain-spoken',
+  'fierce',
+  'cautious',
+  'untested',
+  'bold',
+  'quiet',
+  'devoted',
+  'sharp-eyed',
+  'seasoned',
+  'defiant',
+  'deliberate',
+  'proud',
+  'humble',
+  'resolute',
+  'tireless',
+  'shrewd',
+];
+
+export function rollImpressions(rng: Rng, traits: Traits, _motivator?: Motivator): string[] {
+  const pool: string[] = [];
+  if (traits.competence >= 65) pool.push('seasoned', 'sharp-eyed', 'capable');
+  else if (traits.competence <= 40) pool.push('untested', 'green', 'clumsy');
+  else pool.push('steady', 'watchful');
+
+  if (traits.loyalty >= 65) pool.push('devoted', 'steadfast', 'humble');
+  else if (traits.loyalty <= 40) pool.push('restless', 'independent', 'distant');
+
+  if (traits.ambition >= 65) pool.push('fierce', 'bold', 'proud');
+  else if (traits.ambition <= 40) pool.push('quiet', 'deliberate', 'unassuming');
+
+  if (traits.honesty >= 65) pool.push('plain-spoken', 'blunt', 'resolute');
+  else if (traits.honesty <= 40) pool.push('guarded', 'shrewd', 'sly');
+
+  const count = rng.pick([1, 2]);
+  const picked: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const word = rng.pick(pool.filter((w) => !picked.includes(w))) ?? rng.pick(IMPRESSION_WORDS);
+    picked.push(word);
+  }
+  return picked;
+}
+
+export function generateCandidates(
+  rng: Rng,
+  state: Pick<GameState, 'characters' | 'nextId'>,
+  office: Office,
+  count: number = rng.pick([2, 3]),
+): Candidate[] {
+  const livingAdvisors = state.characters.filter((c) => c.alive);
+  const possibleBackers: CandidateBacker[] = [
+    ...livingAdvisors.map((adv) => ({ kind: 'advisor' as const, id: adv.id, name: adv.name })),
+    ...CLAN_FACTIONS.map((fac) => ({ kind: 'faction' as const, id: fac.id, name: fac.name })),
+  ];
+
+  const availableBackers = [...possibleBackers];
+  const candidates: Candidate[] = [];
+
+  for (let i = 0; i < count; i++) {
+    let backer: CandidateBacker;
+    if (availableBackers.length > 0) {
+      const idx = rng.int(0, availableBackers.length - 1);
+      backer = availableBackers.splice(idx, 1)[0]!;
+    } else {
+      backer = rng.pick(possibleBackers);
+    }
+
+    const traits = rollTraits(rng);
+    const nonThreatening = rng.chance(50);
+    const motivator: Motivator = nonThreatening
+      ? rng.pick([...NON_THREATENING_MOTIVATORS])
+      : rng.pick([...THREATENING_MOTIVATORS]);
+    const otherOffices = ALL_OFFICES.filter((o) => o !== office);
+    const talent = rng.pick(otherOffices);
+    const impressions = rollImpressions(rng, traits, motivator);
+
+    candidates.push({
+      id: `cand-${state.nextId++}`,
+      name: makeName(rng),
+      office,
+      traits,
+      motivator,
+      talents: [talent],
+      backer,
+      impressions,
+    });
+  }
+  return candidates;
+}
+
 /** Effective competence for a task: reduced when acting outside their office (unless talented), overloaded, fatigued, or burnt out. */
-export function effectiveCompetence(c: Character, allowed: readonly Office[]): number {
+export function effectiveCompetence(
+  c: Character,
+  allowed: readonly Office[],
+  primaryOfficeVacant = false,
+): number {
   let comp = c.traits.competence;
   const isTalented = c.talents.some((t) => allowed.includes(t));
   if (allowed[0] === c.office) {
     // natural fit
   } else if (isTalented) {
     // Hidden talent waives out-of-office competence penalty
-  } else if (allowed.includes(c.office)) {
+  } else if (allowed.includes(c.office) && !primaryOfficeVacant) {
     comp -= 10;
   } else {
     comp -= 25;

@@ -2,13 +2,16 @@
 
 export { getMotivator } from '../content/index.ts';
 export {
+  CLAN_FACTIONS,
   describeFatigue,
   describeLevel,
   effectiveCompetence,
+  generateCandidates,
   MOTIVATOR_HINT,
   makeCharacter,
   OFFICE_DOMAIN,
   OFFICE_TITLE,
+  rollImpressions,
 } from './characters.ts';
 export { dossierOf } from './dossier.ts';
 export {
@@ -19,6 +22,7 @@ export {
   ATTENTION_PER_SEASON,
   BACKSTORY_FLAGS,
   type BackstoryFlag,
+  createAppointmentPending,
   hashState,
   MAX_TURNS,
   newGame,

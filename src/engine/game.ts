@@ -6,7 +6,15 @@ import {
   getBriefing,
   getMotivator,
 } from '../content/index.ts';
-import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import {
+  assignRivals,
+  byId,
+  generateCandidates,
+  living,
+  makeCharacter,
+  makeName,
+  OFFICE_TITLE,
+} from './characters.ts';
 import { resolveEnvironment } from './environment.ts';
 import {
   buildMigrationOptions,
@@ -22,11 +30,13 @@ import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 import type {
   Action,
+  Candidate,
   Character,
   GameState,
   LogEntry,
   LogKind,
   Office,
+  OptionDef,
   Pending,
   Resources,
   Treatment,
@@ -139,6 +149,7 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
 }
 
 function eligible(state: GameState, b: BriefingDef): boolean {
+  if (b.appointment) return false;
   if (b.era !== state.era) return false;
   if (b.once && state.flags.includes(`seen:${b.id}`)) return false;
   if (b.routeOptions && state.world?.travel) return false;
@@ -199,6 +210,114 @@ export function presenterOf(state: GameState, b: BriefingDef): Character | undef
 
 // ---------------------------------------------------------------- actions
 
+export function createAppointmentPending(state: GameState, rng: Rng, office: Office): void {
+  if (state.pending.some((p) => p.office === office || p.briefingId === `appoint-${office}`))
+    return;
+
+  const count = rng.pick([2, 3]);
+  const candidates = generateCandidates(rng, state, office, count);
+  const options: OptionDef[] = candidates.map((cand) => ({
+    id: cand.id,
+    label: `Appoint ${cand.name} (${cand.backer.name})`,
+    clarity: 100,
+    difficulty: 0,
+    delegates: [office],
+    tempts: [],
+    success: {},
+    partial: {},
+    failure: {},
+    done: `appointed ${cand.name} as ${OFFICE_TITLE[office]}`,
+  }));
+
+  state.pending.push({
+    briefingId: `appoint-${office}`,
+    instanceId: `b${state.nextId++}`,
+    turn: state.turn,
+    options,
+    candidates,
+    office,
+  });
+}
+
+function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidate): void {
+  const loyaltyBonus = 8;
+  const backerFavorShift = 8;
+  const rivalFavorShift = -8;
+
+  const fresh: Character = {
+    id: `c${state.nextId++}`,
+    name: cand.name,
+    office: p.office!,
+    traits: {
+      ...cand.traits,
+      loyalty: clamp(cand.traits.loyalty + loyaltyBonus, 0, 100),
+    },
+    motivator: cand.motivator,
+    talents: cand.talents,
+    perceived: {
+      competence: clamp(cand.traits.competence + rng.int(-20, 20), 0, 100),
+      loyalty: clamp(cand.traits.loyalty + loyaltyBonus + rng.int(-25, 25), 0, 100),
+      ambition: clamp(cand.traits.ambition + rng.int(-25, 25), 0, 100),
+      honesty: clamp(cand.traits.honesty + rng.int(-25, 25), 0, 100),
+      talents: [],
+    },
+    favor: 0,
+    fear: 10,
+    power: rng.int(10, 30),
+    rivalId: null,
+    plotting: 0,
+    alive: true,
+    since: state.turn,
+    load: 0,
+    fatigue: 0,
+    capacity: rng.int(2, 3),
+    burnout: false,
+    idleSeasons: 0,
+    experience: 0,
+  };
+
+  if (cand.backer.kind === 'advisor') {
+    const backerAdv = state.characters.find((c) => c.alive && c.id === cand.backer.id);
+    if (backerAdv) {
+      backerAdv.favor = clamp(backerAdv.favor + backerFavorShift, -100, 100);
+    }
+  } else if (cand.backer.kind === 'faction') {
+    applyResources(state.resources, { cohesion: 5 });
+    applyResources(state.believed, { cohesion: 5 });
+  }
+
+  const penalized = new Set<string>();
+  for (const other of p.candidates ?? []) {
+    if (other.id === cand.id) continue;
+    if (other.backer.kind === 'advisor') {
+      if (cand.backer.kind === 'advisor' && other.backer.id === cand.backer.id) continue;
+      if (!penalized.has(other.backer.id)) {
+        penalized.add(other.backer.id);
+        const rivalAdv = state.characters.find((c) => c.alive && c.id === other.backer.id);
+        if (rivalAdv) {
+          rivalAdv.favor = clamp(rivalAdv.favor + rivalFavorShift, -100, 100);
+        }
+      }
+    } else if (other.backer.kind === 'faction') {
+      applyResources(state.resources, { cohesion: -2 });
+      applyResources(state.believed, { cohesion: -2 });
+    }
+  }
+
+  state.characters.push(fresh);
+  assignRivals(rng, state.characters);
+
+  log(
+    state,
+    'court',
+    `${fresh.name} is appointed ${OFFICE_TITLE[fresh.office]}, backed by ${cand.backer.name}.`,
+    fresh.id,
+  );
+
+  state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
+  state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
+}
+
 /** Apply a player action. Pure: returns a new state; invalid actions return the input unchanged. */
 export function reduce(prev: GameState, action: Action): GameState {
   if (prev.status.kind !== 'playing') return prev;
@@ -209,13 +328,29 @@ export function reduce(prev: GameState, action: Action): GameState {
     case 'order': {
       const { order } = action;
       const p = state.pending.find((x) => x.instanceId === order.instanceId);
+      if (!p) return prev;
+      if (p.candidates && p.office) {
+        const cand = p.candidates.find((c) => c.id === order.optionId);
+        if (cand) {
+          appointCandidate(state, rng, p, cand);
+          break;
+        }
+      }
       const c = byId(state, order.delegateId);
-      if (!p || !c?.alive) return prev;
+      if (!c?.alive) return prev;
       const b = getBriefing(p.briefingId);
       const availableOptions = p.options ?? b.options;
       if (!availableOptions.some((o) => o.id === order.optionId)) return prev;
       state.orders = state.orders.filter((o) => o.instanceId !== order.instanceId);
       state.orders.push({ ...order });
+      break;
+    }
+    case 'appoint': {
+      const p = state.pending.find((x) => x.instanceId === action.instanceId);
+      if (!p?.candidates || !p.office) return prev;
+      const cand = p.candidates.find((c) => c.id === action.candidateId);
+      if (!cand) return prev;
+      appointCandidate(state, rng, p, cand);
       break;
     }
     case 'cancelOrder':
@@ -292,11 +427,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
           c.id,
         );
       }
-      const fresh = makeCharacter(rng, state, c.office);
-      state.nextId++;
-      state.characters.push(fresh);
-      assignRivals(rng, state.characters);
-      log(state, 'court', `${fresh.name} takes the place of ${c.name}.`, fresh.id);
+      createAppointmentPending(state, rng, c.office);
       break;
     }
   }
@@ -317,6 +448,7 @@ function endSeason(state: GameState, rng: Rng): void {
   checkEnd(state);
   if (state.status.kind !== 'playing') return;
   state.turn++;
+  for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
   drawBriefings(state, rng);
@@ -326,21 +458,24 @@ function arrivals(state: GameState, rng: Rng): void {
   const unarrived: Office[] = ['warleader', 'speaker'];
   for (const office of unarrived) {
     if (state.characters.some((c) => c.office === office)) continue;
+    if (state.pending.some((p) => p.office === office || p.briefingId === `appoint-${office}`))
+      continue;
     const def = ARRIVALS.find(
       (a) => a.office === office && a.era === state.era && matchesCondition(state, a.when),
     );
     if (!def) continue;
-    const fresh = makeCharacter(rng, state, office);
-    state.nextId++;
-    state.characters.push(fresh);
-    assignRivals(rng, state.characters);
-    log(state, 'court', fill(def.logText, state, fresh), fresh.id);
+    log(state, 'court', fill(def.logText, state));
+    createAppointmentPending(state, rng, office);
   }
 }
 
 function resolveOrders(state: GameState, rng: Rng): void {
   const pending: Pending[] = [...state.pending];
   for (const p of pending) {
+    if (p.candidates && p.office) {
+      // Pending appointment remains vacant until an appointment order/action is made
+      continue;
+    }
     const b = getBriefing(p.briefingId);
     const availableOptions = p.options ?? b.options;
     let order = state.orders.find((o) => o.instanceId === p.instanceId);
@@ -373,7 +508,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     for (const t of r.trueEffects.techs ?? [])
       log(state, 'tech', `Your people have learned something new: ${t}.`);
   }
-  state.pending = [];
+  state.pending = state.pending.filter((p) => p.candidates && p.candidates.length > 0);
   state.orders = [];
 }
 
@@ -650,11 +785,7 @@ function court(state: GameState, rng: Rng): void {
       `${plotter.name} tried to seize power and failed. They are dead.`,
       plotter.id,
     );
-    const fresh = makeCharacter(rng, state, plotter.office);
-    state.nextId++;
-    state.characters.push(fresh);
-    assignRivals(rng, state.characters);
-    log(state, 'court', `${fresh.name} takes the place of ${plotter.name}.`, fresh.id);
+    createAppointmentPending(state, rng, plotter.office);
   }
 }
 
