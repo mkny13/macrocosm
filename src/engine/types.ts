@@ -1,5 +1,7 @@
 import type { OptionDef, PlaceDef, PlaceKind, PlaceTraits } from '../content/index.ts';
 
+export type { OptionDef, PlaceDef, PlaceKind, PlaceTraits };
+
 // Core game types. The engine is pure and deterministic: no Date, no Math.random,
 // integers only, no iteration over unordered collections without sorting.
 // UI and (future) LLM layers read this state; only engine functions change it.
@@ -181,7 +183,11 @@ export interface PlaceBelief {
   kind: PlaceKind;
   traits: PlaceTraits;
   reportedTurn?: number;
+  turn?: number;
   reportedBy?: string;
+  lied?: boolean;
+  diverted?: boolean;
+  exposed?: boolean;
 }
 
 export interface WorldState {

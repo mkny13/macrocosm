@@ -1,6 +1,7 @@
 import { type OptionDef, ROUTES, type RouteDef } from '../content/index.ts';
 import { getNeighbors, revealPlace } from './places.ts';
 import { applyResources } from './resolve.ts';
+import type { Rng } from './rng.ts';
 import type { GameState, Resolution } from './types.ts';
 
 export const DAYS_PER_SEASON = 4;
@@ -129,7 +130,7 @@ export function updatePlaceDepletion(state: GameState): void {
  * - Applies road food cost to resources and believed
  * - On arrival (seasonsLeft <= 0): sets world.here, clears travel, calls revealPlace, and logs report
  */
-export function processTravel(state: GameState): void {
+export function processTravel(state: GameState, rng?: Rng): void {
   if (!state.world.travel) return;
 
   state.world.travel.seasonsLeft--;
@@ -144,7 +145,7 @@ export function processTravel(state: GameState): void {
       : undefined;
     state.world.here = destination;
     state.world.travel = undefined;
-    revealPlace(state, destination);
+    revealPlace(state, destination, undefined, rng);
 
     const destBelief = state.world.believed[destination];
     const revealedTraits = destBelief?.traits ? { ...destBelief.traits } : undefined;

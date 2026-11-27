@@ -340,7 +340,40 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
    - Defeats are distributed across varied environmental and clan hazards rather than dominated by rival raids.
 **Why:** Realizes Mike's design vision from the 2026-11-26 interview that opening survival must come from the land as well as clan warfare ("Oregon Trail" feel). **By:** Gemini.
 
-### D-034 · 2026-11-27 · Audiences: Claude voices advisors inside the claude.ai artifact (spike)
+### D-034 · 2026-11-26 · Scouts: send someone to look, and believe (or doubt) what they bring back (issue #14)
+
+**Decision:**
+1. **Briefing and schema (`src/content/schema.ts`, `src/content/tribal.ts`):** `scoutOptions: z.boolean().default(false)` added to `briefingSchema`. The recurring "What lies beyond the ridge?" (`scouts`) briefing is presented by the Huntmaster (`huntmaster`, weight 5) with `scoutOptions: true`.
+2. **Dynamic scout options (`src/engine/scouting.ts`):** When drawn, `generateScoutOptions(state)` builds a `hold` option plus dynamic `scout:<placeId>` options for reachable unrevealed neighbouring places from `state.world.here` (or from the frontier of revealed places when all immediate neighbours are known).
+3. **Report distortion and agendas:** Scout reports pass through the delegation pipeline (`src/engine/resolve.ts`):
+   - An honest competent scout (`outcome === 'success'`, `lied === false`) reports ground truth traits (`game`, `water`, `shelter`, `danger`) exactly.
+   - An honest partial/failure scout (`outcome === 'partial' | 'failure'`, `lied === false`) reports degraded/fuzzed traits without agenda skew.
+   - A lying scout (`lied === true`) claims success while hiding bad results and distorts reported traits according to secret agenda:
+     - `glory`: inflates `game` (+20..+35) and downplays `danger` (-15..-25).
+     - `wealth`: inflates `game` (+15..+30) and `water` (+15..+25).
+     - `tradition`: inflates `danger` (+20..+35) and deflates `game` (-15..-25).
+     - `power`: inflates `danger` (+25..+40) and inflates `shelter` (+10..+20).
+4. **Misunderstanding:** A misunderstood order (`misunderstood === true`) causes the delegate to scout an alternate neighbouring destination instead of the commanded target while reporting what they found there as the commanded target.
+5. **Exposure upon arrival:** Arriving at a place where a scout lied (`revealPlace`) exposes the lie with 55% probability. Exposure deducts 15 from `perceived.honesty` (and 12 from `perceived.loyalty` if diverted) and logs an exposure report.
+6. **Balance report (`npm run simulate -- 500 sensible`):**
+   - Sensible bot Gathering win-rate: **44.8%** (within 20%–70% contract band).
+   - Coups: **13.0%** (within 2%–40% contract band).
+   - Per order rates: lied=12.3%, misunderstood=15.4%, diverted=4.2%.
+   - Average turns: 67.8.
+   - Loss hazards (203 losses): raids 44.3%, starvation/drought 23.2%, coups 32.0%, scattering 0.5%.
+7. **Existing test update:** `tests/engine/game.test.ts` dynamic briefing assertion was extended to match `/^(hold|scout:)/` when `b.scoutOptions` is true, following the same pattern established in D-030 for `b.routeOptions`.
+**Why:** Exploration through delegates is the core mechanic applied to geography (D-016, DESIGN.md 7.4). **By:** Gemini.
+
+### D-035 · 2026-11-26 · Scouting review fixes: destination report, active travel RNG, single exposure, and save compatibility
+
+**Decision:**
+1. **Misunderstood report destination (`src/engine/text.ts`):** `reportText` identifies scouting resolutions by checking whether either `orderedOptionId` or `executedOptionId` starts with `scout:`. It reports the commanded target option (`orderedOptionId`), looks up the belief stored under that commanded target, and renders the reported traits so the player sees what the scout claims about the ordered place.
+2. **Active season RNG on travel arrival (`src/engine/migration.ts`, `src/engine/game.ts`):** `processTravel(state, rng)` receives the active season `Rng` from `endSeason(state, rng)` and passes it to `revealPlace(state, destination, undefined, rng)`. This guarantees arrival exposure checks use the continuously advanced active season RNG rather than falling back to stale start-of-season RNG state, ensuring an independent 55% exposure chance across all scenarios.
+3. **Single exposure guarantee between winter census and arrival (`src/engine/game.ts`, `src/engine/scouting.ts`):** When winter census exposes a lying scout resolution, it marks the corresponding map belief `state.world.believed[placeId].exposed = true`. Symmetrically, `exposeScoutLie` checks if either `belief.exposed` or `res?.exposed` is true before rolling, and marks both exposed on success. This prevents any lie from penalizing perceived honesty twice or producing duplicate exposure announcements.
+4. **Pre-update save compatibility (`src/content/tribal.ts`):** The `scouts` briefing retains legacy `send` and `stay` options alongside dynamic scouting options. Saves created prior to dynamic `scoutOptions` resolve pending `send` orders cleanly without throwing `Option send not in scouts`. Newly drawn briefings continue to dynamically receive `hold` and `scout:<placeId>` via `generateScoutOptions`.
+**Why:** Fixes blocking review issues on #14. **By:** Gemini.
+
+### D-036 · 2026-11-27 · Audiences: Claude voices advisors inside the claude.ai artifact (spike)
 
 **Decision:** Free-text conversation with an advisor ("audience"), voiced by Claude through the
 claude.ai artifact `sample` capability, so calls run on Mike's own Claude plan with no API key.
