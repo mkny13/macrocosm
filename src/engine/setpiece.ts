@@ -85,10 +85,10 @@ export function resolveSetPiece(
     throw new Error(`Incomplete set piece configuration for ${def.id}`);
   }
 
-  const roleId = active.choices[1]?.roleCharacterId;
-  const isChief = !roleId || roleId === 'chief';
-  const delegate = !isChief ? living(state).find((c) => c.id === roleId) : undefined;
   const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const roleId = active.choices[1]?.roleCharacterId;
+  const isChief = roleId === 'chief';
+  const delegate = isChief ? undefined : (living(state).find((c) => c.id === roleId) ?? hunter);
 
   // Pipeline: Gate 1 (Interpretation / Misunderstanding)
   let misunderstood = false;

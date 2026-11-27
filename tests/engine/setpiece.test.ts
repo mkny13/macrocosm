@@ -164,16 +164,21 @@ describe('engine set-piece triggering and progression', () => {
     expect(reduce(s, badRole)).toEqual(snapshot);
   });
 
-  it('refuses to end season while a set piece is active and unresolved', () => {
+  it('automatically resolves an unresolved set piece on endSeason without skipping outcomes', () => {
     const s = newGame(42);
     s.turn = 1;
     triggerSetPiece(s, Rng.fromSeed(42));
     expect(s.setPiece).toBeDefined();
 
+    // Ending the season without manual setPieceChoice automatically resolves via hunters
     const afterEndSeason = reduce(s, { type: 'endSeason' });
-    expect(afterEndSeason).toBe(s);
-    expect(afterEndSeason.setPiece).toBeDefined();
-    expect(afterEndSeason.turn).toBe(1);
+    expect(afterEndSeason.setPiece).toBeUndefined();
+    expect(afterEndSeason.turn).toBe(2);
+    expect(
+      afterEndSeason.log.some(
+        (l) => l.text.toLowerCase().includes('hunt') || l.text.toLowerCase().includes('kill'),
+      ),
+    ).toBe(true);
   });
 
   it('chief personally taking risky role grants large cohesion boost on success and risks injury', () => {

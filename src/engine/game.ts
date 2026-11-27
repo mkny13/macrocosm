@@ -5,6 +5,7 @@ import {
   type ConditionDef,
   getBriefing,
   getMotivator,
+  getSetPiece,
   getStandingDirective,
   SET_PIECES,
   type StandingDirectiveDef,
@@ -32,7 +33,12 @@ import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
-import { canTriggerSetPiece, reduceSetPieceChoice, triggerSetPiece } from './setpiece.ts';
+import {
+  canTriggerSetPiece,
+  reduceSetPieceChoice,
+  resolveSetPiece,
+  triggerSetPiece,
+} from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 
@@ -437,7 +443,6 @@ export function reduce(prev: GameState, action: Action): GameState {
       break;
     }
     case 'endSeason':
-      if (prev.setPiece) return prev;
       endSeason(state, rng);
       break;
     case 'acknowledgeTriumph':
@@ -550,6 +555,13 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 // ---------------------------------------------------------------- season
 
 function endSeason(state: GameState, rng: Rng): void {
+  if (state.setPiece && !state.setPiece.resolution) {
+    const def = getSetPiece(state.setPiece.defId);
+    if (def) {
+      resolveSetPiece(state, rng, def, state.setPiece);
+    }
+  }
+  state.setPiece = undefined;
   resolveOrders(state, rng);
   resolveStanding(state, rng);
   upkeep(state, rng);
