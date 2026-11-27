@@ -130,6 +130,19 @@ describe('Political appointments (issue #41)', () => {
       );
       expect(appoint).toBeDefined();
       expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
+
+      // Arrival court log announces required appointment without claiming someone joined
+      const arrivalLogs = state.log.filter(
+        (l) => l.kind === 'court' && l.text.includes('War Leader'),
+      );
+      expect(arrivalLogs.length).toBeGreaterThan(0);
+      for (const log of arrivalLogs) {
+        expect(log.text).toContain('The council must appoint a War Leader');
+        expect(log.text).not.toContain('joins your council');
+        expect(log.text).not.toContain('steps forward');
+        expect(log.text).not.toContain('Your advisor');
+        expect(log.characterId).toBeUndefined();
+      }
     });
   });
 
