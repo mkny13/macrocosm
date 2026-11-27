@@ -241,9 +241,19 @@ test('pwa webmanifest and icons meet installability criteria', async ({ page, re
   );
   expect(iconMaskable).toBeDefined();
 
-  // Check that all icons in manifest resolve with HTTP 200
+  // Check that all icons in manifest resolve to non-empty images
   for (const icon of icons) {
     const res = await request.get(icon.src);
     expect(res.status(), `Icon ${icon.src} should return 200`).toBe(200);
+    expect(
+      res.headers()['content-type'],
+      `Icon ${icon.src} should have the expected MIME type`,
+    ).toContain(icon.type ?? 'image/png');
+    expect(res.headers()['content-type'], `Icon ${icon.src} should not return HTML`).not.toContain(
+      'text/html',
+    );
+    expect((await res.body()).byteLength, `Icon ${icon.src} should not be empty`).toBeGreaterThan(
+      0,
+    );
   }
 });
