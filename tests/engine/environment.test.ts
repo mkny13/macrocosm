@@ -176,13 +176,72 @@ describe('environment resolution in engine', () => {
     expect(envRes?.exposed).toBe(false);
   });
 
-  it('is deterministic across identical seeds', () => {
-    const s1 = newGame(99);
-    const s2 = newGame(99);
+  it('resolves the same environment event with identical RNG seeds and differs with another seed', () => {
+    const events: EnvironmentEventDef[] = [
+      {
+        id: 'replay-drought',
+        title: 'Replay Drought',
+        weight: 10,
+        when: {},
+        flavorText: 'The replay drought arrives.',
+        effects: {
+          resources: { food: -20 },
+          placeTraits: { water: -15 },
+          flags: ['replay-drought'],
+        },
+        followUpBriefingId: 'drought-water-crisis',
+      },
+      {
+        id: 'replay-harvest',
+        title: 'Replay Harvest',
+        weight: 10,
+        when: {},
+        flavorText: 'The replay harvest arrives.',
+        effects: { resources: { food: 20 }, placeTraits: { water: 15 }, flags: ['replay-harvest'] },
+      },
+    ];
+    const s1 = newGame(42);
+    const s2 = newGame(42);
+    const different = newGame(42);
+    const initialFood = s1.resources.food;
+    const initialWater = s1.world.places[s1.world.here]!.traits.water;
+    const rng1 = Rng.fromSeed(1);
+    const rng2 = Rng.fromSeed(1);
+    const differentRng = Rng.fromSeed(8);
+
+    resolveEnvironment(s1, rng1, events);
+    resolveEnvironment(s2, rng2, events);
+    resolveEnvironment(different, differentRng, events);
+
+    expect(s1.resources.food).toBe(initialFood - 20);
+    expect(s1.world.places[s1.world.here]!.traits.water).toBe(initialWater - 15);
+    expect(s1.flags).toContain('replay-drought');
+    expect(s1.log.some((entry) => entry.text === 'The replay drought arrives.')).toBe(true);
+    expect(s1.pending.some((entry) => entry.briefingId === 'drought-water-crisis')).toBe(true);
+    expect(s1.resources).toEqual(s2.resources);
+    expect(s1.believed).toEqual(s2.believed);
+    expect(s1.world).toEqual(s2.world);
+    expect(s1.flags).toEqual(s2.flags);
+    expect(s1.log).toEqual(s2.log);
+    expect(s1.pending).toEqual(s2.pending);
+    expect(s1.resolutions).toEqual(s2.resolutions);
+    expect(rng1.state()).toEqual(rng2.state());
+    expect(hashState(s1)).toBe(hashState(s2));
+    expect(different.log.some((entry) => entry.text === 'The replay harvest arrives.')).toBe(true);
+    expect(different.resources).not.toEqual(s1.resources);
+    expect(hashState(different)).not.toBe(hashState(s1));
+  });
+
+  it('replays a season with an environment event deterministically', () => {
+    const s1 = newGame(5);
+    const s2 = newGame(5);
 
     const next1 = reduce(s1, { type: 'endSeason' });
     const next2 = reduce(s2, { type: 'endSeason' });
 
+    expect(next1.log.some((entry) => entry.text.includes('Snow melts from the high ridges.'))).toBe(
+      true,
+    );
     expect(hashState(next1)).toBe(hashState(next2));
   });
 
