@@ -317,3 +317,10 @@ misunderstood-order check, which now accepts route briefings' built `move:` opti
    making the council feel diverse and believable rather than universally treacherous.
 **Why:** Realizes Mike's design principle from DESIGN.md 7.14 and D-025 that people are the heart of the game
 and not everyone is an adversary waiting to betray you. **By:** Claude.
+
+### D-032 · 2026-11-26 · Travel lifecycle across turns and immutable arrival snapshot (issue #24)
+
+**Decision:**
+1. **Travel lifecycle across seasons:** A successful move order resolves at the end of the season where it was given and initiates travel (`world.travel = { to, seasonsLeft }`) with hunter's departure line. The band spends the upcoming season(s) traveling on the road, receiving the travelling state in the UI (`Scene` on-the-road view, destination name, seasons remaining). At the end of each season spent on the road, `upkeep` produces 0 food, places recover from absence, and `processTravel` deducts `ROAD_FOOD_COST` and decrements `seasonsLeft`, transitioning into camp arrival once `seasonsLeft <= 0`. Moves are no longer created and completed within the exact same end-season execution, ensuring players see the journey in normal play.
+2. **Immutable arrival mismatch comparison:** At arrival, `processTravel` records `revealedTraits` alongside `priorBelief` on the arrival `LogEntry`. `CouncilChat` compares `priorBelief` directly against `revealedTraits` snapshot rather than live mutable `state.world.believed[state.world.here].traits`. This prevents later local resource depletion or subsequent migrations from falsely triggering or recomputing arrival mismatch lines.
+**Why:** Fixes blocking review issues on #24 where players never saw the road scene in normal play due to single-turn move completion, and where staying another season falsely claimed trait mismatches due to depletion. **By:** Gemini.

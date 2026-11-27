@@ -1,0 +1,282 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { newGame, reduce } from '../../src/engine/index.ts';
+import type { LogEntry } from '../../src/engine/types.ts';
+import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
+import { Scene } from '../../src/ui/components/Scene.tsx';
+
+beforeEach(() => {
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('Scene camp vs. on the road', () => {
+  it('renders camp with campfire and believed current place name when not travelling', () => {
+    const state = newGame(10);
+    render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
+
+    // In camp: campfire and clearing are present
+    expect(document.querySelector('.fire')).not.toBeNull();
+    expect(document.querySelector('.clearing')).not.toBeNull();
+
+    // In camp: shows current believed place name
+    const hereBelief = state.world.believed[state.world.here];
+    expect(hereBelief).toBeDefined();
+    expect(screen.getAllByText(new RegExp(hereBelief!.name, 'i')).length).toBeGreaterThan(0);
+
+    // Should NOT show "on the road" destination or seasons left
+    expect(screen.queryByText(/on the road/i)).toBeNull();
+    expect(screen.queryByText(/seasons left/i)).toBeNull();
+  });
+
+  it('renders on the road with destination and seasons left, and without campfire when travelling', () => {
+    const state = newGame(10);
+    state.world.travel = {
+      to: 'freshwater-sea',
+      seasonsLeft: 2,
+    };
+
+    render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
+
+    // On the road: campfire and camp clearing are not present
+    expect(document.querySelector('.fire')).toBeNull();
+    expect(document.querySelector('.clearing')).toBeNull();
+
+    // On the road: trail and road label with destination and seasons left are present
+    const destBelief = state.world.believed['freshwater-sea'];
+    expect(destBelief).toBeDefined();
+    expect(screen.getAllByText(new RegExp(destBelief!.name, 'i')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/2 seasons left/i).length).toBeGreaterThan(0);
+
+    // Advisors are still clickable to open dossiers
+    const advisorButtons = screen.getAllByRole('button', { name: /open dossier/i });
+    expect(advisorButtons.length).toBeGreaterThan(0);
+  });
+});
+
+describe('CouncilChat travel lines and mismatch', () => {
+  it('shows departure line and arrival line with presenter voice', () => {
+    const state = newGame(20);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    const departureLog: LogEntry = {
+      turn: 1,
+      kind: 'report',
+      text: `${hunter.name}: "We led the band toward the freshwater sea. Succeeded."`,
+      characterId: hunter.id,
+    };
+    const arrivalLog: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: 'The band arrives at the freshwater sea. The journey is complete.',
+      characterId: hunter.id,
+    };
+
+    state.log.push(departureLog, arrivalLog);
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    // Departure message is displayed with presenter
+    expect(screen.getByText(/led the band toward the freshwater sea/i)).toBeDefined();
+
+    // Arrival message is displayed
+    expect(screen.getAllByText(/The band arrives at the freshwater sea/i).length).toBeGreaterThan(
+      0,
+    );
+
+    // Arrival line has presenter voice (speaker name displayed with bubble)
+    const speakers = screen.getAllByText(hunter.name);
+    expect(speakers.length).toBeGreaterThan(0);
+  });
+
+  it('shows arrival line with presenter voice even when log entry characterId was omitted', () => {
+    const state = newGame(25);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    const arrivalLog: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: 'The band arrives at the freshwater sea. The journey is complete.',
+    };
+
+    state.log.push(arrivalLog);
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    // Presenter name and portrait are rendered
+    const speakers = screen.getAllByText(hunter.name);
+    expect(speakers.length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/The band arrives at the freshwater sea/i).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('shows mismatch line naming the trait when revealed traits differ from earlier belief', () => {
+    const state = newGame(30);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    // Earlier belief was game: 80, but actual revealed place traits are game: 65
+    const priorBelief = { game: 80, water: 95, shelter: 45, danger: 25 };
+    state.world.here = 'freshwater-sea';
+    // Revealed belief in state.world.believed
+    state.world.believed['freshwater-sea'] = {
+      id: 'freshwater-sea',
+      name: 'the freshwater sea',
+      kind: 'lake-shore',
+      traits: { game: 65, water: 95, shelter: 45, danger: 25 },
+    };
+
+    const arrivalLog: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: 'The band arrives at the freshwater sea. The journey is complete.',
+      characterId: hunter.id,
+      priorBelief,
+    };
+
+    state.log.push(arrivalLog);
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    // Arrival message is displayed
+    expect(screen.getAllByText(/The band arrives at the freshwater sea/i).length).toBeGreaterThan(
+      0,
+    );
+
+    // Mismatch line is displayed naming "game"
+    expect(screen.getByText(/it is not what we were told:.*game/i)).toBeDefined();
+  });
+
+  it('does NOT show mismatch line when traits match earlier belief', () => {
+    const state = newGame(40);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    const matchingTraits = { game: 65, water: 95, shelter: 45, danger: 25 };
+    state.world.here = 'freshwater-sea';
+    state.world.believed['freshwater-sea'] = {
+      id: 'freshwater-sea',
+      name: 'the freshwater sea',
+      kind: 'lake-shore',
+      traits: { ...matchingTraits },
+    };
+
+    const arrivalLog: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: 'The band arrives at the freshwater sea. The journey is complete.',
+      characterId: hunter.id,
+      priorBelief: { ...matchingTraits },
+    };
+
+    state.log.push(arrivalLog);
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    expect(screen.getAllByText(/The band arrives at the freshwater sea/i).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
+  });
+
+  it('normal play: a one-season migration arrives in the new camp in the same end-season', () => {
+    let state = newGame(50);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    hunter.traits.competence = 100;
+    hunter.traits.loyalty = 100;
+
+    // A multi-season route (a one-season route arrives within the same end-season)
+    state.world.here = 'long-river-ford';
+    state.world.believed['salt-flats'] = {
+      id: 'salt-flats',
+      name: 'the salt flats',
+      kind: 'valley',
+      traits: { game: 10, water: 10, shelter: 30, danger: 50 },
+    };
+    // Force break-camp pending briefing
+    state.pending = [
+      {
+        briefingId: 'break-camp',
+        instanceId: 'test-mig-normal',
+        turn: state.turn,
+        options: [
+          {
+            id: 'move:salt-flats',
+            label: 'Break camp for the salt flats.',
+            clarity: 90,
+            difficulty: 10,
+            delegates: ['huntmaster'],
+            tempts: ['glory'],
+            success: {},
+            partial: {},
+            failure: {},
+            done: 'led the band toward the salt flats',
+          },
+        ],
+      },
+    ];
+
+    // Order move and end season
+    state = reduce(state, {
+      type: 'order',
+      order: {
+        instanceId: 'test-mig-normal',
+        optionId: 'move:salt-flats',
+        delegateId: hunter.id,
+      },
+    });
+
+    state = reduce(state, { type: 'endSeason' });
+
+    // A one-season route sets out and arrives within the same end-season
+    expect(state.world.travel).toBeUndefined();
+    expect(state.world.here).toBe('salt-flats');
+
+    render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
+    expect(document.querySelector('.fire')).not.toBeNull();
+  });
+
+  it('arrival message does not falsely show mismatch after staying another season when game depletes', () => {
+    const state = newGame(60);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    // Initial matching belief at arrival
+    const matchingTraits = { game: 65, water: 95, shelter: 45, danger: 25 };
+    state.world.here = 'freshwater-sea';
+    state.world.places['freshwater-sea'] = {
+      ...state.world.places['freshwater-sea']!,
+      traits: { ...matchingTraits },
+      baseGame: 65,
+    };
+    state.world.believed['freshwater-sea'] = {
+      id: 'freshwater-sea',
+      name: 'the salt flats',
+      kind: 'lake-shore',
+      traits: { ...matchingTraits },
+    };
+
+    const arrivalLog: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: 'The band arrives at the salt flats. The journey is complete.',
+      characterId: hunter.id,
+      priorBelief: { ...matchingTraits },
+      revealedTraits: { ...matchingTraits },
+    };
+    state.log.push(arrivalLog);
+
+    // Later turn: band stays, place depletes (game drops to 64)
+    state.turn = 3;
+    state.world.places['freshwater-sea']!.traits.game = 64;
+    state.world.believed['freshwater-sea']!.traits.game = 64;
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    // Even though current belief game is 64 != priorBelief 65,
+    // the arrival message should NOT falsely show mismatch!
+    expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
+  });
+});

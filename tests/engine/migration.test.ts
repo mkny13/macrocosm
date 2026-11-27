@@ -187,6 +187,9 @@ describe('migration engine', () => {
     expect(state.world.believed[targetPlace]!.traits).toEqual(
       state.world.places[targetPlace]!.traits,
     );
+    const arrivalEntry = state.log.find((l) => l.text.includes('The band arrives at'));
+    expect(arrivalEntry?.priorBelief).toEqual({ game: 1, water: 1, shelter: 1, danger: 99 });
+    expect(arrivalEntry?.characterId).toBe(hunter.id);
   });
 
   it('staying N seasons in a row lowers true game down to floor, and recovers while away', () => {
