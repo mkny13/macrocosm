@@ -47,6 +47,18 @@ describe('balance bands (bots, 80-season horizon)', () => {
     }
   });
 
+  it('sensible bot issues and revokes standing orders in seeded runs', () => {
+    let issued = 0;
+    let revoked = 0;
+    for (let seed = 1; seed <= 50; seed++) {
+      const { actions } = playGame(newGame(seed), sensibleBot, seed * 31, 80);
+      issued += actions.filter((a) => a.type === 'issueStanding').length;
+      revoked += actions.filter((a) => a.type === 'revokeStanding').length;
+    }
+    expect(issued).toBeGreaterThan(0);
+    expect(revoked).toBeGreaterThan(0);
+  });
+
   it('correctly classifies fatal unrepelled raids as raid losses even when dishonestly reported', () => {
     const state = newGame(1);
     state.status = { kind: 'lost', reason: 'Too few of your people remain. The tribe is no more.' };
