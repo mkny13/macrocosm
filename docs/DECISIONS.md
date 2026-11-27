@@ -403,3 +403,17 @@ one season long, so without the extra road season a hazard could never come up; 
 leaves the balance bands intact (simulation test green, no band moved). The UI test for same-end-season arrival now
 uses a hazard-free route (`fertile-terrace`) because `salt-flats` carries hazards. **By:** Claude.
 
+### D-038 · 2026-11-27 · Political appointments: choose from candidates with backers when an office opens (issue #41)
+
+**Decision:**
+1. **Vacancy lifecycle:** When an advisor is banished, executed following a failed coup, or a new office arrives dynamically, the office remains vacant rather than instantly generating a replacement. Pending appointment briefings (`appoint-${office}`) present 2–3 candidates with distinct backers (living advisors or clan factions: Clan Elders, Hearth Keepers, Hunters of the Ridge, Young Warriors, Gatherers and Foragers).
+2. **Impression descriptors and concealed traits:** Each candidate shows 1–2 word impression descriptors describing background and demeanor (e.g. "seasoned", "plain-spoken", "bold", "watchful") generated deterministically without exposing numeric stats (`competence`, `loyalty`, `ambition`, `honesty`).
+3. **Political consequences of appointment:**
+   - Appointing candidate A increases candidate A's backer favor (+8, within +5 to +10) if advisor-backed, or increases clan cohesion (+5) if faction-backed.
+   - Rival living advisor backers lose favor (-8, within -5 to -10), and disappointed factions shift clan cohesion (-2).
+   - Appointed advisor receives a starting loyalty bonus (+8, within +5 to +10) toward the ruler.
+4. **Out-of-office competence penalty:** When an order's primary delegate office is vacant, other advisors assigned to it incur a -25 competence penalty (even if listed as secondary allowed delegate), unless waived by hidden domain talent.
+5. **Bot integration & balance:** `randomBot` and `sensibleBot` recognize pending appointments so automated simulations proceed cleanly. SensibleBot politically prioritizes candidates backed by advisors with lowest favor or boosts low cohesion. Headless balance runs (`npm run simulate -- 500 sensible`) confirm win rate (41.8%–44.6%) and coup rate (10.8%–15.0%) remain strictly within contract bands (20%–70% win, 2%–40% coup).
+**Why:** Mike: "when an office opens, you choose from two or three candidates, each backed by someone" (DESIGN.md 7.14, D-025). Appointing is political, not a stats menu. **By:** Gemini.
+
+

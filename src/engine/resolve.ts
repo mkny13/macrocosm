@@ -30,8 +30,13 @@ export interface Odds {
   lieIfBad: number;
 }
 
-export function odds(c: Character, opt: OptionDef, briefing: BriefingDef): Odds {
-  const comp = effectiveCompetence(c, opt.delegates);
+export function odds(
+  c: Character,
+  opt: OptionDef,
+  briefing: BriefingDef,
+  primaryOfficeVacant = false,
+): Odds {
+  const comp = effectiveCompetence(c, opt.delegates, primaryOfficeVacant);
   const t = c.traits;
   const understand =
     briefing.options.length > 1 ? clamp(30 + opt.clarity * 0.4 + comp * 0.4, 5, 98) : 100;
@@ -121,7 +126,10 @@ export function resolveOrder(
   if (!ordered) throw new Error(`Option ${optionId} not in ${briefing.id}`);
   delegate.load += 1;
   delegate.idleSeasons = 0;
-  const p = odds(delegate, ordered, briefing);
+  const isPrimaryVacant = !state.characters.some(
+    (c) => c.alive && c.office === ordered.delegates[0],
+  );
+  const p = odds(delegate, ordered, briefing, isPrimaryVacant);
 
   // 1. Interpretation
   const misunderstood = !rng.chance(p.understand);
@@ -133,7 +141,10 @@ export function resolveOrder(
       ? rng.pick(scoutOpts)!
       : (rng.pick(opts.filter((o) => o.id !== ordered.id)) ?? ordered)
     : ordered;
-  const pe = misunderstood ? odds(delegate, executed, briefing) : p;
+  const isExecPrimaryVacant = !state.characters.some(
+    (c) => c.alive && c.office === executed.delegates[0],
+  );
+  const pe = misunderstood ? odds(delegate, executed, briefing, isExecPrimaryVacant) : p;
 
   // 2. Agenda
   const diverted = rng.chance(pe.divert);

@@ -12,12 +12,21 @@ export type Bot = (state: GameState, rng: Rng) => Action[];
 export const randomBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
   return state.pending.map((p) => {
+    if (p.candidates && p.candidates.length > 0) {
+      const cand = rng.pick(p.candidates);
+      return {
+        type: 'appoint',
+        instanceId: p.instanceId,
+        candidateId: cand.id,
+      };
+    }
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
     const options = p.options ?? b?.options ?? [];
     const opt = rng.pick(options);
+    const delegate = rng.pick(council) ?? { id: 'c1' };
     return {
       type: 'order',
-      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: rng.pick(council).id },
+      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },
     };
   });
 };
@@ -28,6 +37,30 @@ export const sensibleBot: Bot = (state, rng) => {
   const assigned = new Map<string, number>(council.map((c) => [c.id, c.load]));
 
   const actions: Action[] = state.pending.map((p) => {
+    if (p.candidates && p.candidates.length > 0) {
+      const sortedCandidates = [...p.candidates].sort((a, b) => {
+        const scoreA =
+          a.backer.kind === 'advisor'
+            ? 100 - (council.find((c) => c.id === a.backer.id)?.favor ?? 0)
+            : state.believed.cohesion < 50
+              ? 85
+              : 40;
+        const scoreB =
+          b.backer.kind === 'advisor'
+            ? 100 - (council.find((c) => c.id === b.backer.id)?.favor ?? 0)
+            : state.believed.cohesion < 50
+              ? 85
+              : 40;
+        if (scoreA !== scoreB) return scoreB - scoreA;
+        return a.id.localeCompare(b.id);
+      });
+      const chosen = sortedCandidates[0]!;
+      return {
+        type: 'appoint',
+        instanceId: p.instanceId,
+        candidateId: chosen.id,
+      };
+    }
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
     const options = p.options ?? b?.options ?? [];
     let opt = options[0] as (typeof options)[number];
@@ -107,6 +140,14 @@ export const favouriteBot: Bot = (state, rng) => {
   )[0];
 
   const actions: Action[] = state.pending.map((p) => {
+    if (p.candidates && p.candidates.length > 0) {
+      const cand = p.candidates[0]!;
+      return {
+        type: 'appoint',
+        instanceId: p.instanceId,
+        candidateId: cand.id,
+      };
+    }
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
     const opt = rng.pick(b?.options ?? []);
     const delegate = favourite ?? rng.pick(council);
