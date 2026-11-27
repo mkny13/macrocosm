@@ -144,8 +144,9 @@ describe('MapOfReports component', () => {
     expect(screen.getByText(/tracks of hostile bands|perilous/i)).toBeDefined();
 
     // Source attribution
-    expect(screen.getByText(new RegExp(`Reported by ${scout.name}`, 'i'))).toBeDefined();
-    expect(screen.getByText(/year 2/i)).toBeDefined();
+    expect(
+      screen.getByText(new RegExp(`Reported by ${scout.name}, Summer of year 2`, 'i')),
+    ).toBeDefined();
 
     // Now click cane-spring which has no reportedBy (ancestral memory)
     const springNode = screen.getByRole('button', { name: /the cane spring/i });
