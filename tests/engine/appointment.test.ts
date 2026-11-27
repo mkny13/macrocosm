@@ -7,7 +7,8 @@ import {
   reduce,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import { randomBot, sensibleBot } from '../../src/sim/bots.ts';
+import type { Action } from '../../src/engine/types.ts';
+import { favouriteBot, playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
 
 describe('Political appointments (issue #41)', () => {
   describe('generateCandidates', () => {
@@ -464,6 +465,57 @@ describe('Political appointments (issue #41)', () => {
       expect(randomAppoint).toBeDefined();
       randomState = reduce(randomState, randomAppoint!);
       expect(randomState.characters.some((c) => c.office === 'huntmaster' && c.alive)).toBe(true);
+    });
+
+    it('handles empty living council when all advisors are banished without throwing', () => {
+      let state = newGame(33);
+      for (const c of state.characters.filter((c) => c.alive)) {
+        state = reduce(state, { type: 'treat', characterId: c.id, treatment: 'banish' });
+      }
+
+      expect(state.characters.filter((c) => c.alive)).toHaveLength(0);
+      expect(state.pending.some((p) => !p.candidates)).toBe(true);
+      const appointmentPending = state.pending.filter(
+        (p) => p.candidates && p.candidates.length > 0,
+      );
+      expect(appointmentPending).toHaveLength(2);
+
+      const bots = [
+        { name: 'randomBot', bot: randomBot },
+        { name: 'sensibleBot', bot: sensibleBot },
+        { name: 'favouriteBot', bot: favouriteBot },
+      ];
+
+      for (const { name, bot } of bots) {
+        const rng = Rng.fromSeed(77);
+        let actions: Action[] = [];
+        expect(() => {
+          actions = bot(state, rng);
+        }, `${name} should not throw with empty council`).not.toThrow();
+
+        const appointActions = actions.filter((a) => a.type === 'appoint');
+        expect(appointActions).toHaveLength(2);
+        const orderActions = actions.filter((a) => a.type === 'order');
+        expect(orderActions).toHaveLength(0);
+      }
+    });
+
+    it('playGame resumes and advances multiple seasons cleanly from empty council state', () => {
+      const bots = [
+        { name: 'randomBot', bot: randomBot },
+        { name: 'sensibleBot', bot: sensibleBot },
+        { name: 'favouriteBot', bot: favouriteBot },
+      ];
+      for (const { name: _name, bot } of bots) {
+        let state = newGame(33);
+        for (const c of state.characters.filter((c) => c.alive)) {
+          state = reduce(state, { type: 'treat', characterId: c.id, treatment: 'banish' });
+        }
+
+        const result = playGame(state, bot, 1234, 5);
+        expect(result.state.turn).toBeGreaterThan(0);
+        expect(result.state.characters.some((c) => c.alive)).toBe(true);
+      }
     });
   });
 
