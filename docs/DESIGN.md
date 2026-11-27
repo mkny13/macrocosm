@@ -191,6 +191,16 @@ delegation pipeline:
   - `power`: inflates `danger` (+25..+40) and inflates `shelter` (+10..+20).
 - Misunderstanding (`misunderstood === true`) causes the scout to explore an alternate neighbouring destination instead of the commanded target while reporting it as commanded.
 - Exposure on arrival: When the band later arrives at a scouted place (`revealPlace`), if the prior report was from a lying scout, an exposure check occurs with 55% probability. Exposure deducts 15 from `perceived.honesty` (and 12 from `perceived.loyalty` if diverted) and logs an exposure report.
+**Road hazards and the march leader [built].** The delegate you pick on the "Break camp?" order becomes the
+**march leader** (`world.travel.leaderId`) and is the default delegate for hazards on that trip. A route's
+`hazards` are data; a hazard briefing (`when.hazard`, in `src/content/hazards.ts`: river crossing, pass in snow,
+sickness on the road) comes up once per season spent on a route that lists it, never in camp and never on a
+hazard-free road. Its outcome goes through the normal order pipeline, so the leader's competence changes the odds.
+A road with a hazard briefing is walked: the departure season does not count, so the band is on the road when the
+briefing is drawn; safe roads still arrive in the same end-season. **Diversion:** if the move order resolves
+`diverted`, the band travels to a known neighbour of the target (never the origin) that the leader's agenda prefers
+(glory: most danger; wealth: most game; tradition: closest to the origin; otherwise random via `Rng`). An honest
+leader reports the change; one who lied reports the order as followed.
 - **The council grows as the tutorial.** You start with two advisors: an **elder** (lore,
   tradition) and a **hunter** (food). New offices arrive when the need does: a **war leader** when
   you first meet hostile strangers, a **speaker** when you first trade or treat with another clan.

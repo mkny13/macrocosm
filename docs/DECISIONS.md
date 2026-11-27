@@ -392,3 +392,14 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
    - On desktop, `CouncilChat` remains docked beside the map; on mobile, the view stacks vertically, places offer comfortable 44px tap targets and legible labels, and the topbar toggle collapses cleanly to fit even 320px screens without horizontal overflow.
 **Why:** Mike: "a map of 'the world as you've been told', never a board you move pieces on" (design interview 2026-11-26). **By:** Gemini.
 
+### D-037 · 2026-11-27 · Road hazards are walked; the march leader steers (issue #23)
+
+**Decision:** Hazard briefings are content (`when.hazard` matches the current route's `hazards`), drawn first while
+travelling. Routes whose hazards have a briefing start their trip with `startedTurn`, and `processTravel` skips the
+departure season so the band is really on the road when the briefing is drawn; hazard-free routes keep the old
+single-season arrival. `world.travel.leaderId` stores the march leader and is the default delegate for hazards.
+A diverted move picks a known neighbour of the target by the leader's motivator (via `Rng`). **Why:** every route is
+one season long, so without the extra road season a hazard could never come up; keeping safe roads unchanged
+leaves the balance bands intact (simulation test green, no band moved). The UI test for same-end-season arrival now
+uses a hazard-free route (`fertile-terrace`) because `salt-flats` carries hazards. **By:** Claude.
+

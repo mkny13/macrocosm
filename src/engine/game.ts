@@ -10,6 +10,7 @@ import { assignRivals, byId, living, makeCharacter, makeName } from './character
 import { resolveEnvironment } from './environment.ts';
 import {
   buildMigrationOptions,
+  currentRouteHazards,
   handleMigrationOrder,
   processTravel,
   updatePlaceDepletion,
@@ -125,6 +126,7 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
   for (const [k, v] of Object.entries(w.above ?? {}))
     if (seen[k as keyof Resources] <= v) return false;
   if (w.rivalAbove !== undefined && state.rivalStrength <= w.rivalAbove) return false;
+  if (w.hazard !== undefined && !currentRouteHazards(state).includes(w.hazard)) return false;
   return true;
 }
 
@@ -140,11 +142,27 @@ function eligible(state: GameState, b: BriefingDef): boolean {
 }
 
 function drawBriefings(state: GameState, rng: Rng): void {
+  // On the road, the road comes first: one hazard briefing for the route being walked.
+  if (state.world?.travel && state.pending.length < BRIEFINGS_PER_SEASON) {
+    const hazards = BRIEFINGS.filter((b) => b.when.hazard !== undefined && eligible(state, b)).map(
+      (b) => ({ item: b, weight: b.weight }),
+    );
+    const hazard = rng.weighted(hazards);
+    if (hazard) {
+      state.pending.push({
+        briefingId: hazard.id,
+        instanceId: `b${state.nextId++}`,
+        turn: state.turn,
+      });
+    }
+  }
   for (let i = state.pending.length; i < BRIEFINGS_PER_SEASON; i++) {
-    const pool = BRIEFINGS.filter((b) => eligible(state, b)).map((b) => ({
-      item: b,
-      weight: b.weight,
-    }));
+    const pool = BRIEFINGS.filter((b) => b.when.hazard === undefined && eligible(state, b)).map(
+      (b) => ({
+        item: b,
+        weight: b.weight,
+      }),
+    );
     const pick = rng.weighted(pool);
     if (!pick) break;
     const item: Pending = {
@@ -321,7 +339,10 @@ function resolveOrders(state: GameState, rng: Rng): void {
     let delegate = order ? byId(state, order.delegateId) : undefined;
     if (!order || !delegate?.alive) {
       // The leader said nothing: the presenter acts on their own judgment, and gains standing.
-      const presenter = presenterOf(state, b);
+      // On the road, the march leader handles the hazard unless the presenter is someone else's call.
+      const leader =
+        b.when.hazard !== undefined ? byId(state, state.world.travel?.leaderId ?? '') : undefined;
+      const presenter = leader?.alive ? leader : presenterOf(state, b);
       if (!presenter) continue;
       const opt =
         availableOptions.find((o) => o.tempts.includes(presenter.motivator)) ?? availableOptions[0];
@@ -338,7 +359,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     }
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions);
     state.resolutions.push(r);
-    handleMigrationOrder(state, r);
+    handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);
     log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);
     for (const t of r.trueEffects.techs ?? [])
