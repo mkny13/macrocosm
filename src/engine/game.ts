@@ -7,6 +7,7 @@ import {
   getMotivator,
 } from '../content/index.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import { resolveEnvironment } from './environment.ts';
 import {
   buildMigrationOptions,
   handleMigrationOrder,
@@ -136,7 +137,7 @@ function eligible(state: GameState, b: BriefingDef): boolean {
 }
 
 function drawBriefings(state: GameState, rng: Rng): void {
-  for (let i = 0; i < BRIEFINGS_PER_SEASON; i++) {
+  for (let i = state.pending.length; i < BRIEFINGS_PER_SEASON; i++) {
     const pool = BRIEFINGS.filter((b) => eligible(state, b)).map((b) => ({
       item: b,
       weight: b.weight,
@@ -273,6 +274,7 @@ function endSeason(state: GameState, rng: Rng): void {
   updatePlaceDepletion(state);
   processTravel(state);
   threats(state, rng);
+  resolveEnvironment(state, rng);
   arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
   court(state, rng);
@@ -383,22 +385,22 @@ function upkeep(state: GameState, rng: Rng): void {
 }
 
 function threats(state: GameState, rng: Rng): void {
-  state.rivalStrength = clamp(state.rivalStrength + rng.int(0, 4), 0, 999);
+  state.rivalStrength = clamp(state.rivalStrength + rng.int(0, 3), 0, 999);
   const r = state.resources;
   const defense =
     Math.floor(r.warriors * (state.techs.includes('bronze') ? 1.5 : 1)) +
     (state.flags.includes('palisade') ? 10 : 0);
-  if (!rng.chance((state.rivalStrength - defense) * 2 + 5)) return;
+  if (!rng.chance(Math.max(0, Math.floor((state.rivalStrength - defense) * 0.9) + 2))) return;
   if (!state.flags.includes('rival-threat')) state.flags.push('rival-threat');
   const wl = living(state).find((c) => c.office === 'warleader');
   const repelled = defense * 10 >= state.rivalStrength * 8;
   const losses: Partial<Resources> = repelled
     ? { warriors: -rng.int(0, 2) }
     : {
-        food: -Math.min(r.food, state.rivalStrength),
-        population: -Math.floor(state.rivalStrength / 5),
-        warriors: -rng.int(2, 4),
-        cohesion: -6,
+        food: -Math.min(r.food, Math.floor(state.rivalStrength * 0.5)),
+        population: -Math.floor(state.rivalStrength / 8),
+        warriors: -rng.int(1, 2),
+        cohesion: -3,
       };
   applyResources(state.resources, losses);
   state.rivalStrength = clamp(state.rivalStrength - 3, 0, 999);

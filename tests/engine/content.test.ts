@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { ARRIVALS, BRIEFINGS, PLACES, ROUTES, TECHS } from '../../src/content/index.ts';
-import { placeDefSchema, routeDefSchema } from '../../src/content/schema.ts';
+import {
+  ARRIVALS,
+  BRIEFINGS,
+  ENVIRONMENT_EVENTS,
+  PLACES,
+  ROUTES,
+  TECHS,
+} from '../../src/content/index.ts';
+import {
+  environmentEventSchema,
+  placeDefSchema,
+  routeDefSchema,
+} from '../../src/content/schema.ts';
 import { BACKSTORY_FLAGS } from '../../src/engine/game.ts';
 
 const techIds = new Set(TECHS.map((t) => t.id));
@@ -130,5 +141,64 @@ describe('places and routes content', () => {
     }
 
     expect(visited.size).toBe(placeIds.length);
+  });
+});
+
+describe('environment content', () => {
+  it('authors 8 to 12 environment events', () => {
+    expect(ENVIRONMENT_EVENTS.length).toBeGreaterThanOrEqual(8);
+    expect(ENVIRONMENT_EVENTS.length).toBeLessThanOrEqual(12);
+  });
+
+  it('has unique environment event ids', () => {
+    const ids = ENVIRONMENT_EVENTS.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('all environment events validate against schema', () => {
+    for (const e of ENVIRONMENT_EVENTS) {
+      expect(() => environmentEventSchema.parse(e)).not.toThrow();
+    }
+  });
+
+  it('event conditions reference valid seasons, place kinds, and traits', () => {
+    for (const e of ENVIRONMENT_EVENTS) {
+      if (e.when.seasons) {
+        for (const s of e.when.seasons) {
+          expect(s).toBeGreaterThanOrEqual(0);
+          expect(s).toBeLessThanOrEqual(3);
+        }
+      }
+      if (e.when.minPlaceTraits) {
+        for (const v of Object.values(e.when.minPlaceTraits)) {
+          expect(v).toBeGreaterThanOrEqual(0);
+          expect(v).toBeLessThanOrEqual(100);
+        }
+      }
+      if (e.when.maxPlaceTraits) {
+        for (const v of Object.values(e.when.maxPlaceTraits)) {
+          expect(v).toBeGreaterThanOrEqual(0);
+          expect(v).toBeLessThanOrEqual(100);
+        }
+      }
+    }
+  });
+
+  it('flavor texts have valid placeholders', () => {
+    for (const e of ENVIRONMENT_EVENTS) {
+      const placeholders = e.flavorText.match(/\{(\w+)\}/g) ?? [];
+      for (const p of placeholders) {
+        expect(['{presenter}', '{tribe}', '{leader}', '{rival}']).toContain(p);
+      }
+    }
+  });
+
+  it('at least 5 environment events have followUpBriefingId referencing a valid briefing', () => {
+    const briefingIds = new Set(BRIEFINGS.map((b) => b.id));
+    const withFollowUp = ENVIRONMENT_EVENTS.filter((e) => e.followUpBriefingId);
+    expect(withFollowUp.length).toBeGreaterThanOrEqual(5);
+    for (const e of withFollowUp) {
+      expect(briefingIds).toContain(e.followUpBriefingId);
+    }
   });
 });

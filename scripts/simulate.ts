@@ -12,6 +12,9 @@ const reasons = new Map<string, number>();
 let gathered = 0;
 let coups = 0;
 let collapses = 0;
+let raidLosses = 0;
+let starvationLosses = 0;
+let cohesionLosses = 0;
 let turns = 0;
 let lies = 0;
 let misunderstandings = 0;
@@ -26,6 +29,16 @@ for (let seed = 1; seed <= games; seed++) {
       coups++;
     } else {
       collapses++;
+      const recentRaid = state.log.some(
+        (l) => l.kind === 'threat' && l.turn >= state.turn - 1 && l.text.includes('could not hold'),
+      );
+      if (recentRaid) {
+        raidLosses++;
+      } else if (state.status.reason.includes('Too few of your people remain')) {
+        starvationLosses++;
+      } else {
+        cohesionLosses++;
+      }
     }
   }
   const key =
@@ -49,6 +62,10 @@ console.log(
 );
 console.log(
   `per order: lied=${pct(lies, orders)} misunderstood=${pct(misunderstandings, orders)} diverted=${pct(diversions, orders)}`,
+);
+const totalLosses = coups + collapses;
+console.log(
+  `loss hazards (share of ${totalLosses} losses): raids=${pct(raidLosses, totalLosses)} starvation/drought=${pct(starvationLosses, totalLosses)} scattering=${pct(cohesionLosses, totalLosses)} coups=${pct(coups, totalLosses)}`,
 );
 for (const [k, v] of [...reasons.entries()].sort((a, b) => b[1] - a[1]))
   console.log(`  ${pct(v, games).padStart(6)}  ${k}`);

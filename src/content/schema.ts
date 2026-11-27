@@ -111,6 +111,9 @@ export const placeKindSchema = z.enum([
   'lake-shore',
 ]);
 
+export const placeTraitKey = z.enum(['game', 'water', 'shelter', 'danger']);
+export type PlaceTraitKey = z.infer<typeof placeTraitKey>;
+
 export const placeTraitsSchema = z
   .object({
     game: pct,
@@ -165,6 +168,40 @@ export const arrivalSchema = z
   })
   .strict();
 
+export const environmentConditionSchema = z
+  .object({
+    seasons: z.array(z.number().int().min(0).max(3)).optional(),
+    placeKinds: z.array(placeKindSchema).optional(),
+    minPlaceTraits: z.partialRecord(placeTraitKey, z.number().int()).optional(),
+    maxPlaceTraits: z.partialRecord(placeTraitKey, z.number().int()).optional(),
+    requiresFlags: z.array(z.string()).optional(),
+    forbidsFlags: z.array(z.string()).optional(),
+    minResources: z.partialRecord(resourceKey, z.number().int()).optional(),
+    maxResources: z.partialRecord(resourceKey, z.number().int()).optional(),
+  })
+  .strict();
+
+export const environmentEffectsSchema = z
+  .object({
+    resources: z.partialRecord(resourceKey, z.number().int()).optional(),
+    placeTraits: z.partialRecord(placeTraitKey, z.number().int()).optional(),
+    flags: z.array(z.string().min(1)).optional(),
+  })
+  .strict();
+
+export const environmentEventSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    weight: z.number().int().min(1),
+    when: environmentConditionSchema.default({}),
+    reporter: office.optional(),
+    flavorText: z.string().min(1),
+    effects: environmentEffectsSchema.default({}),
+    followUpBriefingId: z.string().min(1).optional(),
+  })
+  .strict();
+
 export type BriefingDef = z.infer<typeof briefingSchema>;
 export type OptionDef = z.infer<typeof optionSchema>;
 export type TechDef = z.infer<typeof techSchema>;
@@ -182,3 +219,7 @@ export type ConditionDef = z.infer<typeof conditionSchema>;
 export type ArrivalDef = z.infer<typeof arrivalSchema>;
 export type ConditionInput = z.input<typeof conditionSchema>;
 export type ArrivalInput = z.input<typeof arrivalSchema>;
+export type EnvironmentConditionDef = z.infer<typeof environmentConditionSchema>;
+export type EnvironmentEffectsDef = z.infer<typeof environmentEffectsSchema>;
+export type EnvironmentEventDef = z.infer<typeof environmentEventSchema>;
+export type EnvironmentEventInput = z.input<typeof environmentEventSchema>;
