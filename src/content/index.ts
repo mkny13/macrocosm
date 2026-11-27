@@ -12,9 +12,12 @@ import {
   placeDefSchema,
   type RouteDef,
   routeDefSchema,
+  type StandingDirectiveDef,
+  standingDirectiveSchema,
   type TechDef,
   techSchema,
 } from './schema.ts';
+import { TRIBAL_STANDING } from './standing.ts';
 import { TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.
@@ -30,6 +33,9 @@ export const ARRIVALS: readonly ArrivalDef[] = TRIBAL_ARRIVALS.map((a) => arriva
 export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMENT_EVENTS.map((e) =>
   environmentEventSchema.parse(e),
 );
+export const STANDING_DIRECTIVES: readonly StandingDirectiveDef[] = TRIBAL_STANDING.map((s) =>
+  standingDirectiveSchema.parse(s),
+);
 
 export * from './motivators.ts';
 
@@ -38,6 +44,7 @@ const techIndex = new Map(TECHS.map((t) => [t.id, t]));
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
 const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
 const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
+const standingDirectiveIndex = new Map(STANDING_DIRECTIVES.map((s) => [s.id, s]));
 
 export function getBriefing(id: string): BriefingDef {
   const b = briefingIndex.get(id);
@@ -69,6 +76,16 @@ export function getEnvironmentEvent(id: string): EnvironmentEventDef {
   return e;
 }
 
+export function getStandingDirective(id: string): StandingDirectiveDef {
+  const s = standingDirectiveIndex.get(id);
+  if (!s) throw new Error(`Unknown standing directive ${id}`);
+  return s;
+}
+
+export function registerStandingDirective(directive: StandingDirectiveDef): void {
+  standingDirectiveIndex.set(directive.id, standingDirectiveSchema.parse(directive));
+}
+
 export type {
   ArrivalDef,
   ArrivalInput,
@@ -86,6 +103,8 @@ export type {
   PlaceTraits,
   RouteDef,
   SeasonalModifiers,
+  StandingDirectiveDef,
+  StandingDirectiveInput,
   TechDef,
   TraitDelta,
 } from './schema.ts';

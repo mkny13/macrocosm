@@ -5,7 +5,10 @@ import {
   type ConditionDef,
   getBriefing,
   getMotivator,
+  getStandingDirective,
+  type StandingDirectiveDef,
 } from '../content/index.ts';
+
 import {
   assignRivals,
   byId,
@@ -28,7 +31,9 @@ import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
+import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
+
 import type {
   Action,
   Candidate,
@@ -104,7 +109,9 @@ export function newGame(seed: number): GameState {
     nextId: 1,
     triumphs: [],
     activeTriumph: null,
+    standing: [],
   };
+
   revealPlace(state, state.world.here);
   for (const n of getNeighbors(state.world.here)) {
     revealPlace(state, n);
@@ -428,6 +435,46 @@ export function reduce(prev: GameState, action: Action): GameState {
     case 'acknowledgeTriumph':
       state.activeTriumph = null;
       break;
+    case 'issueStanding': {
+      let directive: StandingDirectiveDef;
+      try {
+        directive = getStandingDirective(action.directiveId);
+      } catch {
+        return prev;
+      }
+      const holder = byId(state, action.holderId);
+      if (!holder?.alive) return prev;
+      if (!directive.offices.includes(holder.office)) return prev;
+
+      let targetId: string | undefined;
+      if (directive.target === 'character') {
+        if (!action.target) return prev;
+        const target = byId(state, action.target);
+        if (!target?.alive || target.id === holder.id) return prev;
+        targetId = target.id;
+      } else {
+        targetId = action.target;
+      }
+
+      const holderOrders = (state.standing ?? []).filter((o) => o.holderId === holder.id);
+      if (holderOrders.some((o) => o.directiveId === directive.id)) return prev;
+      if (holderOrders.length >= 2) return prev;
+
+      if (!state.standing) state.standing = [];
+      state.standing.push({
+        id: `so${state.nextId++}`,
+        directiveId: directive.id,
+        holderId: holder.id,
+        since: state.turn,
+        target: targetId,
+      });
+      break;
+    }
+    case 'revokeStanding': {
+      if (!state.standing?.some((o) => o.id === action.id)) return prev;
+      state.standing = state.standing.filter((o) => o.id !== action.id);
+      break;
+    }
   }
   state.rng = rng.state();
   return state;
@@ -496,7 +543,9 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 
 function endSeason(state: GameState, rng: Rng): void {
   resolveOrders(state, rng);
+  resolveStanding(state, rng);
   upkeep(state, rng);
+
   updatePlaceDepletion(state);
   processTravel(state, rng);
   threats(state, rng);

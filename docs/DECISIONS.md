@@ -416,4 +416,15 @@ uses a hazard-free route (`fertile-terrace`) because `salt-flats` carries hazard
 5. **Bot integration & balance:** `randomBot` and `sensibleBot` recognize pending appointments so automated simulations proceed cleanly. SensibleBot politically prioritizes candidates backed by advisors with lowest favor or boosts low cohesion. Headless balance runs (`npm run simulate -- 500 sensible`) confirm win rate (41.8%–44.6%) and coup rate (10.8%–15.0%) remain strictly within contract bands (20%–70% win, 2%–40% coup).
 **Why:** Mike: "when an office opens, you choose from two or three candidates, each backed by someone" (DESIGN.md 7.14, D-025). Appointing is political, not a stats menu. **By:** Gemini.
 
+### D-039 · 2026-11-27 · Standing orders: engine, content and save support (issue #100)
+
+**Decision:**
+1. **Per-advisor standing agenda (DESIGN 7.5):** Standing orders are the per-advisor form of the standing agenda: lasting directives assigned to council members that resolve every season until revoked.
+2. **Deterministic delegation resolution:** Each active standing order resolves per season through the delegation odds pipeline (`effectiveCompetence`, loyalty/diversion, honesty vs fear for lying, fatigue and burnout). True effects apply to reality and holder stats, while reported effects adjust player-believed resources and log entries.
+3. **Zero RNG draw when empty:** When no standing orders are active, `endSeason` draws zero extra RNG calls, preserving 100% determinism for seeded games and retaining existing simulation balance bands.
+4. **Content as data:** Directives are declared in `src/content/standing.ts` and validated via `standingDirectiveSchema` in `src/content/schema.ts`. Seven initial tribal directives cover stores rationing, camp hunting, ridgeline scouting, night guard, advisor surveillance, hunter training, and stranger diplomacy. The engine (`src/engine/standing.ts`) remains generic with no directive-ID branching.
+5. **Save compatibility:** Version-3 saves lacking `standing` default to `[]` on load, maintaining full backwards compatibility.
+**Why:** Lasting directives empower strategic executive rule through advisors without adding micro-management or altering existing balance bands. **By:** Gemini.
+
+
 
