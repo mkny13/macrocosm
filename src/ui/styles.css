@@ -840,6 +840,10 @@ button.link {
   min-height: 0;
   border-radius: 50%;
 }
+.sys .avatar-btn {
+  vertical-align: middle;
+  margin-right: 0.35rem;
+}
 .bubble {
   min-width: 0;
   background: var(--bg);

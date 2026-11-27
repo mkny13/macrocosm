@@ -104,7 +104,7 @@ export function AdvisorSheet({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={`${c.name}, ${OFFICE_TITLE[c.office]}`}
+        aria-label={`${c.name}, ${c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}`}
         data-testid="advisor"
       >
         <button type="button" className="ghost small close" onClick={onClose} aria-label="Close">
@@ -114,7 +114,9 @@ export function AdvisorSheet({
           <Portrait c={c} size={96} />
           <div>
             <h2>{c.name}</h2>
-            <div className="muted">{OFFICE_TITLE[c.office]}</div>
+            <div className="muted">
+              {c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}
+            </div>
             <div className="muted small">
               Standing {describeLevel(c.power, ['minor', 'respected', 'powerful', 'dominant'])} ·
               regards you {c.favor > 20 ? 'warmly' : c.favor < -20 ? 'coldly' : 'neutrally'}
@@ -148,32 +150,38 @@ export function AdvisorSheet({
           ))}
         </ul>
         <div className="treat">
-          {TREATMENTS.map(({ t, label, title }) =>
-            t === 'banish' ? (
-              <button
-                key={t}
-                type="button"
-                className={armed ? 'danger small' : 'ghost small'}
-                disabled={!canAct}
-                title={title}
-                onClick={() => (armed ? onTreat(t) : setArmed(true))}
-              >
-                {armed ? 'Confirm banish' : label}
-              </button>
-            ) : (
-              <button
-                key={t}
-                type="button"
-                className="ghost small"
-                disabled={!canAct}
-                title={title}
-                onClick={() => onTreat(t)}
-              >
-                {label}
-              </button>
-            ),
+          {c.alive ? (
+            <>
+              {TREATMENTS.map(({ t, label, title }) =>
+                t === 'banish' ? (
+                  <button
+                    key={t}
+                    type="button"
+                    className={armed ? 'danger small' : 'ghost small'}
+                    disabled={!canAct}
+                    title={title}
+                    onClick={() => (armed ? onTreat(t) : setArmed(true))}
+                  >
+                    {armed ? 'Confirm banish' : label}
+                  </button>
+                ) : (
+                  <button
+                    key={t}
+                    type="button"
+                    className="ghost small"
+                    disabled={!canAct}
+                    title={title}
+                    onClick={() => onTreat(t)}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
+              {!canAct && <span className="muted small">No attention left this season.</span>}
+            </>
+          ) : (
+            <span className="muted small">In exile.</span>
           )}
-          {!canAct && <span className="muted small">No attention left this season.</span>}
         </div>
         <h3>What you remember</h3>
         <div className="dossier-groups">

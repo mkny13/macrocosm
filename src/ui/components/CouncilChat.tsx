@@ -198,7 +198,19 @@ function LogMessage({
     e.kind === 'tech' ? e.text.replace(/: ([\w-]+)\.$/, (_, id) => `: ${techName(id)}.`) : e.text;
   return (
     <div className={`sys card-${e.kind}`}>
-      {icon && <Icon name={icon} size={16} />} {text}
+      {who ? (
+        <button
+          type="button"
+          className="avatar-btn"
+          onClick={() => onSelect(who.id)}
+          aria-label={`Open ${who.name}`}
+        >
+          <Portrait c={who} size={24} badge={false} />
+        </button>
+      ) : (
+        icon && <Icon name={icon} size={16} />
+      )}{' '}
+      {text}
     </div>
   );
 }

@@ -34,7 +34,7 @@ export function App() {
     return <GameOver state={state} onNew={() => start()} onQuit={quit} />;
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
-  const advisor = state.characters.find((c) => c.id === selected && c.alive);
+  const advisor = state.characters.find((c) => c.id === selected);
   const listener = state.characters.find((c) => c.id === talking && c.alive);
   const showSummary = state.turn > 0 && dismissedTurn < state.turn;
 
@@ -127,11 +127,12 @@ export function App() {
       </main>
       {advisor && (
         <AdvisorSheet
+          key={advisor.id}
           state={state}
           c={advisor}
           onClose={() => setSelected(null)}
           onTreat={(t) => safeDispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
-          {...(canTalk
+          {...(canTalk && advisor.alive
             ? {
                 onSpeak: () => {
                   setTalking(advisor.id);
