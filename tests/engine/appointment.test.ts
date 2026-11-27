@@ -245,6 +245,159 @@ describe('Political appointments (issue #41)', () => {
         elder.traits.competence - 25,
       );
     });
+
+    it('imposes -25 penalty when primary office is vacant even if the delegate has a hidden talent', () => {
+      const state = newGame(3);
+      const elder = state.characters.find((c) => c.office === 'elder' && c.alive)!;
+      elder.talents = ['huntmaster']; // Elder has hidden talent in huntmaster
+      elder.load = 0;
+      elder.fatigue = 0;
+      elder.burnout = false;
+
+      // Without vacancy, talent waives the out-of-office penalty
+      expect(effectiveCompetence(elder, ['huntmaster'], false)).toBe(elder.traits.competence);
+
+      // When huntmaster office is vacant, vacancy penalty cannot be waived by talent
+      expect(effectiveCompetence(elder, ['huntmaster'], true)).toBe(elder.traits.competence - 25);
+    });
+  });
+
+  describe('appointment briefing slot consumption', () => {
+    it('does not allow persistent appointments to consume ordinary briefing slots (Seed 42)', () => {
+      let state = newGame(42);
+      const elder = state.characters.find((c) => c.office === 'elder' && c.alive)!;
+      // Banish elder to leave an appointment pending
+      state = reduce(state, { type: 'treat', characterId: elder.id, treatment: 'banish' });
+
+      expect(
+        state.pending.some((p) => p.office === 'elder' || p.briefingId === 'appoint-elder'),
+      ).toBe(true);
+
+      // Advance through turn 1 and 2 where Speaker arrives
+      state = reduce(state, { type: 'endSeason' });
+      state = reduce(state, { type: 'endSeason' });
+
+      // There should now be two pending appointments: elder and speaker
+      const appointElder = state.pending.find(
+        (p) => p.office === 'elder' || p.briefingId === 'appoint-elder',
+      );
+      const appointSpeaker = state.pending.find(
+        (p) => p.office === 'speaker' || p.briefingId === 'appoint-speaker',
+      );
+      expect(appointElder).toBeDefined();
+      expect(appointSpeaker).toBeDefined();
+
+      // Ordinary briefings must not be suppressed! We should have regular briefings in pending
+      const ordinaryBriefings = state.pending.filter((p) => !p.candidates);
+      expect(ordinaryBriefings.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('backer lifecycle when backer advisor is banished or dies', () => {
+    it('reassigns candidate backers when a backer advisor is banished (Seed 1)', () => {
+      let state = newGame(1);
+      const elder = state.characters.find((c) => c.office === 'elder' && c.alive)!;
+      const hm = state.characters.find((c) => c.office === 'huntmaster' && c.alive)!;
+
+      // Banish the elder
+      state = reduce(state, { type: 'treat', characterId: elder.id, treatment: 'banish' });
+      const elderAppoint = state.pending.find(
+        (p) => p.office === 'elder' || p.briefingId === 'appoint-elder',
+      )!;
+      expect(elderAppoint).toBeDefined();
+
+      // In Seed 1, at least one candidate is backed by the Hunt Master
+      const hmBackedCandidate = elderAppoint.candidates!.find(
+        (cand) => cand.backer.kind === 'advisor' && cand.backer.id === hm.id,
+      );
+      expect(hmBackedCandidate).toBeDefined();
+
+      // Now banish the Hunt Master before appointing the elder replacement
+      state = reduce(state, { type: 'treat', characterId: hm.id, treatment: 'banish' });
+
+      // The candidate in elder appointment must no longer be backed by the banished Hunt Master
+      const updatedElderAppoint = state.pending.find(
+        (p) => p.office === 'elder' || p.briefingId === 'appoint-elder',
+      )!;
+      for (const cand of updatedElderAppoint.candidates!) {
+        if (cand.backer.kind === 'advisor') {
+          // If backed by advisor, that advisor MUST be living
+          const backerAdv = state.characters.find((c) => c.id === cand.backer.id && c.alive);
+          expect(backerAdv).toBeDefined();
+        } else {
+          expect(cand.backer.kind).toBe('faction');
+        }
+        // Check option label is also updated
+        const opt = updatedElderAppoint.options!.find((o) => o.id === cand.id);
+        expect(opt?.label).toContain(cand.backer.name);
+      }
+    });
+
+    it('reassigns candidate backers when a coup plotter dies in a failed coup', () => {
+      let state = newGame(7);
+      const hunter = state.characters.find((c) => c.office === 'huntmaster' && c.alive)!;
+      const elder = state.characters.find((c) => c.office === 'elder' && c.alive)!;
+      elder.traits.loyalty = 90;
+      elder.power = 80;
+      elder.plotting = 0;
+
+      // Artificially add a pending appointment for speaker where one candidate is backed by hunter
+      state.pending.push({
+        briefingId: 'appoint-speaker',
+        instanceId: `b${state.nextId++}`,
+        turn: state.turn,
+        office: 'speaker',
+        candidates: [
+          {
+            id: 'cand-s1',
+            name: 'SpeakerCand',
+            office: 'speaker',
+            traits: { competence: 50, loyalty: 50, ambition: 50, honesty: 50 },
+            motivator: 'wealth',
+            talents: ['elder'],
+            backer: { kind: 'advisor', id: hunter.id, name: hunter.name },
+            impressions: ['steady'],
+          },
+        ],
+        options: [
+          {
+            id: 'cand-s1',
+            label: `Appoint SpeakerCand (${hunter.name})`,
+            clarity: 100,
+            difficulty: 0,
+            delegates: ['speaker'],
+            tempts: [],
+            success: {},
+            partial: {},
+            failure: {},
+            done: 'appointed SpeakerCand',
+          },
+        ],
+      });
+
+      // Now trigger hunter coup which will fail and kill hunter
+      hunter.motivator = 'power';
+      hunter.traits.ambition = 90;
+      hunter.traits.loyalty = 10;
+      hunter.favor = -50;
+      hunter.plotting = 4;
+      hunter.power = 5;
+      state.resources.cohesion = 80;
+
+      state = reduce(state, { type: 'endSeason' });
+      expect(state.characters.some((c) => c.id === hunter.id && c.alive)).toBe(false);
+
+      const speakerAppoint = state.pending.find((p) => p.office === 'speaker')!;
+      const cand = speakerAppoint.candidates![0]!;
+      // Hunter is dead, so cand.backer cannot be hunter
+      expect(cand.backer.id).not.toBe(hunter.id);
+      if (cand.backer.kind === 'advisor') {
+        expect(state.characters.some((c) => c.id === cand.backer.id && c.alive)).toBe(true);
+      } else {
+        expect(cand.backer.kind).toBe('faction');
+      }
+      expect(speakerAppoint.options![0]!.label).toContain(cand.backer.name);
+    });
   });
 
   describe('bot support', () => {

@@ -9,6 +9,7 @@ import {
 import {
   assignRivals,
   byId,
+  CLAN_FACTIONS,
   generateCandidates,
   living,
   makeCharacter,
@@ -162,7 +163,8 @@ function eligible(state: GameState, b: BriefingDef): boolean {
 
 function drawBriefings(state: GameState, rng: Rng): void {
   // On the road, the road comes first: one hazard briefing for the route being walked.
-  if (state.world?.travel && state.pending.length < BRIEFINGS_PER_SEASON) {
+  let nonAppointmentCount = state.pending.filter((p) => !p.candidates).length;
+  if (state.world?.travel && nonAppointmentCount < BRIEFINGS_PER_SEASON) {
     const hazards = BRIEFINGS.filter((b) => b.when.hazard !== undefined && eligible(state, b)).map(
       (b) => ({ item: b, weight: b.weight }),
     );
@@ -173,9 +175,10 @@ function drawBriefings(state: GameState, rng: Rng): void {
         instanceId: `b${state.nextId++}`,
         turn: state.turn,
       });
+      nonAppointmentCount++;
     }
   }
-  for (let i = state.pending.length; i < BRIEFINGS_PER_SEASON; i++) {
+  for (let i = nonAppointmentCount; i < BRIEFINGS_PER_SEASON; i++) {
     const pool = BRIEFINGS.filter((b) => b.when.hazard === undefined && eligible(state, b)).map(
       (b) => ({
         item: b,
@@ -209,6 +212,61 @@ export function presenterOf(state: GameState, b: BriefingDef): Character | undef
 }
 
 // ---------------------------------------------------------------- actions
+
+export function reassignDeadBackers(state: GameState, rng: Rng, deceasedId?: string): void {
+  const livingAdvisors = living(state).filter((c) => c.id !== deceasedId);
+  for (const p of state.pending) {
+    if (!p.candidates) continue;
+    let changed = false;
+    for (const cand of p.candidates) {
+      const isDeadAdvisor =
+        cand.backer.kind === 'advisor' &&
+        (cand.backer.id === deceasedId ||
+          !state.characters.some((c) => c.id === cand.backer.id && c.alive));
+      if (isDeadAdvisor) {
+        const usedAdvisorIds = new Set(
+          p.candidates
+            .filter(
+              (c) =>
+                c.backer.kind === 'advisor' &&
+                c.backer.id !== deceasedId &&
+                state.characters.some((a) => a.id === c.backer.id && a.alive),
+            )
+            .map((c) => c.backer.id),
+        );
+        const unusedLiving = livingAdvisors.filter((a) => !usedAdvisorIds.has(a.id));
+
+        const usedFactionIds = new Set(
+          p.candidates.filter((c) => c.backer.kind === 'faction').map((c) => c.backer.id),
+        );
+        const unusedFactions = CLAN_FACTIONS.filter((f) => !usedFactionIds.has(f.id));
+
+        if (unusedLiving.length > 0) {
+          const adv = rng.pick(unusedLiving);
+          cand.backer = { kind: 'advisor', id: adv.id, name: adv.name };
+        } else if (unusedFactions.length > 0) {
+          const fac = rng.pick(unusedFactions);
+          cand.backer = { kind: 'faction', id: fac.id, name: fac.name };
+        } else if (livingAdvisors.length > 0) {
+          const adv = rng.pick(livingAdvisors);
+          cand.backer = { kind: 'advisor', id: adv.id, name: adv.name };
+        } else {
+          const fac = rng.pick([...CLAN_FACTIONS]);
+          cand.backer = { kind: 'faction', id: fac.id, name: fac.name };
+        }
+        changed = true;
+      }
+    }
+    if (changed && p.options) {
+      for (const opt of p.options) {
+        const cand = p.candidates.find((c) => c.id === opt.id);
+        if (cand) {
+          opt.label = `Appoint ${cand.name} (${cand.backer.name})`;
+        }
+      }
+    }
+  }
+}
 
 export function createAppointmentPending(state: GameState, rng: Rng, office: Office): void {
   if (state.pending.some((p) => p.office === office || p.briefingId === `appoint-${office}`))
@@ -410,6 +468,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
     case 'banish': {
       c.alive = false;
       c.plotting = 0;
+      reassignDeadBackers(state, rng, c.id);
       for (const o of others) {
         o.fear = clamp(o.fear + 8, 0, 100);
         if (o.rivalId === c.id) o.favor = clamp(o.favor + 5, -100, 100);
@@ -778,6 +837,7 @@ function court(state: GameState, rng: Rng): void {
     }
     plotter.alive = false;
     plotter.plotting = 0;
+    reassignDeadBackers(state, rng, plotter.id);
     for (const c of council) c.fear = clamp(c.fear + 10, 0, 100);
     log(
       state,

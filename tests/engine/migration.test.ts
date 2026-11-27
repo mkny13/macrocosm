@@ -203,6 +203,15 @@ describe('migration engine', () => {
     elder.traits.loyalty = 100;
 
     const orderStay = () => {
+      for (const p of state.pending) {
+        if (p.candidates && p.candidates.length > 0) {
+          state = reduce(state, {
+            type: 'appoint',
+            instanceId: p.instanceId,
+            candidateId: p.candidates[0]!.id,
+          });
+        }
+      }
       const p = state.pending.find((x) => x.briefingId === 'break-camp');
       if (p) {
         state = reduce(state, {
@@ -285,7 +294,7 @@ describe('migration engine', () => {
         for (let turn = 0; turn < 4; turn++) {
           // If break-camp is pending, pick stay or move
           const p1 = s1.pending.find((p) => p.briefingId === 'break-camp');
-          if (p1 && p1.options && p1.options.length > 0) {
+          if (p1?.options && p1.options.length > 0) {
             const council1 = s1.characters.filter((c) => c.alive);
             const opt = p1.options[0]!;
             const act: Action = {

@@ -23,19 +23,19 @@ function checkInvariants(s: GameState) {
   }
   const alive = s.characters.filter((c) => c.alive);
   if (s.status.kind === 'playing') {
-    const hasPendingAppointment = s.pending.some((p) => p.candidates && p.office);
-    if (!hasPendingAppointment) {
-      expect(alive.length).toBeGreaterThanOrEqual(2);
-      expect(alive.length).toBeLessThanOrEqual(4);
-      const offices = alive.map((c) => c.office);
-      expect(new Set(offices).size).toBe(offices.length);
+    const pendingVacancies = s.pending
+      .filter((p) => p.candidates && p.office)
+      .map((p) => p.office!);
+    const minAlive = 2 - pendingVacancies.filter((o) => o === 'elder' || o === 'huntmaster').length;
+    expect(alive.length).toBeGreaterThanOrEqual(minAlive);
+    expect(alive.length).toBeLessThanOrEqual(4);
+    const offices = alive.map((c) => c.office);
+    expect(new Set(offices).size).toBe(offices.length);
+    if (!pendingVacancies.includes('elder')) {
       expect(offices).toContain('elder');
+    }
+    if (!pendingVacancies.includes('huntmaster')) {
       expect(offices).toContain('huntmaster');
-    } else {
-      expect(alive.length).toBeGreaterThanOrEqual(1);
-      expect(alive.length).toBeLessThanOrEqual(4);
-      const offices = alive.map((c) => c.office);
-      expect(new Set(offices).size).toBe(offices.length);
     }
   }
   for (const c of s.characters) {
@@ -92,6 +92,36 @@ describe('newGame', () => {
   it('is deterministic per seed and differs across seeds', () => {
     expect(hashState(newGame(5))).toBe(hashState(newGame(5)));
     expect(hashState(newGame(5))).not.toBe(hashState(newGame(6)));
+  });
+
+  it('enforces starting offices even when a non-starting office appointment is pending', () => {
+    const s = newGame(10);
+    // Artificially add a pending appointment for speaker
+    s.pending.push({
+      briefingId: 'appoint-speaker',
+      instanceId: 'b999',
+      turn: s.turn,
+      office: 'speaker',
+      candidates: [
+        {
+          id: 'cand-s1',
+          name: 'SpeakerCand',
+          office: 'speaker',
+          traits: { competence: 50, loyalty: 50, ambition: 50, honesty: 50 },
+          motivator: 'wealth',
+          talents: ['elder'],
+          backer: { kind: 'faction', id: 'elders', name: 'Clan Elders' },
+          impressions: ['steady'],
+        },
+      ],
+    });
+    // With speaker pending, checkInvariants must succeed because elder and huntmaster are alive
+    expect(() => checkInvariants(s)).not.toThrow();
+
+    // Now artificially remove elder without an elder appointment pending
+    s.characters = s.characters.filter((c) => c.office !== 'elder');
+    // checkInvariants must catch that elder is missing!
+    expect(() => checkInvariants(s)).toThrow();
   });
 });
 

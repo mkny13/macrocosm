@@ -236,11 +236,13 @@ export function effectiveCompetence(
 ): number {
   let comp = c.traits.competence;
   const isTalented = c.talents.some((t) => allowed.includes(t));
-  if (allowed[0] === c.office) {
+  if (primaryOfficeVacant) {
+    comp -= 25;
+  } else if (allowed[0] === c.office) {
     // natural fit
   } else if (isTalented) {
     // Hidden talent waives out-of-office competence penalty
-  } else if (allowed.includes(c.office) && !primaryOfficeVacant) {
+  } else if (allowed.includes(c.office)) {
     comp -= 10;
   } else {
     comp -= 25;
