@@ -425,23 +425,21 @@ describe('dossierOf selector', () => {
     expect(speakerDossier.whispers.some((w) => w.text.includes('Watch Mesh'))).toBe(false);
   });
 
-  it('correctly attributes court-generated whispers when advisors share a name (seed 500)', () => {
-    let state = fullCouncil(500);
+  it('correctly attributes court-generated whispers when advisors share a name (seed 17939)', () => {
+    let state = fullCouncil(17939);
     state = reduce(state, { type: 'endSeason' });
-    const baataHuntmaster = state.characters.find(
-      (c) => c.name === 'Baata' && c.office === 'huntmaster',
+    const mourHuntmaster = state.characters.find(
+      (c) => c.name === 'Mour' && c.office === 'huntmaster',
     )!;
-    const baataSpeaker = state.characters.find(
-      (c) => c.name === 'Baata' && c.office === 'speaker',
-    )!;
-    expect(baataHuntmaster).toBeDefined();
-    expect(baataSpeaker).toBeDefined();
+    const mourElder = state.characters.find((c) => c.name === 'Mour' && c.office === 'elder')!;
+    expect(mourHuntmaster).toBeDefined();
+    expect(mourElder).toBeDefined();
 
     // The court logged a whisper targeting the huntmaster
-    const huntmasterDossier = dossierOf(state, baataHuntmaster.id);
-    const speakerDossier = dossierOf(state, baataSpeaker.id);
+    const huntmasterDossier = dossierOf(state, mourHuntmaster.id);
+    const elderDossier = dossierOf(state, mourElder.id);
     expect(huntmasterDossier.whispers.length).toBeGreaterThan(0);
-    // Speaker Baata was neither speaker nor target, so dossier must be empty
-    expect(speakerDossier.whispers).toHaveLength(0);
+    // Elder Mour was neither speaker nor target, so dossier must be empty
+    expect(elderDossier.whispers).toHaveLength(0);
   });
 });

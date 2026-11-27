@@ -65,4 +65,41 @@ describe('AdvisorSheet and CouncilChat with exiled advisors', () => {
     fireEvent.click(avatarBtn);
     expect(onSelect).toHaveBeenCalledWith(advisor.id);
   });
+
+  it('renders observed quirks and active memories in plain language without raw stats', () => {
+    const state = newGame(1);
+    const advisor = state.characters[0]!;
+    advisor.perceived.quirks = ['proud', 'cautious'];
+    advisor.memories = [
+      {
+        id: 'm1',
+        kind: 'praised',
+        turn: 0,
+        weight: 2,
+        summary: 'You spoke of my worth before the council',
+      },
+      {
+        id: 'm2',
+        kind: 'rebuked',
+        turn: 1,
+        weight: 5,
+        summary: 'You shamed me before the council',
+      },
+    ];
+
+    render(<AdvisorSheet state={state} c={advisor} onClose={() => {}} onTreat={() => {}} />);
+
+    // Quirks displayed with labels and hints
+    const quirksSection = screen.getByTestId('advisor-quirks');
+    expect(quirksSection.textContent).toContain('Proud');
+    expect(quirksSection.textContent).toContain('Cautious');
+
+    // Known Memories displayed with plain language summaries without leaking numeric weights
+    const memoriesSection = screen.getByTestId('advisor-memories');
+    expect(memoriesSection.textContent).toContain('You spoke of my worth before the council');
+    expect(memoriesSection.textContent).toContain('You shamed me before the council');
+    // Ensure raw weight numbers are not displayed in the memory entry text
+    expect(memoriesSection.textContent).not.toContain('weight: 5');
+    expect(memoriesSection.textContent).not.toContain('wt: 5');
+  });
 });

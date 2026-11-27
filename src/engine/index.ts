@@ -1,6 +1,17 @@
 // Public engine API. UI and tools import from here only.
 
-export { getMotivator } from '../content/index.ts';
+export {
+  ALL_QUIRKS,
+  addMemory,
+  createMemory,
+  getMemoryDecay,
+  getMotivator,
+  getQuirk,
+  getQuirkModifiers,
+  MAX_MEMORIES_PER_CHARACTER,
+  MEMORY_KINDS,
+  QUIRKS,
+} from '../content/index.ts';
 export {
   CLAN_FACTIONS,
   describeFatigue,
@@ -12,8 +23,9 @@ export {
   OFFICE_DOMAIN,
   OFFICE_TITLE,
   rollImpressions,
+  rollQuirks,
 } from './characters.ts';
-export { dossierOf } from './dossier.ts';
+export { describeMemories, describeQuirks, dossierOf } from './dossier.ts';
 export {
   matchesEnvironmentCondition,
   resolveEnvironment,

@@ -1,10 +1,15 @@
 import {
   ARRIVALS,
+  addMemory,
   BRIEFINGS,
   type BriefingDef,
   type ConditionDef,
+  createMemory,
   getBriefing,
+  getMemoryDecay,
   getMotivator,
+  getQuirkModifiers,
+  MEMORY_KINDS,
 } from '../content/index.ts';
 import {
   assignRivals,
@@ -15,6 +20,7 @@ import {
   makeCharacter,
   makeName,
   OFFICE_TITLE,
+  rollQuirks,
 } from './characters.ts';
 import { resolveEnvironment } from './environment.ts';
 import {
@@ -28,7 +34,7 @@ import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
-import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
+import { exposureText, fill, RIVAL_NAME, reportText, whisperText } from './text.ts';
 import type {
   Action,
   Candidate,
@@ -36,6 +42,7 @@ import type {
   GameState,
   LogEntry,
   LogKind,
+  Memory,
   Office,
   OptionDef,
   Pending,
@@ -302,6 +309,7 @@ function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidat
   const backerFavorShift = 8;
   const rivalFavorShift = -8;
 
+  const quirks = cand.quirks ?? rollQuirks(rng);
   const fresh: Character = {
     id: `c${state.nextId++}`,
     name: cand.name,
@@ -312,12 +320,15 @@ function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidat
     },
     motivator: cand.motivator,
     talents: cand.talents,
+    quirks,
+    memories: [],
     perceived: {
       competence: clamp(cand.traits.competence + rng.int(-20, 20), 0, 100),
       loyalty: clamp(cand.traits.loyalty + loyaltyBonus + rng.int(-25, 25), 0, 100),
       ambition: clamp(cand.traits.ambition + rng.int(-25, 25), 0, 100),
       honesty: clamp(cand.traits.honesty + rng.int(-25, 25), 0, 100),
       talents: [],
+      quirks: [...quirks],
     },
     favor: 0,
     fear: 10,
@@ -436,6 +447,7 @@ export function reduce(prev: GameState, action: Action): GameState {
 function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
   const others = living(state).filter((o) => o.id !== c.id);
   const mDef = getMotivator(c.motivator);
+  const qMods = getQuirkModifiers(c.quirks);
   switch (t) {
     case 'praise': {
       const favorBonus = mDef.praiseReaction?.favorBonus ?? 0;
@@ -444,25 +456,44 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.traits.loyalty = clamp(c.traits.loyalty + 3 + loyaltyBonus, 0, 100);
       c.fear = clamp(c.fear - 3, 0, 100);
       log(state, 'court', `You praise ${c.name} before the council.`, c.id);
+      const mem = createMemory(state, 'praised', {
+        summary: 'You spoke of my worth before the council',
+        weight: 2,
+      });
+      addMemory(c, mem);
       break;
     }
-    case 'reward':
+    case 'reward': {
       applyResources(state.resources, { food: -10 });
       applyResources(state.believed, { food: -10 });
-      c.favor = clamp(c.favor + 15, -100, 100);
+      const favorBonus = qMods.rewardFavorBonus ?? 0;
+      c.favor = clamp(c.favor + 15 + favorBonus, -100, 100);
       c.traits.loyalty = clamp(c.traits.loyalty + 6, 0, 100);
       c.power = clamp(c.power + 4, 0, 100);
       c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
       log(state, 'court', `You reward ${c.name} with meat and furs.`, c.id);
+      const mem = createMemory(state, 'rewarded', {
+        summary: 'You rewarded my service with meat and furs',
+        weight: 3,
+      });
+      addMemory(c, mem);
       break;
+    }
     case 'rebuke': {
       const favorBonus = mDef.rebukeReaction?.favorBonus ?? 0;
-      const loyaltyBonus = mDef.rebukeReaction?.loyaltyBonus ?? 0;
+      const loyaltyBonus =
+        (mDef.rebukeReaction?.loyaltyBonus ?? 0) + (qMods.rebukeLoyaltyDelta ?? 0);
       c.favor = clamp(c.favor - 15 + favorBonus, -100, 100);
       c.fear = clamp(c.fear + 12, 0, 100);
       c.traits.loyalty = clamp(c.traits.loyalty - 4 + loyaltyBonus, 0, 100);
       for (const o of others) o.fear = clamp(o.fear + 2, 0, 100);
       log(state, 'court', `You rebuke ${c.name} in front of everyone.`, c.id);
+      const grudgeWeight = 3 + (qMods.rebukeGrudgeWeightBonus ?? 0);
+      const mem = createMemory(state, 'rebuked', {
+        summary: 'You shamed me before the council',
+        weight: grudgeWeight,
+      });
+      addMemory(c, mem);
       break;
     }
     case 'banish': {
@@ -470,7 +501,19 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.plotting = 0;
       reassignDeadBackers(state, rng, c.id);
       for (const o of others) {
-        o.fear = clamp(o.fear + 8, 0, 100);
+        const oMods = getQuirkModifiers(o.quirks);
+        const fearDelta = 8 + (oMods.witnessBanishFearBonus ?? 0);
+        o.fear = clamp(o.fear + fearDelta, 0, 100);
+        if (oMods.witnessBanishLoyaltyLoss) {
+          o.traits.loyalty = clamp(o.traits.loyalty - oMods.witnessBanishLoyaltyLoss, 0, 100);
+        }
+        if (oMods.witnessBanishGrudge) {
+          const mem = createMemory(state, 'betrayed', {
+            summary: 'You cast an advisor into exile',
+            weight: 3,
+          });
+          addMemory(o, mem);
+        }
         if (o.rivalId === c.id) o.favor = clamp(o.favor + 5, -100, 100);
       }
       state.orders = state.orders.filter((o) => o.delegateId !== c.id);
@@ -759,10 +802,35 @@ function court(state: GameState, rng: Rng): void {
     c.load = Math.max(0, Math.floor(c.load / 2));
   }
 
+  // Memory decay at winter census
+  if (seasonOf(state.turn) === 3) {
+    for (const c of council.slice().sort((a, b) => a.id.localeCompare(b.id))) {
+      const remaining: Memory[] = [];
+      for (const m of c.memories) {
+        const decay = getMemoryDecay(c, m, state.turn);
+        m.weight -= decay;
+        if (m.weight > 0) remaining.push(m);
+      }
+      c.memories = remaining;
+    }
+  }
+
   for (const c of council) {
-    const target = 50 + c.favor / 2;
+    const qMods = getQuirkModifiers(c.quirks);
+    let rulerDebt = 0;
+    let rulerGrudge = 0;
+    for (const m of c.memories) {
+      if (!m.targetId) {
+        if (MEMORY_KINDS[m.kind].polarity === 'debt') rulerDebt += m.weight;
+        else if (MEMORY_KINDS[m.kind].polarity === 'grudge') rulerGrudge += m.weight;
+      }
+    }
+    const netRulerBalance = rulerDebt - rulerGrudge;
+    const memoryLoyaltyShift = Math.floor(netRulerBalance * 1.5);
+    const target = clamp(50 + c.favor / 2 + memoryLoyaltyShift, 0, 100);
     c.traits.loyalty = clamp(c.traits.loyalty + Math.sign(target - c.traits.loyalty), 0, 100);
-    c.fear = clamp(c.fear - 2 + (heavyLoad ? 2 : 0), 0, 100);
+    const fearDecayBonus = rulerDebt >= 5 ? 1 : 0;
+    c.fear = clamp(c.fear - 2 - fearDecayBonus + (heavyLoad ? 2 : 0), 0, 100);
     if (c.power > 20) c.power = clamp(c.power - 1, 0, 100);
     c.favor = clamp(c.favor - Math.sign(c.favor) * 2, -100, 100);
     if (c.power > 50 && rng.chance(30)) c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
@@ -771,8 +839,16 @@ function court(state: GameState, rng: Rng): void {
     if (!mDef.canPlot) {
       c.plotting = 0;
     } else {
+      const memoryDiscontentShift = (rulerGrudge - rulerDebt) * 2;
+      const quirkDiscontentShift = qMods.plotDiscontentModifier ?? 0;
       const discontent =
-        c.traits.ambition + c.power / 2 - c.traits.loyalty - c.fear / 2 - c.favor / 4;
+        c.traits.ambition +
+        c.power / 2 -
+        c.traits.loyalty -
+        c.fear / 2 -
+        c.favor / 4 +
+        memoryDiscontentShift +
+        quirkDiscontentShift;
       if (c.plotting === 0) {
         if (discontent > 30 && rng.chance(Math.min(25, (discontent - 30) / 2))) c.plotting = 1;
       } else if (discontent < 15 && rng.chance(50)) {
@@ -801,15 +877,21 @@ function court(state: GameState, rng: Rng): void {
   }
   for (const c of council) {
     const rival = c.rivalId ? byId(state, c.rivalId) : undefined;
-    if (!rival?.alive || rival.plotting > 0 || c.traits.ambition < 60) continue;
-    if (rng.chance(8))
-      log(
-        state,
-        'whisper',
-        `${c.name} whispers: "Watch ${rival.name}. They speak against you."`,
-        c.id,
-        rival.id,
-      );
+    if (!rival?.alive || rival.plotting > 0) continue;
+    const qMods = getQuirkModifiers(c.quirks);
+    const rivalGrudge = c.memories.find(
+      (m) => m.targetId === rival.id && (m.kind === 'credit_taken' || m.kind === 'passed_over'),
+    );
+    const hasMotive = c.traits.ambition >= 60 || rivalGrudge !== undefined;
+    if (!hasMotive) continue;
+
+    let chance = c.traits.ambition >= 60 ? 8 : 4;
+    if (rivalGrudge) {
+      chance = Math.round((chance + 12) * qMods.falseAccusationMultiplier);
+    }
+    if (rng.chance(clamp(chance, 1, 80))) {
+      log(state, 'whisper', whisperText(c, rival, rivalGrudge), c.id, rival.id);
+    }
   }
 
   // Coups.

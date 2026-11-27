@@ -416,4 +416,27 @@ uses a hazard-free route (`fertile-terrace`) because `salt-flats` carries hazard
 5. **Bot integration & balance:** `randomBot` and `sensibleBot` recognize pending appointments so automated simulations proceed cleanly. SensibleBot politically prioritizes candidates backed by advisors with lowest favor or boosts low cohesion. Headless balance runs (`npm run simulate -- 500 sensible`) confirm win rate (41.8%–44.6%) and coup rate (10.8%–15.0%) remain strictly within contract bands (20%–70% win, 2%–40% coup).
 **Why:** Mike: "when an office opens, you choose from two or three candidates, each backed by someone" (DESIGN.md 7.14, D-025). Appointing is political, not a stats menu. **By:** Gemini.
 
+### D-039 · 2026-11-27 · Debts, grudges and quirks: advisors remember what you did (issue #40)
+
+**Decision:**
+1. **Declarative Quirks & Demeanor:** Each advisor rolls 1–2 distinct quirks from `ALL_QUIRKS` (`'proud' | 'cautious' | 'pious' | 'greedy' | 'vengeful' | 'soft-hearted'`), declared in `src/content/quirks.ts` with demeanor hints and behavioral modifiers. Behavioral differences are driven completely by data tables (`QUIRKS`), avoiding hardcoded branching:
+   - `proud`: suffers higher loyalty loss (-8 vs -4) and higher grudge weight (5 vs 3) when rebuked.
+   - `cautious`: reduces rash plot discontent (-15) and plot odds.
+   - `pious`: respects sacred traditions and ancestors.
+   - `greedy`: increased diversion chance (+10) and demands more reward favor (+5).
+   - `vengeful`: holds grudges twice as long (decay at half-rate) and has a 2.5x multiplier for whispering false accusations against rivals when holding a grudge.
+   - `soft-hearted`: suffers loyalty loss (-8), fear spike (+6 extra), and forms a grudge memory when witnessing an advisor banished.
+2. **Short memory of debts and grudges:** Advisors record memories of kind `rebuked`, `praised`, `rewarded`, `passed_over`, `credit_taken`, and `betrayed` with base weights and plain-language summaries.
+   - Ruler treatments create debts (praise, reward) and grudges (rebuke, banishment impact on soft-hearted witnesses).
+   - Domain rivalry: passed-over domain rivals gain a grudge memory (`"{rival} took credit for my domain"`).
+   - Successful delegation generates positive debt memories toward the ruler (`"You trusted my counsel on..."`).
+3. **Capacity cap and deterministic decay:**
+   - Strict capacity limit of 6 memories per character. When capacity is exceeded, memories are pruned deterministically by lowest weight then oldest turn.
+   - Memories fade over time, decaying by 1 weight per year at the winter census and expiring once weight reaches 0 (vengeful grudges decay every alternate winter).
+4. **Court phase integration:** Accumulated ruler debt/grudge balance shifts loyalty drift, fear recovery, and coup discontent. Vengeful advisors holding a rival grudge have increased whisper frequency.
+5. **Dossier & UI Visibility:** `AdvisorSheet.tsx` displays "Quirks & Demeanor" and "Known Memories" in plain language without leaking internal numeric stats or weights.
+6. **Balance validation:** Evaluated across 500 sensible bot playthroughs over an 80-season horizon: Gathering triumphs 49.0% (contract band 20–70%), coups 11.0% (contract band 2–40%), average turns 67.7.
+**Why:** Mike: "yes to advisors remembering specific things you did, and to one or two quirks per advisor. This relational aspect is going to be the key" (DESIGN.md 7.14, D-025). **By:** Gemini.
+
+
 
