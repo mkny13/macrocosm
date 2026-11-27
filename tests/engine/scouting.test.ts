@@ -1,15 +1,25 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  exposeScoutLie,
   generateScoutOptions,
+  handleScoutOrder,
   hashState,
   newGame,
+  processTravel,
   reduce,
+  reportText,
   resolveScoutReport,
   revealPlace,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import type { Action, Character, GameState, PlaceTraits } from '../../src/engine/types.ts';
+import type {
+  Action,
+  Character,
+  GameState,
+  PlaceTraits,
+  Resolution,
+} from '../../src/engine/types.ts';
 
 function createTestScout(
   state: GameState,
@@ -366,5 +376,231 @@ describe('scouting engine logic', () => {
       }),
       { numRuns: 20 },
     );
+  });
+
+  it('misunderstood scouting report names the commanded target and includes traits', () => {
+    const state = newGame(10);
+    const scout = createTestScout(state);
+    state.characters.push(scout);
+    const options = generateScoutOptions(state);
+    const scoutOpts = options.filter((o) => o.id.startsWith('scout:'));
+    expect(scoutOpts.length).toBeGreaterThanOrEqual(2);
+    const orderedOpt = scoutOpts[0]!;
+    const executedOpt = scoutOpts[1]!;
+
+    const orderedPlaceId = orderedOpt.id.slice(6);
+    const executedPlaceId = executedOpt.id.slice(6);
+
+    const r: Resolution = {
+      turn: state.turn,
+      instanceId: 'test-inst',
+      briefingId: 'scouts',
+      orderedOptionId: orderedOpt.id,
+      executedOptionId: executedOpt.id,
+      delegateId: scout.id,
+      misunderstood: true,
+      diverted: false,
+      outcome: 'success',
+      reportedOutcome: 'success',
+      lied: false,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    };
+
+    handleScoutOrder(state, Rng.fromSeed(123), r, scout, undefined, options);
+
+    const text = reportText(state, r, scout, options);
+    const commandedPlaceName = state.world.places[orderedPlaceId]?.name ?? orderedPlaceId;
+    const alternatePlaceName = state.world.places[executedPlaceId]?.name ?? executedPlaceId;
+
+    expect(text).toContain(commandedPlaceName);
+    expect(text).not.toContain(alternatePlaceName);
+    expect(text).toMatch(/\(game: \d+, water: \d+, shelter: \d+, danger: \d+\)/);
+  });
+
+  it('arrival exposure uses active season RNG independently during endSeason travel', () => {
+    // Arrival exposure during processTravel must advance and use the passed active season rng
+    const state = newGame(10);
+    const placeId = 'freshwater-sea';
+    const scout = createTestScout(state, {
+      id: 'scout-travel-rng',
+      traits: { honesty: 60, loyalty: 70 },
+    });
+    state.characters.push(scout);
+    state.world.believed[placeId] = {
+      id: placeId,
+      name: 'Freshwater Sea',
+      kind: 'lake-shore',
+      traits: { game: 90, water: 90, shelter: 90, danger: 0 },
+      reportedBy: scout.id,
+      reportedTurn: state.turn,
+      lied: true,
+      exposed: false,
+    };
+    state.world.travel = { to: placeId, seasonsLeft: 1 };
+
+    const rng = Rng.fromSeed(42);
+    const rngStateBefore = [...rng.state()];
+    processTravel(state, rng);
+    // Active season rng should have been advanced by revealPlace -> exposeScoutLie
+    expect(rng.state()).not.toEqual(rngStateBefore);
+  });
+
+  it('arrivals whose first order was misunderstood expose lying scout with independent ~55% probability across seeds', () => {
+    let misunderstoodArrivals = 0;
+    let exposedCount = 0;
+    const placeId = 'freshwater-sea';
+
+    for (let seed = 1; seed <= 500; seed++) {
+      let state = newGame(seed);
+      const scout = createTestScout(state, {
+        id: 'scout-indep',
+        traits: { honesty: 30, loyalty: 70, competence: 10 },
+      });
+      state.characters.push(scout);
+
+      const pending = state.pending[0];
+      if (pending) {
+        state = reduce(state, {
+          type: 'order',
+          order: {
+            instanceId: pending.instanceId,
+            optionId: state.pending[0]!.options?.[0]?.id ?? 'hold',
+            delegateId: scout.id,
+          },
+        });
+      }
+
+      state.world.believed[placeId] = {
+        id: placeId,
+        name: 'The Freshwater Sea',
+        kind: 'lake-shore',
+        traits: { game: 90, water: 90, shelter: 90, danger: 0 },
+        reportedBy: scout.id,
+        reportedTurn: state.turn,
+        lied: true,
+        exposed: false,
+      };
+
+      state.world.travel = {
+        to: placeId,
+        seasonsLeft: 1,
+      };
+
+      const initialHonesty = scout.perceived.honesty;
+      const after = reduce(state, { type: 'endSeason' });
+      const firstRes = after.resolutions[0];
+      if (firstRes?.misunderstood) {
+        misunderstoodArrivals++;
+        const afterScout = after.characters.find((c) => c.id === scout.id)!;
+        if (afterScout.perceived.honesty < initialHonesty) {
+          exposedCount++;
+        }
+      }
+    }
+
+    expect(misunderstoodArrivals).toBeGreaterThan(50);
+    const rate = exposedCount / misunderstoodArrivals;
+    expect(rate).toBeGreaterThan(0.4);
+    expect(rate).toBeLessThan(0.7);
+  });
+
+  it('scout lie exposed during winter census is not exposed again upon later arrival', () => {
+    const state = newGame(3);
+    const scout = createTestScout(state, {
+      id: 'scout-double',
+      traits: { honesty: 60, loyalty: 70 },
+    });
+    scout.perceived.honesty = 75;
+    state.characters.push(scout);
+    const placeId = 'freshwater-sea';
+
+    state.world.believed[placeId] = {
+      id: placeId,
+      name: 'Freshwater Sea',
+      kind: 'lake-shore',
+      traits: { game: 90, water: 90, shelter: 50, danger: 10 },
+      reportedBy: scout.id,
+      reportedTurn: state.turn,
+      lied: true,
+      exposed: false,
+    };
+
+    const res: Resolution = {
+      turn: state.turn,
+      instanceId: 'scout-res',
+      briefingId: 'scouts',
+      orderedOptionId: `scout:${placeId}`,
+      executedOptionId: `scout:${placeId}`,
+      delegateId: scout.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    };
+    state.resolutions.push(res);
+
+    // Turn 3 is winter
+    state.turn = 3;
+
+    let exposedInCensus = false;
+    for (let s = 1; s <= 50; s++) {
+      const testState: GameState = JSON.parse(JSON.stringify(state));
+      // Give some food to survive upkeep
+      testState.resources.food = 200;
+      testState.believed.food = 200;
+      testState.seed = s;
+      testState.rng = Rng.fromSeed(s).state();
+
+      const after = reduce(testState, { type: 'endSeason' });
+      const c = after.characters.find((ch) => ch.id === scout.id)!;
+      if (c.perceived.honesty === 60) {
+        // Census exposed it: honesty dropped from 75 to 60
+        exposedInCensus = true;
+
+        // Verify map belief was also marked exposed
+        expect(after.world.believed[placeId]?.exposed).toBe(true);
+
+        // Later arrival at placeId must not expose again and must not drop honesty to 45
+        for (let arrivalSeed = 1; arrivalSeed <= 20; arrivalSeed++) {
+          const arrivalRng = Rng.fromSeed(arrivalSeed);
+          const stateCopy: GameState = JSON.parse(JSON.stringify(after));
+          const exposed = exposeScoutLie(stateCopy, arrivalRng, placeId);
+          expect(exposed).toBe(false);
+          const cAfterArrival = stateCopy.characters.find((ch) => ch.id === scout.id)!;
+          expect(cAfterArrival.perceived.honesty).toBe(60);
+        }
+        break;
+      }
+    }
+    expect(exposedInCensus).toBe(true);
+  });
+
+  it('loads and resolves pre-update save with pending scouts order using former send option without throwing', () => {
+    const state = newGame(7);
+    const delegate = state.characters[0]!;
+    state.pending = [
+      {
+        briefingId: 'scouts',
+        instanceId: 'b_old',
+        turn: state.turn,
+        // In pre-update saves, options on pending was undefined
+      },
+    ];
+    state.orders = [
+      {
+        instanceId: 'b_old',
+        optionId: 'send',
+        delegateId: delegate.id,
+      },
+    ];
+
+    // Ending the season must not throw 'Option send not in scouts'
+    expect(() => reduce(state, { type: 'endSeason' })).not.toThrow();
   });
 });

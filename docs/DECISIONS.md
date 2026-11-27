@@ -363,3 +363,12 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
    - Loss hazards (203 losses): raids 44.3%, starvation/drought 23.2%, coups 32.0%, scattering 0.5%.
 7. **Existing test update:** `tests/engine/game.test.ts` dynamic briefing assertion was extended to match `/^(hold|scout:)/` when `b.scoutOptions` is true, following the same pattern established in D-030 for `b.routeOptions`.
 **Why:** Exploration through delegates is the core mechanic applied to geography (D-016, DESIGN.md 7.4). **By:** Gemini.
+
+### D-035 · 2026-11-26 · Scouting review fixes: destination report, active travel RNG, single exposure, and save compatibility
+
+**Decision:**
+1. **Misunderstood report destination (`src/engine/text.ts`):** `reportText` identifies scouting resolutions by checking whether either `orderedOptionId` or `executedOptionId` starts with `scout:`. It reports the commanded target option (`orderedOptionId`), looks up the belief stored under that commanded target, and renders the reported traits so the player sees what the scout claims about the ordered place.
+2. **Active season RNG on travel arrival (`src/engine/migration.ts`, `src/engine/game.ts`):** `processTravel(state, rng)` receives the active season `Rng` from `endSeason(state, rng)` and passes it to `revealPlace(state, destination, undefined, rng)`. This guarantees arrival exposure checks use the continuously advanced active season RNG rather than falling back to stale start-of-season RNG state, ensuring an independent 55% exposure chance across all scenarios.
+3. **Single exposure guarantee between winter census and arrival (`src/engine/game.ts`, `src/engine/scouting.ts`):** When winter census exposes a lying scout resolution, it marks the corresponding map belief `state.world.believed[placeId].exposed = true`. Symmetrically, `exposeScoutLie` checks if either `belief.exposed` or `res?.exposed` is true before rolling, and marks both exposed on success. This prevents any lie from penalizing perceived honesty twice or producing duplicate exposure announcements.
+4. **Pre-update save compatibility (`src/content/tribal.ts`):** The `scouts` briefing retains legacy `send` and `stay` options alongside dynamic scouting options. Saves created prior to dynamic `scoutOptions` resolve pending `send` orders cleanly without throwing `Option send not in scouts`. Newly drawn briefings continue to dynamically receive `hold` and `scout:<placeId>` via `generateScoutOptions`.
+**Why:** Fixes blocking review issues on #14. **By:** Gemini.

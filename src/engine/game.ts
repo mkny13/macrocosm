@@ -282,7 +282,7 @@ function endSeason(state: GameState, rng: Rng): void {
   resolveOrders(state, rng);
   upkeep(state, rng);
   updatePlaceDepletion(state);
-  processTravel(state);
+  processTravel(state, rng);
   threats(state, rng);
   resolveEnvironment(state, rng);
   arrivals(state, rng);
@@ -465,6 +465,14 @@ function census(state: GameState, rng: Rng): void {
     if (r.exposed || !(r.lied || r.diverted)) continue;
     if (!rng.chance(55)) continue;
     r.exposed = true;
+    const targetPlaceId = r.orderedOptionId.startsWith('scout:')
+      ? r.orderedOptionId.slice(6)
+      : r.executedOptionId.startsWith('scout:')
+        ? r.executedOptionId.slice(6)
+        : undefined;
+    if (targetPlaceId && state.world?.believed[targetPlaceId]) {
+      state.world.believed[targetPlaceId].exposed = true;
+    }
     const c = byId(state, r.delegateId);
     if (c) {
       if (r.lied) c.perceived.honesty = clamp(c.perceived.honesty - 15, 0, 100);

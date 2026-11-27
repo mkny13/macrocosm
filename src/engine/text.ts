@@ -42,18 +42,26 @@ export function reportText(
 ): string {
   const b: BriefingDef = getBriefing(r.briefingId);
   const opts = options ?? b.options;
-  const executed = opts.find((o) => o.id === r.executedOptionId);
-  const did = fill(executed?.done ?? 'did as asked', state, c);
-  const how = OUTCOME_WORDS[r.reportedOutcome];
-  const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
-  if (r.executedOptionId.startsWith('scout:')) {
-    const placeId = r.executedOptionId.slice(6);
+  const isScout = r.orderedOptionId.startsWith('scout:') || r.executedOptionId.startsWith('scout:');
+  if (isScout) {
+    const reportOptId = r.orderedOptionId.startsWith('scout:')
+      ? r.orderedOptionId
+      : r.executedOptionId;
+    const reportOpt = opts.find((o) => o.id === reportOptId);
+    const did = fill(reportOpt?.done ?? 'scouted', state, c);
+    const how = OUTCOME_WORDS[r.reportedOutcome];
+    const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
+    const placeId = reportOptId.slice(6);
     const belief = state.world.believed[placeId];
     const traitInfo = belief
       ? ` (game: ${belief.traits.game}, water: ${belief.traits.water}, shelter: ${belief.traits.shelter}, danger: ${belief.traits.danger})`
       : '';
     return `${c.name}: "We ${did}. ${how}."${confusion}${traitInfo}`;
   }
+  const executed = opts.find((o) => o.id === r.executedOptionId);
+  const did = fill(executed?.done ?? 'did as asked', state, c);
+  const how = OUTCOME_WORDS[r.reportedOutcome];
+  const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
   return `${c.name}: "We ${did}. ${how}."${confusion}${deltaText(r.reportedEffects.resources)}`;
 }
 

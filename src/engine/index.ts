@@ -62,5 +62,5 @@ export {
   resolveScoutReport,
   SCOUTS_BRIEFING_ID,
 } from './scouting.ts';
-export { fill, RIVAL_NAME, scoutExposureText } from './text.ts';
+export { fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
 export type * from './types.ts';

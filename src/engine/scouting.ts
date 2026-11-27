@@ -204,26 +204,30 @@ export function exposeScoutLie(state: GameState, rng: Rng, placeId: string): boo
     return false;
   }
 
+  const res = state.resolutions.find(
+    (r) =>
+      r.delegateId === belief.reportedBy &&
+      (r.orderedOptionId === `scout:${placeId}` || r.executedOptionId === `scout:${placeId}`),
+  );
+  if (res?.exposed) {
+    belief.exposed = true;
+    return false;
+  }
+
   if (!rng.chance(55)) {
     return false;
   }
 
   belief.exposed = true;
+  if (res) {
+    res.exposed = true;
+  }
   const delegate = state.characters.find((c) => c.id === belief.reportedBy);
   if (delegate) {
     delegate.perceived.honesty = clamp(delegate.perceived.honesty - 15, 0, 100);
     if (belief.diverted) {
       delegate.perceived.loyalty = clamp(delegate.perceived.loyalty - 12, 0, 100);
     }
-  }
-
-  const res = state.resolutions.find(
-    (r) =>
-      r.delegateId === belief.reportedBy &&
-      (r.orderedOptionId === `scout:${placeId}` || r.executedOptionId === `scout:${placeId}`),
-  );
-  if (res) {
-    res.exposed = true;
   }
 
   const placeName = state.world.places[placeId]?.name ?? placeId;
