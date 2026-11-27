@@ -46,6 +46,14 @@ export function reportText(
   const did = fill(executed?.done ?? 'did as asked', state, c);
   const how = OUTCOME_WORDS[r.reportedOutcome];
   const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
+  if (r.executedOptionId.startsWith('scout:')) {
+    const placeId = r.executedOptionId.slice(6);
+    const belief = state.world.believed[placeId];
+    const traitInfo = belief
+      ? ` (game: ${belief.traits.game}, water: ${belief.traits.water}, shelter: ${belief.traits.shelter}, danger: ${belief.traits.danger})`
+      : '';
+    return `${c.name}: "We ${did}. ${how}."${confusion}${traitInfo}`;
+  }
   return `${c.name}: "We ${did}. ${how}."${confusion}${deltaText(r.reportedEffects.resources)}`;
 }
 
@@ -57,4 +65,17 @@ export function exposureText(state: GameState, r: Resolution, c: Character | und
   if (r.diverted && !r.lied)
     return `The census shows ${who} bent your order on "${fill(title, state)}" to serve their own ends.`;
   return `The census shows ${who} lied about "${fill(title, state)}". It did not go well at all.`;
+}
+
+export function scoutExposureText(
+  _state: GameState,
+  placeName: string,
+  c: Character | undefined,
+  diverted: boolean,
+): string {
+  const who = c?.name ?? 'The scout';
+  if (diverted) {
+    return `Arrival at ${placeName} reveals ${who} bent their scouting report to serve their own ends. The land does not match their words.`;
+  }
+  return `Arrival at ${placeName} reveals ${who} lied about what they found. The land is far different from what was reported.`;
 }

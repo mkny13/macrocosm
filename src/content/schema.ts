@@ -87,6 +87,7 @@ export const briefingSchema = z
     body: z.string().min(1),
     options: z.array(optionSchema).min(2),
     routeOptions: z.boolean().default(false),
+    scoutOptions: z.boolean().default(false),
   })
   .strict();
 

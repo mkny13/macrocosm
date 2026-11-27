@@ -198,8 +198,9 @@ describe('the fog of court', () => {
         seen++;
         expect(r.executedOptionId).not.toBe(r.orderedOptionId);
         const b = getBriefing(r.briefingId);
-        // Route briefings build their options when drawn (`move:<placeId>`).
+        // Route and scout briefings build their options when drawn (`move:<placeId>`, `scout:<placeId>`).
         if (b.routeOptions) expect(r.executedOptionId).toMatch(/^(stay|move:)/);
+        else if (b.scoutOptions) expect(r.executedOptionId).toMatch(/^(hold|scout:)/);
         else expect(b.options.map((o) => o.id)).toContain(r.executedOptionId);
       }
     }

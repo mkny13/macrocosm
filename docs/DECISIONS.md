@@ -339,3 +339,27 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
    - Loss hazard distribution (174 total losses): raids **48.9%** (meets <= 50% threshold), starvation/drought **23.6%**, scattering/cohesion loss **2.3%**, coups **25.3%**.
    - Defeats are distributed across varied environmental and clan hazards rather than dominated by rival raids.
 **Why:** Realizes Mike's design vision from the 2026-11-26 interview that opening survival must come from the land as well as clan warfare ("Oregon Trail" feel). **By:** Gemini.
+
+### D-034 · 2026-11-26 · Scouts: send someone to look, and believe (or doubt) what they bring back (issue #14)
+
+**Decision:**
+1. **Briefing and schema (`src/content/schema.ts`, `src/content/tribal.ts`):** `scoutOptions: z.boolean().default(false)` added to `briefingSchema`. The recurring "What lies beyond the ridge?" (`scouts`) briefing is presented by the Huntmaster (`huntmaster`, weight 5) with `scoutOptions: true`.
+2. **Dynamic scout options (`src/engine/scouting.ts`):** When drawn, `generateScoutOptions(state)` builds a `hold` option plus dynamic `scout:<placeId>` options for reachable unrevealed neighbouring places from `state.world.here` (or from the frontier of revealed places when all immediate neighbours are known).
+3. **Report distortion and agendas:** Scout reports pass through the delegation pipeline (`src/engine/resolve.ts`):
+   - An honest competent scout (`outcome === 'success'`, `lied === false`) reports ground truth traits (`game`, `water`, `shelter`, `danger`) exactly.
+   - An honest partial/failure scout (`outcome === 'partial' | 'failure'`, `lied === false`) reports degraded/fuzzed traits without agenda skew.
+   - A lying scout (`lied === true`) claims success while hiding bad results and distorts reported traits according to secret agenda:
+     - `glory`: inflates `game` (+20..+35) and downplays `danger` (-15..-25).
+     - `wealth`: inflates `game` (+15..+30) and `water` (+15..+25).
+     - `tradition`: inflates `danger` (+20..+35) and deflates `game` (-15..-25).
+     - `power`: inflates `danger` (+25..+40) and inflates `shelter` (+10..+20).
+4. **Misunderstanding:** A misunderstood order (`misunderstood === true`) causes the delegate to scout an alternate neighbouring destination instead of the commanded target while reporting what they found there as the commanded target.
+5. **Exposure upon arrival:** Arriving at a place where a scout lied (`revealPlace`) exposes the lie with 55% probability. Exposure deducts 15 from `perceived.honesty` (and 12 from `perceived.loyalty` if diverted) and logs an exposure report.
+6. **Balance report (`npm run simulate -- 500 sensible`):**
+   - Sensible bot Gathering win-rate: **44.8%** (within 20%–70% contract band).
+   - Coups: **13.0%** (within 2%–40% contract band).
+   - Per order rates: lied=12.3%, misunderstood=15.4%, diverted=4.2%.
+   - Average turns: 67.8.
+   - Loss hazards (203 losses): raids 44.3%, starvation/drought 23.2%, coups 32.0%, scattering 0.5%.
+7. **Existing test update:** `tests/engine/game.test.ts` dynamic briefing assertion was extended to match `/^(hold|scout:)/` when `b.scoutOptions` is true, following the same pattern established in D-030 for `b.routeOptions`.
+**Why:** Exploration through delegates is the core mechanic applied to geography (D-016, DESIGN.md 7.4). **By:** Gemini.

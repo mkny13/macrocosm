@@ -125,8 +125,13 @@ export function resolveOrder(
 
   // 1. Interpretation
   const misunderstood = !rng.chance(p.understand);
+  const scoutOpts = ordered.id.startsWith('scout:')
+    ? opts.filter((o) => o.id !== ordered.id && o.id.startsWith('scout:'))
+    : [];
   const executed = misunderstood
-    ? (rng.pick(opts.filter((o) => o.id !== ordered.id)) ?? ordered)
+    ? scoutOpts.length > 0
+      ? rng.pick(scoutOpts)!
+      : (rng.pick(opts.filter((o) => o.id !== ordered.id)) ?? ordered)
     : ordered;
   const pe = misunderstood ? odds(delegate, executed, briefing) : p;
 

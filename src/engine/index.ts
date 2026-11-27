@@ -55,5 +55,12 @@ export {
 } from './places.ts';
 export { type Odds, odds, resolveOrder } from './resolve.ts';
 export { isCurrentSave, upgradeSave } from './save.ts';
-export { fill, RIVAL_NAME } from './text.ts';
+export {
+  exposeScoutLie,
+  generateScoutOptions,
+  handleScoutOrder,
+  resolveScoutReport,
+  SCOUTS_BRIEFING_ID,
+} from './scouting.ts';
+export { fill, RIVAL_NAME, scoutExposureText } from './text.ts';
 export type * from './types.ts';
