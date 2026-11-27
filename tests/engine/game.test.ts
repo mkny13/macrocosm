@@ -282,6 +282,35 @@ describe('the fog of court', () => {
     );
 
     expect(resolution.misunderstood).toBe(true);
+    expect(resolution.orderedOptionId).toBe(orderedOption.id);
+    expect(resolution.executedOptionId).not.toBe(resolution.orderedOptionId);
+    expect(resolution.executedOptionId).toMatch(/^scout:/);
+    expect(scoutOptions.map((option) => option.id)).toContain(resolution.executedOptionId);
+  });
+
+  it('a misunderstood hold order executes an available scout option', () => {
+    const state = newGame(1);
+    const briefing = getBriefing('scouts');
+    const options = generateScoutOptions(state);
+    const scoutOptions = options.filter((option) => option.id.startsWith('scout:'));
+    expect(briefing.scoutOptions).toBe(true);
+    expect(scoutOptions.length).toBeGreaterThan(0);
+    expect(options.map((option) => option.id)).toContain('hold');
+
+    const pending = {
+      briefingId: briefing.id,
+      instanceId: 'test-hold',
+      turn: state.turn,
+      options,
+    };
+    const delegate = state.characters.find((character) => character.office === 'huntmaster')!;
+    delegate.traits.competence = 0;
+    delegate.motivator = 'duty';
+
+    const resolution = resolveOrder(state, Rng.fromSeed(48), pending, 'hold', delegate, options);
+
+    expect(resolution.misunderstood).toBe(true);
+    expect(resolution.orderedOptionId).toBe('hold');
     expect(resolution.executedOptionId).not.toBe(resolution.orderedOptionId);
     expect(resolution.executedOptionId).toMatch(/^scout:/);
     expect(scoutOptions.map((option) => option.id)).toContain(resolution.executedOptionId);
