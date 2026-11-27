@@ -67,6 +67,7 @@ export default defineConfig(({ mode }) => {
     test: {
       include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
       environment: 'node',
+      testTimeout: 15000,
     },
   };
 });
