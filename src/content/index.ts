@@ -1,9 +1,12 @@
+import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type ArrivalDef,
   arrivalSchema,
   type BriefingDef,
   briefingSchema,
+  type EnvironmentEventDef,
+  environmentEventSchema,
   type PlaceDef,
   placeDefSchema,
   type RouteDef,
@@ -14,13 +17,17 @@ import {
 import { TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.
-export const BRIEFINGS: readonly BriefingDef[] = TRIBAL_BRIEFINGS.map((b) =>
-  briefingSchema.parse(b),
-);
+export const BRIEFINGS: readonly BriefingDef[] = [
+  ...TRIBAL_BRIEFINGS,
+  ...ENVIRONMENT_BRIEFINGS,
+].map((b) => briefingSchema.parse(b));
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));
 export const ARRIVALS: readonly ArrivalDef[] = TRIBAL_ARRIVALS.map((a) => arrivalSchema.parse(a));
+export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMENT_EVENTS.map((e) =>
+  environmentEventSchema.parse(e),
+);
 
 export * from './motivators.ts';
 
@@ -28,6 +35,7 @@ const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
 const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
+const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
 
 export function getBriefing(id: string): BriefingDef {
   const b = briefingIndex.get(id);
@@ -53,15 +61,26 @@ export function getRoute(id: string): RouteDef {
   return r;
 }
 
+export function getEnvironmentEvent(id: string): EnvironmentEventDef {
+  const e = environmentEventIndex.get(id);
+  if (!e) throw new Error(`Unknown environment event ${id}`);
+  return e;
+}
+
 export type {
   ArrivalDef,
   ArrivalInput,
   BriefingDef,
   ConditionDef,
   ConditionInput,
+  EnvironmentConditionDef,
+  EnvironmentEffectsDef,
+  EnvironmentEventDef,
+  EnvironmentEventInput,
   OptionDef,
   PlaceDef,
   PlaceKind,
+  PlaceTraitKey,
   PlaceTraits,
   RouteDef,
   SeasonalModifiers,

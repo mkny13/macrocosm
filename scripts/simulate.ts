@@ -3,7 +3,7 @@
 
 import { newGame } from '../src/engine/game.ts';
 import { TRIUMPH_GATHERING } from '../src/engine/index.ts';
-import { favouriteBot, playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
+import { classifyLoss, favouriteBot, playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
 
 const games = Number(process.argv[2] ?? 500);
 const botName = process.argv[3];
@@ -12,6 +12,9 @@ const reasons = new Map<string, number>();
 let gathered = 0;
 let coups = 0;
 let collapses = 0;
+let raidLosses = 0;
+let starvationLosses = 0;
+let cohesionLosses = 0;
 let turns = 0;
 let lies = 0;
 let misunderstandings = 0;
@@ -22,10 +25,18 @@ for (let seed = 1; seed <= games; seed++) {
   const hasGathering = state.triumphs.some((t) => t.id === TRIUMPH_GATHERING);
   if (hasGathering) gathered++;
   if (state.status.kind === 'lost') {
-    if (state.status.reason.includes('seized power')) {
+    const lossKind = classifyLoss(state);
+    if (lossKind === 'coup') {
       coups++;
     } else {
       collapses++;
+      if (lossKind === 'raid') {
+        raidLosses++;
+      } else if (lossKind === 'starvation') {
+        starvationLosses++;
+      } else {
+        cohesionLosses++;
+      }
     }
   }
   const key =
@@ -49,6 +60,10 @@ console.log(
 );
 console.log(
   `per order: lied=${pct(lies, orders)} misunderstood=${pct(misunderstandings, orders)} diverted=${pct(diversions, orders)}`,
+);
+const totalLosses = coups + collapses;
+console.log(
+  `loss hazards (share of ${totalLosses} losses): raids=${pct(raidLosses, totalLosses)} starvation/drought=${pct(starvationLosses, totalLosses)} scattering=${pct(cohesionLosses, totalLosses)} coups=${pct(coups, totalLosses)}`,
 );
 for (const [k, v] of [...reasons.entries()].sort((a, b) => b[1] - a[1]))
   console.log(`  ${pct(v, games).padStart(6)}  ${k}`);

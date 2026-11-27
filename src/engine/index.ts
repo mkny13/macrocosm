@@ -12,6 +12,10 @@ export {
 } from './characters.ts';
 export { dossierOf } from './dossier.ts';
 export {
+  matchesEnvironmentCondition,
+  resolveEnvironment,
+} from './environment.ts';
+export {
   ATTENTION_PER_SEASON,
   BACKSTORY_FLAGS,
   type BackstoryFlag,

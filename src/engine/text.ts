@@ -1,4 +1,10 @@
-import { type BriefingDef, getBriefing, type OptionDef } from '../content/index.ts';
+import {
+  BRIEFINGS,
+  type BriefingDef,
+  ENVIRONMENT_EVENTS,
+  getBriefing,
+  type OptionDef,
+} from '../content/index.ts';
 import type { Character, GameState, Outcome, Resolution, ResourceDelta } from './types.ts';
 
 // Deterministic text templates. A future LLM layer may rephrase these, but it
@@ -44,9 +50,11 @@ export function reportText(
 }
 
 export function exposureText(state: GameState, r: Resolution, c: Character | undefined): string {
-  const b = getBriefing(r.briefingId);
+  const b = BRIEFINGS.find((x) => x.id === r.briefingId);
+  const env = !b ? ENVIRONMENT_EVENTS.find((e) => e.id === r.briefingId) : undefined;
+  const title = b ? b.title : env ? env.title : r.briefingId;
   const who = c?.name ?? 'Someone';
   if (r.diverted && !r.lied)
-    return `The census shows ${who} bent your order on "${fill(b.title, state)}" to serve their own ends.`;
-  return `The census shows ${who} lied about "${fill(b.title, state)}". It did not go well at all.`;
+    return `The census shows ${who} bent your order on "${fill(title, state)}" to serve their own ends.`;
+  return `The census shows ${who} lied about "${fill(title, state)}". It did not go well at all.`;
 }

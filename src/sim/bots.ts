@@ -140,3 +140,27 @@ export function playGame(state: GameState, bot: Bot, botSeed: number, maxTurns =
   }
   return { state: s, actions };
 }
+
+export type LossClassification = 'coup' | 'raid' | 'starvation' | 'cohesion';
+
+/** Classifies the primary hazard that led to defeat in a lost game. */
+export function classifyLoss(state: GameState): LossClassification {
+  if (state.status.kind !== 'lost') {
+    throw new Error('classifyLoss called on a non-lost game');
+  }
+  if (state.status.reason.includes('seized power')) {
+    return 'coup';
+  }
+  // A raid caused loss if there was a recent unrepelled raid, whether reported truthfully ("could not hold")
+  // or dishonestly ("They took little. We held.").
+  const recentRaid = state.log.some(
+    (l) => l.kind === 'threat' && l.turn >= state.turn - 1 && !l.text.includes('drove them off'),
+  );
+  if (recentRaid) {
+    return 'raid';
+  }
+  if (state.status.reason.includes('Too few of your people remain')) {
+    return 'starvation';
+  }
+  return 'cohesion';
+}
