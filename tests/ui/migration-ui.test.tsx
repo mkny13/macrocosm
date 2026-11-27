@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { newGame } from '../../src/engine/index.ts';
+import { newGame, reduce } from '../../src/engine/index.ts';
 import type { LogEntry } from '../../src/engine/types.ts';
 import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
 import { Scene } from '../../src/ui/components/Scene.tsx';
@@ -179,6 +179,114 @@ describe('CouncilChat travel lines and mismatch', () => {
     expect(screen.getAllByText(/The band arrives at the freshwater sea/i).length).toBeGreaterThan(
       0,
     );
+    expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
+  });
+
+  it('normal play migration transitions through on-the-road state before arriving in new camp', () => {
+    let state = newGame(50);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    hunter.traits.competence = 100;
+    hunter.traits.loyalty = 100;
+
+    // Force break-camp pending briefing
+    state.pending = [
+      {
+        briefingId: 'break-camp',
+        instanceId: 'test-mig-normal',
+        turn: state.turn,
+        options: [
+          {
+            id: 'move:freshwater-sea',
+            label: 'Break camp for the freshwater sea.',
+            clarity: 90,
+            difficulty: 10,
+            delegates: ['huntmaster'],
+            tempts: ['glory'],
+            success: {},
+            partial: {},
+            failure: {},
+            done: 'led the band toward the freshwater sea',
+          },
+        ],
+      },
+    ];
+
+    // Order move and end season
+    state = reduce(state, {
+      type: 'order',
+      order: {
+        instanceId: 'test-mig-normal',
+        optionId: 'move:freshwater-sea',
+        delegateId: hunter.id,
+      },
+    });
+
+    state = reduce(state, { type: 'endSeason' });
+
+    // The UI must receive a travelling state on the road!
+    expect(state.world.travel).toBeDefined();
+    expect(state.world.travel?.to).toBe('freshwater-sea');
+    expect(state.world.travel?.seasonsLeft).toBeGreaterThan(0);
+
+    // Verify Scene rendering during travel
+    const { unmount } = render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
+    expect(document.querySelector('.fire')).toBeNull();
+    expect(screen.getAllByText(/the freshwater sea/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/season.*left/i).length).toBeGreaterThan(0);
+    unmount();
+
+    // Advance travel seasons until arrival
+    const seasonsLeft = state.world.travel!.seasonsLeft;
+    for (let s = 0; s < seasonsLeft; s++) {
+      state = reduce(state, { type: 'endSeason' });
+    }
+
+    // Now arrived at destination
+    expect(state.world.travel).toBeUndefined();
+    expect(state.world.here).toBe('freshwater-sea');
+
+    render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
+    expect(document.querySelector('.fire')).not.toBeNull();
+  });
+
+  it('arrival message does not falsely show mismatch after staying another season when game depletes', () => {
+    const state = newGame(60);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    // Initial matching belief at arrival
+    const matchingTraits = { game: 65, water: 95, shelter: 45, danger: 25 };
+    state.world.here = 'freshwater-sea';
+    state.world.places['freshwater-sea'] = {
+      ...state.world.places['freshwater-sea']!,
+      traits: { ...matchingTraits },
+      baseGame: 65,
+    };
+    state.world.believed['freshwater-sea'] = {
+      id: 'freshwater-sea',
+      name: 'the freshwater sea',
+      kind: 'lake-shore',
+      traits: { ...matchingTraits },
+    };
+
+    const arrivalLog: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: 'The band arrives at the freshwater sea. The journey is complete.',
+      characterId: hunter.id,
+      priorBelief: { ...matchingTraits },
+      revealedTraits: { ...matchingTraits },
+    };
+    state.log.push(arrivalLog);
+
+    // Later turn: band stays, place depletes (game drops to 64)
+    state.turn = 3;
+    state.world.places['freshwater-sea']!.traits.game = 64;
+    state.world.believed['freshwater-sea']!.traits.game = 64;
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    // Even though current belief game is 64 != priorBelief 65,
+    // the arrival message should NOT falsely show mismatch!
     expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
   });
 });

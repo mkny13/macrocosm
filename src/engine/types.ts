@@ -151,6 +151,8 @@ export interface LogEntry {
   characterId?: string;
   /** Pre-arrival believed traits recorded for place arrival reports. */
   priorBelief?: PlaceTraits;
+  /** Traits revealed upon arrival, recorded to preserve arrival snapshot. */
+  revealedTraits?: PlaceTraits;
 }
 
 export type GameStatus =

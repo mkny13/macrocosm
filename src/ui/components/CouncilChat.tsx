@@ -138,10 +138,10 @@ function LogMessage({
 
     let mismatchLine: string | null = null;
     if (isArrival && e.priorBelief) {
-      const currentBelief = state.world.believed[state.world.here];
-      if (currentBelief) {
+      const revealed = e.revealedTraits ?? state.world.believed[state.world.here]?.traits;
+      if (revealed) {
         const diffs = (['game', 'water', 'shelter', 'danger'] as const).filter(
-          (t) => e.priorBelief && e.priorBelief[t] !== currentBelief.traits[t],
+          (t) => e.priorBelief && e.priorBelief[t] !== revealed[t],
         );
         if (diffs.length > 0) {
           mismatchLine = `It is not what we were told: ${diffs.join(', ')}.`;

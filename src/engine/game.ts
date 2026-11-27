@@ -268,10 +268,13 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 // ---------------------------------------------------------------- season
 
 function endSeason(state: GameState, rng: Rng): void {
+  const ongoingTravel = state.world.travel !== undefined;
+  upkeep(state, rng, ongoingTravel);
+  updatePlaceDepletion(state, ongoingTravel);
+  if (ongoingTravel) {
+    processTravel(state);
+  }
   resolveOrders(state, rng);
-  upkeep(state, rng);
-  updatePlaceDepletion(state);
-  processTravel(state);
   threats(state, rng);
   arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
@@ -337,11 +340,11 @@ function resolveOrders(state: GameState, rng: Rng): void {
 
 const PRODUCE = [6, 7, 8, 2];
 
-function upkeep(state: GameState, rng: Rng): void {
+function upkeep(state: GameState, rng: Rng, ongoingTravel: boolean): void {
   const r = state.resources;
   const season = seasonOf(state.turn);
   let produce = Math.floor((r.population * PRODUCE[season]!) / 10);
-  if (state.world?.travel) {
+  if (ongoingTravel) {
     produce = 0;
   } else {
     const currentPlace = state.world ? state.world.places[state.world.here] : undefined;

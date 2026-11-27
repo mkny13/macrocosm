@@ -102,8 +102,8 @@ export function handleMigrationOrder(state: GameState, r: Resolution): void {
  * - If staying at a place: true game falls by GAME_DEPLETION_RATE down to GAME_FLOOR.
  * - For places where the band is away: true game recovers by GAME_RECOVERY_RATE up to baseGame.
  */
-export function updatePlaceDepletion(state: GameState): void {
-  const isTravelling = state.world.travel !== undefined;
+export function updatePlaceDepletion(state: GameState, ongoingTravel?: boolean): void {
+  const isTravelling = ongoingTravel ?? state.world.travel !== undefined;
   const here = state.world.here;
 
   for (const [id, place] of Object.entries(state.world.places)) {
@@ -147,6 +147,7 @@ export function processTravel(state: GameState): void {
     revealPlace(state, destination);
 
     const destBelief = state.world.believed[destination];
+    const revealedTraits = destBelief?.traits ? { ...destBelief.traits } : undefined;
     const destName = destBelief?.name ?? destination;
     const presenter =
       state.characters.find((c) => c.office === 'huntmaster' && c.alive) ??
@@ -157,6 +158,7 @@ export function processTravel(state: GameState): void {
       text: `The band arrives at ${destName}. The journey is complete.`,
       characterId: presenter?.id,
       priorBelief,
+      revealedTraits,
     });
   }
 }
