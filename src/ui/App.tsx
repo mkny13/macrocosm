@@ -41,10 +41,12 @@ export function App() {
             type="button"
             role="tab"
             aria-selected={view === 'map'}
+            aria-label="Map of reports"
             className={view === 'map' ? 'active' : ''}
             onClick={() => setView('map')}
           >
-            Map of reports
+            <span className="view-full">Map of reports</span>
+            <span className="view-short">Map</span>
           </button>
         </div>
         <button type="button" className="ghost small" onClick={quit}>

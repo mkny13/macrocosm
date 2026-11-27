@@ -384,11 +384,11 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
    - Connecting routes between known places are rendered as dashed lines (`stroke-dasharray="4 4"`). For connections leading to unrevealed places, dashed stubs fade into blank parchment to represent uncertainty and unexplored frontier.
    - The band's current location (`state.world.here`) is visibly distinguished with a campfire marker badge and a "Camp" label.
 2. **Interactive report inspection:**
-   - Clicking or keyboard-activating a place node opens a report card showing the place's name, kind description, qualitative trait impressions (e.g. "plenty of game", "fresh springs", "caves and overhangs", "quiet lands"), and source attribution ("Reported by <Name>, <Season> of year <Year>", or "Known from ancestral memory").
+   - Clicking or keyboard-activating a place node opens a report card showing the place's name, kind description, qualitative trait impressions (e.g. "plenty of game", "fresh springs", "caves and overhangs", "quiet lands"), and source attribution ("Reported by <Name>, <Season> of year <Year>", "Observed upon arrival, <Season> of year <Year>", or "Known from ancestral memory" for initial beliefs).
 3. **Strict data isolation:**
    - `MapOfReports` accepts only `believed: Record<string, PlaceBelief | undefined>`, `here: string`, `characters: Character[]`, and `turn: number`. Ground truth (`state.world.places`) is never passed to or accessed by the component, preventing any truth leakage into the player's view.
 4. **App view toggle (`src/ui/App.tsx`):**
    - The topbar provides an accessible ARIA tablist toggle (`[Camp] [Map of reports]`) switching between the camp scene and the map of reports without interrupting council chat, pending briefings, or active game state.
-   - On desktop, `CouncilChat` remains docked beside the map; on mobile, the view stacks vertically and fits comfortably without horizontal overflow.
+   - On desktop, `CouncilChat` remains docked beside the map; on mobile, the view stacks vertically, places offer comfortable 44px tap targets and legible labels, and the topbar toggle collapses cleanly to fit even 320px screens without horizontal overflow.
 **Why:** Mike: "a map of 'the world as you've been told', never a board you move pieces on" (design interview 2026-11-26). **By:** Gemini.
 

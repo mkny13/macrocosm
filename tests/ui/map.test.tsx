@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newGame } from '../../src/engine/index.ts';
 import type { Character, PlaceBelief } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
-import { MapOfReports, formatAttribution } from '../../src/ui/components/MapOfReports.tsx';
+import { formatAttribution, MapOfReports } from '../../src/ui/components/MapOfReports.tsx';
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -158,7 +158,9 @@ describe('MapOfReports component', () => {
     };
 
     expect(formatAttribution(initialBelief, characters)).toBe('Known from ancestral memory');
-    expect(formatAttribution(arrivalBelief, characters)).toBe('Observed upon arrival, Winter of year 1');
+    expect(formatAttribution(arrivalBelief, characters)).toBe(
+      'Observed upon arrival, Winter of year 1',
+    );
   });
 
   it('supports keyboard navigation to open place reports', () => {

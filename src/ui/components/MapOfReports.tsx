@@ -78,11 +78,17 @@ export function describeDanger(score: number): string {
 }
 
 export function formatAttribution(belief: PlaceBelief, characters: Character[]): string {
+  const turn = belief.reportedTurn ?? belief.turn ?? 0;
   if (!belief.reportedBy) {
-    return 'Known from ancestral memory';
+    if (turn === 0) {
+      return 'Known from ancestral memory';
+    }
+    const season = SEASONS[seasonOf(turn)] ?? 'spring';
+    const seasonCap = season.charAt(0).toUpperCase() + season.slice(1);
+    const year = yearOf(turn);
+    return `Observed upon arrival, ${seasonCap} of year ${year}`;
   }
   const reporter = characters.find((c) => c.id === belief.reportedBy)?.name ?? belief.reportedBy;
-  const turn = belief.reportedTurn ?? belief.turn ?? 0;
   const season = SEASONS[seasonOf(turn)] ?? 'spring';
   const seasonCap = season.charAt(0).toUpperCase() + season.slice(1);
   const year = yearOf(turn);
@@ -134,7 +140,7 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const nodeR = 26;
+        const nodeR = 40;
         const stubLen = 42;
         dashedStubs.push({
           id: `stub-${r.from}-${r.to}`,
@@ -242,26 +248,28 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
                   }
                 }}
               >
-                <circle cx={coords.x} cy={coords.y} r={24} className="node-circle" />
+                {/* Generous touch hit area (>=44px on mobile) */}
+                <circle cx={coords.x} cy={coords.y} r={56} className="node-hit-area" />
+                <circle cx={coords.x} cy={coords.y} r={38} className="node-circle" />
                 <SceneIcon
                   name={placeGlyph(belief.kind)}
                   x={coords.x}
                   y={coords.y}
-                  size={24}
+                  size={32}
                   className="node-glyph"
                 />
-                <text x={coords.x} y={coords.y + 40} textAnchor="middle" className="place-label">
+                <text x={coords.x} y={coords.y + 58} textAnchor="middle" className="place-label">
                   {belief.name}
                 </text>
 
                 {isHere && (
                   <g
                     className="camp-marker"
-                    transform={`translate(${coords.x - 32}, ${coords.y - 50})`}
+                    transform={`translate(${coords.x - 38}, ${coords.y - 70})`}
                   >
-                    <rect x={0} y={0} width={64} height={22} rx={5} className="camp-badge" />
-                    <SceneIcon name="campfire" x={14} y={11} size={15} className="camp-icon" />
-                    <text x={38} y={15} textAnchor="middle" className="camp-text">
+                    <rect x={0} y={0} width={76} height={26} rx={6} className="camp-badge" />
+                    <SceneIcon name="campfire" x={16} y={13} size={18} className="camp-icon" />
+                    <text x={46} y={18} textAnchor="middle" className="camp-text">
                       Camp
                     </text>
                   </g>
