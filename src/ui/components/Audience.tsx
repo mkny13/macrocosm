@@ -7,6 +7,7 @@ import {
   reduce,
 } from '../../engine/index.ts';
 import { audienceTools, buildBrief, buildTurns } from '../../llm/audience.ts';
+import { type CallRecord, migrateLocalTalks, saveTalk } from '../../llm/log.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 
@@ -35,6 +36,21 @@ function saveLines(key: string, lines: Line[]) {
   } catch {}
 }
 
+function loadCalls(key: string): CallRecord[] {
+  try {
+    const raw = localStorage.getItem(`${key}.calls`);
+    return raw ? (JSON.parse(raw) as CallRecord[]).slice(-200) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCalls(key: string, calls: CallRecord[]) {
+  try {
+    localStorage.setItem(`${key}.calls`, JSON.stringify(calls.slice(-200)));
+  } catch {}
+}
+
 /** Where audiences stand: 'on' inside claude.ai with Claude reachable, 'blocked' when the page is
  * inside a Claude viewer that does not offer Claude to pages, 'outside' anywhere else. */
 export type Voices = 'checking' | 'on' | 'blocked' | 'outside';
@@ -45,7 +61,10 @@ export function useVoices(): Voices {
   useEffect(() => {
     if (!inClaude) return;
     let live = true;
-    getSample().then((s) => live && setV(s ? 'on' : 'blocked'));
+    getSample().then((s) => {
+      if (live) setV(s ? 'on' : 'blocked');
+      if (s) void migrateLocalTalks();
+    });
     return () => {
       live = false;
     };
@@ -132,6 +151,7 @@ export function Audience({
           () => stateRef.current,
           apply,
           (t) => {
+            used.push(t);
             events.push({ kind: 'event', text: t });
             show();
           },
@@ -139,8 +159,35 @@ export function Audience({
       : undefined;
 
     ctl.current = new AbortController();
+    const turns = buildTurns(buildBrief(stateRef.current, c), said);
+    const started = Date.now();
+    const used: string[] = [];
+    const record = (replyChars: number, error?: string) => {
+      const calls = [
+        ...loadCalls(key),
+        {
+          at: new Date().toISOString(),
+          tier: deep ? 'default' : 'quick',
+          promptChars: turns.reduce((n, t) => n + t.content.length, 0),
+          replyChars,
+          ms: Date.now() - started,
+          tools: used,
+          ...(error ? { error } : {}),
+        },
+      ];
+      saveCalls(key, calls);
+      return calls;
+    };
+    const persist = (final: Line[], calls: CallRecord[]) =>
+      saveTalk(state.seed, c.id, {
+        advisor: c.name,
+        office: OFFICE_TITLE[c.office],
+        turn: stateRef.current.turn,
+        lines: final,
+        calls,
+      });
     try {
-      const res = await sample(buildTurns(buildBrief(stateRef.current, c), said), {
+      const res = await sample(turns, {
         cache: false,
         signal: ctl.current.signal,
         modelTier: deep ? 'default' : 'quick',
@@ -151,15 +198,19 @@ export function Audience({
         },
       });
       reply = res.text;
-      setLines([...before, ...events, { kind: 'them', text: reply }]);
+      const final: Line[] = [...before, ...events, { kind: 'them', text: reply }];
+      setLines(final);
+      persist(final, record(reply.length));
       if (res.truncated) setNote('They trail off. Ask for less at a time.');
     } catch (e) {
       const partial = (e as { text?: string }).text ?? '';
-      setLines([
+      const final: Line[] = [
         ...before,
         ...events,
         ...(partial ? [{ kind: 'them' as const, text: partial, failed: true }] : []),
-      ]);
+      ];
+      setLines(final);
+      persist(final, record(partial.length, (e as { code?: string }).code ?? 'error'));
       setNote(sampleErrorText(e));
     } finally {
       setBusy(false);
