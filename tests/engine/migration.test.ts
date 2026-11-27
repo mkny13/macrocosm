@@ -76,17 +76,23 @@ describe('migration engine', () => {
     state = reduce(state, moveAction);
     state = reduce(state, { type: 'endSeason' });
 
-    // The order was resolved; the band is now on the road
-    expect(state.world.here).toBe(startPlace);
-    expect(state.world.travel?.to).toBe(targetPlace);
-    expect(state.world.travel?.seasonsLeft).toBe(seasonsNeeded);
+    if (seasonsNeeded === 1) {
+      // Arrived after 1 season
+      expect(state.world.here).toBe(targetPlace);
+      expect(state.world.travel).toBeUndefined();
+    } else {
+      // Still on the road
+      expect(state.world.here).toBe(startPlace);
+      expect(state.world.travel?.to).toBe(targetPlace);
+      expect(state.world.travel?.seasonsLeft).toBe(seasonsNeeded - 1);
 
-    // Advance the travel seasons on the road until arrival
-    for (let s = 0; s < seasonsNeeded; s++) {
-      state = reduce(state, { type: 'endSeason' });
+      // Advance remaining seasons
+      for (let s = 1; s < seasonsNeeded; s++) {
+        state = reduce(state, { type: 'endSeason' });
+      }
+      expect(state.world.here).toBe(targetPlace);
+      expect(state.world.travel).toBeUndefined();
     }
-    expect(state.world.here).toBe(targetPlace);
-    expect(state.world.travel).toBeUndefined();
   });
 
   it('food falls each season on the road and road food cost is applied', () => {
@@ -115,6 +121,8 @@ describe('migration engine', () => {
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
 
+    const initialFood = state.resources.food;
+
     state = reduce(state, {
       type: 'order',
       order: {
@@ -124,14 +132,10 @@ describe('migration engine', () => {
       },
     });
 
-    // End season where order was given: sets out on the road
     state = reduce(state, { type: 'endSeason' });
-    const foodOnRoadStart = state.resources.food;
 
-    // Band spends the season on the road: food should fall
-    state.pending = [];
-    state = reduce(state, { type: 'endSeason' });
-    expect(state.resources.food).toBeLessThan(foodOnRoadStart);
+    // Band spent the season on the road: food should fall
+    expect(state.resources.food).toBeLessThan(initialFood);
     expect(ROAD_FOOD_COST).toBeGreaterThan(0);
   });
 
@@ -174,8 +178,6 @@ describe('migration engine', () => {
     });
 
     const seasonsNeeded = travelSeasons(2);
-    // 1 endSeason to resolve order and set out, then seasonsNeeded seasons on the road to arrive
-    state = reduce(state, { type: 'endSeason' });
     for (let s = 0; s < seasonsNeeded; s++) {
       state = reduce(state, { type: 'endSeason' });
     }
@@ -264,8 +266,8 @@ describe('migration engine', () => {
       },
     });
 
-    // Advance 1 season to resolve order and set out + 3 seasons away
-    for (let s = 0; s < 4; s++) {
+    // Advance 3 seasons away
+    for (let s = 0; s < 3; s++) {
       state = reduce(state, { type: 'endSeason' });
     }
 
@@ -282,7 +284,7 @@ describe('migration engine', () => {
         for (let turn = 0; turn < 4; turn++) {
           // If break-camp is pending, pick stay or move
           const p1 = s1.pending.find((p) => p.briefingId === 'break-camp');
-          if (p1?.options && p1.options.length > 0) {
+          if (p1 && p1.options && p1.options.length > 0) {
             const council1 = s1.characters.filter((c) => c.alive);
             const opt = p1.options[0]!;
             const act: Action = {

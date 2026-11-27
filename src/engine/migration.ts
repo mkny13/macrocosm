@@ -102,8 +102,8 @@ export function handleMigrationOrder(state: GameState, r: Resolution): void {
  * - If staying at a place: true game falls by GAME_DEPLETION_RATE down to GAME_FLOOR.
  * - For places where the band is away: true game recovers by GAME_RECOVERY_RATE up to baseGame.
  */
-export function updatePlaceDepletion(state: GameState, ongoingTravel?: boolean): void {
-  const isTravelling = ongoingTravel ?? state.world.travel !== undefined;
+export function updatePlaceDepletion(state: GameState): void {
+  const isTravelling = state.world.travel !== undefined;
   const here = state.world.here;
 
   for (const [id, place] of Object.entries(state.world.places)) {

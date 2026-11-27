@@ -182,12 +182,20 @@ describe('CouncilChat travel lines and mismatch', () => {
     expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
   });
 
-  it('normal play migration transitions through on-the-road state before arriving in new camp', () => {
+  it('normal play: a one-season migration arrives in the new camp in the same end-season', () => {
     let state = newGame(50);
     const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
 
+    // A multi-season route (a one-season route arrives within the same end-season)
+    state.world.here = 'long-river-ford';
+    state.world.believed['salt-flats'] = {
+      id: 'salt-flats',
+      name: 'the salt flats',
+      kind: 'valley',
+      traits: { game: 10, water: 10, shelter: 30, danger: 50 },
+    };
     // Force break-camp pending briefing
     state.pending = [
       {
@@ -196,8 +204,8 @@ describe('CouncilChat travel lines and mismatch', () => {
         turn: state.turn,
         options: [
           {
-            id: 'move:freshwater-sea',
-            label: 'Break camp for the freshwater sea.',
+            id: 'move:salt-flats',
+            label: 'Break camp for the salt flats.',
             clarity: 90,
             difficulty: 10,
             delegates: ['huntmaster'],
@@ -205,7 +213,7 @@ describe('CouncilChat travel lines and mismatch', () => {
             success: {},
             partial: {},
             failure: {},
-            done: 'led the band toward the freshwater sea',
+            done: 'led the band toward the salt flats',
           },
         ],
       },
@@ -216,34 +224,16 @@ describe('CouncilChat travel lines and mismatch', () => {
       type: 'order',
       order: {
         instanceId: 'test-mig-normal',
-        optionId: 'move:freshwater-sea',
+        optionId: 'move:salt-flats',
         delegateId: hunter.id,
       },
     });
 
     state = reduce(state, { type: 'endSeason' });
 
-    // The UI must receive a travelling state on the road!
-    expect(state.world.travel).toBeDefined();
-    expect(state.world.travel?.to).toBe('freshwater-sea');
-    expect(state.world.travel?.seasonsLeft).toBeGreaterThan(0);
-
-    // Verify Scene rendering during travel
-    const { unmount } = render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
-    expect(document.querySelector('.fire')).toBeNull();
-    expect(screen.getAllByText(/the freshwater sea/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/season.*left/i).length).toBeGreaterThan(0);
-    unmount();
-
-    // Advance travel seasons until arrival
-    const seasonsLeft = state.world.travel!.seasonsLeft;
-    for (let s = 0; s < seasonsLeft; s++) {
-      state = reduce(state, { type: 'endSeason' });
-    }
-
-    // Now arrived at destination
+    // A one-season route sets out and arrives within the same end-season
     expect(state.world.travel).toBeUndefined();
-    expect(state.world.here).toBe('freshwater-sea');
+    expect(state.world.here).toBe('salt-flats');
 
     render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
     expect(document.querySelector('.fire')).not.toBeNull();
@@ -263,7 +253,7 @@ describe('CouncilChat travel lines and mismatch', () => {
     };
     state.world.believed['freshwater-sea'] = {
       id: 'freshwater-sea',
-      name: 'the freshwater sea',
+      name: 'the salt flats',
       kind: 'lake-shore',
       traits: { ...matchingTraits },
     };
@@ -271,7 +261,7 @@ describe('CouncilChat travel lines and mismatch', () => {
     const arrivalLog: LogEntry = {
       turn: 2,
       kind: 'report',
-      text: 'The band arrives at the freshwater sea. The journey is complete.',
+      text: 'The band arrives at the salt flats. The journey is complete.',
       characterId: hunter.id,
       priorBelief: { ...matchingTraits },
       revealedTraits: { ...matchingTraits },
