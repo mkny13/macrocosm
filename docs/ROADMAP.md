@@ -42,7 +42,7 @@ Clans and culture:
 - [ ] Other clans as neighbours: shared grounds, trade, marriage alliances, a clan asking to join, feuds
 - [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for
 - [ ] Discoveries as pitches you back or bury, plus organic growth from what the band does (D-020)
-- [ ] Standing agenda: one or two yearly priorities advisors pursue on their own (DESIGN.md 7.5)
+- [x] Standing orders (per-advisor form of the "Standing agenda" line, DESIGN.md 7.5): advisors pursue a standing directive on their own; the sensible bot issues and revokes them, bands unchanged
 - [x] Advisor dossier (#4)
 - [ ] Second opinions (#6)
 - [ ] Grow tribal content toward 30+ briefings, rewritten for life on the move (#5)
