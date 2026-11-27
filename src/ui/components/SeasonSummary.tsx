@@ -1,0 +1,328 @@
+import { useEffect, useRef } from 'react';
+import { BRIEFINGS, type OptionDef } from '../../content/index.ts';
+import {
+  type Character,
+  deltaText,
+  fill,
+  type GameState,
+  type Outcome,
+  type Resolution,
+  SEASONS,
+  seasonOf,
+  yearOf,
+} from '../../engine/index.ts';
+import { buildMigrationOptions } from '../../engine/migration.ts';
+import { generateScoutOptions } from '../../engine/scouting.ts';
+import type { IconName } from '../icons.generated.ts';
+import { Icon } from './Icon.tsx';
+import { Portrait } from './Portrait.tsx';
+
+const OUTCOME_WORDS: Record<Outcome, string> = {
+  success: 'It went well',
+  partial: 'It went poorly in places',
+  failure: 'It failed',
+};
+
+const EVENT_ICON: Record<string, IconName> = {
+  threat: 'stone-spear',
+  whisper: 'conversation',
+  census: 'tied-scroll',
+};
+
+function findOption(state: GameState, briefingId: string, optionId: string): OptionDef | undefined {
+  if (briefingId === 'scouts') {
+    const opt = generateScoutOptions(state).find((o) => o.id === optionId);
+    if (opt) return opt;
+  }
+  if (briefingId === 'break-camp') {
+    const opt = buildMigrationOptions(state).find((o) => o.id === optionId);
+    if (opt) return opt;
+  }
+  const b = BRIEFINGS.find((x) => x.id === briefingId);
+  return b?.options.find((o) => o.id === optionId);
+}
+
+function getOptionLabel(
+  state: GameState,
+  briefingId: string,
+  optionId: string,
+  delegate?: Character,
+): string {
+  const opt = findOption(state, briefingId, optionId);
+  if (opt) return fill(opt.label, state, delegate);
+  if (optionId.startsWith('scout:')) {
+    const placeId = optionId.slice(6);
+    const placeName =
+      state.world.places[placeId]?.name ?? state.world.believed[placeId]?.name ?? placeId;
+    return `Send scouts toward ${placeName}.`;
+  }
+  if (optionId.startsWith('move:')) {
+    const placeId = optionId.slice(5);
+    const placeName =
+      state.world.places[placeId]?.name ?? state.world.believed[placeId]?.name ?? placeId;
+    return `Move toward ${placeName}.`;
+  }
+  return optionId;
+}
+
+function getReportedAction(
+  state: GameState,
+  briefingId: string,
+  optionId: string,
+  delegate?: Character,
+): string {
+  const opt = findOption(state, briefingId, optionId);
+  if (opt?.done) return fill(opt.done, state, delegate);
+  if (opt?.label) return fill(opt.label, state, delegate);
+  if (optionId.startsWith('scout:')) {
+    const placeId = optionId.slice(6);
+    const placeName =
+      state.world.places[placeId]?.name ?? state.world.believed[placeId]?.name ?? placeId;
+    return `scouted toward ${placeName}`;
+  }
+  if (optionId.startsWith('move:')) {
+    const placeId = optionId.slice(5);
+    const placeName =
+      state.world.places[placeId]?.name ?? state.world.believed[placeId]?.name ?? placeId;
+    return `led the band toward ${placeName}`;
+  }
+  return optionId;
+}
+
+export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismiss: () => void }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const prevTurn = state.turn - 1;
+  const prevSeasonName = SEASONS[seasonOf(prevTurn)];
+  const prevYear = yearOf(prevTurn);
+
+  const nextSeasonName = SEASONS[seasonOf(state.turn)];
+  const nextYear = yearOf(state.turn);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog) {
+      const focusable = dialog.querySelectorAll<HTMLElement>(
+        'button:not([tabindex="-1"]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      focusable[0]?.focus();
+    }
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onDismiss();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        const focusable = Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'button:not([tabindex="-1"]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => !el.hasAttribute('disabled'));
+
+        if (focusable.length === 0) {
+          e.preventDefault();
+          return;
+        }
+
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onDismiss]);
+
+  // Exclude environmental and raid resolutions: they are created only when reporters lie,
+  // so displaying them as order cards would expose concealed lies before the census.
+  const isOrderResolution = (r: Resolution) =>
+    !r.instanceId.startsWith('env') &&
+    !r.instanceId.startsWith('raid') &&
+    r.briefingId !== 'rival-raid-plan';
+
+  const resolutions = state.resolutions.filter((r) => r.turn === prevTurn && isOrderResolution(r));
+  const seasonalEvents = state.log.filter(
+    (e) =>
+      e.turn === prevTurn && (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census'),
+  );
+
+  return (
+    <div className="season-summary-backdrop">
+      <button
+        type="button"
+        className="sheet-dismiss"
+        aria-label="Dismiss summary"
+        tabIndex={-1}
+        onClick={onDismiss}
+      />
+      <div
+        ref={dialogRef}
+        className="season-summary"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="season-summary-title"
+        data-testid="season-summary"
+      >
+        <button type="button" className="ghost small close" onClick={onDismiss} aria-label="Close">
+          ✕
+        </button>
+
+        <header className="season-summary-head">
+          <h2 id="season-summary-title">
+            Season Summary: {prevSeasonName}, Year {prevYear}
+          </h2>
+          <p className="muted small">
+            What you commanded vs. what your council reported before the {nextSeasonName} begins.
+          </p>
+        </header>
+
+        <section className="season-summary-resolutions">
+          <h3>Orders & Reports</h3>
+          {resolutions.length === 0 ? (
+            <p className="muted small">No orders were resolved this season.</p>
+          ) : (
+            <div className="summary-cards">
+              {resolutions.map((r) => (
+                <ResolutionCard key={r.instanceId} r={r} state={state} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {seasonalEvents.length > 0 && (
+          <section className="season-summary-events">
+            <h3>Seasonal Events</h3>
+            <div className="summary-events-list">
+              {seasonalEvents.map((e, idx) => {
+                const speaker = state.characters.find((c) => c.id === e.characterId);
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: seasonal events have no unique id
+                  <div key={`${e.kind}-${idx}`} className={`summary-event-item event-${e.kind}`}>
+                    <span className="event-icon" aria-hidden="true">
+                      <Icon name={EVENT_ICON[e.kind] ?? 'scroll-quill'} size={16} />
+                    </span>
+                    {speaker && <Portrait c={speaker} size={28} badge={false} />}
+                    <div className="event-text">
+                      <span className="event-kind-tag">
+                        {e.kind === 'threat' ? 'Raid' : e.kind === 'whisper' ? 'Whisper' : 'Census'}
+                      </span>
+                      <span>{e.text}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <footer className="season-summary-actions">
+          <button type="button" className="primary" onClick={onDismiss}>
+            Continue to {nextSeasonName} of year {nextYear}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function ResolutionCard({ r, state }: { r: Resolution; state: GameState }) {
+  const delegate = state.characters.find((c) => c.id === r.delegateId);
+  const briefing = BRIEFINGS.find((b) => b.id === r.briefingId);
+  const rawTitle = briefing?.title ?? r.briefingId;
+  const titleNoPresenter = fill(rawTitle, state);
+  const titleWithPresenter = fill(rawTitle, state, delegate);
+
+  const delegateResolutions = state.resolutions.filter(
+    (x) =>
+      x.turn === r.turn &&
+      x.delegateId === r.delegateId &&
+      !x.instanceId.startsWith('env') &&
+      !x.instanceId.startsWith('raid'),
+  );
+
+  // Check if player left this briefing unanswered and advisor acted independently
+  const actedAlone = state.log.some(
+    (e) =>
+      e.turn === r.turn &&
+      e.kind === 'court' &&
+      e.characterId === r.delegateId &&
+      e.text.startsWith('With no word from you') &&
+      (delegateResolutions.length === 1 ||
+        e.text.includes(`"${titleNoPresenter}"`) ||
+        e.text.includes(`"${titleWithPresenter}"`)),
+  );
+
+  const briefingTitle = titleWithPresenter;
+
+  const isScout =
+    r.briefingId === 'scouts' ||
+    r.orderedOptionId.startsWith('scout:') ||
+    r.executedOptionId.startsWith('scout:');
+
+  // For scouts, destination misunderstandings are concealed: the advisor reports scouting
+  // toward the commanded destination (matching their in-character report), rather than
+  // revealing the alternate destination visited before arrival.
+  const reportedOptionId =
+    isScout && r.orderedOptionId.startsWith('scout:') ? r.orderedOptionId : r.executedOptionId;
+
+  const orderedText = actedAlone
+    ? 'No order given (acted independently)'
+    : getOptionLabel(state, r.briefingId, r.orderedOptionId, delegate);
+  const reportedActionText = getReportedAction(state, r.briefingId, reportedOptionId, delegate);
+
+  const isMismatch = !actedAlone && r.orderedOptionId !== reportedOptionId;
+  const outcomeText = OUTCOME_WORDS[r.reportedOutcome] ?? r.reportedOutcome;
+  const deltaStr = deltaText(r.reportedEffects.resources);
+
+  return (
+    <article className={`summary-card ${isMismatch ? 'mismatch' : ''}`} data-testid="summary-card">
+      <div className="card-top">
+        <div className="card-delegate">
+          {delegate && <Portrait c={delegate} size={36} />}
+          <div>
+            <strong>{delegate?.name ?? 'Unknown advisor'}</strong>
+            <div className="muted small">{briefingTitle}</div>
+          </div>
+        </div>
+        {isMismatch && (
+          <span className="mismatch-badge mismatch" data-testid="mismatch-badge">
+            Order mismatched
+          </span>
+        )}
+      </div>
+
+      <div className="card-details">
+        <div className="detail-row">
+          <span className="detail-label">Ordered:</span>
+          <span className="detail-value">{orderedText}</span>
+        </div>
+        <div className="detail-row">
+          <span className="detail-label">Reported action:</span>
+          <span className="detail-value">{reportedActionText}</span>
+        </div>
+        <div className="detail-row">
+          <span className="detail-label">Reported outcome:</span>
+          <span className="detail-value">
+            <span className={`outcome-tag outcome-${r.reportedOutcome}`}>{outcomeText}</span>
+            {deltaStr && <span className="delta-text">{deltaStr}</span>}
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}
