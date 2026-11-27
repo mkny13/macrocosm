@@ -265,4 +265,92 @@ describe('environment resolution in engine', () => {
     expect(resolution).toBeDefined();
     expect(resolution?.executedOptionId).toBeDefined();
   });
+
+  it('falls back to an available living advisor when designated reporter office is absent', () => {
+    const state = newGame(10);
+    // Initial council only has elder and huntmaster; speaker has not joined.
+    expect(state.characters.some((c) => c.office === 'speaker' && c.alive)).toBe(false);
+    const livingCouncil = state.characters.filter((c) => c.alive);
+    expect(livingCouncil.length).toBeGreaterThan(0);
+
+    const eventWithSpeaker: EnvironmentEventDef = {
+      id: 'test-speaker-event',
+      title: 'Distant Trade Caravan',
+      weight: 10,
+      when: {},
+      reporter: 'speaker',
+      flavorText: '{presenter} observes riders along the ridgeline. "Foreign travelers approach."',
+      effects: { resources: { cohesion: 2 } },
+    };
+
+    const rng = Rng.fromSeed(1);
+    resolveEnvironment(state, rng, [eventWithSpeaker]);
+
+    const logEntry = state.log.find((l) => l.text.includes('Foreign travelers approach.'));
+    expect(logEntry).toBeDefined();
+    expect(logEntry?.kind).toBe('report');
+    expect(logEntry?.characterId).toBe(livingCouncil[0]!.id);
+    expect(logEntry?.text).toContain(`${livingCouncil[0]!.name}: "`);
+    expect(logEntry?.text).not.toContain('Your advisor');
+  });
+
+  it('keeps kind as season when reporter is undefined', () => {
+    const state = newGame(10);
+    const eventWithoutReporter: EnvironmentEventDef = {
+      id: 'test-no-reporter-event',
+      title: 'Solar Eclipse',
+      weight: 10,
+      when: {},
+      flavorText: 'The sky turns dark in the middle of the day. A cold wind sighs across the camp.',
+      effects: { resources: { cohesion: -2 } },
+    };
+
+    const rng = Rng.fromSeed(1);
+    resolveEnvironment(state, rng, [eventWithoutReporter]);
+
+    const logEntry = state.log.find((l) => l.text.includes('The sky turns dark'));
+    expect(logEntry).toBeDefined();
+    expect(logEntry?.kind).toBe('season');
+    expect(logEntry?.characterId).toBeUndefined();
+  });
+
+  it('safely handles empty living council when reporter office is absent', () => {
+    const state = newGame(10);
+    for (const c of state.characters) {
+      c.alive = false;
+    }
+
+    const eventWithSpeaker: EnvironmentEventDef = {
+      id: 'test-speaker-dead-council',
+      title: 'Distant Sign',
+      weight: 10,
+      when: {},
+      reporter: 'speaker',
+      flavorText: '{presenter} notices birds scattering.',
+      effects: {},
+    };
+
+    const rng = Rng.fromSeed(1);
+    resolveEnvironment(state, rng, [eventWithSpeaker]);
+
+    const logEntry = state.log.find((l) => l.text.includes('notices birds scattering'));
+    expect(logEntry).toBeDefined();
+    expect(logEntry?.kind).toBe('season');
+    expect(logEntry?.characterId).toBeUndefined();
+  });
+
+  it('regression: seed 5 spring-melt logs as report from a living advisor without placeholder', () => {
+    const state = newGame(5);
+    const livingCouncil = state.characters.filter((c) => c.alive);
+    const next = reduce(state, { type: 'endSeason' });
+
+    const meltLog = next.log.find((l) => l.text.includes('Snow melts from the high ridges'));
+    expect(meltLog).toBeDefined();
+    expect(meltLog?.kind).toBe('report');
+    expect(meltLog?.characterId).toBeDefined();
+    expect(livingCouncil.some((c) => c.id === meltLog?.characterId)).toBe(true);
+    expect(meltLog?.text).not.toContain('Your advisor');
+    const matchedAdvisor = livingCouncil.find((c) => c.id === meltLog?.characterId);
+    expect(meltLog?.text).toMatch(new RegExp(`^${matchedAdvisor?.name}: "`));
+  });
 });
