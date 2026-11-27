@@ -71,6 +71,8 @@ export const conditionSchema = z
     below: z.partialRecord(resourceKey, z.number().int()).optional(),
     above: z.partialRecord(resourceKey, z.number().int()).optional(),
     rivalAbove: z.number().int().optional(),
+    /** Matches only while travelling a route whose hazards include this one. */
+    hazard: z.string().min(1).optional(),
   })
   .strict();
 

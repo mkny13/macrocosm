@@ -35,6 +35,7 @@ export {
 export {
   BREAK_CAMP_BRIEFING_ID,
   buildMigrationOptions,
+  currentRouteHazards,
   DAYS_PER_SEASON,
   GAME_DEPLETION_RATE,
   GAME_FLOOR,

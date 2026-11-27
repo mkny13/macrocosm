@@ -188,10 +188,10 @@ describe('CouncilChat travel lines and mismatch', () => {
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
 
-    // A multi-season route (a one-season route arrives within the same end-season)
+    // A hazard-free route arrives within the same end-season (hazardous roads are walked, see #23)
     state.world.here = 'long-river-ford';
-    state.world.believed['salt-flats'] = {
-      id: 'salt-flats',
+    state.world.believed['fertile-terrace'] = {
+      id: 'fertile-terrace',
       name: 'the salt flats',
       kind: 'valley',
       traits: { game: 10, water: 10, shelter: 30, danger: 50 },
@@ -204,7 +204,7 @@ describe('CouncilChat travel lines and mismatch', () => {
         turn: state.turn,
         options: [
           {
-            id: 'move:salt-flats',
+            id: 'move:fertile-terrace',
             label: 'Break camp for the salt flats.',
             clarity: 90,
             difficulty: 10,
@@ -224,7 +224,7 @@ describe('CouncilChat travel lines and mismatch', () => {
       type: 'order',
       order: {
         instanceId: 'test-mig-normal',
-        optionId: 'move:salt-flats',
+        optionId: 'move:fertile-terrace',
         delegateId: hunter.id,
       },
     });
@@ -233,7 +233,7 @@ describe('CouncilChat travel lines and mismatch', () => {
 
     // A one-season route sets out and arrives within the same end-season
     expect(state.world.travel).toBeUndefined();
-    expect(state.world.here).toBe('salt-flats');
+    expect(state.world.here).toBe('fertile-terrace');
 
     render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
     expect(document.querySelector('.fire')).not.toBeNull();

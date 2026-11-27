@@ -7,6 +7,7 @@ import {
   GAME_FLOOR,
   GAME_RECOVERY_RATE,
   getNeighbors,
+  getRouteBetween,
   hashState,
   newGame,
   ROAD_FOOD_COST,
@@ -306,6 +307,158 @@ describe('migration engine', () => {
         expect(hashState(s1)).toBe(hashState(s2));
       }),
       { numRuns: 20 },
+    );
+  });
+});
+
+// ---------------------------------------------------------------- road hazards (#23)
+
+import { BRIEFINGS } from '../../src/content/index.ts';
+import { handleMigrationOrder } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
+import type { GameState, Resolution } from '../../src/engine/types.ts';
+
+function hazardBriefingIds(): string[] {
+  return BRIEFINGS.filter((b) => b.when.hazard !== undefined).map((b) => b.id);
+}
+
+/** Break camp from cane-spring toward `to` with a leader of the given competence. */
+function startTrip(seed: number, to: string, competence = 100): GameState {
+  let state = newGame(seed);
+  state.pending = [
+    {
+      briefingId: 'break-camp',
+      instanceId: 'camp-x',
+      turn: state.turn,
+      options: buildMigrationOptions(state),
+    },
+  ];
+  const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+  hunter.traits.competence = competence;
+  hunter.traits.loyalty = 100;
+  hunter.motivator = 'duty';
+  state = reduce(state, {
+    type: 'order',
+    order: { instanceId: 'camp-x', optionId: `move:${to}`, delegateId: hunter.id },
+  });
+  return reduce(state, { type: 'endSeason' });
+}
+
+function fakeMove(to: string, diverted: boolean): Resolution {
+  return {
+    turn: 0,
+    instanceId: 'i',
+    briefingId: 'break-camp',
+    orderedOptionId: `move:${to}`,
+    executedOptionId: `move:${to}`,
+    delegateId: 'x',
+    misunderstood: false,
+    diverted,
+    outcome: 'partial',
+    reportedOutcome: 'partial',
+    lied: false,
+    trueEffects: {},
+    reportedEffects: {},
+    exposed: false,
+  };
+}
+
+describe('road hazards and the march leader', () => {
+  it('has at least three hazard briefings, each naming a hazard some route carries', async () => {
+    const { ROUTES } = await import('../../src/content/index.ts');
+    const routeHazards = new Set(ROUTES.flatMap((r) => r.hazards));
+    const ids = hazardBriefingIds();
+    expect(ids.length).toBeGreaterThanOrEqual(3);
+    for (const b of BRIEFINGS.filter((x) => x.when.hazard !== undefined)) {
+      expect(routeHazards.has(b.when.hazard!)).toBe(true);
+    }
+  });
+
+  it('draws a hazard briefing on a hazardous route, only while travelling', () => {
+    const ids = hazardBriefingIds();
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const state = startTrip(seed, 'oak-ridge'); // steep-climb
+      expect(state.world.travel?.to).toBe('oak-ridge');
+      expect(state.pending.filter((p) => ids.includes(p.briefingId))).toHaveLength(1);
+    }
+  });
+
+  it('never draws a hazard briefing on a hazard-free route or in camp', () => {
+    const ids = hazardBriefingIds();
+    for (let seed = 1; seed <= 30; seed++) {
+      const trip = startTrip(seed, 'freshwater-sea'); // no hazards (a misheard order may go elsewhere)
+      const route = trip.world.travel && getRouteBetween(trip.world.here, trip.world.travel.to);
+      if (!route || route.hazards.length === 0)
+        expect(trip.pending.some((p) => ids.includes(p.briefingId))).toBe(false);
+      let camp = newGame(seed);
+      for (let i = 0; i < 4 && camp.status.kind === 'playing'; i++) {
+        if (!camp.world.travel)
+          expect(camp.pending.some((p) => ids.includes(p.briefingId))).toBe(false);
+        camp = reduce(camp, { type: 'endSeason' });
+      }
+    }
+  });
+
+  it('stores the chosen march leader on the trip', () => {
+    const state = startTrip(7, 'oak-ridge');
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    expect(state.world.travel?.leaderId).toBe(hunter.id);
+  });
+
+  it('a better march leader gets better hazard outcomes (statistical)', () => {
+    const wins = (competence: number): number => {
+      let good = 0;
+      for (let seed = 1; seed <= 120; seed++) {
+        let s = startTrip(seed, 'oak-ridge', competence);
+        const p = s.pending.find((x) => hazardBriefingIds().includes(x.briefingId));
+        if (!p || !s.world.travel?.leaderId) continue;
+        const leader = s.world.travel!.leaderId!;
+        const lc = s.characters.find((c) => c.id === leader)!;
+        lc.traits.competence = competence;
+        s = reduce(s, {
+          type: 'order',
+          order: {
+            instanceId: p.instanceId,
+            optionId: BRIEFINGS.find((b) => b.id === p.briefingId)!.options[0]!.id,
+            delegateId: leader,
+          },
+        });
+        s = reduce(s, { type: 'endSeason' });
+        const r = s.resolutions.find((x) => x.instanceId === p.instanceId)!;
+        if (r.outcome === 'success') good++;
+      }
+      return good;
+    };
+    expect(wins(100)).toBeGreaterThan(wins(10) + 15);
+  });
+
+  it('a diverted march ends at a neighbour of the target, never an unconnected place', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const state = newGame(seed);
+      const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+      handleMigrationOrder(state, fakeMove('oak-ridge', true), hunter, Rng.fromSeed(seed));
+      const to = state.world.travel!.to;
+      expect(to).not.toBe('oak-ridge');
+      expect(to).not.toBe(state.world.here);
+      expect(getNeighbors('oak-ridge')).toContain(to);
+    }
+  });
+
+  it('an undiverted march goes where it was sent', () => {
+    const state = newGame(3);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    handleMigrationOrder(state, fakeMove('oak-ridge', false), hunter, Rng.fromSeed(3));
+    expect(state.world.travel!.to).toBe('oak-ridge');
+  });
+
+  it('property: hazard trips are deterministic per seed', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 5000 }), (seed) => {
+        const a = startTrip(seed, 'oak-ridge');
+        const b = startTrip(seed, 'oak-ridge');
+        expect(hashState(a)).toBe(hashState(b));
+      }),
+      { numRuns: 15 },
     );
   });
 });
