@@ -392,7 +392,7 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
    - On desktop, `CouncilChat` remains docked beside the map; on mobile, the view stacks vertically, places offer comfortable 44px tap targets and legible labels, and the topbar toggle collapses cleanly to fit even 320px screens without horizontal overflow.
 **Why:** Mike: "a map of 'the world as you've been told', never a board you move pieces on" (design interview 2026-11-26). **By:** Gemini.
 
-### D-036 · 2026-11-27 · Road hazards are walked; the march leader steers (issue #23)
+### D-037 · 2026-11-27 · Road hazards are walked; the march leader steers (issue #23)
 
 **Decision:** Hazard briefings are content (`when.hazard` matches the current route's `hazards`), drawn first while
 travelling. Routes whose hazards have a briefing start their trip with `startedTurn`, and `processTravel` skips the
