@@ -1,9 +1,21 @@
-import { PLACES, ROUTES, type RouteDef } from '../content/index.ts';
+import { PLACES, ROUTES, type RouteDef, type SeasonalModifiers } from '../content/index.ts';
 import { Rng } from './rng.ts';
 import { exposeScoutLie } from './scouting.ts';
 import type { GameState, PlaceBelief, PlaceTruth, WorldState } from './types.ts';
 
 export const STARTING_PLACE_ID = 'cane-spring';
+
+function cloneSeasonalModifiers(mods?: SeasonalModifiers): SeasonalModifiers | undefined {
+  if (!mods) return undefined;
+  const cloned: SeasonalModifiers = {};
+  for (const [season, delta] of Object.entries(mods)) {
+    const s = Number(season) as 0 | 1 | 2 | 3;
+    if (delta) {
+      cloned[s] = { ...delta };
+    }
+  }
+  return cloned;
+}
 
 /**
  * Initializes world state with ground truth for all places from content.
@@ -17,6 +29,9 @@ export function initWorld(_rng: Rng, startingPlaceId = STARTING_PLACE_ID): World
     places[p.id] = {
       ...p,
       traits: { ...p.traits },
+      ...(p.seasonalModifiers
+        ? { seasonalModifiers: cloneSeasonalModifiers(p.seasonalModifiers) }
+        : {}),
       baseGame: p.traits.game,
       seasonsStayed: 0,
     };
