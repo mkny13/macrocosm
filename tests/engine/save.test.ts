@@ -55,4 +55,14 @@ describe('loadSave', () => {
     store['macrocosm.save.v3'] = JSON.stringify(corrupted);
     expect(loadSave()).toBeNull();
   });
+
+  it('loads a save without standing field and initializes it as an empty array', () => {
+    const current = newGame(1);
+    const saveWithoutStanding = JSON.parse(JSON.stringify(current));
+    delete saveWithoutStanding.standing;
+    store['macrocosm.save.v3'] = JSON.stringify(saveWithoutStanding);
+    const loaded = loadSave();
+    expect(loaded).not.toBeNull();
+    expect(loaded!.standing).toEqual([]);
+  });
 });

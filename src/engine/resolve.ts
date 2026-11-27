@@ -1,4 +1,11 @@
-import { type BriefingDef, getBriefing, getMotivator, type OptionDef } from '../content/index.ts';
+import {
+  type BriefingDef,
+  getBriefing,
+  getMotivator,
+  getStandingDirective,
+  type OptionDef,
+} from '../content/index.ts';
+
 import { effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
 import { clamp, type Rng } from './rng.ts';
 import type {
@@ -35,6 +42,7 @@ export function odds(
   opt: OptionDef,
   briefing: BriefingDef,
   primaryOfficeVacant = false,
+  bonusSuccess = 0,
 ): Odds {
   const comp = effectiveCompetence(c, opt.delegates, primaryOfficeVacant);
   const t = c.traits;
@@ -47,14 +55,15 @@ export function odds(
     mDef.canDivert && (tempted || restless > 20)
       ? clamp((tempted ? 20 : 0) + restless / 2 + c.power / 5 - c.fear / 4 - c.favor / 10, 0, 60)
       : 0;
-  const success = clamp(50 + comp - opt.difficulty, 5, 95);
+  const success = clamp(50 + comp - opt.difficulty + bonusSuccess, 5, 95);
   const partial = clamp(25, 0, 100 - success);
   const lieIfBad = clamp((100 - t.honesty) * 0.6 + c.fear * 0.4 - c.favor / 5, 0, 90);
   return { understand, divert, success, partial, lieIfBad };
 }
 
 const LEVEL: Outcome[] = ['failure', 'partial', 'success'];
-const downgrade = (o: Outcome): Outcome => LEVEL[Math.max(0, LEVEL.indexOf(o) - 1)] as Outcome;
+export const downgrade = (o: Outcome): Outcome =>
+  LEVEL[Math.max(0, LEVEL.indexOf(o) - 1)] as Outcome;
 
 export function mergeEffects(a: Effects, b: Effects | undefined): Effects {
   if (!b) return a;
@@ -129,7 +138,24 @@ export function resolveOrder(
   const isPrimaryVacant = !state.characters.some(
     (c) => c.alive && c.office === ordered.delegates[0],
   );
-  const p = odds(delegate, ordered, briefing, isPrimaryVacant);
+  let standingBonus = 0;
+  if (state.standing) {
+    for (const so of state.standing) {
+      try {
+        const d = getStandingDirective(so.directiveId);
+        if (
+          d.boostsBriefings &&
+          (d.boostsBriefings.ids.includes(briefing.id) ||
+            d.boostsBriefings.ids.includes(ordered.id))
+        ) {
+          standingBonus += d.boostsBriefings.bonus;
+        }
+      } catch {
+        // ignore unknown directive
+      }
+    }
+  }
+  const p = odds(delegate, ordered, briefing, isPrimaryVacant, standingBonus);
 
   // 1. Interpretation
   const misunderstood = !rng.chance(p.understand);
@@ -144,7 +170,26 @@ export function resolveOrder(
   const isExecPrimaryVacant = !state.characters.some(
     (c) => c.alive && c.office === executed.delegates[0],
   );
-  const pe = misunderstood ? odds(delegate, executed, briefing, isExecPrimaryVacant) : p;
+  let standingExecBonus = 0;
+  if (state.standing) {
+    for (const so of state.standing) {
+      try {
+        const d = getStandingDirective(so.directiveId);
+        if (
+          d.boostsBriefings &&
+          (d.boostsBriefings.ids.includes(briefing.id) ||
+            d.boostsBriefings.ids.includes(executed.id))
+        ) {
+          standingExecBonus += d.boostsBriefings.bonus;
+        }
+      } catch {
+        // ignore unknown directive
+      }
+    }
+  }
+  const pe = misunderstood
+    ? odds(delegate, executed, briefing, isExecPrimaryVacant, standingExecBonus)
+    : p;
 
   // 2. Agenda
   const diverted = rng.chance(pe.divert);
