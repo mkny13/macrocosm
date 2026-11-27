@@ -168,6 +168,10 @@ describe('migration engine', () => {
     const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
+    for (const c of state.characters) {
+      c.traits.honesty = 100;
+      c.fear = 0;
+    }
 
     state = reduce(state, {
       type: 'order',
