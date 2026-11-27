@@ -110,6 +110,91 @@ describe('CouncilChat travel lines and mismatch', () => {
     expect(arrivalMsg.classList.contains('card-arrival')).toBe(true);
   });
 
+  it('renders failed migration report without set out tag and successful report with set out tag', () => {
+    const state = newGame(21);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    const failedLog: LogEntry = {
+      turn: 1,
+      kind: 'report',
+      text: `${hunter.name}: "We led the band toward the freshwater sea. It failed."`,
+      characterId: hunter.id,
+    };
+    const successLog: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: `${hunter.name}: "We led the band toward the freshwater sea. It went well."`,
+      characterId: hunter.id,
+    };
+
+    state.log.push(failedLog, successLog);
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    // Failed migration report is rendered with advisor voice but WITHOUT the 'set out' tag
+    const failedMsg = screen
+      .getByText(/led the band toward the freshwater sea\. It failed\./i)
+      .closest<HTMLElement>('.msg');
+    expect(failedMsg).not.toBeNull();
+    if (!failedMsg)
+      throw new Error('Failed migration report was not rendered as an advisor message');
+    expect(within(failedMsg).getByText(hunter.name)).toBeDefined();
+    expect(within(failedMsg).queryByText(/set out/i)).toBeNull();
+
+    // Successful migration report is rendered WITH the 'set out' tag
+    const successMsg = screen
+      .getByText(/led the band toward the freshwater sea\. It went well\./i)
+      .closest<HTMLElement>('.msg');
+    expect(successMsg).not.toBeNull();
+    if (!successMsg)
+      throw new Error('Successful migration report was not rendered as an advisor message');
+    expect(within(successMsg).getByText(hunter.name)).toBeDefined();
+    expect(within(successMsg).getByText(/set out/i)).toBeDefined();
+  });
+
+  it('falls back to presenter voice for migration reports when characterId is omitted, omitting set out on failure', () => {
+    const state = newGame(22);
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    state.pending = [];
+
+    const failedLogWithoutId: LogEntry = {
+      turn: 1,
+      kind: 'report',
+      text: 'We led the band toward the freshwater sea. It failed.',
+    };
+    const successLogWithoutId: LogEntry = {
+      turn: 2,
+      kind: 'report',
+      text: 'We led the band toward the freshwater sea. It went well.',
+    };
+
+    state.log.push(failedLogWithoutId, successLogWithoutId);
+
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    // Failed report without characterId falls back to presenter voice and has no 'set out' tag
+    const failedMsg = screen
+      .getByText(/led the band toward the freshwater sea\. It failed\./i)
+      .closest<HTMLElement>('.msg');
+    expect(failedMsg).not.toBeNull();
+    if (!failedMsg)
+      throw new Error('Failed report without characterId was not rendered as an advisor message');
+    expect(within(failedMsg).getByText(hunter.name)).toBeDefined();
+    expect(within(failedMsg).queryByText(/set out/i)).toBeNull();
+    expect(within(failedMsg).getByRole('button', { name: `Open ${hunter.name}` })).toBeDefined();
+
+    // Success report without characterId falls back to presenter voice and has 'set out' tag
+    const successMsg = screen
+      .getByText(/led the band toward the freshwater sea\. It went well\./i)
+      .closest<HTMLElement>('.msg');
+    expect(successMsg).not.toBeNull();
+    if (!successMsg)
+      throw new Error('Success report without characterId was not rendered as an advisor message');
+    expect(within(successMsg).getByText(hunter.name)).toBeDefined();
+    expect(within(successMsg).getByText(/set out/i)).toBeDefined();
+    expect(within(successMsg).getByRole('button', { name: `Open ${hunter.name}` })).toBeDefined();
+  });
+
   it('shows arrival line with presenter voice even when log entry characterId was omitted', () => {
     const state = newGame(25);
     const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
