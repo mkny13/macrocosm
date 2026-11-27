@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
 import {
   BACKSTORY_FLAGS,
+  generateScoutOptions,
   hashState,
   MAX_TURNS,
   newGame,
   reduce,
+  resolveOrder,
   TRIUMPH_GATHERING,
   WIN_POPULATION,
 } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
 import type { GameState } from '../../src/engine/types.ts';
 import { playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
 
@@ -250,6 +253,40 @@ describe('reduce', () => {
 });
 
 describe('the fog of court', () => {
+  it('a misunderstood dynamic scout order executes an alternate scout option', () => {
+    const state = newGame(1);
+    const briefing = getBriefing('scouts');
+    const options = generateScoutOptions(state);
+    const scoutOptions = options.filter((option) => option.id.startsWith('scout:'));
+    expect(briefing.scoutOptions).toBe(true);
+    expect(scoutOptions.length).toBeGreaterThan(1);
+
+    const orderedOption = scoutOptions[0]!;
+    const pending = {
+      briefingId: briefing.id,
+      instanceId: 'test-scout',
+      turn: state.turn,
+      options,
+    };
+    const delegate = state.characters.find((character) => character.office === 'huntmaster')!;
+    delegate.traits.competence = 0;
+    delegate.motivator = 'duty';
+
+    const resolution = resolveOrder(
+      state,
+      Rng.fromSeed(48),
+      pending,
+      orderedOption.id,
+      delegate,
+      options,
+    );
+
+    expect(resolution.misunderstood).toBe(true);
+    expect(resolution.executedOptionId).not.toBe(resolution.orderedOptionId);
+    expect(resolution.executedOptionId).toMatch(/^scout:/);
+    expect(scoutOptions.map((option) => option.id)).toContain(resolution.executedOptionId);
+  });
+
   it('lies only about bad outcomes, and always claim success', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const { state } = playGame(newGame(seed), randomBot, seed);
