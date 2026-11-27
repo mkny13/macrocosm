@@ -7,6 +7,7 @@ import {
   INTRO_CONTENT,
   PLACES,
   ROUTES,
+  SET_PIECES,
   STANDING_DIRECTIVES,
   TECHS,
 } from '../../src/content/index.ts';
@@ -16,6 +17,7 @@ import {
   introContentSchema,
   placeDefSchema,
   routeDefSchema,
+  setPieceDefSchema,
   standingDirectiveSchema,
 } from '../../src/content/schema.ts';
 
@@ -248,6 +250,25 @@ describe('environment content', () => {
       const offices = INTRO_CONTENT.advisorGreetings.map((g) => g.office);
       expect(offices).toContain('elder');
       expect(offices).toContain('huntmaster');
+    });
+  });
+
+  describe('set pieces content', () => {
+    it('set pieces are well-formed and valid against schema', () => {
+      expect(SET_PIECES.length).toBeGreaterThan(0);
+      for (const sp of SET_PIECES) {
+        expect(() => setPieceDefSchema.parse(sp)).not.toThrow();
+        expect(sp.steps.length).toBeGreaterThanOrEqual(1);
+        for (const step of sp.steps) {
+          expect(step.title.length).toBeGreaterThan(0);
+          expect(step.prompt.length).toBeGreaterThan(0);
+          const optIds = step.options.map((o) => o.id);
+          expect(new Set(optIds).size).toBe(optIds.length);
+        }
+      }
+      const hunt = SET_PIECES.find((sp) => sp.id === 'the-great-hunt');
+      expect(hunt).toBeDefined();
+      expect(hunt?.steps).toHaveLength(3);
     });
   });
 });
