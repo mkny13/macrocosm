@@ -23,7 +23,7 @@ meets Civ's first turns. Each item is a separate issue and leaves the game playa
 - [x] Scouts: send someone to look; their report fills the map, honestly or not (#14)
 - [ ] Migration: decide when to move and where; route hazards; arriving reveals the truth of a place (#15)
 - [ ] The land changes: herds move, weather turns, sickness, fire; events depend on season and place (#16)
-- [ ] Season summary: what you ordered vs. what you were told (#3)
+- [x] Season summary: what you ordered vs. what you were told (#3)
 - [ ] The great hunt: the first set piece (#25)
 
 ## M2 · People and clans

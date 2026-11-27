@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Action } from '../engine/index.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { Audience, useVoices } from './components/Audience.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
@@ -6,6 +7,7 @@ import { MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait, Portrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
+import { SeasonSummary } from './components/SeasonSummary.tsx';
 import { useGame } from './store.ts';
 
 export function App() {
@@ -16,6 +18,16 @@ export function App() {
   const canTalk = voices === 'on';
   const [summoning, setSummoning] = useState(false);
   const [view, setView] = useState<'camp' | 'map'>('camp');
+  const [dismissedTurn, setDismissedTurn] = useState<number>(() =>
+    // On resume mid-game, the previous season's summary has not been seen yet.
+    state && state.turn > 0 ? state.turn - 1 : (state?.turn ?? 0),
+  );
+  const [lastSeed, setLastSeed] = useState<number | undefined>(() => state?.seed);
+
+  if (state && state.seed !== lastSeed) {
+    setLastSeed(state.seed);
+    setDismissedTurn(state.turn);
+  }
 
   if (!state) return <Title onStart={start} voices={voices} />;
   if (state.status.kind !== 'playing')
@@ -24,10 +36,16 @@ export function App() {
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
   const advisor = state.characters.find((c) => c.id === selected && c.alive);
   const listener = state.characters.find((c) => c.id === talking && c.alive);
+  const showSummary = state.turn > 0 && dismissedTurn < state.turn;
+
+  const safeDispatch = (action: Action) => {
+    if (showSummary && action.type === 'endSeason') return;
+    dispatch(action);
+  };
 
   return (
     <div className="game">
-      <header className="topbar">
+      <header className="topbar" inert={showSummary || undefined}>
         <LeaderPortrait seed={state.leaderName} size={32} />
         <div className="who">
           <strong>{state.leaderName}</strong>
@@ -94,7 +112,7 @@ export function App() {
             ))}
         </nav>
       )}
-      <main className="stage">
+      <main className="stage" inert={showSummary || undefined}>
         {view === 'map' ? (
           <MapOfReports
             believed={state.world.believed}
@@ -105,14 +123,14 @@ export function App() {
         ) : (
           <Scene state={state} selectedId={selected} onSelect={setSelected} />
         )}
-        <CouncilChat state={state} dispatch={dispatch} onSelect={setSelected} />
+        <CouncilChat state={state} dispatch={safeDispatch} onSelect={setSelected} />
       </main>
       {advisor && (
         <AdvisorSheet
           state={state}
           c={advisor}
           onClose={() => setSelected(null)}
-          onTreat={(t) => dispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
+          onTreat={(t) => safeDispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
           {...(canTalk
             ? {
                 onSpeak: () => {
@@ -125,6 +143,9 @@ export function App() {
       )}
       {listener && (
         <Audience state={state} c={listener} dispatch={dispatch} onClose={() => setTalking(null)} />
+      )}
+      {showSummary && (
+        <SeasonSummary state={state} onDismiss={() => setDismissedTurn(state.turn)} />
       )}
     </div>
   );

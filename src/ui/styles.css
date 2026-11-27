@@ -1098,6 +1098,194 @@ button.link {
   color: var(--muted);
 }
 
+/* ---------- Season summary ---------- */
+.season-summary-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 14, 6, 0.55);
+  display: grid;
+  place-items: center;
+  z-index: 25;
+  padding: 16px;
+}
+.season-summary {
+  position: relative;
+  width: min(600px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 1.4rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.season-summary .close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.season-summary-head h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.4rem;
+}
+.season-summary-head p {
+  margin: 0;
+}
+.season-summary h3 {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-family: var(--sans);
+  margin: 0 0 0.6rem;
+}
+.summary-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.summary-card {
+  background: var(--bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.summary-card.mismatch {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.card-delegate {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.mismatch-badge {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  background: var(--danger);
+  color: #fff;
+}
+.card-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+.detail-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.detail-label {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+  min-width: 6.5rem;
+  flex-shrink: 0;
+}
+.detail-value {
+  color: var(--ink);
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.outcome-tag {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.outcome-tag.outcome-success {
+  color: var(--ok);
+}
+.outcome-tag.outcome-partial {
+  color: var(--accent);
+}
+.outcome-tag.outcome-failure {
+  color: var(--danger);
+}
+.delta-text {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.season-summary-events {
+  border-top: 1px solid var(--paper-edge);
+  padding-top: 1rem;
+}
+.summary-events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.summary-event-item {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+}
+.summary-event-item.event-threat {
+  border-color: var(--danger);
+}
+.summary-event-item.event-whisper {
+  border-color: var(--whisper);
+}
+.event-icon {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.event-kind-tag {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  color: var(--muted);
+  margin-right: 0.4rem;
+}
+.event-threat .event-kind-tag {
+  color: var(--danger);
+}
+.event-whisper .event-kind-tag {
+  color: var(--whisper);
+}
+.event-census .event-kind-tag {
+  color: var(--accent);
+}
+.season-summary-actions {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--paper-edge);
+  padding-top: 1rem;
+}
+.season-summary-actions button {
+  width: 100%;
+}
+
 /* ---------- Phone: scene on top, council below ---------- */
 @media (max-width: 900px) {
   .game {
@@ -1145,6 +1333,16 @@ button.link {
     width: 100%;
     border-radius: 16px 16px 0 0;
     padding-bottom: calc(1.2rem + env(safe-area-inset-bottom, 0px));
+  }
+  .season-summary-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .season-summary {
+    width: 100%;
+    border-radius: 16px 16px 0 0;
+    max-height: 85dvh;
+    padding-bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px));
   }
   .traits li {
     grid-template-columns: 4rem 1fr 7rem;
