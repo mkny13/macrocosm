@@ -126,11 +126,12 @@ function LogMessage({
   const isArrival =
     e.kind === 'report' &&
     (e.text.includes('The band arrives at') || e.text.includes('arrives at'));
-  const isDeparture = e.kind === 'report' && e.text.includes('led the band toward');
+  const isMigrationReport = e.kind === 'report' && e.text.includes('led the band toward');
+  const isDeparture = isMigrationReport && !e.text.toLowerCase().includes('fail');
   const presenter =
     state.characters.find((c) => c.office === 'huntmaster' && c.alive) ??
     state.characters.find((c) => c.alive);
-  const speaker = who ?? (isArrival || isDeparture ? presenter : undefined);
+  const speaker = who ?? (isArrival || isMigrationReport ? presenter : undefined);
 
   if ((e.kind === 'report' || e.kind === 'whisper' || e.kind === 'threat') && speaker) {
     const text =
