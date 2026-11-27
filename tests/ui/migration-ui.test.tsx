@@ -92,13 +92,17 @@ describe('CouncilChat travel lines and mismatch', () => {
     const speakers = screen.getAllByText(hunter.name);
     expect(speakers.length).toBeGreaterThan(0);
 
-    const departureMsg = screen.getByText(/led the band toward the freshwater sea/i).closest('.msg');
+    const departureMsg = screen
+      .getByText(/led the band toward the freshwater sea/i)
+      .closest<HTMLElement>('.msg');
     expect(departureMsg).not.toBeNull();
     if (!departureMsg) throw new Error('Departure was not rendered as an advisor message');
     expect(within(departureMsg).getByText(hunter.name)).toBeDefined();
     expect(within(departureMsg).getByText(/set out/i)).toBeDefined();
 
-    const arrivalMsg = screen.getByText(/The band arrives at the freshwater sea/i).closest('.msg');
+    const arrivalMsg = screen
+      .getByText(/The band arrives at the freshwater sea/i)
+      .closest<HTMLElement>('.msg');
     expect(arrivalMsg).not.toBeNull();
     if (!arrivalMsg) throw new Error('Arrival was not rendered as an advisor message');
     expect(within(arrivalMsg).getByText(hunter.name)).toBeDefined();
@@ -121,7 +125,9 @@ describe('CouncilChat travel lines and mismatch', () => {
 
     render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
 
-    const arrivalMsg = screen.getByText(/The band arrives at the freshwater sea/i).closest('.msg');
+    const arrivalMsg = screen
+      .getByText(/The band arrives at the freshwater sea/i)
+      .closest<HTMLElement>('.msg');
     expect(arrivalMsg).not.toBeNull();
     if (!arrivalMsg) throw new Error('Arrival was not rendered as an advisor message');
     expect(within(arrivalMsg).getByText(hunter.name)).toBeDefined();
@@ -202,7 +208,9 @@ describe('CouncilChat travel lines and mismatch', () => {
     expect(screen.getAllByText(/The band arrives at the freshwater sea/i).length).toBeGreaterThan(
       0,
     );
-    const arrivalMsg = screen.getByText(/The band arrives at the freshwater sea/i).closest('.msg');
+    const arrivalMsg = screen
+      .getByText(/The band arrives at the freshwater sea/i)
+      .closest<HTMLElement>('.msg');
     expect(arrivalMsg).not.toBeNull();
     if (!arrivalMsg) throw new Error('Arrival was not rendered as an advisor message');
     expect(arrivalMsg.classList.contains('card-arrival')).toBe(true);
