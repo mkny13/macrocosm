@@ -11,7 +11,14 @@ import {
 } from '../../engine/index.ts';
 import { Portrait } from './Portrait.tsx';
 
-export function Title({ onStart }: { onStart: (seed?: number) => void }) {
+export function Title({
+  onStart,
+  voices,
+}: {
+  onStart: (seed?: number) => void;
+  /** Whether advisors can speak freely here (claude.ai only). */
+  voices?: 'checking' | 'on' | 'blocked' | 'outside';
+}) {
   const [seed, setSeed] = useState('');
   return (
     <div className="title">
@@ -30,6 +37,18 @@ export function Title({ onStart }: { onStart: (seed?: number) => void }) {
           <strong>Goal:</strong> grow to {WIN_POPULATION} people and unite the clans into a
           chiefdom. Don't starve, don't scatter, don't get overthrown.
         </p>
+        {voices === 'on' && (
+          <p className="small" data-testid="voices">
+            <strong>Voices on.</strong> Use Summon at the top, or Speak in any advisor's dossier, to
+            talk with them freely.
+          </p>
+        )}
+        {voices === 'blocked' && (
+          <p className="small warn" data-testid="voices">
+            Voices off: Claude can't be reached from this view. Open the link on claude.ai in a
+            browser, signed in.
+          </p>
+        )}
         <button
           type="button"
           className="primary"

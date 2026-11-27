@@ -35,17 +35,22 @@ function saveLines(key: string, lines: Line[]) {
   } catch {}
 }
 
-/** Hook: whether audiences can open here (inside claude.ai, with Claude allowed). */
-export function useAudiencesAvailable(): boolean {
-  const [ok, setOk] = useState(false);
+/** Where audiences stand: 'on' inside claude.ai with Claude reachable, 'blocked' when the page is
+ * inside a Claude viewer that does not offer Claude to pages, 'outside' anywhere else. */
+export type Voices = 'checking' | 'on' | 'blocked' | 'outside';
+
+export function useVoices(): Voices {
+  const inClaude = typeof (globalThis as { claude?: unknown }).claude !== 'undefined';
+  const [v, setV] = useState<Voices>(inClaude ? 'checking' : 'outside');
   useEffect(() => {
+    if (!inClaude) return;
     let live = true;
-    getSample().then((s) => live && setOk(!!s));
+    getSample().then((s) => live && setV(s ? 'on' : 'blocked'));
     return () => {
       live = false;
     };
-  }, []);
-  return ok;
+  }, [inClaude]);
+  return v;
 }
 
 export function Audience({
