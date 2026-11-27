@@ -249,7 +249,7 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
                 }}
               >
                 {/* Generous touch hit area (>=44px on mobile) */}
-                <circle cx={coords.x} cy={coords.y} r={56} className="node-hit-area" />
+                <circle cx={coords.x} cy={coords.y} r={72} className="node-hit-area" />
                 <circle cx={coords.x} cy={coords.y} r={38} className="node-circle" />
                 <SceneIcon
                   name={placeGlyph(belief.kind)}
@@ -258,18 +258,18 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
                   size={32}
                   className="node-glyph"
                 />
-                <text x={coords.x} y={coords.y + 58} textAnchor="middle" className="place-label">
+                <text x={coords.x} y={coords.y + 64} textAnchor="middle" className="place-label">
                   {belief.name}
                 </text>
 
                 {isHere && (
                   <g
                     className="camp-marker"
-                    transform={`translate(${coords.x - 38}, ${coords.y - 70})`}
+                    transform={`translate(${coords.x - 42}, ${coords.y - 74})`}
                   >
-                    <rect x={0} y={0} width={76} height={26} rx={6} className="camp-badge" />
-                    <SceneIcon name="campfire" x={16} y={13} size={18} className="camp-icon" />
-                    <text x={46} y={18} textAnchor="middle" className="camp-text">
+                    <rect x={0} y={0} width={84} height={28} rx={6} className="camp-badge" />
+                    <SceneIcon name="campfire" x={18} y={14} size={18} className="camp-icon" />
+                    <text x={52} y={19} textAnchor="middle" className="camp-text">
                       Camp
                     </text>
                   </g>
