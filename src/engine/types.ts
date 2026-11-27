@@ -72,6 +72,22 @@ export interface Character {
   experience: number;
 }
 
+export type CandidateBacker =
+  | { kind: 'advisor'; id: string; name: string }
+  | { kind: 'faction'; id: string; name: string };
+
+export interface Candidate {
+  id: string;
+  name: string;
+  office: Office;
+  traits: Traits;
+  motivator: Motivator;
+  talents: Office[];
+  backer: CandidateBacker;
+  /** 1-2 word impression descriptors concealing numeric traits. */
+  impressions: string[];
+}
+
 export interface Resources {
   food: number;
   population: number;
@@ -106,6 +122,8 @@ export interface Pending {
   instanceId: string;
   turn: number;
   options?: OptionDef[];
+  candidates?: Candidate[];
+  office?: Office;
 }
 
 export interface Order {
@@ -151,6 +169,8 @@ export interface LogEntry {
   text: string;
   /** Character speaking or concerned, if any. */
   characterId?: string;
+  /** Target character accused, warned against, or referenced, if any. */
+  targetCharacterId?: string;
   /** Pre-arrival believed traits recorded for place arrival reports. */
   priorBelief?: PlaceTraits;
   /** Traits revealed upon arrival, recorded to preserve arrival snapshot. */
@@ -252,4 +272,5 @@ export type Action =
   | { type: 'cancelOrder'; instanceId: string }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
-  | { type: 'acknowledgeTriumph' };
+  | { type: 'acknowledgeTriumph' }
+  | { type: 'appoint'; instanceId: string; candidateId: string };

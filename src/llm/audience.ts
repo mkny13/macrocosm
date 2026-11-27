@@ -1,4 +1,4 @@
-// Audiences: free conversation with one advisor, voiced by a language model (D-038).
+// Audiences: free conversation with one advisor, voiced by a language model (D-039).
 //
 // The engine is the director, the model is the actor. This file writes the director's brief
 // (who the advisor truly is, what they know, what they hide) and the only two levers the model

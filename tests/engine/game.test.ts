@@ -23,12 +23,20 @@ function checkInvariants(s: GameState) {
   }
   const alive = s.characters.filter((c) => c.alive);
   if (s.status.kind === 'playing') {
-    expect(alive.length).toBeGreaterThanOrEqual(2);
+    const pendingVacancies = s.pending
+      .filter((p) => p.candidates && p.office)
+      .map((p) => p.office!);
+    const minAlive = 2 - pendingVacancies.filter((o) => o === 'elder' || o === 'huntmaster').length;
+    expect(alive.length).toBeGreaterThanOrEqual(minAlive);
     expect(alive.length).toBeLessThanOrEqual(4);
     const offices = alive.map((c) => c.office);
     expect(new Set(offices).size).toBe(offices.length);
-    expect(offices).toContain('elder');
-    expect(offices).toContain('huntmaster');
+    if (!pendingVacancies.includes('elder')) {
+      expect(offices).toContain('elder');
+    }
+    if (!pendingVacancies.includes('huntmaster')) {
+      expect(offices).toContain('huntmaster');
+    }
   }
   for (const c of s.characters) {
     const numericValues = [
@@ -85,6 +93,36 @@ describe('newGame', () => {
     expect(hashState(newGame(5))).toBe(hashState(newGame(5)));
     expect(hashState(newGame(5))).not.toBe(hashState(newGame(6)));
   });
+
+  it('enforces starting offices even when a non-starting office appointment is pending', () => {
+    const s = newGame(10);
+    // Artificially add a pending appointment for speaker
+    s.pending.push({
+      briefingId: 'appoint-speaker',
+      instanceId: 'b999',
+      turn: s.turn,
+      office: 'speaker',
+      candidates: [
+        {
+          id: 'cand-s1',
+          name: 'SpeakerCand',
+          office: 'speaker',
+          traits: { competence: 50, loyalty: 50, ambition: 50, honesty: 50 },
+          motivator: 'wealth',
+          talents: ['elder'],
+          backer: { kind: 'faction', id: 'elders', name: 'Clan Elders' },
+          impressions: ['steady'],
+        },
+      ],
+    });
+    // With speaker pending, checkInvariants must succeed because elder and huntmaster are alive
+    expect(() => checkInvariants(s)).not.toThrow();
+
+    // Now artificially remove elder without an elder appointment pending
+    s.characters = s.characters.filter((c) => c.office !== 'elder');
+    // checkInvariants must catch that elder is missing!
+    expect(() => checkInvariants(s)).toThrow();
+  });
 });
 
 describe('council growth and office arrivals', () => {
@@ -94,6 +132,17 @@ describe('council growth and office arrivals', () => {
     // Artificially trigger threat threshold
     s.rivalStrength = 16;
     s = reduce(s, { type: 'endSeason' });
+    const appoint = s.pending.find(
+      (p) => p.office === 'warleader' || p.briefingId === 'appoint-warleader',
+    );
+    expect(appoint).toBeDefined();
+    expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
+    expect(s.characters.some((c) => c.office === 'warleader' && c.alive)).toBe(false);
+    s = reduce(s, {
+      type: 'appoint',
+      instanceId: appoint!.instanceId,
+      candidateId: appoint!.candidates![0]!.id,
+    });
     const wl = s.characters.find((c) => c.office === 'warleader' && c.alive);
     expect(wl).toBeDefined();
     expect(
@@ -113,6 +162,17 @@ describe('council growth and office arrivals', () => {
     // Advance seasons until trade/parley trigger (turn 2)
     s = reduce(s, { type: 'endSeason' });
     s = reduce(s, { type: 'endSeason' });
+    const appoint = s.pending.find(
+      (p) => p.office === 'speaker' || p.briefingId === 'appoint-speaker',
+    );
+    expect(appoint).toBeDefined();
+    expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
+    expect(s.characters.some((c) => c.office === 'speaker' && c.alive)).toBe(false);
+    s = reduce(s, {
+      type: 'appoint',
+      instanceId: appoint!.instanceId,
+      candidateId: appoint!.candidates![0]!.id,
+    });
     const speaker = s.characters.find((c) => c.office === 'speaker' && c.alive);
     expect(speaker).toBeDefined();
     expect(
@@ -166,7 +226,17 @@ describe('reduce', () => {
     s = reduce(s, { type: 'treat', characterId: target.id, treatment: 'banish' });
     const alive = s.characters.filter((c) => c.alive);
     expect(alive.some((c) => c.id === target.id)).toBe(false);
-    expect(alive.filter((c) => c.office === target.office)).toHaveLength(1);
+    expect(alive.filter((c) => c.office === target.office)).toHaveLength(0);
+    const appoint = s.pending.find(
+      (p) => p.office === target.office || p.briefingId === `appoint-${target.office}`,
+    );
+    expect(appoint).toBeDefined();
+    s = reduce(s, {
+      type: 'appoint',
+      instanceId: appoint!.instanceId,
+      candidateId: appoint!.candidates![0]!.id,
+    });
+    expect(s.characters.filter((c) => c.alive && c.office === target.office)).toHaveLength(1);
   });
 
   it('resolves every pending briefing at season end and draws new ones', () => {

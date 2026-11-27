@@ -10,7 +10,7 @@ import { audienceTools, buildBrief, buildTurns } from '../../llm/audience.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 
-// A private audience: you talk, they answer in character (D-038). Only inside claude.ai.
+// A private audience: you talk, they answer in character (D-039). Only inside claude.ai.
 // What they say is performance; what they do goes through the engine via two tools.
 
 type Line =

@@ -289,7 +289,44 @@ function BriefingThread({
         </div>
       </div>
 
-      {order && !editing && ordered && delegate ? (
+      {p.candidates && p.candidates.length > 0 ? (
+        <div className="reply" data-testid="appointment-choices">
+          <div className="reply-label">Choose a candidate</div>
+          <div className="choices">
+            {p.candidates.map((cand) => (
+              <button
+                type="button"
+                aria-pressed={optionId === cand.id}
+                key={cand.id}
+                className={
+                  optionId === cand.id
+                    ? 'choice chosen candidate-choice'
+                    : 'choice candidate-choice'
+                }
+                onClick={() => setOptionId(cand.id)}
+              >
+                <div>
+                  <strong>{cand.name}</strong>
+                  <span className="muted" style={{ display: 'block', fontSize: '0.85em' }}>
+                    Backed by {cand.backer.name} · {cand.impressions.join(', ')}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="primary"
+            disabled={!optionId}
+            onClick={() => {
+              if (!optionId) return;
+              dispatch({ type: 'appoint', instanceId, candidateId: optionId });
+            }}
+          >
+            Appoint to office
+          </button>
+        </div>
+      ) : order && !editing && ordered && delegate ? (
         <div className="msg from-you">
           <div className="bubble you">
             <div className="speaker">You</div>"{fill(ordered.label, state)}" {delegate.name} will
@@ -321,12 +358,15 @@ function BriefingThread({
               <div className="reply-label">Entrust it to</div>
               <div className="delegates">
                 {council.map((c) => {
+                  const isPrimaryVacant = !council.some((adv) => adv.office === opt.delegates[0]);
                   const fit =
                     opt.delegates[0] === c.office
                       ? 'natural fit'
-                      : opt.delegates.includes(c.office)
-                        ? 'can do it'
-                        : 'out of their depth';
+                      : isPrimaryVacant
+                        ? 'out of their depth'
+                        : opt.delegates.includes(c.office)
+                          ? 'can do it'
+                          : 'out of their depth';
                   return (
                     <button
                       type="button"
