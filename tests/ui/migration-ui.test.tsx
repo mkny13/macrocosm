@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newGame, reduce } from '../../src/engine/index.ts';
 import type { LogEntry } from '../../src/engine/types.ts';
@@ -91,11 +91,25 @@ describe('CouncilChat travel lines and mismatch', () => {
     // Arrival line has presenter voice (speaker name displayed with bubble)
     const speakers = screen.getAllByText(hunter.name);
     expect(speakers.length).toBeGreaterThan(0);
+
+    const departureMsg = screen.getByText(/led the band toward the freshwater sea/i).closest('.msg');
+    expect(departureMsg).not.toBeNull();
+    if (!departureMsg) throw new Error('Departure was not rendered as an advisor message');
+    expect(within(departureMsg).getByText(hunter.name)).toBeDefined();
+    expect(within(departureMsg).getByText(/set out/i)).toBeDefined();
+
+    const arrivalMsg = screen.getByText(/The band arrives at the freshwater sea/i).closest('.msg');
+    expect(arrivalMsg).not.toBeNull();
+    if (!arrivalMsg) throw new Error('Arrival was not rendered as an advisor message');
+    expect(within(arrivalMsg).getByText(hunter.name)).toBeDefined();
+    expect(within(arrivalMsg).getByText(/arrived/i)).toBeDefined();
+    expect(arrivalMsg.classList.contains('card-arrival')).toBe(true);
   });
 
   it('shows arrival line with presenter voice even when log entry characterId was omitted', () => {
     const state = newGame(25);
     const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    state.pending = [];
 
     const arrivalLog: LogEntry = {
       turn: 2,
@@ -106,6 +120,13 @@ describe('CouncilChat travel lines and mismatch', () => {
     state.log.push(arrivalLog);
 
     render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+
+    const arrivalMsg = screen.getByText(/The band arrives at the freshwater sea/i).closest('.msg');
+    expect(arrivalMsg).not.toBeNull();
+    if (!arrivalMsg) throw new Error('Arrival was not rendered as an advisor message');
+    expect(within(arrivalMsg).getByText(hunter.name)).toBeDefined();
+    expect(within(arrivalMsg).getByText(/arrived/i)).toBeDefined();
+    expect(within(arrivalMsg).getByRole('button', { name: `Open ${hunter.name}` })).toBeDefined();
 
     // Presenter name and portrait are rendered
     const speakers = screen.getAllByText(hunter.name);
@@ -174,11 +195,32 @@ describe('CouncilChat travel lines and mismatch', () => {
 
     state.log.push(arrivalLog);
 
-    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    const { rerender } = render(
+      <CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />,
+    );
 
     expect(screen.getAllByText(/The band arrives at the freshwater sea/i).length).toBeGreaterThan(
       0,
     );
+    const arrivalMsg = screen.getByText(/The band arrives at the freshwater sea/i).closest('.msg');
+    expect(arrivalMsg).not.toBeNull();
+    if (!arrivalMsg) throw new Error('Arrival was not rendered as an advisor message');
+    expect(arrivalMsg.classList.contains('card-arrival')).toBe(true);
+    expect(within(arrivalMsg).getByText(/arrived/i)).toBeDefined();
+    expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
+
+    const divergentState = {
+      ...state,
+      log: state.log.map((entry) =>
+        entry === arrivalLog
+          ? { ...entry, priorBelief: { ...matchingTraits, game: matchingTraits.game + 15 } }
+          : entry,
+      ),
+    };
+    rerender(<CouncilChat state={divergentState} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.getByText(/it is not what we were told:.*game/i)).toBeDefined();
+
+    rerender(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
     expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
   });
 
