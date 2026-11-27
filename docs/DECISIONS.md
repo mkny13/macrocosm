@@ -321,9 +321,9 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
 ### D-032 · 2026-11-26 · Travel lifecycle across turns and immutable arrival snapshot (issue #24)
 
 **Decision:**
-1. **Travel lifecycle across seasons:** A successful move order resolves at the end of the season where it was given and initiates travel (`world.travel = { to, seasonsLeft }`) with hunter's departure line. The band spends the upcoming season(s) traveling on the road, receiving the travelling state in the UI (`Scene` on-the-road view, destination name, seasons remaining). At the end of each season spent on the road, `upkeep` produces 0 food, places recover from absence, and `processTravel` deducts `ROAD_FOOD_COST` and decrements `seasonsLeft`, transitioning into camp arrival once `seasonsLeft <= 0`. Moves are no longer created and completed within the exact same end-season execution, ensuring players see the journey in normal play.
+1. **Travel lifecycle and single- vs. multi-season movement:** Single-season moves (1–4 days) resolve and arrive within the same `endSeason` tick: `resolveOrders` initiates travel (`handleMigrationOrder` sets `world.travel = { to, seasonsLeft: 1 }`), standard seasonal upkeep and place depletion run, and `processTravel` decrements `seasonsLeft` to 0, sets `world.here = to`, and clears `world.travel = undefined`. For routes requiring > 1 season, multi-season travel lifecycle across turns is supported (`world.travel` persists across seasons, UI displays the on-the-road `Scene` view with remaining seasons, and `processTravel` deducts `ROAD_FOOD_COST` each season). An earlier attempt to force single-season moves to pause on the road across seasons with zero food upkeep was reverted to base `src/engine/game.ts` to prevent starvation regressions (single-season journey pacing is tracked separately in issue #53).
 2. **Immutable arrival mismatch comparison:** At arrival, `processTravel` records `revealedTraits` alongside `priorBelief` on the arrival `LogEntry`. `CouncilChat` compares `priorBelief` directly against `revealedTraits` snapshot rather than live mutable `state.world.believed[state.world.here].traits`. This prevents later local resource depletion or subsequent migrations from falsely triggering or recomputing arrival mismatch lines.
-**Why:** Fixes blocking review issues on #24 where players never saw the road scene in normal play due to single-turn move completion, and where staying another season falsely claimed trait mismatches due to depletion. **By:** Gemini.
+**Why:** Fixes blocking review issues on #24 by establishing the immutable arrival snapshot to eliminate false trait mismatch lines after place depletion, and supports multi-season travel engine foundation while keeping standard 1-season resolution order intact to avoid starvation regressions. **By:** Gemini.
 
 ### D-033 · 2026-11-26 · Environmental changes: herds, weather, sickness and fire by season and place (issue #16)
 
@@ -416,7 +416,17 @@ uses a hazard-free route (`fertile-terrace`) because `salt-flats` carries hazard
 5. **Bot integration & balance:** `randomBot` and `sensibleBot` recognize pending appointments so automated simulations proceed cleanly. SensibleBot politically prioritizes candidates backed by advisors with lowest favor or boosts low cohesion. Headless balance runs (`npm run simulate -- 500 sensible`) confirm win rate (41.8%–44.6%) and coup rate (10.8%–15.0%) remain strictly within contract bands (20%–70% win, 2%–40% coup).
 **Why:** Mike: "when an office opens, you choose from two or three candidates, each backed by someone" (DESIGN.md 7.14, D-025). Appointing is political, not a stats menu. **By:** Gemini.
 
-### D-039 · 2026-11-27 · Audiences: Claude voices advisors inside the claude.ai artifact (spike)
+### D-039 · 2026-11-27 · Standing orders: engine, content and save support (issue #100)
+
+**Decision:**
+1. **Per-advisor standing agenda (DESIGN 7.5):** Standing orders are the per-advisor form of the standing agenda: lasting directives assigned to council members that resolve every season until revoked.
+2. **Deterministic delegation resolution:** Each active standing order resolves per season through the delegation odds pipeline (`effectiveCompetence`, loyalty/diversion, honesty vs fear for lying, fatigue and burnout). True effects apply to reality and holder stats, while reported effects adjust player-believed resources and log entries.
+3. **Zero RNG draw when empty:** When no standing orders are active, `endSeason` draws zero extra RNG calls, preserving 100% determinism for seeded games and retaining existing simulation balance bands.
+4. **Content as data:** Directives are declared in `src/content/standing.ts` and validated via `standingDirectiveSchema` in `src/content/schema.ts`. Seven initial tribal directives cover stores rationing, camp hunting, ridgeline scouting, night guard, advisor surveillance, hunter training, and stranger diplomacy. The engine (`src/engine/standing.ts`) remains generic with no directive-ID branching.
+5. **Save compatibility:** Version-3 saves lacking `standing` default to `[]` on load, maintaining full backwards compatibility.
+**Why:** Lasting directives empower strategic executive rule through advisors without adding micro-management or altering existing balance bands. **By:** Gemini.
+
+### D-040 · 2026-11-27 · Audiences: Claude voices advisors inside the claude.ai artifact (spike)
 
 **Decision:** Free-text conversation with an advisor ("audience"), voiced by Claude through the
 claude.ai artifact `sample` capability, so calls run on Mike's own Claude plan with no API key.

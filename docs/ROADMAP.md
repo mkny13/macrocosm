@@ -72,7 +72,8 @@ See DESIGN.md section 8.
 - [x] Council talk: everyone or chosen advisors, distinct voices (PR #57)
 - [x] Orders in the chief's own words, objections, Claude-judged outcomes with engine caps (PR #57)
 - [ ] Review real playtest talks for nonsense and voice quality (recorded in the artifact's db)
-- [ ] Standing orders, in the plain game too (#98)
+- [ ] Standing orders, in the plain game too (#98): engine, content and saves done (#104); UI to
+      issue, see and revoke them still to come; then map spoken commands onto them in council talk
 - [ ] Guided intro before the first decisions (#99)
 - [ ] Matters as situations, not menus; options become what the engine can do
 - [ ] Advisors who come uninvited; multi-turn scenes and negotiations; memory across seasons

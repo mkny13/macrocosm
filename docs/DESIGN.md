@@ -226,13 +226,21 @@ decides on believed values only.
 ### 7.5 What you decide each turn
 
 1. **Briefings** (the inbox, as now): matters brought to you, each with options and a delegate.
-2. **A standing agenda** (first addition): once a year you set one or two priorities ("find iron",
-   "make peace with the river clan"). Advisors pursue them between briefings without being asked,
-   each in their own way, and some quietly bend them. Agenda progress arrives as reports, which
-   can be spun.
+2. **Standing orders [built]** (the per-advisor form of the standing agenda): lasting directives
+   given to specific advisors (up to two per advisor). Each directive works every season until revoked,
+   resolving through the delegation pipeline (competence, loyalty/diversion, honesty vs. fear for lying,
+   fatigue and burnout). Standing orders add to their holder's load (`loadCost`) each season. Every season,
+   each active order produces a reported log and resolution entry; true effects apply to resources and
+   influence while reported effects update player belief. Directives can boost matching briefing orders
+   or gradually reveal a target advisor's hidden traits toward truth on success. When no standing orders
+   are assigned, season transitions draw zero extra RNG, preserving seeded determinism and balance bands.
+   Initial tribal directives: ration stores (elder), hunt near camp (huntmaster), keep scouts watching
+   a direction (huntmaster or warleader), guard camp at night (warleader), watch a named advisor (speaker
+   or elder), train young hunters (huntmaster), and keep peace with strangers (speaker).
 3. **Audiences** (later, the bridge to natural language): summon anyone, ask a question or give an
    order outside the inbox.
 4. **Tending the court** (as now): praise, reward, rebuke, banish.
+
 
 ### 7.6 Betrayal
 
@@ -502,8 +510,9 @@ talk, opinion and texture, but changes the game only through page tools that go 
   and logs the report, shown in the season summary under "Your Own Orders".
 
 **Planned:**
-- **Standing orders** (#98): lasting directives the engine resolves each season, in the plain game
-  too. Spoken commands will map onto them.
+- **Standing orders** (#98; engine built in #104, see section 7 above): lasting directives the
+  engine resolves each season, in the plain game too. Next, council talk maps spoken commands
+  onto them through an engine-checked tool.
 - **Guided intro** (#99): narration, the council introducing itself, and a coached first matter
   before real decisions.
 - **Matters as situations, not menus**: describe the situation, let the chief say what to do, and

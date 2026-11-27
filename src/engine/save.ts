@@ -67,6 +67,10 @@ export function upgradeSave(s: unknown): GameState | null {
     }
   }
 
+  if (!Array.isArray(g.standing)) {
+    g.standing = [];
+  }
+
   return g;
 }
 

@@ -133,6 +133,14 @@ export interface Order {
   delegateId: string;
 }
 
+export interface StandingOrder {
+  id: string;
+  directiveId: string;
+  holderId: string;
+  since: number;
+  target?: string;
+}
+
 /** What actually happened, recorded for the post-game reveal and tests. */
 export interface Resolution {
   turn: number;
@@ -150,6 +158,8 @@ export interface Resolution {
   reportedEffects: Effects;
   /** Whether the truth has been uncovered (by census or informant). */
   exposed: boolean;
+  /** Standing order flag. */
+  standing?: boolean;
 }
 
 export type LogKind =
@@ -177,6 +187,8 @@ export interface LogEntry {
   revealedTraits?: PlaceTraits;
   /** Set on the report of a free-form order judged outside the engine (audiences). */
   judged?: true;
+  /** Standing order report flag. */
+  standing?: boolean;
 }
 
 export type GameStatus =
@@ -252,6 +264,7 @@ export interface GameState {
   nextId: number;
   triumphs: Triumph[];
   activeTriumph: string | null;
+  standing?: StandingOrder[];
 }
 
 export type Treatment = 'praise' | 'reward' | 'rebuke' | 'banish';
@@ -276,6 +289,8 @@ export type Action =
   | { type: 'endSeason' }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }
+  | { type: 'issueStanding'; directiveId: string; holderId: string; target?: string }
+  | { type: 'revokeStanding'; id: string }
   | JudgedAction;
 
 /** Effects a judge may set on a free-form order. The engine caps every number. */

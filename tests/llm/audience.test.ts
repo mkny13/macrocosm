@@ -12,7 +12,7 @@ import {
 import { buildJudgePrompt, parseJudgement } from '../../src/llm/judge.ts';
 import { voiceOf } from '../../src/llm/persona.ts';
 
-// Audiences (D-039): the model may only change the game through engine-checked tools.
+// Audiences (D-040): the model may only change the game through engine-checked tools.
 
 function harness(seed = 7) {
   let state: GameState = newGame(seed);

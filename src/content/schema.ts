@@ -206,6 +206,36 @@ export const environmentEventSchema = z
   })
   .strict();
 
+export const standingDirectiveSchema = z
+  .object({
+    id: z.string().min(1),
+    label: z.string().min(1),
+    description: z.string().min(1),
+    offices: z.array(office).min(1),
+    difficulty: pct,
+    loadCost: z.number().int().min(1),
+    target: z.literal('character').optional(),
+    success: effectsSchema,
+    partial: effectsSchema,
+    failure: effectsSchema,
+    boostsBriefings: z
+      .object({
+        ids: z.array(z.string().min(1)).min(1),
+        bonus: z.number().int(),
+      })
+      .strict()
+      .optional(),
+    revealTargetTrait: z.enum(['loyalty', 'honesty', 'ambition', 'competence']).optional(),
+    reportText: z
+      .object({
+        success: z.string().min(1),
+        partial: z.string().min(1),
+        failure: z.string().min(1),
+      })
+      .strict(),
+  })
+  .strict();
+
 export type BriefingDef = z.infer<typeof briefingSchema>;
 export type OptionDef = z.infer<typeof optionSchema>;
 export type TechDef = z.infer<typeof techSchema>;
@@ -227,3 +257,5 @@ export type EnvironmentConditionDef = z.infer<typeof environmentConditionSchema>
 export type EnvironmentEffectsDef = z.infer<typeof environmentEffectsSchema>;
 export type EnvironmentEventDef = z.infer<typeof environmentEventSchema>;
 export type EnvironmentEventInput = z.input<typeof environmentEventSchema>;
+export type StandingDirectiveDef = z.infer<typeof standingDirectiveSchema>;
+export type StandingDirectiveInput = z.input<typeof standingDirectiveSchema>;

@@ -5,13 +5,16 @@ import {
   ENVIRONMENT_EVENTS,
   PLACES,
   ROUTES,
+  STANDING_DIRECTIVES,
   TECHS,
 } from '../../src/content/index.ts';
 import {
   environmentEventSchema,
   placeDefSchema,
   routeDefSchema,
+  standingDirectiveSchema,
 } from '../../src/content/schema.ts';
+
 import { BACKSTORY_FLAGS } from '../../src/engine/game.ts';
 
 const techIds = new Set(TECHS.map((t) => t.id));
@@ -200,5 +203,22 @@ describe('environment content', () => {
     for (const e of withFollowUp) {
       expect(briefingIds).toContain(e.followUpBriefingId);
     }
+  });
+
+  describe('standing directives content', () => {
+    it('has 7 valid starting directives', () => {
+      expect(STANDING_DIRECTIVES.length).toBe(7);
+    });
+
+    it('has unique standing directive ids', () => {
+      const ids = STANDING_DIRECTIVES.map((d) => d.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('all standing directives validate against schema', () => {
+      for (const d of STANDING_DIRECTIVES) {
+        expect(() => standingDirectiveSchema.parse(d)).not.toThrow();
+      }
+    });
   });
 });
