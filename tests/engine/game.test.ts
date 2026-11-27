@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
 import {
   BACKSTORY_FLAGS,
+  generateScoutOptions,
   hashState,
   MAX_TURNS,
   newGame,
   reduce,
+  resolveOrder,
   TRIUMPH_GATHERING,
   WIN_POPULATION,
 } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
 import type { GameState } from '../../src/engine/types.ts';
 import { playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
 
@@ -138,6 +141,17 @@ describe('council growth and office arrivals', () => {
     expect(appoint).toBeDefined();
     expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
     expect(s.characters.some((c) => c.office === 'warleader' && c.alive)).toBe(false);
+
+    // Before appointment: arrival log announces office opening and required appointment
+    const arrivalLog = s.log.find(
+      (l) => l.kind === 'court' && l.text.includes('War Leader') && !l.characterId,
+    );
+    expect(arrivalLog).toBeDefined();
+    expect(arrivalLog?.text).toContain('The council must appoint a War Leader');
+    expect(arrivalLog?.text).not.toContain('joins your council');
+    expect(arrivalLog?.text).not.toContain('steps forward');
+    expect(arrivalLog?.text).not.toContain('Your advisor');
+
     s = reduce(s, {
       type: 'appoint',
       instanceId: appoint!.instanceId,
@@ -145,11 +159,9 @@ describe('council growth and office arrivals', () => {
     });
     const wl = s.characters.find((c) => c.office === 'warleader' && c.alive);
     expect(wl).toBeDefined();
-    expect(
-      s.log.some(
-        (l) => l.kind === 'court' && l.text.includes('War Leader') && l.characterId === wl?.id,
-      ),
-    ).toBe(true);
+    const appointLog = s.log.find((l) => l.kind === 'court' && l.characterId === wl?.id);
+    expect(appointLog).toBeDefined();
+    expect(appointLog?.text).toContain(`${wl?.name} joins your council as War Leader, backed by`);
     // War leader does not arrive again
     const countBefore = s.characters.filter((c) => c.office === 'warleader').length;
     s = reduce(s, { type: 'endSeason' });
@@ -168,6 +180,17 @@ describe('council growth and office arrivals', () => {
     expect(appoint).toBeDefined();
     expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
     expect(s.characters.some((c) => c.office === 'speaker' && c.alive)).toBe(false);
+
+    // Before appointment: arrival log announces office opening and required appointment
+    const arrivalLog = s.log.find(
+      (l) => l.kind === 'court' && l.text.includes('Speaker') && !l.characterId,
+    );
+    expect(arrivalLog).toBeDefined();
+    expect(arrivalLog?.text).toContain('The council must appoint a Speaker to Strangers');
+    expect(arrivalLog?.text).not.toContain('joins your council');
+    expect(arrivalLog?.text).not.toContain('steps forward');
+    expect(arrivalLog?.text).not.toContain('Your advisor');
+
     s = reduce(s, {
       type: 'appoint',
       instanceId: appoint!.instanceId,
@@ -175,11 +198,11 @@ describe('council growth and office arrivals', () => {
     });
     const speaker = s.characters.find((c) => c.office === 'speaker' && c.alive);
     expect(speaker).toBeDefined();
-    expect(
-      s.log.some(
-        (l) => l.kind === 'court' && l.text.includes('Speaker') && l.characterId === speaker?.id,
-      ),
-    ).toBe(true);
+    const appointLog = s.log.find((l) => l.kind === 'court' && l.characterId === speaker?.id);
+    expect(appointLog).toBeDefined();
+    expect(appointLog?.text).toContain(
+      `${speaker?.name} joins your council as Speaker to Strangers, backed by`,
+    );
     // Speaker does not arrive again
     const countBefore = s.characters.filter((c) => c.office === 'speaker').length;
     s = reduce(s, { type: 'endSeason' });
@@ -250,6 +273,69 @@ describe('reduce', () => {
 });
 
 describe('the fog of court', () => {
+  it('a misunderstood dynamic scout order executes an alternate scout option', () => {
+    const state = newGame(1);
+    const briefing = getBriefing('scouts');
+    const options = generateScoutOptions(state);
+    const scoutOptions = options.filter((option) => option.id.startsWith('scout:'));
+    expect(briefing.scoutOptions).toBe(true);
+    expect(scoutOptions.length).toBeGreaterThan(1);
+
+    const orderedOption = scoutOptions[0]!;
+    const pending = {
+      briefingId: briefing.id,
+      instanceId: 'test-scout',
+      turn: state.turn,
+      options,
+    };
+    const delegate = state.characters.find((character) => character.office === 'huntmaster')!;
+    delegate.traits.competence = 0;
+    delegate.motivator = 'duty';
+
+    const resolution = resolveOrder(
+      state,
+      Rng.fromSeed(48),
+      pending,
+      orderedOption.id,
+      delegate,
+      options,
+    );
+
+    expect(resolution.misunderstood).toBe(true);
+    expect(resolution.orderedOptionId).toBe(orderedOption.id);
+    expect(resolution.executedOptionId).not.toBe(resolution.orderedOptionId);
+    expect(resolution.executedOptionId).toMatch(/^scout:/);
+    expect(scoutOptions.map((option) => option.id)).toContain(resolution.executedOptionId);
+  });
+
+  it('a misunderstood hold order executes an available scout option', () => {
+    const state = newGame(1);
+    const briefing = getBriefing('scouts');
+    const options = generateScoutOptions(state);
+    const scoutOptions = options.filter((option) => option.id.startsWith('scout:'));
+    expect(briefing.scoutOptions).toBe(true);
+    expect(scoutOptions.length).toBeGreaterThan(0);
+    expect(options.map((option) => option.id)).toContain('hold');
+
+    const pending = {
+      briefingId: briefing.id,
+      instanceId: 'test-hold',
+      turn: state.turn,
+      options,
+    };
+    const delegate = state.characters.find((character) => character.office === 'huntmaster')!;
+    delegate.traits.competence = 0;
+    delegate.motivator = 'duty';
+
+    const resolution = resolveOrder(state, Rng.fromSeed(48), pending, 'hold', delegate, options);
+
+    expect(resolution.misunderstood).toBe(true);
+    expect(resolution.orderedOptionId).toBe('hold');
+    expect(resolution.executedOptionId).not.toBe(resolution.orderedOptionId);
+    expect(resolution.executedOptionId).toMatch(/^scout:/);
+    expect(scoutOptions.map((option) => option.id)).toContain(resolution.executedOptionId);
+  });
+
   it('lies only about bad outcomes, and always claim success', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const { state } = playGame(newGame(seed), randomBot, seed);

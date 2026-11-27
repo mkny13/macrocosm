@@ -11,23 +11,29 @@ export type Bot = (state: GameState, rng: Rng) => Action[];
 /** Gives random orders to random council members; never treats anyone. */
 export const randomBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
-  return state.pending.map((p) => {
+  return state.pending.flatMap((p): Action[] => {
     if (p.candidates && p.candidates.length > 0) {
       const cand = rng.pick(p.candidates);
-      return {
-        type: 'appoint',
-        instanceId: p.instanceId,
-        candidateId: cand.id,
-      };
+      return [
+        {
+          type: 'appoint',
+          instanceId: p.instanceId,
+          candidateId: cand.id,
+        },
+      ];
     }
+    if (council.length === 0) return [];
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
     const options = p.options ?? b?.options ?? [];
+    if (options.length === 0) return [];
     const opt = rng.pick(options);
-    const delegate = rng.pick(council) ?? { id: 'c1' };
-    return {
-      type: 'order',
-      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },
-    };
+    const delegate = rng.pick(council);
+    return [
+      {
+        type: 'order',
+        order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },
+      },
+    ];
   });
 };
 
@@ -36,7 +42,7 @@ export const sensibleBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
   const assigned = new Map<string, number>(council.map((c) => [c.id, c.load]));
 
-  const actions: Action[] = state.pending.map((p) => {
+  const actions: Action[] = state.pending.flatMap((p): Action[] => {
     if (p.candidates && p.candidates.length > 0) {
       const sortedCandidates = [...p.candidates].sort((a, b) => {
         const scoreA =
@@ -55,14 +61,18 @@ export const sensibleBot: Bot = (state, rng) => {
         return a.id.localeCompare(b.id);
       });
       const chosen = sortedCandidates[0]!;
-      return {
-        type: 'appoint',
-        instanceId: p.instanceId,
-        candidateId: chosen.id,
-      };
+      return [
+        {
+          type: 'appoint',
+          instanceId: p.instanceId,
+          candidateId: chosen.id,
+        },
+      ];
     }
+    if (council.length === 0) return [];
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
     const options = p.options ?? b?.options ?? [];
+    if (options.length === 0) return [];
     let opt = options[0] as (typeof options)[number];
 
     if (b?.routeOptions) {
@@ -104,13 +114,16 @@ export const sensibleBot: Bot = (state, rng) => {
     const leader = b?.when.hazard
       ? council.find((c) => c.id === state.world.travel?.leaderId)
       : undefined;
-    const chosen = leader ?? sorted[0] ?? rng.pick(council);
+    const chosen = leader ?? sorted[0] ?? (council.length > 0 ? rng.pick(council) : undefined);
+    if (!chosen) return [];
     assigned.set(chosen.id, (assigned.get(chosen.id) ?? 0) + 1);
 
-    return {
-      type: 'order',
-      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: chosen.id },
-    };
+    return [
+      {
+        type: 'order',
+        order: { instanceId: p.instanceId, optionId: opt.id, delegateId: chosen.id },
+      },
+    ];
   });
   // React to whispers from this season: rebuke the accused if the informant seems honest.
   const accused = state.log
@@ -139,22 +152,30 @@ export const favouriteBot: Bot = (state, rng) => {
     (a, b) => b.perceived.competence - a.perceived.competence || a.id.localeCompare(b.id),
   )[0];
 
-  const actions: Action[] = state.pending.map((p) => {
+  const actions: Action[] = state.pending.flatMap((p): Action[] => {
     if (p.candidates && p.candidates.length > 0) {
       const cand = p.candidates[0]!;
-      return {
-        type: 'appoint',
-        instanceId: p.instanceId,
-        candidateId: cand.id,
-      };
+      return [
+        {
+          type: 'appoint',
+          instanceId: p.instanceId,
+          candidateId: cand.id,
+        },
+      ];
     }
+    if (council.length === 0 || !favourite) return [];
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
-    const opt = rng.pick(b?.options ?? []);
-    const delegate = favourite ?? rng.pick(council);
-    return {
-      type: 'order',
-      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },
-    };
+    const options = p.options ?? b?.options ?? [];
+    if (options.length === 0) return [];
+    const opt = rng.pick(options);
+    const delegate = favourite ?? (council.length > 0 ? rng.pick(council) : undefined);
+    if (!delegate) return [];
+    return [
+      {
+        type: 'order',
+        order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },
+      },
+    ];
   });
 
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];

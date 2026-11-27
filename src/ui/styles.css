@@ -603,6 +603,10 @@ button.link {
   font-weight: 600;
   fill: var(--ink);
   pointer-events: none;
+  paint-order: stroke fill;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
   text-shadow:
     0 1px 3px var(--paper),
     0 0 4px var(--paper);
@@ -1352,11 +1356,13 @@ button.link {
     grid-template-columns: 4rem 1fr 7rem;
   }
   .place-node .place-label {
-    font-size: 30px;
+    font-size: 40px;
     font-weight: 700;
+    stroke-width: 4px;
   }
   .camp-marker .camp-text {
-    font-size: 15px;
+    font-size: 18px;
+    font-weight: 700;
   }
 }
 

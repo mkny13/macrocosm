@@ -368,7 +368,7 @@ function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidat
   log(
     state,
     'court',
-    `${fresh.name} is appointed ${OFFICE_TITLE[fresh.office]}, backed by ${cand.backer.name}.`,
+    `${fresh.name} joins your council as ${OFFICE_TITLE[fresh.office]}, backed by ${cand.backer.name}.`,
     fresh.id,
   );
 

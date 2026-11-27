@@ -13,6 +13,73 @@ import {
 import { Rng } from '../../src/engine/rng.ts';
 
 describe('places engine logic', () => {
+  it('initWorld isolates traits and seasonalModifiers references between game instances and static PLACES', () => {
+    const rng1 = Rng.fromSeed(1);
+    const rng2 = Rng.fromSeed(2);
+    const world1 = initWorld(rng1);
+    const world2 = initWorld(rng2);
+
+    for (const placeDef of PLACES) {
+      const p1 = world1.places[placeDef.id];
+      const p2 = world2.places[placeDef.id];
+      expect(p1).toBeDefined();
+      expect(p2).toBeDefined();
+      if (!p1 || !p2) continue;
+
+      // Traits must not share references between instances or with PLACES
+      expect(p1.traits).not.toBe(p2.traits);
+      expect(p1.traits).not.toBe(placeDef.traits);
+      expect(p2.traits).not.toBe(placeDef.traits);
+
+      // Seasonal modifiers must not share references if present
+      if (placeDef.seasonalModifiers) {
+        expect(p1.seasonalModifiers).toBeDefined();
+        expect(p2.seasonalModifiers).toBeDefined();
+        expect(p1.seasonalModifiers).not.toBe(p2.seasonalModifiers);
+        expect(p1.seasonalModifiers).not.toBe(placeDef.seasonalModifiers);
+        expect(p2.seasonalModifiers).not.toBe(placeDef.seasonalModifiers);
+
+        for (const [seasonStr, delta] of Object.entries(placeDef.seasonalModifiers)) {
+          const s = Number(seasonStr) as 0 | 1 | 2 | 3;
+          expect(p1.seasonalModifiers![s]).toBeDefined();
+          expect(p2.seasonalModifiers![s]).toBeDefined();
+          expect(p1.seasonalModifiers![s]).not.toBe(p2.seasonalModifiers![s]);
+          expect(p1.seasonalModifiers![s]).not.toBe(delta);
+          expect(p2.seasonalModifiers![s]).not.toBe(delta);
+        }
+      }
+    }
+
+    // Mutating traits in world1 does not alter world2 or static PLACES
+    const firstPlace = PLACES[0];
+    expect(firstPlace).toBeDefined();
+    const testPlaceId = firstPlace!.id;
+    const originalPlacesGame = firstPlace!.traits.game;
+    const world2Place = world2.places[testPlaceId];
+    expect(world2Place).toBeDefined();
+    const originalWorld2Game = world2Place!.traits.game;
+
+    world1.places[testPlaceId]!.traits.game = 999;
+    expect(world2.places[testPlaceId]!.traits.game).toBe(originalWorld2Game);
+    expect(firstPlace!.traits.game).toBe(originalPlacesGame);
+
+    // Mutating seasonalModifiers in world1 does not alter world2 or static PLACES
+    const seasonalPlace = PLACES.find(
+      (p) => p.seasonalModifiers && p.seasonalModifiers[0]?.water !== undefined,
+    );
+    expect(seasonalPlace).toBeDefined();
+    const season0OriginalWater = seasonalPlace!.seasonalModifiers![0]!.water!;
+    const world2SeasonalPlace = world2.places[seasonalPlace!.id];
+    expect(world2SeasonalPlace).toBeDefined();
+    const world2OriginalWater = world2SeasonalPlace!.seasonalModifiers![0]!.water!;
+
+    world1.places[seasonalPlace!.id]!.seasonalModifiers![0]!.water = 999;
+    expect(world2.places[seasonalPlace!.id]!.seasonalModifiers![0]!.water).toBe(
+      world2OriginalWater,
+    );
+    expect(seasonalPlace!.seasonalModifiers![0]!.water).toBe(season0OriginalWater);
+  });
+
   it('initWorld populates places from PLACES and selects starting place', () => {
     const rng = Rng.fromSeed(99);
     const world = initWorld(rng);
@@ -116,12 +183,14 @@ describe('places engine logic', () => {
     s2.world.places[s2.world.here]!.traits.game = 100;
     const after2 = reduce(s2, { type: 'endSeason' });
     const highGameDelta = after2.resources.food - baselineFoodBefore;
+    expect(PLACES.find((p) => p.id === s2.world.here)!.traits.game).not.toBe(100);
 
     // Simulate being in a place with zero game (0 vs baseline 50)
     const s3 = newGame(5);
     s3.world.places[s3.world.here]!.traits.game = 0;
     const after3 = reduce(s3, { type: 'endSeason' });
     const zeroGameDelta = after3.resources.food - baselineFoodBefore;
+    expect(PLACES.find((p) => p.id === s3.world.here)!.traits.game).not.toBe(0);
 
     expect(highGameDelta).toBeGreaterThan(baselineDelta);
     expect(baselineDelta).toBeGreaterThan(zeroGameDelta);

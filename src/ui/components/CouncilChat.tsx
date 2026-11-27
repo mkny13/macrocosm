@@ -126,11 +126,12 @@ function LogMessage({
   const isArrival =
     e.kind === 'report' &&
     (e.text.includes('The band arrives at') || e.text.includes('arrives at'));
-  const isDeparture = e.kind === 'report' && e.text.includes('led the band toward');
+  const isMigrationReport = e.kind === 'report' && e.text.includes('led the band toward');
+  const isDeparture = isMigrationReport && !e.text.toLowerCase().includes('fail');
   const presenter =
     state.characters.find((c) => c.office === 'huntmaster' && c.alive) ??
     state.characters.find((c) => c.alive);
-  const speaker = who ?? (isArrival || isDeparture ? presenter : undefined);
+  const speaker = who ?? (isArrival || isMigrationReport ? presenter : undefined);
 
   if ((e.kind === 'report' || e.kind === 'whisper' || e.kind === 'threat') && speaker) {
     const text =
@@ -409,28 +410,42 @@ function BriefingThread({
 
 function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
   const [confirm, setConfirm] = useState(false);
-  const unanswered = state.pending.filter(
-    (p) => !state.orders.some((o) => o.instanceId === p.instanceId),
-  ).length;
+  const unansweredMatters = state.pending.filter(
+    (p) => !p.candidates && !state.orders.some((o) => o.instanceId === p.instanceId),
+  );
+  const pendingAppointments = state.pending.filter((p) => p.candidates && p.candidates.length > 0);
+  const needsConfirm = unansweredMatters.length > 0 || pendingAppointments.length > 0;
+
+  const warnParts: string[] = [];
+  if (unansweredMatters.length > 0) {
+    warnParts.push(
+      `${unansweredMatters.length} matter${unansweredMatters.length > 1 ? 's' : ''} still await your word. Your advisors will act on their own, and gain standing for it.`,
+    );
+  }
+  if (pendingAppointments.length > 0) {
+    warnParts.push(
+      `${pendingAppointments.length} appointment${pendingAppointments.length > 1 ? 's remain' : ' remains'} unmade; the office${pendingAppointments.length > 1 ? 's' : ''} will stay vacant.`,
+    );
+  }
+
   return (
     <footer className="chat-foot">
-      {unanswered > 0 && confirm && (
-        <p className="warn">
-          {unanswered} matter{unanswered > 1 ? 's' : ''} still await your word. Your advisors will
-          act on their own, and gain standing for it.
-        </p>
-      )}
+      {needsConfirm && confirm && <p className="warn">{warnParts.join(' ')}</p>}
       <button
         type="button"
-        className={unanswered > 0 && !confirm ? 'secondary' : 'primary'}
-        data-testid={unanswered > 0 && !confirm ? undefined : 'end-season'}
+        className={needsConfirm && !confirm ? 'secondary' : 'primary'}
+        data-testid={needsConfirm && !confirm ? undefined : 'end-season'}
         onClick={() => {
-          if (unanswered > 0 && !confirm) return setConfirm(true);
+          if (needsConfirm && !confirm) return setConfirm(true);
           setConfirm(false);
           onEnd();
         }}
       >
-        {unanswered > 0 && confirm ? 'Let them decide. End the season.' : 'End the season'}
+        {needsConfirm && confirm
+          ? unansweredMatters.length > 0
+            ? 'Let them decide. End the season.'
+            : 'Leave vacant. End the season.'
+          : 'End the season'}
       </button>
     </footer>
   );

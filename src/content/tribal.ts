@@ -864,30 +864,30 @@ export const TRIBAL_BRIEFINGS: BriefingInput[] = [
 export const TRIBAL_ARRIVALS: ArrivalInput[] = [
   {
     office: 'warleader',
-    title: 'War Leader joins the council',
+    title: 'Council requires a War Leader',
     when: { rivalAbove: 14 },
     logText:
-      'Hostile {rival} warriors threaten your borders. {presenter} steps forward to take command as War Leader.',
+      'Hostile {rival} warriors threaten your borders. The council must appoint a War Leader to take command.',
   },
   {
     office: 'warleader',
-    title: 'War Leader answers the raid',
+    title: 'War Leader office opens',
     when: { requiresFlags: ['rival-threat'] },
     logText:
-      'Following attacks by the {rival}, {presenter} joins your council as War Leader to defend the people.',
+      'Following attacks by the {rival}, the council must appoint a War Leader to defend the people.',
   },
   {
     office: 'speaker',
-    title: 'Speaker to Strangers joins the council',
+    title: 'Council requires a Speaker to Strangers',
     when: { minTurn: 1 },
     logText:
-      'Neighbouring clans and wandering traders approach. {presenter} joins your council as Speaker to Strangers to parley and trade.',
+      'Neighbouring clans and wandering traders approach. The council must appoint a Speaker to Strangers to parley and trade.',
   },
   {
     office: 'speaker',
-    title: 'Speaker to Strangers answers parley',
+    title: 'Speaker to Strangers office opens',
     when: { requiresFlags: ['stranger-contact'] },
     logText:
-      'With foreign clans near your lands, {presenter} joins your council as Speaker to Strangers to parley and trade.',
+      'With foreign clans near your lands, the council must appoint a Speaker to Strangers to parley and trade.',
   },
 ];

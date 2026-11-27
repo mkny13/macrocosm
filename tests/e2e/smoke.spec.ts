@@ -198,6 +198,12 @@ test('map of reports opens, inspects a place report, and returns to camp', async
   await expect(reportCard).toBeVisible();
   await expect(reportCard.getByRole('heading', { name: /the cane spring/i })).toBeVisible();
   await expect(reportCard.getByText(/Known from ancestral memory/i)).toBeVisible();
+  const traitsList = reportCard.locator('.report-traits');
+  await expect(traitsList).toBeVisible();
+  await expect(traitsList.getByText(/fresh springs/i)).toBeVisible();
+  await expect(traitsList.getByText(/moderate game/i)).toBeVisible();
+  await expect(traitsList.getByText(/caves and overhangs/i)).toBeVisible();
+  await expect(traitsList.getByText(/quiet lands/i)).toBeVisible();
 
   // Click "Camp" toggle button and verify camp scene is restored
   await page.getByRole('tab', { name: /^camp$/i }).click();
@@ -232,6 +238,84 @@ test('map renders cleanly and places can be inspected on 390px phone', async ({ 
   const reportCard = page.getByTestId('place-report-card');
   await expect(reportCard).toBeVisible();
   await expect(reportCard.getByRole('heading', { name: /the cane spring/i })).toBeVisible();
+  const traitsList = reportCard.locator('.report-traits');
+  await expect(traitsList).toBeVisible();
+  await expect(traitsList.getByText(/fresh springs/i)).toBeVisible();
+});
+
+test('map meets touch target dimensions, font size, and avoids overflow on 320px phone in light and dark themes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+
+  await page.getByRole('tab', { name: /map/i }).click();
+  const mapSvg = page.getByRole('img', { name: 'Map of reported places' });
+  await expect(mapSvg).toBeVisible();
+
+  // Test touch target dimensions of place nodes (>= 44px on screen)
+  const nodeHitArea = mapSvg.locator('.place-node .node-hit-area').first();
+  await expect(nodeHitArea).toBeAttached();
+  const hitBox = await nodeHitArea.boundingBox();
+  expect(hitBox).toBeTruthy();
+  expect(hitBox!.width).toBeGreaterThanOrEqual(44);
+  expect(hitBox!.height).toBeGreaterThanOrEqual(44);
+
+  // Test place label rendered font size on screen (>= 12px)
+  const placeLabel = mapSvg.locator('.place-node .place-label').first();
+  await expect(placeLabel).toBeVisible();
+  const renderedFontSizePx = await placeLabel.evaluate((el) => {
+    const ctm = (el as SVGGraphicsElement).getScreenCTM();
+    const scale = ctm ? ctm.a : 1;
+    const computedFontSize = parseFloat(window.getComputedStyle(el).fontSize);
+    return computedFontSize * scale;
+  });
+  expect(renderedFontSizePx).toBeGreaterThanOrEqual(12);
+
+  // Assert no horizontal document or map overflow at 320px in light theme
+  const docOverflowLight = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(docOverflowLight).toBe(false);
+
+  // Click place node on 320px to inspect report card
+  const caneSpringNode = mapSvg.getByRole('button', { name: 'the cane spring' });
+  await caneSpringNode.click();
+  const reportCard = page.getByTestId('place-report-card');
+  await expect(reportCard).toBeVisible();
+
+  const cardOverflowLight = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(cardOverflowLight).toBe(false);
+
+  // Verify dark theme rendering and contrast
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(reportCard).toBeVisible();
+  await expect(caneSpringNode).toBeVisible();
+
+  const darkRenderedFontSizePx = await placeLabel.evaluate((el) => {
+    const ctm = (el as SVGGraphicsElement).getScreenCTM();
+    const scale = ctm ? ctm.a : 1;
+    const computedFontSize = parseFloat(window.getComputedStyle(el).fontSize);
+    return computedFontSize * scale;
+  });
+  expect(darkRenderedFontSizePx).toBeGreaterThanOrEqual(12);
+
+  const docOverflowDark = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(docOverflowDark).toBe(false);
+
+  // Also test explicit data-theme="dark" attribute
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await expect(reportCard).toBeVisible();
+  await expect(caneSpringNode).toBeVisible();
+  const docOverflowDataThemeDark = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(docOverflowDataThemeDark).toBe(false);
 });
 
 test('pwa webmanifest and icons meet installability criteria', async ({ page, request }) => {
