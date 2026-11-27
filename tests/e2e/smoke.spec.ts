@@ -9,9 +9,50 @@ const toRegex = (template: string) =>
       .join('.+')}$`,
   );
 
-test('start a game, give an order, end a season', async ({ page }) => {
+async function beginGame(page: import('@playwright/test').Page, skipIntro = true) {
+  if (skipIntro) {
+    const skipCheckbox = page.getByRole('checkbox', { name: /skip the telling/i });
+    if (await skipCheckbox.isVisible()) {
+      await skipCheckbox.check();
+    }
+  }
+  await page.getByRole('button', { name: 'Begin' }).click();
+}
+
+test('start a game with guided intro, give an order, end a season', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Begin' }).click();
+
+  // Intro narration slides are visible
+  const introContainer = page.getByTestId('intro-container');
+  await expect(introContainer).toBeVisible();
+  await expect(page.getByTestId('intro-slide')).toBeVisible();
+
+  // Advance through narration slides to council introduction
+  while (await page.getByRole('button', { name: 'Continue' }).isVisible()) {
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+
+  // Council intro is visible
+  const councilIntro = page.getByTestId('council-intro');
+  await expect(councilIntro).toBeVisible();
+  await expect(councilIntro.getByText(/Keeper of Lore/i)).toBeVisible();
+  await expect(councilIntro.getByText(/Hunt Master|Master of the Hunt/i)).toBeVisible();
+
+  // Inspect advisor dossier from council intro
+  await councilIntro
+    .getByRole('button', { name: /Inspect dossier/i })
+    .first()
+    .click();
+  const introSheet = page.getByTestId('advisor');
+  await expect(introSheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(introSheet).toBeHidden();
+
+  // Proceed to council and coached matter
+  await councilIntro.getByRole('button', { name: 'Proceed to council' }).click();
+  const coachedMatter = page.getByTestId('coached-matter');
+  await expect(coachedMatter).toBeVisible();
 
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
   await expect(page.getByText(/the cane spring/i).first()).toBeVisible();
@@ -59,9 +100,27 @@ test('start a game, give an order, end a season', async ({ page }) => {
   await expect(page.getByText(/Summer of year 1/).first()).toBeAttached();
 });
 
+test('skip the telling on Title skips intro directly and persists across reloads', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const skipCheckbox = page.getByRole('checkbox', { name: /skip the telling/i });
+  await expect(skipCheckbox).toBeVisible();
+  await skipCheckbox.check();
+
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByTestId('intro-container')).toBeHidden();
+  await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+
+  // Abandon to Title and check Title screen has persisted preference
+  await page.getByRole('button', { name: 'Abandon' }).click();
+  const reloadedCheckbox = page.getByRole('checkbox', { name: /skip the telling/i });
+  await expect(reloadedCheckbox).toBeChecked();
+});
+
 test('a reload before dismissing keeps the season summary up', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
   await page.getByRole('button', { name: /End the season/ }).click();
   const confirm = page.getByTestId('end-season');
   if (await confirm.isVisible()) await confirm.click();
@@ -76,7 +135,7 @@ test('a reload before dismissing keeps the season summary up', async ({ page }) 
 
 test('an advisor dossier opens from the camp and closes', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
   await page
     .getByRole('button', { name: /open dossier/ })
     .first()
@@ -94,7 +153,7 @@ test('advisor dossier renders grouped history sections and fits phone width with
 }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
   await page
     .getByRole('button', { name: /open dossier/ })
     .first()
@@ -120,7 +179,7 @@ test('banishing an advisor keeps sheet open with banishment record and allows re
 }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
 
   // Open an advisor's dossier from camp
   await page
@@ -169,7 +228,7 @@ test('banishing an advisor keeps sheet open with banishment record and allows re
 
 test('the game survives a reload (autosave)', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
   const who = await page.locator('.topbar .who').textContent();
   await page.reload();
   await expect(page.locator('.topbar .who')).toHaveText(who ?? '');
@@ -177,7 +236,7 @@ test('the game survives a reload (autosave)', async ({ page }) => {
 
 test('map of reports opens, inspects a place report, and returns to camp', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
 
   // Initially in camp view
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
@@ -214,7 +273,7 @@ test('map of reports opens, inspects a place report, and returns to camp', async
 test('header fits 320px phone width without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
 
   const topbar = page.locator('.topbar');
   await expect(topbar).toBeVisible();
@@ -225,7 +284,7 @@ test('header fits 320px phone width without horizontal overflow', async ({ page 
 test('map renders cleanly and places can be inspected on 390px phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
 
   await page.getByRole('tab', { name: /map/i }).click();
   const mapSvg = page.getByRole('img', { name: 'Map of reported places' });
@@ -248,7 +307,7 @@ test('map meets touch target dimensions, font size, and avoids overflow on 320px
 }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await beginGame(page);
 
   await page.getByRole('tab', { name: /map/i }).click();
   const mapSvg = page.getByRole('img', { name: 'Map of reported places' });

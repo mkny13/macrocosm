@@ -18,6 +18,16 @@ One turn is a season (spring, summer, autumn, winter). Each season:
 An unanswered briefing is decided by its presenter, who picks the option that suits their agenda and
 gains standing for it. Neglect empowers subordinates.
 
+### 1.1 Intro & tutorial [built]
+
+New games open with a dramatic preamble and guided walkthrough before handing off to unguided seasonal play:
+
+1. **Narration slides:** 3–5 slides establishing the leader's inheritance, the state of the band, the geography of the Levant (`{here}`), and the threat of the rival Ash Clan (`{rival}`). Previous/Continue controls allow paging back and forth.
+2. **Council introduction:** The initial council (Keeper of Lore and Hunt Master) greet the new leader with in-character dialogue. Players can inspect each advisor's dossier (`AdvisorSheet`) directly from the greeting cards.
+3. **Voice detection:** When running inside `claude.ai` with active voices (`window.claude`), the council introduction explains the Talk/Summon button for direct oral council; when outside or voices are inactive, this is cleanly omitted.
+4. **Coached matter:** In season 0, a docked walkthrough card explains executive orders, delegation clarity/difficulty, court attention points, and doubtful reports, providing glowing focus highlights on the real UI controls (options, delegates, attention, and end-season button).
+5. **Skip preference:** A "Skip the telling" toggle on the Title screen immediately enters unguided seasonal play; this preference persists across browser reloads in `localStorage` under `macrocosm.skipIntro`.
+
 ## 2. Characters [built]
 
 The leader is an inherited chief who starts with a council of two: the **Keeper of Lore (elder)**
