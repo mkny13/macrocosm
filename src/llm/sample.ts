@@ -1,4 +1,4 @@
-// Access to Claude from inside a claude.ai artifact (the `sample` capability), D-036.
+// Access to Claude from inside a claude.ai artifact (the `sample` capability), D-037.
 // Outside claude.ai there is no `window.claude`, and every caller gets `null`: the game
 // then plays exactly as before, multiple choice only.
 //

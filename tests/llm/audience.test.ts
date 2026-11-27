@@ -3,7 +3,7 @@ import { getBriefing } from '../../src/content/index.ts';
 import { type Action, type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import { audienceTools, buildBrief, buildTurns } from '../../src/llm/audience.ts';
 
-// Audiences (D-036): the model may only change the game through engine-checked tools.
+// Audiences (D-037): the model may only change the game through engine-checked tools.
 
 function harness(seed = 7) {
   let state: GameState = newGame(seed);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { Audience, useVoices } from './components/Audience.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
+import { MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait, Portrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
@@ -14,6 +15,8 @@ export function App() {
   const voices = useVoices();
   const canTalk = voices === 'on';
   const [summoning, setSummoning] = useState(false);
+  const [view, setView] = useState<'camp' | 'map'>('camp');
+
   if (!state) return <Title onStart={start} voices={voices} />;
   if (state.status.kind !== 'playing')
     return <GameOver state={state} onNew={() => start()} onQuit={quit} />;
@@ -45,6 +48,28 @@ export function App() {
             Voices off here
           </span>
         )}
+        <div className="view-toggle" role="tablist" aria-label="View selection">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'camp'}
+            className={view === 'camp' ? 'active' : ''}
+            onClick={() => setView('camp')}
+          >
+            Camp
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'map'}
+            aria-label="Map of reports"
+            className={view === 'map' ? 'active' : ''}
+            onClick={() => setView('map')}
+          >
+            <span className="view-full">Map of reports</span>
+            <span className="view-short">Map</span>
+          </button>
+        </div>
         <button type="button" className="ghost small" onClick={quit}>
           Abandon
         </button>
@@ -70,7 +95,16 @@ export function App() {
         </nav>
       )}
       <main className="stage">
-        <Scene state={state} selectedId={selected} onSelect={setSelected} />
+        {view === 'map' ? (
+          <MapOfReports
+            believed={state.world.believed}
+            here={state.world.here}
+            characters={state.characters}
+            turn={state.turn}
+          />
+        ) : (
+          <Scene state={state} selectedId={selected} onSelect={setSelected} />
+        )}
         <CouncilChat state={state} dispatch={dispatch} onSelect={setSelected} />
       </main>
       {advisor && (
