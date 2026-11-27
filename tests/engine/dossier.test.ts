@@ -297,4 +297,151 @@ describe('dossierOf selector', () => {
     expect(dossier.treatments).toEqual([]);
     expect(dossier.whispers).toEqual([]);
   });
+
+  it('disambiguates whispers between advisors sharing the same name', () => {
+    const state = newGame(1);
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    elder.name = 'Mesh';
+
+    // Two advisors sharing the same name "Zil"
+    const huntmasterZil = {
+      ...state.characters[0]!,
+      id: 'c3',
+      name: 'Zil',
+      office: 'huntmaster' as const,
+      rivalId: elder.id,
+      traits: { competence: 32, loyalty: 55, ambition: 84, honesty: 37 },
+      alive: true,
+      plotting: 0,
+    };
+    const speakerZil = {
+      ...state.characters[0]!,
+      id: 'c4',
+      name: 'Zil',
+      office: 'speaker' as const,
+      rivalId: elder.id,
+      traits: { competence: 26, loyalty: 56, ambition: 33, honesty: 46 },
+      alive: true,
+      plotting: 0,
+    };
+    state.characters.push(huntmasterZil, speakerZil);
+
+    // 1. Spoken by huntmaster Zil warning about elder Mesh
+    state.log.push({
+      turn: 1,
+      kind: 'whisper',
+      characterId: huntmasterZil.id,
+      targetCharacterId: elder.id,
+      text: 'Zil whispers: "Watch Mesh. They speak against you."',
+    });
+
+    // 2. Spoken by elder Mesh warning against huntmaster Zil
+    state.log.push({
+      turn: 2,
+      kind: 'whisper',
+      characterId: elder.id,
+      targetCharacterId: huntmasterZil.id,
+      text: 'Mesh whispers: "Zil meets with armed men after dark."',
+    });
+
+    // 3. Spoken by speaker Zil warning about elder Mesh
+    state.log.push({
+      turn: 3,
+      kind: 'whisper',
+      characterId: speakerZil.id,
+      targetCharacterId: elder.id,
+      text: 'Zil whispers: "Watch Mesh. They speak against you."',
+    });
+
+    // 4. Legacy whisper without targetCharacterId (spoken by huntmaster Zil)
+    state.log.push({
+      turn: 4,
+      kind: 'whisper',
+      characterId: huntmasterZil.id,
+      text: 'Zil whispers: "Watch Mesh. They speak against you."',
+    });
+
+    const huntmasterDossier = dossierOf(state, huntmasterZil.id);
+    const speakerDossier = dossierOf(state, speakerZil.id);
+    const elderDossier = dossierOf(state, elder.id);
+
+    // Huntmaster Zil: spoke turn 4, spoke turn 1, targeted in turn 2. NOT turn 3.
+    expect(huntmasterDossier.whispers.map((w) => w.turn)).toEqual([4, 2, 1]);
+
+    // Speaker Zil: spoke turn 3. NOT turn 4 (legacy fallback doesn't leak speaker name), NOT turn 2, NOT turn 1.
+    expect(speakerDossier.whispers.map((w) => w.turn)).toEqual([3]);
+
+    // Elder Mesh: targeted in turns 4, 3, 1, spoke turn 2.
+    expect(elderDossier.whispers.map((w) => w.turn)).toEqual([4, 3, 2, 1]);
+  });
+
+  it('does not attribute whispers spoken by huntmaster Zil to speaker Zil (seed 424)', () => {
+    let state = newGame(424);
+    const elder = state.characters[0]!;
+    elder.name = 'Mesh';
+
+    // Seed 424 setup: huntmaster Zil and speaker Zil
+    const huntmasterZil = {
+      ...state.characters[0]!,
+      id: 'c3',
+      name: 'Zil',
+      office: 'huntmaster' as const,
+      rivalId: elder.id,
+      traits: { competence: 32, loyalty: 55, ambition: 84, honesty: 37 },
+      alive: true,
+      plotting: 0,
+    };
+    const speakerZil = {
+      ...state.characters[0]!,
+      id: 'c4',
+      name: 'Zil',
+      office: 'speaker' as const,
+      rivalId: elder.id,
+      traits: { competence: 26, loyalty: 56, ambition: 33, honesty: 46 },
+      alive: true,
+      plotting: 0,
+    };
+    state.characters.push(huntmasterZil, speakerZil);
+
+    // After three unattended seasons
+    for (let season = 0; season < 3; season++) {
+      state = reduce(state, { type: 'endSeason' });
+    }
+
+    // Huntmaster Zil spoke a whisper
+    state.log.push({
+      turn: state.turn,
+      kind: 'whisper',
+      characterId: huntmasterZil.id,
+      targetCharacterId: elder.id,
+      text: `${huntmasterZil.name} whispers: "Watch ${elder.name}. They speak against you."`,
+    });
+
+    const huntmasterDossier = dossierOf(state, huntmasterZil.id);
+    const speakerDossier = dossierOf(state, speakerZil.id);
+
+    expect(huntmasterDossier.whispers.some((w) => w.text.includes('Watch Mesh'))).toBe(true);
+    // Speaker Zil must NOT have huntmaster Zil's whisper in their dossier
+    expect(speakerDossier.whispers.some((w) => w.text.includes('Watch Mesh'))).toBe(false);
+  });
+
+  it('correctly attributes court-generated whispers when advisors share a name (seed 500)', () => {
+    let state = fullCouncil(500);
+    state = reduce(state, { type: 'endSeason' });
+    const baataHuntmaster = state.characters.find(
+      (c) => c.name === 'Baata' && c.office === 'huntmaster',
+    )!;
+    const baataSpeaker = state.characters.find(
+      (c) => c.name === 'Baata' && c.office === 'speaker',
+    )!;
+    expect(baataHuntmaster).toBeDefined();
+    expect(baataSpeaker).toBeDefined();
+
+    // The court logged a whisper targeting the huntmaster
+    const huntmasterDossier = dossierOf(state, baataHuntmaster.id);
+    const speakerDossier = dossierOf(state, baataSpeaker.id);
+    expect(huntmasterDossier.whispers.length).toBeGreaterThan(0);
+    // Speaker Baata was neither speaker nor target, so dossier must be empty
+    expect(speakerDossier.whispers).toHaveLength(0);
+  });
 });
