@@ -436,3 +436,20 @@ model via Ollama (Mac only, weak on Android), free hosted tiers (rate limits, da
 play by hand in Claude threads (no UI). Kept as fallbacks behind `src/llm/`. **Open:** the
 Android app's support for the capability, and rate limits during long audiences, are unverified;
 this spike exists to find out. **By:** Mike (direction), Claude (design).
+
+**Amendment 2026-11-27 (council and judged orders, Mike's playtest).** The Android app runs the
+capability. Mike asked for talk with the whole council or any chosen advisors, each with a
+distinct voice; for orders in his own words, including ones an advisor argues against; and,
+as an experiment, for Claude to judge what those orders achieve. So: one `sample` call voices
+every advisor present (speeches marked `[[advisor_id]]`), each with a fixed manner of speech
+(`src/llm/persona.ts`, no two alike). `give_order` also takes free instructions and the
+advisor's objection; up to three such orders a season wait in the browser and are judged at
+the season's end by a separate call (`src/llm/judge.ts`) that sees the true traits, the
+objection and a fortune roll from the page. Its verdict enters the engine as a new `judged`
+action, the first that carries effects chosen outside the engine. The engine stays the
+authority on limits: it caps every number (`JUDGED_CAP`), allows three per season, applies
+true effects to the world and reported effects to belief, and logs the advisor's report.
+Bots never use it, so balance bands are untouched; a save that contains judged actions replays
+only from its state, not from a seed. Standing orders (lasting directives the engine
+resolves each season) are wanted regardless and are engine work for Mahler. Talks and
+judgements are recorded in the artifact's database for playtest review.

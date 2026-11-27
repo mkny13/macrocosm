@@ -1448,17 +1448,43 @@ button.link {
     height: 92dvh;
   }
 }
-.summon {
+.present {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 16px;
-  background: var(--paper);
-  border-bottom: 1px solid var(--paper-edge);
-}
-.summon button {
-  display: inline-flex;
-  align-items: center;
   gap: 0.35rem;
+  border: 0;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.present legend {
+  width: 100%;
+  margin-bottom: 0.25rem;
+}
+.present .chip {
+  cursor: pointer;
+  min-height: 32px;
+}
+.present .chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.audience-words .speaker {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 0.15rem;
+}
+.free-orders {
+  border-top: 1px solid var(--paper-edge);
+  padding: 0.4rem 0 0;
+}
+.free-orders ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+.sheet.judging {
+  max-width: 420px;
 }

@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import type { Action } from '../engine/index.ts';
+import { buildJudgePrompt, parseJudgement } from '../llm/judge.ts';
+import { saveTalk } from '../llm/log.ts';
+import { getSample, sampleErrorText } from '../llm/sample.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { Audience, useVoices } from './components/Audience.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
 import { MapOfReports } from './components/MapOfReports.tsx';
-import { LeaderPortrait, Portrait } from './components/Portrait.tsx';
+import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
 import { SeasonSummary } from './components/SeasonSummary.tsx';
+import { markJudged, unjudged } from './freeOrders.ts';
 import { useGame } from './store.ts';
 
 export function App() {
   const { state, dispatch, start, quit } = useGame();
   const [selected, setSelected] = useState<string | null>(null);
-  const [talking, setTalking] = useState<string | null>(null);
+  const [talking, setTalking] = useState<string[] | null>(null);
+  const [judging, setJudging] = useState<null | { note?: string }>(null);
   const voices = useVoices();
   const canTalk = voices === 'on';
-  const [summoning, setSummoning] = useState(false);
   const [view, setView] = useState<'camp' | 'map'>('camp');
   const [dismissedTurn, setDismissedTurn] = useState<number>(() =>
     // On resume mid-game, the previous season's summary has not been seen yet.
@@ -35,11 +39,48 @@ export function App() {
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
   const advisor = state.characters.find((c) => c.id === selected);
-  const listener = state.characters.find((c) => c.id === talking && c.alive);
   const showSummary = state.turn > 0 && dismissedTurn < state.turn;
+
+  const endSeason = () => {
+    setJudging(null);
+    dispatch({ type: 'endSeason' });
+  };
+
+  // Orders in the chief's own words are judged by Claude before the season turns (D-039).
+  const judgeThenEnd = async () => {
+    const orders = unjudged(state.seed, state.turn);
+    setJudging({});
+    const sample = await getSample();
+    if (!sample) return setJudging({ note: 'Claude cannot be reached to judge your orders.' });
+    const items = orders.map((order) => ({ order, fortune: 1 + Math.floor(Math.random() * 100) }));
+    const prompt = buildJudgePrompt(state, items);
+    try {
+      const raw = await sample.json(prompt, { modelTier: 'default', cache: false });
+      const acts = parseJudgement(raw, orders);
+      for (const a of acts) dispatch(a);
+      markJudged(
+        state.seed,
+        orders.map((o) => o.id),
+      );
+      saveTalk(state.seed, `judged-${state.turn}`, {
+        advisor: 'judge',
+        office: 'judge',
+        turn: state.turn,
+        lines: [{ items, raw }],
+        calls: [],
+      });
+      endSeason();
+    } catch (e) {
+      setJudging({ note: sampleErrorText(e) || 'No word came back.' });
+    }
+  };
 
   const safeDispatch = (action: Action) => {
     if (showSummary && action.type === 'endSeason') return;
+    if (action.type === 'endSeason' && canTalk && unjudged(state.seed, state.turn).length) {
+      void judgeThenEnd();
+      return;
+    }
     dispatch(action);
   };
 
@@ -52,13 +93,8 @@ export function App() {
           <span className="muted small"> of {state.tribeName}</span>
         </div>
         {canTalk && (
-          <button
-            type="button"
-            className="primary small"
-            aria-expanded={summoning}
-            onClick={() => setSummoning((x) => !x)}
-          >
-            Summon
+          <button type="button" className="primary small" onClick={() => setTalking([])}>
+            Talk
           </button>
         )}
         {voices === 'blocked' && (
@@ -92,26 +128,6 @@ export function App() {
           Abandon
         </button>
       </header>
-      {summoning && (
-        <nav className="summon" aria-label="Summon an advisor">
-          <span className="muted small">Summon to a private audience:</span>
-          {state.characters
-            .filter((c) => c.alive)
-            .map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="ghost small"
-                onClick={() => {
-                  setTalking(c.id);
-                  setSummoning(false);
-                }}
-              >
-                <Portrait c={c} size={24} badge={false} /> {c.name}
-              </button>
-            ))}
-        </nav>
-      )}
       <main className="stage" inert={showSummary || undefined}>
         {view === 'map' ? (
           <MapOfReports
@@ -135,15 +151,51 @@ export function App() {
           {...(canTalk && advisor.alive
             ? {
                 onSpeak: () => {
-                  setTalking(advisor.id);
+                  setTalking([advisor.id]);
                   setSelected(null);
                 },
               }
             : {})}
         />
       )}
-      {listener && (
-        <Audience state={state} c={listener} dispatch={dispatch} onClose={() => setTalking(null)} />
+      {talking && (
+        <Audience
+          state={state}
+          initial={talking}
+          dispatch={dispatch}
+          onClose={() => setTalking(null)}
+        />
+      )}
+      {judging && (
+        <div className="sheet-backdrop">
+          <div className="sheet judging" role="dialog" aria-modal="true" aria-label="Season's end">
+            {judging.note ? (
+              <>
+                <p className="warn">{judging.note}</p>
+                <div className="audience-actions">
+                  <button type="button" className="secondary" onClick={() => void judgeThenEnd()}>
+                    Try again
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => {
+                      markJudged(
+                        state.seed,
+                        unjudged(state.seed, state.turn).map((o) => o.id),
+                      );
+                      endSeason();
+                    }}
+                  >
+                    End the season without word
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="muted">The council goes about your orders. Word comes back at dusk…</p>
+            )}
+          </div>
+        </div>
       )}
       {showSummary && (
         <SeasonSummary state={state} onDismiss={() => setDismissedTurn(state.turn)} />

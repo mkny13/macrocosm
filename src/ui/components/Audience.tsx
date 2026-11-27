@@ -1,25 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  type Action,
-  type Character,
-  type GameState,
-  OFFICE_TITLE,
-  reduce,
-} from '../../engine/index.ts';
-import { audienceTools, buildBrief, buildTurns } from '../../llm/audience.ts';
+import { type Action, type GameState, OFFICE_TITLE, reduce } from '../../engine/index.ts';
+import { audienceTools, buildBrief, buildTurns, splitSpeech } from '../../llm/audience.ts';
 import { type CallRecord, migrateLocalTalks, saveTalk } from '../../llm/log.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
+import { freeOrderBook, loadFreeOrders } from '../freeOrders.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 
-// A private audience: you talk, they answer in character (D-039). Only inside claude.ai.
-// What they say is performance; what they do goes through the engine via two tools.
+// Talk with the council: you speak to everyone or to chosen advisors, and they answer in
+// character, each in their own voice (D-039). Only inside claude.ai. What they say is
+// performance; what they do goes through the engine and the order book via tools.
 
 type Line =
-  | { kind: 'you'; text: string }
-  | { kind: 'them'; text: string; failed?: boolean }
+  | { kind: 'you'; text: string; to?: string[] }
+  | { kind: 'them'; text: string; id?: string; failed?: boolean }
   | { kind: 'event'; text: string };
 
-const keyFor = (s: GameState, c: Character) => `macrocosm.audience.${s.seed}.${c.id}`;
+const keyFor = (s: GameState) => `macrocosm.council.${s.seed}`;
 
 function loadLines(key: string): Line[] {
   try {
@@ -74,27 +70,36 @@ export function useVoices(): Voices {
 
 export function Audience({
   state,
-  c,
+  initial,
   dispatch,
   onClose,
 }: {
   state: GameState;
-  c: Character;
+  /** Advisors called to the fire when the talk opens; empty means the whole council. */
+  initial: string[];
   dispatch: (a: Action) => void;
   onClose: () => void;
 }) {
-  const key = keyFor(state, c);
+  const key = keyFor(state);
+  const council = state.characters.filter((c) => c.alive);
   const [lines, setLines] = useState<Line[]>(() => loadLines(key));
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [deep, setDeep] = useState(false);
+  const [present, setPresent] = useState<string[]>(() =>
+    initial.length ? initial : council.map((c) => c.id),
+  );
+  const [, bump] = useState(0);
   const stateRef = useRef(state);
   stateRef.current = state;
   const ctl = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const sampleRef = useRef<Sample | null>(null);
   const [canTools, setCanTools] = useState(true);
+  const here = council.filter((c) => present.includes(c.id));
+  const nameOf = (id?: string) => state.characters.find((c) => c.id === id)?.name ?? '';
+  const myOrders = loadFreeOrders(state.seed).filter((o) => o.turn === state.turn);
 
   useEffect(() => {
     getSample().then(async (s) => {
@@ -115,28 +120,49 @@ export function Audience({
     return () => window.removeEventListener('keydown', k);
   }, [busy, onClose]);
 
+  const toggle = (id: string) =>
+    setPresent((p) =>
+      p.includes(id) ? (p.length > 1 ? p.filter((x) => x !== id) : p) : [...p, id],
+    );
+  const everyone = present.length === council.length;
+
   const send = async () => {
     const text = draft.trim();
     const sample = sampleRef.current;
-    if (!text || busy || !sample) return;
+    if (!text || busy || !sample || !here.length) return;
     setDraft('');
     setNote('');
     setBusy(true);
-    const before: Line[] = [...lines, { kind: 'you', text }];
+    const to = everyone ? [] : here.map((c) => c.id);
+    const before: Line[] = [...lines, { kind: 'you', text, to }];
     let reply = '';
     const events: Line[] = [];
-    const show = () => setLines([...before, ...events, { kind: 'them', text: reply || '…' }]);
+    const speeches = (t: string): Line[] =>
+      splitSpeech(t, here).map((x) => ({ kind: 'them' as const, id: x.id, text: x.text }));
+    const show = () => {
+      const said = speeches(reply);
+      setLines([
+        ...before,
+        ...events,
+        ...(said.length ? said : [{ kind: 'them' as const, text: '…' }]),
+      ]);
+    };
     show();
 
-    const said: SampleMessage[] = before.flatMap((l): SampleMessage[] =>
-      l.kind === 'you'
-        ? [{ role: 'user', content: l.text }]
-        : l.kind === 'them' && !l.failed
-          ? [{ role: 'assistant', content: l.text }]
-          : l.kind === 'event'
-            ? [{ role: 'user', content: `(What happened: ${l.text})` }]
-            : [],
-    );
+    // The conversation so far, as the model sees it. Adjacent turns of one role are merged.
+    const said: SampleMessage[] = [];
+    const add = (role: 'user' | 'assistant', content: string) => {
+      const last = said.at(-1);
+      if (last && last.role === role) last.content += `\n${content}`;
+      else said.push({ role, content });
+    };
+    for (const l of before) {
+      if (l.kind === 'you') {
+        const names = (l.to ?? []).map(nameOf).filter(Boolean);
+        add('user', `(To ${names.length ? names.join(', ') : 'the whole council'}) ${l.text}`);
+      } else if (l.kind === 'them' && !l.failed && l.id) add('assistant', `[[${l.id}]]\n${l.text}`);
+      else if (l.kind === 'event') add('user', `(What happened: ${l.text})`);
+    }
     const apply = (a: Action) => {
       const prev = stateRef.current;
       const next = reduce(prev, a);
@@ -145,9 +171,11 @@ export function Audience({
       dispatch(a);
       return { ok: true as const, state: next };
     };
+    const book = freeOrderBook(state.seed, () => bump((n) => n + 1));
+    const used: string[] = [];
     const tools = canTools
       ? audienceTools(
-          c,
+          here,
           () => stateRef.current,
           apply,
           (t) => {
@@ -155,13 +183,13 @@ export function Audience({
             events.push({ kind: 'event', text: t });
             show();
           },
+          book,
         )
       : undefined;
 
     ctl.current = new AbortController();
-    const turns = buildTurns(buildBrief(stateRef.current, c), said);
+    const turns = buildTurns(buildBrief(stateRef.current, here, book.list()), said);
     const started = Date.now();
-    const used: string[] = [];
     const record = (replyChars: number, error?: string) => {
       const calls = [
         ...loadCalls(key),
@@ -179,11 +207,11 @@ export function Audience({
       return calls;
     };
     const persist = (final: Line[], calls: CallRecord[]) =>
-      saveTalk(state.seed, c.id, {
-        advisor: c.name,
-        office: OFFICE_TITLE[c.office],
+      saveTalk(state.seed, 'council', {
+        advisor: here.map((c) => c.name).join(', '),
+        office: 'council',
         turn: stateRef.current.turn,
-        lines: final,
+        lines: final.map((l) => (l.kind === 'them' && l.id ? { ...l, name: nameOf(l.id) } : l)),
         calls,
       });
     try {
@@ -198,7 +226,7 @@ export function Audience({
         },
       });
       reply = res.text;
-      const final: Line[] = [...before, ...events, { kind: 'them', text: reply }];
+      const final: Line[] = [...before, ...events, ...speeches(reply)];
       setLines(final);
       persist(final, record(reply.length));
       if (res.truncated) setNote('They trail off. Ask for less at a time.');
@@ -207,7 +235,7 @@ export function Audience({
       const final: Line[] = [
         ...before,
         ...events,
-        ...(partial ? [{ kind: 'them' as const, text: partial, failed: true }] : []),
+        ...speeches(partial).map((l) => ({ ...l, failed: true })),
       ];
       setLines(final);
       persist(final, record(partial.length, (e as { code?: string }).code ?? 'error'));
@@ -218,6 +246,7 @@ export function Audience({
     }
   };
 
+  const title = here.length === 1 ? (here[0]?.name ?? '') : everyone ? 'The council' : 'Council';
   return (
     <div className="sheet-backdrop">
       <button
@@ -231,7 +260,7 @@ export function Audience({
         className="sheet audience"
         role="dialog"
         aria-modal="true"
-        aria-label={`Audience with ${c.name}`}
+        aria-label={`Talk with ${title}`}
         data-testid="audience"
       >
         <button
@@ -244,20 +273,37 @@ export function Audience({
           ✕
         </button>
         <div className="sheet-head">
-          <Portrait c={c} size={56} />
-          <div>
-            <h2>{c.name}</h2>
-            <div className="muted small">
-              {OFFICE_TITLE[c.office]} · a private audience. Words are free; orders and honors are
-              real.
-            </div>
-          </div>
+          <h2>At your fire</h2>
+          <div className="muted small">Words are free; orders and honors are real.</div>
         </div>
+        <fieldset className="present" disabled={busy}>
+          <legend className="muted small">Who is with you</legend>
+          <button
+            type="button"
+            className={everyone ? 'chip on' : 'chip'}
+            aria-pressed={everyone}
+            onClick={() => setPresent(council.map((c) => c.id))}
+          >
+            Everyone
+          </button>
+          {council.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={present.includes(c.id) ? 'chip on' : 'chip'}
+              aria-pressed={present.includes(c.id)}
+              onClick={() => toggle(c.id)}
+              title={OFFICE_TITLE[c.office]}
+            >
+              <Portrait c={c} size={20} badge={false} /> {c.name}
+            </button>
+          ))}
+        </fieldset>
         <div className="audience-feed">
           {lines.length === 0 && (
             <p className="muted small">
-              {c.name} waits by your fire. Ask anything, or give an order on a matter before the
-              council.
+              The council waits by your fire. Speak to all of them, or choose who you want with you
+              above. Ask anything, give any order; they will tell you what they think of it.
             </p>
           )}
           {lines.map((l, i) =>
@@ -269,16 +315,27 @@ export function Audience({
             ) : l.kind === 'you' ? (
               // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
               <div key={i} className="msg from-you">
-                <div className="bubble you">{l.text}</div>
+                <div className="bubble you">
+                  {l.to?.length ? (
+                    <span className="muted small">To {l.to.map(nameOf).join(', ')}: </span>
+                  ) : null}
+                  {l.text}
+                </div>
                 <LeaderPortrait seed={state.leaderName} size={28} />
               </div>
             ) : (
               // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
               <div key={i} className="msg from-advisor">
-                <Portrait c={c} size={28} badge={false} />
+                {(() => {
+                  const who = state.characters.find((c) => c.id === l.id);
+                  return who ? <Portrait c={who} size={28} badge={false} /> : null;
+                })()}
                 <div className="bubble audience-words">
+                  {l.id && <div className="speaker">{nameOf(l.id)}</div>}
                   {busy && i === lines.length - 1 && l.text === '…' ? (
-                    <em className="muted">{c.name} considers…</em>
+                    <em className="muted">
+                      {here.length === 1 ? `${here[0]?.name} considers…` : 'The council considers…'}
+                    </em>
                   ) : (
                     l.text
                   )}
@@ -288,6 +345,21 @@ export function Audience({
           )}
           <div ref={end} />
         </div>
+        {myOrders.length > 0 && (
+          <details className="free-orders">
+            <summary className="muted small">
+              Your orders this season ({myOrders.length}), judged at season's end
+            </summary>
+            <ul className="small">
+              {myOrders.map((o) => (
+                <li key={o.id}>
+                  {nameOf(o.advisorId)}: “{o.instructions}”
+                  {o.objection ? ' (against their counsel)' : ''}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {note && <p className="warn">{note}</p>}
         <form
           className="audience-say"
@@ -299,7 +371,9 @@ export function Audience({
           <textarea
             value={draft}
             rows={2}
-            placeholder={`Speak to ${c.name}…`}
+            placeholder={
+              everyone ? 'Speak to the council…' : `Speak to ${here.map((c) => c.name).join(', ')}…`
+            }
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {

@@ -39,6 +39,7 @@ export interface Sample {
     text: string;
     truncated: boolean;
   }>;
+  json<T = unknown>(input: string | SampleMessage[], options?: SampleOptions): Promise<T>;
   limits(): Promise<{ maxPromptBytes: number; tools?: { maxCount: number } }>;
 }
 

@@ -175,6 +175,8 @@ export interface LogEntry {
   priorBelief?: PlaceTraits;
   /** Traits revealed upon arrival, recorded to preserve arrival snapshot. */
   revealedTraits?: PlaceTraits;
+  /** Set on the report of a free-form order judged outside the engine (audiences). */
+  judged?: true;
 }
 
 export type GameStatus =
@@ -273,4 +275,27 @@ export type Action =
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'acknowledgeTriumph' }
-  | { type: 'appoint'; instanceId: string; candidateId: string };
+  | { type: 'appoint'; instanceId: string; candidateId: string }
+  | JudgedAction;
+
+/** Effects a judge may set on a free-form order. The engine caps every number. */
+export interface JudgedEffects {
+  resources?: ResourceDelta;
+  rivalStrength?: number;
+  delegate?: { power?: number; loyalty?: number; favor?: number };
+}
+
+/**
+ * The outcome of a free-form order, decided outside the engine (by a language model in an
+ * audience) and applied here within hard limits. `trueEffects` change the world;
+ * `reportedEffects` change what the chief believes; `report` is what the advisor says.
+ */
+export interface JudgedAction {
+  type: 'judged';
+  characterId: string;
+  order: string;
+  outcome: Outcome;
+  trueEffects: JudgedEffects;
+  reportedEffects: JudgedEffects;
+  report: string;
+}

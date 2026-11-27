@@ -24,6 +24,8 @@ export {
   type BackstoryFlag,
   createAppointmentPending,
   hashState,
+  JUDGED_CAP,
+  JUDGED_PER_SEASON,
   MAX_TURNS,
   newGame,
   OFFICES,

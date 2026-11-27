@@ -25,7 +25,7 @@ import {
   updatePlaceDepletion,
 } from './migration.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
-import { applyResources, resolveOrder } from './resolve.ts';
+import { applyResources, applyTrueEffects, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
@@ -33,12 +33,17 @@ import type {
   Action,
   Candidate,
   Character,
+  Effects,
   GameState,
+  JudgedAction,
+  JudgedEffects,
   LogEntry,
   LogKind,
   Office,
   OptionDef,
   Pending,
+  ResourceDelta,
+  ResourceKey,
   Resources,
   Treatment,
 } from './types.ts';
@@ -422,6 +427,9 @@ export function reduce(prev: GameState, action: Action): GameState {
       treat(state, rng, c, action.treatment);
       break;
     }
+    case 'judged':
+      if (!applyJudged(state, action)) return prev;
+      break;
     case 'endSeason':
       endSeason(state, rng);
       break;
@@ -431,6 +439,62 @@ export function reduce(prev: GameState, action: Action): GameState {
   }
   state.rng = rng.state();
   return state;
+}
+
+/** Free-form orders judged per season, at most. */
+export const JUDGED_PER_SEASON = 3;
+
+/** Largest change one judged order may make, per number. */
+export const JUDGED_CAP: Readonly<Record<ResourceKey | 'rivalStrength' | 'delegate', number>> = {
+  food: 20,
+  population: 4,
+  warriors: 3,
+  cohesion: 8,
+  knowledge: 4,
+  rivalStrength: 4,
+  delegate: 10,
+};
+
+function capJudged(fx: JudgedEffects): Effects {
+  const cap = (v: unknown, n: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? clamp(Math.trunc(v), -n, n) : 0;
+  const resources: ResourceDelta = {};
+  for (const k of ['food', 'population', 'warriors', 'cohesion', 'knowledge'] as const) {
+    const v = cap(fx.resources?.[k], JUDGED_CAP[k]);
+    if (v) resources[k] = v;
+  }
+  const d = fx.delegate ?? {};
+  return {
+    resources,
+    rivalStrength: cap(fx.rivalStrength, JUDGED_CAP.rivalStrength),
+    delegate: {
+      power: cap(d.power, JUDGED_CAP.delegate),
+      loyalty: cap(d.loyalty, JUDGED_CAP.delegate),
+      favor: cap(d.favor, JUDGED_CAP.delegate),
+    },
+  };
+}
+
+function applyJudged(state: GameState, a: JudgedAction): boolean {
+  const c = byId(state, a.characterId);
+  if (!c?.alive) return false;
+  if (!['success', 'partial', 'failure'].includes(a.outcome)) return false;
+  const used = state.log.filter((e) => e.turn === state.turn && e.judged).length;
+  if (used >= JUDGED_PER_SEASON) return false;
+  const report = String(a.report ?? '')
+    .trim()
+    .slice(0, 600);
+  if (!report) return false;
+  applyTrueEffects(state, c, capJudged(a.trueEffects ?? {}));
+  applyResources(state.believed, capJudged(a.reportedEffects ?? {}).resources);
+  state.log.push({
+    turn: state.turn,
+    kind: 'report',
+    text: report,
+    characterId: c.id,
+    judged: true,
+  });
+  return true;
 }
 
 function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {

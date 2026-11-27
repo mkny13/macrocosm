@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
 import { type Action, type GameState, newGame, reduce } from '../../src/engine/index.ts';
-import { audienceTools, buildBrief, buildTurns } from '../../src/llm/audience.ts';
+import {
+  audienceTools,
+  buildBrief,
+  buildTurns,
+  FREE_ORDERS_PER_SEASON,
+  type FreeOrder,
+  splitSpeech,
+} from '../../src/llm/audience.ts';
+import { buildJudgePrompt, parseJudgement } from '../../src/llm/judge.ts';
+import { voiceOf } from '../../src/llm/persona.ts';
 
 // Audiences (D-039): the model may only change the game through engine-checked tools.
 
@@ -78,5 +87,121 @@ describe('audience tools', () => {
     expect(h.get().attention).toBe(0);
     expect(() => h.tool('treat').execute({ treatment: 'praise' }, h.ctx)).toThrow();
     expect(() => h.tool('treat').execute({ treatment: 'banish' }, h.ctx)).toThrow();
+  });
+});
+
+function councilHarness(seed = 7) {
+  let state: GameState = newGame(seed);
+  const apply = (a: Action) => {
+    const next = reduce(state, a);
+    if (next === state) return { ok: false as const };
+    state = next;
+    return { ok: true as const, state: next };
+  };
+  const orders: FreeOrder[] = [];
+  const book = { list: () => orders, add: (o: FreeOrder) => orders.push(o) };
+  const council = state.characters.filter((c) => c.alive);
+  const tools = audienceTools(
+    council,
+    () => state,
+    apply,
+    () => {},
+    book,
+  );
+  const tool = (name: string) => tools.find((t) => t.name === name)!;
+  return { get: () => state, council, tool, orders, ctx: { signal: new AbortController().signal } };
+}
+
+describe('council talk', () => {
+  it('the brief carries every present advisor with a voice, and no two voices share a manner', () => {
+    const s = newGame(11);
+    const council = s.characters.filter((c) => c.alive);
+    expect(council.length).toBeGreaterThan(1);
+    const brief = buildBrief(s, council);
+    for (const c of council) {
+      expect(brief).toContain(`advisor_id "${c.id}"`);
+      expect(brief).toContain(voiceOf(s, c));
+    }
+    const manners = council.map((c) => voiceOf(s, c).split('. ')[0]);
+    expect(new Set(manners).size).toBe(manners.length);
+  });
+
+  it('splits a reply into speakers and drops unknown ones and half-arrived markers', () => {
+    const s = newGame(11);
+    const [a, b] = s.characters.filter((c) => c.alive);
+    const out = splitSpeech(
+      `[[${a!.id}]]\nHear me.\n[[ghost]]\nBoo.\n[[${b!.id}]]\nNo.\n[[${b!.id}]]\nNever.\n[[c`,
+      [a!, b!],
+    );
+    expect(out).toEqual([
+      { id: a!.id, text: 'Hear me.' },
+      { id: b!.id, text: 'No.\nNever.' },
+    ]);
+  });
+
+  it('free orders go into the book with any objection, up to the seasonal limit', () => {
+    const h = councilHarness();
+    const c = h.council[0]!;
+    for (let i = 0; i < FREE_ORDERS_PER_SEASON; i++)
+      h.tool('give_order').execute(
+        { advisor_id: c.id, instructions: `Order ${i}`, objection: 'Foolish.' },
+        h.ctx,
+      );
+    expect(h.orders).toHaveLength(FREE_ORDERS_PER_SEASON);
+    expect(h.orders[0]).toMatchObject({ advisorId: c.id, objection: 'Foolish.' });
+    expect(() =>
+      h.tool('give_order').execute({ advisor_id: c.id, instructions: 'One more' }, h.ctx),
+    ).toThrow();
+  });
+
+  it('refuses orders to advisors who are not present, and empty orders', () => {
+    const h = councilHarness();
+    expect(() =>
+      h.tool('give_order').execute({ advisor_id: 'nobody', instructions: 'Go' }, h.ctx),
+    ).toThrow();
+    expect(() => h.tool('give_order').execute({ advisor_id: h.council[0]!.id }, h.ctx)).toThrow();
+  });
+});
+
+describe('judge', () => {
+  const order: FreeOrder = {
+    id: 'fo1',
+    turn: 0,
+    advisorId: 'c1',
+    instructions: 'Burn the far meadow to draw game',
+    objection: 'The wind is wrong.',
+  };
+
+  it('tells the judge the truth, the objection and the fortune', () => {
+    const s = newGame(7);
+    const o = { ...order, advisorId: s.characters[0]!.id };
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 13 }]);
+    expect(prompt).toContain('The wind is wrong.');
+    expect(prompt).toContain('13 of 100');
+    expect(prompt).toContain(`skill ${s.characters[0]!.traits.competence}/100`);
+  });
+
+  it('keeps well-formed judgements, drops strays, and the engine applies them', () => {
+    const s = newGame(7);
+    const o = { ...order, advisorId: s.characters[0]!.id };
+    const acts = parseJudgement(
+      [
+        {
+          order_id: 'fo1',
+          outcome: 'partial',
+          true_effects: { food: 6, cohesion: -2, loyalty: 3 },
+          reported_effects: { food: 10 },
+          report: 'It burned.',
+        },
+        { order_id: 'nope', outcome: 'success', report: 'x' },
+        { order_id: 'fo1', outcome: 'success' },
+      ],
+      [o],
+    );
+    expect(acts).toHaveLength(1);
+    const next = reduce(s, acts[0]!);
+    expect(next.resources.food).toBe(s.resources.food + 6);
+    expect(next.believed.food).toBe(s.believed.food + 10);
+    expect(parseJudgement('not an array', [o])).toEqual([]);
   });
 });
