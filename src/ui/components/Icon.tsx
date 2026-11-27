@@ -1,5 +1,13 @@
 import { ICONS, type IconName } from '../icons.generated.ts';
 
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
 /** A game-icons.net glyph (CC BY 3.0). Inherits color via currentColor. */
 export function Icon({
   name,
@@ -22,7 +30,9 @@ export function Icon({
       role={title ? 'img' : undefined}
       aria-hidden={title ? undefined : true}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: trusted, generated from a vetted icon set
-      dangerouslySetInnerHTML={{ __html: (title ? `<title>${title}</title>` : '') + icon.body }}
+      dangerouslySetInnerHTML={{
+        __html: (title ? `<title>${escapeHtml(title)}</title>` : '') + icon.body,
+      }}
     />
   );
 }
