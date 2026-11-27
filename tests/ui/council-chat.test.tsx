@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newGame, reduce } from '../../src/engine/index.ts';
 import type { Action } from '../../src/engine/types.ts';
 import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
+
+afterEach(() => {
+  cleanup();
+});
 
 describe('CouncilChat appointment UI', () => {
   it('renders candidates with backer and impressions, concealing numeric traits, and dispatches appoint', () => {
@@ -52,5 +56,118 @@ describe('CouncilChat appointment UI', () => {
       instanceId: appoint.instanceId,
       candidateId: cand.id,
     });
+  });
+
+  it('warns that office stays vacant and displays "Leave vacant. End the season." when only an appointment is pending', () => {
+    let state = newGame(42);
+    // Banish huntmaster to create pending appointment
+    const hm = state.characters.find((c) => c.office === 'huntmaster' && c.alive)!;
+    state = reduce(state, { type: 'treat', characterId: hm.id, treatment: 'banish' });
+
+    // Mark all non-appointment matters as ordered
+    for (const p of state.pending) {
+      if (!p.candidates) {
+        state.orders.push({
+          instanceId: p.instanceId,
+          optionId: 'opt-1',
+          delegateId: state.characters[0]!.id,
+        });
+      }
+    }
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    // Initially secondary "End the season" button without end-season testid
+    const initialButton = screen.getByRole('button', { name: /^End the season$/i });
+    expect(initialButton.className).toContain('secondary');
+    expect(screen.queryByTestId('end-season')).toBeNull();
+
+    // Click to prompt confirmation
+    fireEvent.click(initialButton);
+
+    // Warning states office will stay vacant, does NOT claim advisors will decide or gain standing
+    expect(
+      screen.getByText(/1 appointment remains unmade; the office will stay vacant\./i),
+    ).toBeDefined();
+    expect(screen.queryByText(/advisors will act on their own/i)).toBeNull();
+    expect(screen.queryByText(/gain standing/i)).toBeNull();
+
+    // Confirm button is "Leave vacant. End the season." and has end-season testid
+    const confirmButton = screen.getByRole('button', {
+      name: /^Leave vacant\. End the season\.$/i,
+    });
+    expect(confirmButton).toBeDefined();
+    expect(screen.getByTestId('end-season')).toBe(confirmButton);
+
+    // Clicking confirmation dispatches endSeason
+    fireEvent.click(confirmButton);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'endSeason' });
+  });
+
+  it('distinguishes unanswered matters from vacant offices when both are pending', () => {
+    let state = newGame(42);
+    // Banish huntmaster to create pending appointment
+    const hm = state.characters.find((c) => c.office === 'huntmaster' && c.alive)!;
+    state = reduce(state, { type: 'treat', characterId: hm.id, treatment: 'banish' });
+
+    // Leave 1 non-appointment matter unanswered, order any extras
+    const nonAppointments = state.pending.filter((p) => !p.candidates);
+    expect(nonAppointments.length).toBeGreaterThanOrEqual(1);
+    for (const p of nonAppointments.slice(1)) {
+      state.orders.push({
+        instanceId: p.instanceId,
+        optionId: 'opt-1',
+        delegateId: state.characters[0]!.id,
+      });
+    }
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    const initialButton = screen.getByRole('button', { name: /^End the season$/i });
+    fireEvent.click(initialButton);
+
+    // Warning text distinguishes both counts
+    expect(
+      screen.getByText(
+        /1 matter still await your word\. Your advisors will act on their own, and gain standing for it\. 1 appointment remains unmade; the office will stay vacant\./i,
+      ),
+    ).toBeDefined();
+
+    // Confirmation button displays "Let them decide. End the season." because unanswered matters exist
+    const confirmButton = screen.getByRole('button', {
+      name: /^Let them decide\. End the season\.$/i,
+    });
+    expect(confirmButton).toBeDefined();
+    expect(screen.getByTestId('end-season')).toBe(confirmButton);
+
+    fireEvent.click(confirmButton);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'endSeason' });
+  });
+
+  it('allows immediate end season when all matters and appointments are resolved', () => {
+    const state = newGame(42);
+    // Order all pending matters
+    for (const p of state.pending) {
+      state.orders.push({
+        instanceId: p.instanceId,
+        optionId: 'opt-1',
+        delegateId: state.characters[0]!.id,
+      });
+    }
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    // Button is primary with end-season testid immediately, no confirmation needed
+    const endButton = screen.getByRole('button', { name: /^End the season$/i });
+    expect(endButton.className).toContain('primary');
+    expect(screen.getByTestId('end-season')).toBe(endButton);
+
+    fireEvent.click(endButton);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'endSeason' });
+    expect(screen.queryByText(/matter.*await your word/i)).toBeNull();
+    expect(screen.queryByText(/appointment.*unmade/i)).toBeNull();
   });
 });
