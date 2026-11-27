@@ -80,6 +80,25 @@ describe('MapOfReports component', () => {
     expect(campMarker).not.toBeNull();
   });
 
+  it('provides accessible touch hit areas with radius >= 70 SVG units for all place nodes', () => {
+    const state = newGame(42);
+    const { container } = render(
+      <MapOfReports
+        believed={state.world.believed}
+        here={state.world.here}
+        characters={state.characters}
+        turn={state.turn}
+      />,
+    );
+
+    const hitAreas = container.querySelectorAll('.place-node .node-hit-area');
+    expect(hitAreas.length).toBeGreaterThan(0);
+    for (const hitArea of hitAreas) {
+      const r = Number(hitArea.getAttribute('r'));
+      expect(r).toBeGreaterThanOrEqual(70);
+    }
+  });
+
   it('clicking a place node displays report card with qualitative traits and attribution', () => {
     const state = newGame(42);
     const scout = state.characters.find((c) => c.office === 'huntmaster')!;
