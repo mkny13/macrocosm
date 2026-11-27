@@ -155,16 +155,18 @@ export function resolveOrder(
   delegate.power = clamp(delegate.power + 2, 0, 100);
 
   // Hidden talent reveal when acting outside their office
-  for (const talent of delegate.talents) {
-    if (talent !== delegate.office && executed.delegates.includes(talent)) {
-      if (!delegate.perceived.talents.includes(talent)) {
-        delegate.perceived.talents.push(talent);
-        state.log.push({
-          turn: state.turn,
-          kind: 'court',
-          text: `Who knew ${delegate.name} could ${OFFICE_DOMAIN[talent]}?`,
-          characterId: delegate.id,
-        });
+  if (!executed.delegates.includes(delegate.office)) {
+    for (const talent of delegate.talents) {
+      if (executed.delegates.includes(talent)) {
+        if (!delegate.perceived.talents.includes(talent)) {
+          delegate.perceived.talents.push(talent);
+          state.log.push({
+            turn: state.turn,
+            kind: 'court',
+            text: `Who knew ${delegate.name} could ${OFFICE_DOMAIN[talent]}?`,
+            characterId: delegate.id,
+          });
+        }
       }
     }
   }

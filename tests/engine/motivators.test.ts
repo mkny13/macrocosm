@@ -118,6 +118,35 @@ describe('motivators and hidden talents', () => {
     expect(revealLog).toBeDefined();
   });
 
+  it('does not reveal hidden talents when an advisor performs their own office work even if talent is an alternative delegate', () => {
+    const s = newGame(1);
+    const huntmaster = s.characters.find((c) => c.office === 'huntmaster')!;
+    huntmaster.talents = ['warleader'];
+    huntmaster.perceived.talents = [];
+
+    // great-hunt has delegates: ['huntmaster', 'warleader']
+    const briefing = getBriefing('great-hunt');
+    const option = briefing.options.find(
+      (o) => o.delegates.includes('huntmaster') && o.delegates.includes('warleader'),
+    )!;
+    const pending: Pending = {
+      briefingId: briefing.id,
+      instanceId: 'test-talent-own-office',
+      turn: 0,
+    };
+    const rng = Rng.fromSeed(42);
+
+    resolveOrder(s, rng, pending, option.id, huntmaster);
+
+    // The Hunt Master performed their own office's work; warleader talent must remain hidden
+    expect(huntmaster.perceived.talents).toEqual([]);
+    const revealLog = s.log.find(
+      (l) =>
+        l.characterId === huntmaster.id && l.text.includes(`Who knew ${huntmaster.name} could`),
+    );
+    expect(revealLog).toBeUndefined();
+  });
+
   it('makeCharacter distribution across seeds produces ~50% non-threatening motivators', () => {
     const sampleSize = 1000;
     let nonThreateningCount = 0;

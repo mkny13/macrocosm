@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { type Action, type GameState, isCurrentSave, newGame, reduce } from '../engine/index.ts';
+import { type Action, type GameState, newGame, reduce, upgradeSave } from '../engine/index.ts';
 
 // UI-side game store. The engine is pure; this hook owns the current state,
 // autosaves to localStorage (best effort) and exposes `dispatch`.
@@ -18,9 +18,9 @@ export function loadSave(): GameState | null {
     }
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw) as GameState;
-    // Saves written before places or load/burnout existed lack those fields; reset them.
-    return isCurrentSave(s) ? s : null;
+    const s = JSON.parse(raw);
+    // Upgrade version-3 saves missing newer fields (e.g. motivators/talents); reject pre-v3 or corrupt.
+    return upgradeSave(s);
   } catch {
     return null;
   }

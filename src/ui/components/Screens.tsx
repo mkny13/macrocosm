@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BRIEFINGS } from '../../content/index.ts';
 import {
   type GameState,
-  MOTIVATOR_HINT,
+  getMotivator,
   OFFICE_TITLE,
   SEASONS,
   seasonOf,
@@ -128,15 +128,18 @@ export function GameOver({
         )}
         <h3>Who they really were</h3>
         <ul className="truth people">
-          {state.characters.map((c) => (
-            <li key={c.id}>
-              <Portrait c={c} size={40} /> <strong>{c.name}</strong> ({OFFICE_TITLE[c.office]}
-              {c.alive ? '' : ', gone'}): skill {c.traits.competence}, loyalty {c.traits.loyalty},
-              ambition {c.traits.ambition}, honesty {c.traits.honesty}. Secretly{' '}
-              {MOTIVATOR_HINT[c.motivator]}. Talents:{' '}
-              {c.talents.map((t) => OFFICE_TITLE[t]).join(', ')}.
-            </li>
-          ))}
+          {state.characters.map((c) => {
+            const m = getMotivator(c.motivator);
+            return (
+              <li key={c.id}>
+                <Portrait c={c} size={40} /> <strong>{c.name}</strong> ({OFFICE_TITLE[c.office]}
+                {c.alive ? '' : ', gone'}): skill {c.traits.competence}, loyalty {c.traits.loyalty},
+                ambition {c.traits.ambition}, honesty {c.traits.honesty}. True motivator: {m.name} (
+                {m.description.toLowerCase()}). Talents:{' '}
+                {c.talents.map((t) => OFFICE_TITLE[t]).join(', ')}.
+              </li>
+            );
+          })}
         </ul>
         <div className="actions">
           <button type="button" className="primary" onClick={onNew}>

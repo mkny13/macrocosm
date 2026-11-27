@@ -1,4 +1,6 @@
 // Public engine API. UI and tools import from here only.
+
+export { getMotivator } from '../content/index.ts';
 export {
   describeFatigue,
   describeLevel,
@@ -48,6 +50,6 @@ export {
   STARTING_PLACE_ID,
 } from './places.ts';
 export { type Odds, odds, resolveOrder } from './resolve.ts';
-export { isCurrentSave } from './save.ts';
+export { isCurrentSave, upgradeSave } from './save.ts';
 export { fill, RIVAL_NAME } from './text.ts';
 export type * from './types.ts';
