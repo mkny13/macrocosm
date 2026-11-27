@@ -6,6 +6,7 @@ import {
   getBriefing,
   getMotivator,
   getStandingDirective,
+  SET_PIECES,
   type StandingDirectiveDef,
 } from '../content/index.ts';
 
@@ -31,6 +32,7 @@ import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
+import { canTriggerSetPiece, reduceSetPieceChoice, triggerSetPiece } from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 
@@ -429,7 +431,13 @@ export function reduce(prev: GameState, action: Action): GameState {
       treat(state, rng, c, action.treatment);
       break;
     }
+    case 'setPieceChoice': {
+      const ok = reduceSetPieceChoice(state, rng, action);
+      if (!ok) return prev;
+      break;
+    }
     case 'endSeason':
+      if (prev.setPiece) return prev;
       endSeason(state, rng);
       break;
     case 'acknowledgeTriumph':
@@ -559,7 +567,17 @@ function endSeason(state: GameState, rng: Rng): void {
   for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
+  checkSetPieces(state, rng);
   drawBriefings(state, rng);
+}
+
+function checkSetPieces(state: GameState, rng: Rng): void {
+  for (const sp of SET_PIECES) {
+    if (canTriggerSetPiece(state, sp)) {
+      triggerSetPiece(state, rng, sp.id);
+      break;
+    }
+  }
 }
 
 function arrivals(state: GameState, rng: Rng): void {

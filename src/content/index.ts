@@ -12,11 +12,14 @@ import {
   placeDefSchema,
   type RouteDef,
   routeDefSchema,
+  type SetPieceDef,
+  setPieceDefSchema,
   type StandingDirectiveDef,
   standingDirectiveSchema,
   type TechDef,
   techSchema,
 } from './schema.ts';
+import { RAW_SET_PIECES } from './setpieces.ts';
 import { TRIBAL_STANDING } from './standing.ts';
 import { TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
@@ -36,6 +39,9 @@ export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMEN
 export const STANDING_DIRECTIVES: readonly StandingDirectiveDef[] = TRIBAL_STANDING.map((s) =>
   standingDirectiveSchema.parse(s),
 );
+export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
+  setPieceDefSchema.parse(sp),
+);
 
 export * from './intro.ts';
 export * from './motivators.ts';
@@ -46,6 +52,7 @@ const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
 const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
 const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
 const standingDirectiveIndex = new Map(STANDING_DIRECTIVES.map((s) => [s.id, s]));
+const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
 
 export function getBriefing(id: string): BriefingDef {
   const b = briefingIndex.get(id);
@@ -87,6 +94,12 @@ export function registerStandingDirective(directive: StandingDirectiveDef): void
   standingDirectiveIndex.set(directive.id, standingDirectiveSchema.parse(directive));
 }
 
+export function getSetPiece(id: string): SetPieceDef {
+  const s = setPieceIndex.get(id);
+  if (!s) throw new Error(`Unknown set piece ${id}`);
+  return s;
+}
+
 export type {
   AdvisorGreetingBeat,
   ArrivalDef,
@@ -109,6 +122,12 @@ export type {
   PlaceTraits,
   RouteDef,
   SeasonalModifiers,
+  SetPieceDef,
+  SetPieceInput,
+  SetPieceOptionDef,
+  SetPieceOptionInput,
+  SetPieceStepDef,
+  SetPieceStepInput,
   StandingDirectiveDef,
   StandingDirectiveInput,
   TechDef,
