@@ -948,3 +948,58 @@ button.link {
     grid-template-columns: 4rem 1fr 7rem;
   }
 }
+
+/* ---------- Audience (D-033) ---------- */
+.sheet .speak {
+  width: 100%;
+  margin: 0.8rem 0 0.2rem;
+}
+.sheet.audience {
+  display: flex;
+  flex-direction: column;
+  height: min(720px, 90dvh);
+  overflow: hidden;
+}
+.audience-feed {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem 0.1rem;
+  margin-top: 0.6rem;
+  border-top: 1px solid var(--paper-edge);
+}
+.audience-words {
+  white-space: pre-wrap;
+}
+.audience-say {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-top: 1px solid var(--paper-edge);
+  padding-top: 0.6rem;
+}
+.audience-say textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+}
+.audience-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (max-width: 900px) {
+  .sheet.audience {
+    height: 92dvh;
+  }
+}

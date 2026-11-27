@@ -227,6 +227,14 @@ function BriefingThread({
   const [optionId, setOptionId] = useState<string | null>(order?.optionId ?? null);
   const [delegateId, setDelegateId] = useState<string | null>(order?.delegateId ?? null);
   const [editing, setEditing] = useState(!order);
+  // An order can also arrive from outside this thread (an audience); show it when it does.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sync only when the order itself changes
+  useEffect(() => {
+    if (!order) return;
+    setOptionId(order.optionId);
+    setDelegateId(order.delegateId);
+    setEditing(false);
+  }, [order?.optionId, order?.delegateId]);
   if (!p) return null;
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;

@@ -324,3 +324,24 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
 1. **Travel lifecycle across seasons:** A successful move order resolves at the end of the season where it was given and initiates travel (`world.travel = { to, seasonsLeft }`) with hunter's departure line. The band spends the upcoming season(s) traveling on the road, receiving the travelling state in the UI (`Scene` on-the-road view, destination name, seasons remaining). At the end of each season spent on the road, `upkeep` produces 0 food, places recover from absence, and `processTravel` deducts `ROAD_FOOD_COST` and decrements `seasonsLeft`, transitioning into camp arrival once `seasonsLeft <= 0`. Moves are no longer created and completed within the exact same end-season execution, ensuring players see the journey in normal play.
 2. **Immutable arrival mismatch comparison:** At arrival, `processTravel` records `revealedTraits` alongside `priorBelief` on the arrival `LogEntry`. `CouncilChat` compares `priorBelief` directly against `revealedTraits` snapshot rather than live mutable `state.world.believed[state.world.here].traits`. This prevents later local resource depletion or subsequent migrations from falsely triggering or recomputing arrival mismatch lines.
 **Why:** Fixes blocking review issues on #24 where players never saw the road scene in normal play due to single-turn move completion, and where staying another season falsely claimed trait mismatches due to depletion. **By:** Gemini.
+
+### D-033 · 2026-11-27 · Audiences: Claude voices advisors inside the claude.ai artifact (spike)
+
+**Decision:** Free-text conversation with an advisor ("audience"), voiced by Claude through the
+claude.ai artifact `sample` capability, so calls run on Mike's own Claude plan with no API key.
+Refines D-005 and D-011 rather than reversing them: the engine is still the director. It writes a
+private brief per advisor (true traits in words, hidden motivator and talents, plotting, unexposed
+lies, true vs. believed stores, pending matters with ids), and the model may improvise talk,
+opinion and texture but may change the game only through two page tools, `give_order` and
+`treat`, each run through `reduce` and refused if the engine refuses. Banish stays a button.
+Outside claude.ai (`window.claude` absent) the feature is hidden and the game plays as before;
+the pages.dev PWA stays multiple choice and offline. Code: `src/llm/sample.ts`,
+`src/llm/audience.ts`, `src/ui/components/Audience.tsx`. Transcripts live in localStorage only
+and are not part of `GameState`, so saves, replays and balance are untouched.
+**Why:** Mike found the question/answer/repeat loop formulaic and wants personas and real
+conversation, with non-determinism as a feature "so long as it has some rails". No API credits;
+the artifact route costs nothing extra and uses the strongest models. **Alternatives:** local
+model via Ollama (Mac only, weak on Android), free hosted tiers (rate limits, data terms), driving
+play by hand in Claude threads (no UI). Kept as fallbacks behind `src/llm/`. **Open:** the
+Android app's support for the capability, and rate limits during long audiences, are unverified;
+this spike exists to find out. **By:** Mike (direction), Claude (design).

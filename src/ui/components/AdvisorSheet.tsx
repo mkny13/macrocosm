@@ -44,11 +44,14 @@ export function AdvisorSheet({
   c,
   onTreat,
   onClose,
+  onSpeak,
 }: {
   state: GameState;
   c: Character;
   onTreat: (t: Treatment) => void;
   onClose: () => void;
+  /** Present only where audiences can open (inside claude.ai). */
+  onSpeak?: () => void;
 }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -128,6 +131,11 @@ export function AdvisorSheet({
             )}
           </div>
         </div>
+        {onSpeak && (
+          <button type="button" className="primary speak" onClick={onSpeak}>
+            Speak with {c.name}
+          </button>
+        )}
         <ul className="traits">
           {bars.map(([label, v, word]) => (
             <li key={label} title="Your impression, not the truth">

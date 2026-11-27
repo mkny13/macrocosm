@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
+import { Audience, useAudiencesAvailable } from './components/Audience.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
@@ -9,12 +10,15 @@ import { useGame } from './store.ts';
 export function App() {
   const { state, dispatch, start, quit } = useGame();
   const [selected, setSelected] = useState<string | null>(null);
+  const [talking, setTalking] = useState<string | null>(null);
+  const canTalk = useAudiencesAvailable();
   if (!state) return <Title onStart={start} />;
   if (state.status.kind !== 'playing')
     return <GameOver state={state} onNew={() => start()} onQuit={quit} />;
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
   const advisor = state.characters.find((c) => c.id === selected && c.alive);
+  const listener = state.characters.find((c) => c.id === talking && c.alive);
 
   return (
     <div className="game">
@@ -38,7 +42,18 @@ export function App() {
           c={advisor}
           onClose={() => setSelected(null)}
           onTreat={(t) => dispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
+          {...(canTalk
+            ? {
+                onSpeak: () => {
+                  setTalking(advisor.id);
+                  setSelected(null);
+                },
+              }
+            : {})}
         />
+      )}
+      {listener && (
+        <Audience state={state} c={listener} dispatch={dispatch} onClose={() => setTalking(null)} />
       )}
     </div>
   );
