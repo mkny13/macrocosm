@@ -623,26 +623,58 @@ describe('scouting engine logic', () => {
     expect(hits).toBeGreaterThan(30);
   });
 
-  it('loads and resolves pre-update save with pending scouts order using former send option without throwing', () => {
+  function legacyState(optionId: string): { state: GameState; delegate: Character } {
     const state = newGame(7);
     const delegate = state.characters[0]!;
-    state.pending = [
-      {
-        briefingId: 'scouts',
-        instanceId: 'b_old',
-        turn: state.turn,
-        // In pre-update saves, options on pending was undefined
-      },
-    ];
-    state.orders = [
-      {
-        instanceId: 'b_old',
-        optionId: 'send',
-        delegateId: delegate.id,
-      },
-    ];
+    state.pending = [{ briefingId: 'scouts', instanceId: 'b_old', turn: state.turn }];
+    state.orders = [{ instanceId: 'b_old', optionId, delegateId: delegate.id }];
+    return { state, delegate };
+  }
 
-    // Ending the season must not throw 'Option send not in scouts'
-    expect(() => reduce(state, { type: 'endSeason' })).not.toThrow();
+  it.each(['send', 'stay'])(
+    'resolves pre-update save with pending scouts order using former %s option',
+    (optionId) => {
+      const { state, delegate } = legacyState(optionId);
+      const beliefsBefore = Object.keys(state.world.believed).sort();
+      const next = reduce(state, { type: 'endSeason' });
+
+      expect(next).not.toBe(state);
+      const res = next.resolutions.find((r) => r.instanceId === 'b_old');
+      expect(res).toBeDefined();
+      expect(res?.orderedOptionId).toBe(optionId);
+      expect(res?.delegateId).toBe(delegate.id);
+      expect(next.orders).toEqual([]);
+      expect(next.pending.some((x) => x.instanceId === 'b_old')).toBe(false);
+      expect(next.world.believed[optionId]).toBeUndefined();
+      expect(Object.keys(next.world.believed).sort()).toEqual(beliefsBefore);
+    },
+  );
+
+  it('throws when a pre-update scouts order names an option in neither dynamic nor static options', () => {
+    const { state } = legacyState('invalid_option');
+    expect(() => reduce(state, { type: 'endSeason' })).toThrow(
+      'Option invalid_option not in scouts',
+    );
+  });
+
+  it('newly drawn scouts briefings carry dynamic hold and scout:<placeId> options', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 60 && seen < 3; seed++) {
+      let s = newGame(seed);
+      for (let t = 0; t < 12; t++) {
+        for (const p of s.pending) {
+          if (p.briefingId !== 'scouts') continue;
+          seen++;
+          const ids = (p.options ?? []).map((o) => o.id);
+          expect(ids).toContain('hold');
+          expect(ids.some((id) => id.startsWith('scout:'))).toBe(true);
+          expect(ids).not.toContain('send');
+          expect(ids).not.toContain('stay');
+        }
+        s = reduce(s, { type: 'endSeason' });
+        if (s.status.kind !== 'playing') break;
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 });
