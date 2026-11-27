@@ -1,6 +1,22 @@
-import type { OptionDef, PlaceDef, PlaceKind, PlaceTraits } from '../content/index.ts';
+import type {
+  OptionDef,
+  PlaceDef,
+  PlaceKind,
+  PlaceTraits,
+  SetPieceDef,
+  SetPieceOptionDef,
+  SetPieceStepDef,
+} from '../content/index.ts';
 
-export type { OptionDef, PlaceDef, PlaceKind, PlaceTraits };
+export type {
+  OptionDef,
+  PlaceDef,
+  PlaceKind,
+  PlaceTraits,
+  SetPieceDef,
+  SetPieceOptionDef,
+  SetPieceStepDef,
+};
 
 // Core game types. The engine is pure and deterministic: no Date, no Math.random,
 // integers only, no iteration over unordered collections without sorting.
@@ -250,6 +266,31 @@ export interface GameState {
   nextId: number;
   triumphs: Triumph[];
   activeTriumph: string | null;
+  /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
+  setPiece?: ActiveSetPiece;
+}
+
+export interface SetPieceChoice {
+  optionId: string;
+  roleCharacterId?: string;
+}
+
+export interface SetPieceResolution {
+  outcome: Outcome;
+  reportedOutcome: Outcome;
+  trueEffects: Effects;
+  reportedEffects: Effects;
+  misunderstood: boolean;
+  diverted: boolean;
+  lied: boolean;
+  chiefInjured?: boolean;
+}
+
+export interface ActiveSetPiece {
+  defId: string;
+  stepIndex: number;
+  choices: Record<number, SetPieceChoice>;
+  resolution?: SetPieceResolution;
 }
 
 export type Treatment = 'praise' | 'reward' | 'rebuke' | 'banish';
@@ -273,4 +314,5 @@ export type Action =
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'acknowledgeTriumph' }
-  | { type: 'appoint'; instanceId: string; candidateId: string };
+  | { type: 'appoint'; instanceId: string; candidateId: string }
+  | { type: 'setPieceChoice'; stepIndex: number; optionId: string; roleCharacterId?: string };

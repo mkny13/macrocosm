@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSetPiece, SET_PIECES } from '../../src/content/index.ts';
+import { getSetPiece } from '../../src/content/index.ts';
 import {
   setPieceDefSchema,
   setPieceOptionSchema,
@@ -8,7 +8,7 @@ import {
 import { newGame, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { canTriggerSetPiece, triggerSetPiece } from '../../src/engine/setpiece.ts';
-import type { Action, GameState } from '../../src/engine/types.ts';
+import type { Action } from '../../src/engine/types.ts';
 
 describe('generic set-piece schema and Great Hunt content', () => {
   it('validates generic set-piece schema for options, steps, and defs', () => {

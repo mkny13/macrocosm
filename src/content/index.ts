@@ -12,9 +12,12 @@ import {
   placeDefSchema,
   type RouteDef,
   routeDefSchema,
+  type SetPieceDef,
+  setPieceDefSchema,
   type TechDef,
   techSchema,
 } from './schema.ts';
+import { RAW_SET_PIECES } from './setpieces.ts';
 import { TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.
@@ -30,6 +33,9 @@ export const ARRIVALS: readonly ArrivalDef[] = TRIBAL_ARRIVALS.map((a) => arriva
 export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMENT_EVENTS.map((e) =>
   environmentEventSchema.parse(e),
 );
+export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
+  setPieceDefSchema.parse(sp),
+);
 
 export * from './motivators.ts';
 
@@ -38,6 +44,7 @@ const techIndex = new Map(TECHS.map((t) => [t.id, t]));
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
 const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
 const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
+const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
 
 export function getBriefing(id: string): BriefingDef {
   const b = briefingIndex.get(id);
@@ -69,6 +76,12 @@ export function getEnvironmentEvent(id: string): EnvironmentEventDef {
   return e;
 }
 
+export function getSetPiece(id: string): SetPieceDef {
+  const s = setPieceIndex.get(id);
+  if (!s) throw new Error(`Unknown set piece ${id}`);
+  return s;
+}
+
 export type {
   ArrivalDef,
   ArrivalInput,
@@ -86,6 +99,12 @@ export type {
   PlaceTraits,
   RouteDef,
   SeasonalModifiers,
+  SetPieceDef,
+  SetPieceInput,
+  SetPieceOptionDef,
+  SetPieceOptionInput,
+  SetPieceStepDef,
+  SetPieceStepInput,
   TechDef,
   TraitDelta,
 } from './schema.ts';

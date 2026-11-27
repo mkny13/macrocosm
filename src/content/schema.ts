@@ -206,6 +206,41 @@ export const environmentEventSchema = z
   })
   .strict();
 
+export const setPieceOptionSchema = z
+  .object({
+    id: z.string().min(1),
+    label: z.string().min(1),
+    clarity: pct,
+    difficulty: pct,
+    delegates: z.array(z.string()).default([]),
+    riskyRole: z.boolean().optional(),
+    success: effectsSchema.default({}),
+    partial: effectsSchema.default({}),
+    failure: effectsSchema.default({}),
+    outcomeText: z.string().min(1).optional(),
+  })
+  .strict();
+
+export const setPieceStepSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    prompt: z.string().min(1),
+    options: z.array(setPieceOptionSchema).default([]),
+  })
+  .strict();
+
+export const setPieceDefSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    era: z.enum(['tribal', 'chiefdom']),
+    when: conditionSchema.default({}),
+    steps: z.array(setPieceStepSchema).min(1),
+    resolutionSummary: z.string().optional(),
+  })
+  .strict();
+
 export type BriefingDef = z.infer<typeof briefingSchema>;
 export type OptionDef = z.infer<typeof optionSchema>;
 export type TechDef = z.infer<typeof techSchema>;
@@ -227,3 +262,9 @@ export type EnvironmentConditionDef = z.infer<typeof environmentConditionSchema>
 export type EnvironmentEffectsDef = z.infer<typeof environmentEffectsSchema>;
 export type EnvironmentEventDef = z.infer<typeof environmentEventSchema>;
 export type EnvironmentEventInput = z.input<typeof environmentEventSchema>;
+export type SetPieceOptionDef = z.infer<typeof setPieceOptionSchema>;
+export type SetPieceStepDef = z.infer<typeof setPieceStepSchema>;
+export type SetPieceDef = z.infer<typeof setPieceDefSchema>;
+export type SetPieceOptionInput = z.input<typeof setPieceOptionSchema>;
+export type SetPieceStepInput = z.input<typeof setPieceStepSchema>;
+export type SetPieceInput = z.input<typeof setPieceDefSchema>;

@@ -5,6 +5,7 @@ import {
   type ConditionDef,
   getBriefing,
   getMotivator,
+  SET_PIECES,
 } from '../content/index.ts';
 import {
   assignRivals,
@@ -28,6 +29,7 @@ import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
+import { canTriggerSetPiece, reduceSetPieceChoice, triggerSetPiece } from './setpiece.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 import type {
   Action,
@@ -422,6 +424,11 @@ export function reduce(prev: GameState, action: Action): GameState {
       treat(state, rng, c, action.treatment);
       break;
     }
+    case 'setPieceChoice': {
+      const ok = reduceSetPieceChoice(state, rng, action);
+      if (!ok) return prev;
+      break;
+    }
     case 'endSeason':
       endSeason(state, rng);
       break;
@@ -495,6 +502,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 // ---------------------------------------------------------------- season
 
 function endSeason(state: GameState, rng: Rng): void {
+  state.setPiece = undefined;
   resolveOrders(state, rng);
   upkeep(state, rng);
   updatePlaceDepletion(state);
@@ -510,7 +518,17 @@ function endSeason(state: GameState, rng: Rng): void {
   for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
+  checkSetPieces(state, rng);
   drawBriefings(state, rng);
+}
+
+function checkSetPieces(state: GameState, rng: Rng): void {
+  for (const sp of SET_PIECES) {
+    if (canTriggerSetPiece(state, sp)) {
+      triggerSetPiece(state, rng, sp.id);
+      break;
+    }
+  }
 }
 
 function arrivals(state: GameState, rng: Rng): void {
