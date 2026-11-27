@@ -141,6 +141,17 @@ describe('council growth and office arrivals', () => {
     expect(appoint).toBeDefined();
     expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
     expect(s.characters.some((c) => c.office === 'warleader' && c.alive)).toBe(false);
+
+    // Before appointment: arrival log announces office opening and required appointment
+    const arrivalLog = s.log.find(
+      (l) => l.kind === 'court' && l.text.includes('War Leader') && !l.characterId,
+    );
+    expect(arrivalLog).toBeDefined();
+    expect(arrivalLog?.text).toContain('The council must appoint a War Leader');
+    expect(arrivalLog?.text).not.toContain('joins your council');
+    expect(arrivalLog?.text).not.toContain('steps forward');
+    expect(arrivalLog?.text).not.toContain('Your advisor');
+
     s = reduce(s, {
       type: 'appoint',
       instanceId: appoint!.instanceId,
@@ -148,11 +159,9 @@ describe('council growth and office arrivals', () => {
     });
     const wl = s.characters.find((c) => c.office === 'warleader' && c.alive);
     expect(wl).toBeDefined();
-    expect(
-      s.log.some(
-        (l) => l.kind === 'court' && l.text.includes('War Leader') && l.characterId === wl?.id,
-      ),
-    ).toBe(true);
+    const appointLog = s.log.find((l) => l.kind === 'court' && l.characterId === wl?.id);
+    expect(appointLog).toBeDefined();
+    expect(appointLog?.text).toContain(`${wl?.name} joins your council as War Leader, backed by`);
     // War leader does not arrive again
     const countBefore = s.characters.filter((c) => c.office === 'warleader').length;
     s = reduce(s, { type: 'endSeason' });
@@ -171,6 +180,17 @@ describe('council growth and office arrivals', () => {
     expect(appoint).toBeDefined();
     expect(appoint?.candidates?.length).toBeGreaterThanOrEqual(2);
     expect(s.characters.some((c) => c.office === 'speaker' && c.alive)).toBe(false);
+
+    // Before appointment: arrival log announces office opening and required appointment
+    const arrivalLog = s.log.find(
+      (l) => l.kind === 'court' && l.text.includes('Speaker') && !l.characterId,
+    );
+    expect(arrivalLog).toBeDefined();
+    expect(arrivalLog?.text).toContain('The council must appoint a Speaker to Strangers');
+    expect(arrivalLog?.text).not.toContain('joins your council');
+    expect(arrivalLog?.text).not.toContain('steps forward');
+    expect(arrivalLog?.text).not.toContain('Your advisor');
+
     s = reduce(s, {
       type: 'appoint',
       instanceId: appoint!.instanceId,
@@ -178,11 +198,11 @@ describe('council growth and office arrivals', () => {
     });
     const speaker = s.characters.find((c) => c.office === 'speaker' && c.alive);
     expect(speaker).toBeDefined();
-    expect(
-      s.log.some(
-        (l) => l.kind === 'court' && l.text.includes('Speaker') && l.characterId === speaker?.id,
-      ),
-    ).toBe(true);
+    const appointLog = s.log.find((l) => l.kind === 'court' && l.characterId === speaker?.id);
+    expect(appointLog).toBeDefined();
+    expect(appointLog?.text).toContain(
+      `${speaker?.name} joins your council as Speaker to Strangers, backed by`,
+    );
     // Speaker does not arrive again
     const countBefore = s.characters.filter((c) => c.office === 'speaker').length;
     s = reduce(s, { type: 'endSeason' });
