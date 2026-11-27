@@ -17,6 +17,7 @@ import {
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
+import { generateScoutOptions, handleScoutOrder } from './scouting.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 import type {
   Action,
@@ -131,6 +132,8 @@ function eligible(state: GameState, b: BriefingDef): boolean {
   if (b.era !== state.era) return false;
   if (b.once && state.flags.includes(`seen:${b.id}`)) return false;
   if (b.routeOptions && state.world?.travel) return false;
+  if (b.scoutOptions && state.world?.travel) return false;
+  if (b.scoutOptions && generateScoutOptions(state).length <= 1) return false;
   if (state.pending.some((p) => p.briefingId === b.id)) return false;
   if (!living(state).some((c) => c.office === b.presenter)) return false;
   return matchesCondition(state, b.when);
@@ -151,6 +154,9 @@ function drawBriefings(state: GameState, rng: Rng): void {
     };
     if (pick.routeOptions) {
       item.options = buildMigrationOptions(state);
+    }
+    if (pick.scoutOptions) {
+      item.options = generateScoutOptions(state);
     }
     state.pending.push(item);
     if (pick.once) state.flags.push(`seen:${pick.id}`);
@@ -276,7 +282,7 @@ function endSeason(state: GameState, rng: Rng): void {
   resolveOrders(state, rng);
   upkeep(state, rng);
   updatePlaceDepletion(state);
-  processTravel(state);
+  processTravel(state, rng);
   threats(state, rng);
   resolveEnvironment(state, rng);
   arrivals(state, rng);
@@ -333,6 +339,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions);
     state.resolutions.push(r);
     handleMigrationOrder(state, r);
+    handleScoutOrder(state, rng, r, delegate, p, availableOptions);
     log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);
     for (const t of r.trueEffects.techs ?? [])
       log(state, 'tech', `Your people have learned something new: ${t}.`);
@@ -458,6 +465,14 @@ function census(state: GameState, rng: Rng): void {
     if (r.exposed || !(r.lied || r.diverted)) continue;
     if (!rng.chance(55)) continue;
     r.exposed = true;
+    const targetPlaceId = r.orderedOptionId.startsWith('scout:')
+      ? r.orderedOptionId.slice(6)
+      : r.executedOptionId.startsWith('scout:')
+        ? r.executedOptionId.slice(6)
+        : undefined;
+    if (targetPlaceId && state.world?.believed[targetPlaceId]) {
+      state.world.believed[targetPlaceId].exposed = true;
+    }
     const c = byId(state, r.delegateId);
     if (c) {
       if (r.lied) c.perceived.honesty = clamp(c.perceived.honesty - 15, 0, 100);

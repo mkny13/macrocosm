@@ -177,6 +177,20 @@ a changing environment, and exploration.
   claimed about them (game, water, shelter, strangers' smoke). Scouts can be wrong, lazy, or lying
   to steer the band where they want it. The map is a picture of reports, never a board you move
   pieces on. Arriving somewhere reveals the truth about it (a small, local census).
+
+**Scouting: reports and exposure [built].** A recurring "What lies beyond the ridge?" (`scouts`) briefing
+(weight 5, huntmaster presenter) offers `hold` plus dynamic `scout:<placeId>` options for reachable unrevealed
+neighbouring places from `state.world.here` (or the frontier of revealed places). Reports pass through the
+delegation pipeline:
+- An honest competent scout (`outcome === 'success'`, `lied === false`) reports true traits (`game`, `water`, `shelter`, `danger`) exactly.
+- An honest partial or failure scout (`outcome === 'partial' | 'failure'`, `lied === false`) reports degraded/fuzzed traits without agenda distortion.
+- A lying scout (`lied === true`) claims success while hiding failure or partial results, and skews traits toward their secret agenda:
+  - `glory`: inflates `game` (+20..+35) and downplays `danger` (-15..-25).
+  - `wealth`: inflates `game` (+15..+30) and `water` (+15..+25).
+  - `tradition`: inflates `danger` (+20..+35) and deflates `game` (-15..-25).
+  - `power`: inflates `danger` (+25..+40) and inflates `shelter` (+10..+20).
+- Misunderstanding (`misunderstood === true`) causes the scout to explore an alternate neighbouring destination instead of the commanded target while reporting it as commanded.
+- Exposure on arrival: When the band later arrives at a scouted place (`revealPlace`), if the prior report was from a lying scout, an exposure check occurs with 55% probability. Exposure deducts 15 from `perceived.honesty` (and 12 from `perceived.loyalty` if diverted) and logs an exposure report.
 - **The council grows as the tutorial.** You start with two advisors: an **elder** (lore,
   tradition) and a **hunter** (food). New offices arrive when the need does: a **war leader** when
   you first meet hostile strangers, a **speaker** when you first trade or treat with another clan.

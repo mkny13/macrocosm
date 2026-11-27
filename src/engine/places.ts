@@ -1,5 +1,6 @@
 import { PLACES, ROUTES, type RouteDef } from '../content/index.ts';
-import type { Rng } from './rng.ts';
+import { Rng } from './rng.ts';
+import { exposeScoutLie } from './scouting.ts';
 import type { GameState, PlaceBelief, PlaceTruth, WorldState } from './types.ts';
 
 export const STARTING_PLACE_ID = 'cane-spring';
@@ -33,10 +34,19 @@ export function initWorld(_rng: Rng, startingPlaceId = STARTING_PLACE_ID): World
 /**
  * Reveals a place in the player's believed world state from ground truth.
  * Attaches report metadata without mutating ground truth or leaking other places.
+ * Checks for exposing a lying scout who previously reported this place.
  */
-export function revealPlace(state: GameState, placeId: string, reporter?: string): void {
+export function revealPlace(state: GameState, placeId: string, reporter?: string, rng?: Rng): void {
   const truth = state.world.places[placeId];
   if (!truth) return;
+
+  if (rng || (state.rng && state.rng.length > 0)) {
+    const activeRng = rng ?? Rng.fromState(state.rng);
+    exposeScoutLie(state, activeRng, placeId);
+    if (!rng && state.rng) {
+      state.rng = activeRng.state();
+    }
+  }
 
   const belief: PlaceBelief = {
     id: truth.id,
@@ -44,6 +54,7 @@ export function revealPlace(state: GameState, placeId: string, reporter?: string
     kind: truth.kind,
     traits: { ...truth.traits },
     reportedTurn: state.turn,
+    turn: state.turn,
   };
 
   if (reporter !== undefined) {
