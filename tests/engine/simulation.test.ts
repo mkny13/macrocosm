@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, TRIUMPH_GATHERING } from '../../src/engine/index.ts';
-import { favouriteBot, playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
+import {
+  classifyLoss,
+  favouriteBot,
+  playGame,
+  randomBot,
+  sensibleBot,
+} from '../../src/sim/bots.ts';
 
 // Balance guardrails evaluated over an 80-season horizon (see docs/DECISIONS.md D-025).
 // If a content or rules change pushes these outside the bands,
@@ -39,5 +45,33 @@ describe('balance bands (bots, 80-season horizon)', () => {
       expect(r.coups).toBeGreaterThan(0.02);
       expect(r.coups).toBeLessThan(0.4);
     }
+  });
+
+  it('correctly classifies fatal unrepelled raids as raid losses even when dishonestly reported', () => {
+    const state = newGame(1);
+    state.status = { kind: 'lost', reason: 'Too few of your people remain. The tribe is no more.' };
+    state.turn = 5;
+    state.log.push({
+      turn: 5,
+      kind: 'threat',
+      text: 'The Ash Clan raided at dawn. Tagega reports: "They took little. We held."',
+    });
+    expect(classifyLoss(state)).toBe('raid');
+
+    // Truthful failed raid is also classified as raid
+    state.log[state.log.length - 1] = {
+      turn: 5,
+      kind: 'threat',
+      text: 'The Ash Clan raided at dawn. Tagega reports: "They took much. We could not hold them."',
+    };
+    expect(classifyLoss(state)).toBe('raid');
+
+    // Repelled raid where people starve is classified as starvation, not raid
+    state.log[state.log.length - 1] = {
+      turn: 5,
+      kind: 'threat',
+      text: 'The Ash Clan raided at dawn. Tagega reports: "We drove them off."',
+    };
+    expect(classifyLoss(state)).toBe('starvation');
   });
 });

@@ -3,7 +3,7 @@
 
 import { newGame } from '../src/engine/game.ts';
 import { TRIUMPH_GATHERING } from '../src/engine/index.ts';
-import { favouriteBot, playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
+import { classifyLoss, favouriteBot, playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
 
 const games = Number(process.argv[2] ?? 500);
 const botName = process.argv[3];
@@ -25,16 +25,14 @@ for (let seed = 1; seed <= games; seed++) {
   const hasGathering = state.triumphs.some((t) => t.id === TRIUMPH_GATHERING);
   if (hasGathering) gathered++;
   if (state.status.kind === 'lost') {
-    if (state.status.reason.includes('seized power')) {
+    const lossKind = classifyLoss(state);
+    if (lossKind === 'coup') {
       coups++;
     } else {
       collapses++;
-      const recentRaid = state.log.some(
-        (l) => l.kind === 'threat' && l.turn >= state.turn - 1 && l.text.includes('could not hold'),
-      );
-      if (recentRaid) {
+      if (lossKind === 'raid') {
         raidLosses++;
-      } else if (state.status.reason.includes('Too few of your people remain')) {
+      } else if (lossKind === 'starvation') {
         starvationLosses++;
       } else {
         cohesionLosses++;

@@ -51,7 +51,7 @@ export function matchesEnvironmentCondition(
   return true;
 }
 
-export const ENVIRONMENT_EVENT_CHANCE = 35; // 35% chance per season (~1.4 events/year)
+export const ENVIRONMENT_EVENT_CHANCE = 40; // 40% chance per season (~1.6 events/year)
 
 export function resolveEnvironment(
   state: GameState,

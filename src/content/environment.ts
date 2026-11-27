@@ -164,7 +164,7 @@ export const ENVIRONMENT_BRIEFINGS: readonly BriefingInput[] = [
     id: 'grass-fire-approaching',
     era: 'tribal',
     title: 'Wall of Smoke',
-    presenter: 'warleader',
+    presenter: 'huntmaster',
     weight: 1,
     once: false,
     when: { minTurn: 999 },
@@ -175,7 +175,7 @@ export const ENVIRONMENT_BRIEFINGS: readonly BriefingInput[] = [
         label: 'Back-burn the perimeter brush to starve the oncoming blaze',
         clarity: 70,
         difficulty: 75,
-        delegates: ['warleader', 'huntmaster'],
+        delegates: ['huntmaster', 'warleader'],
         tempts: ['glory', 'duty'],
         success: { resources: { food: -5, warriors: -1 }, delegate: { power: 6 } },
         partial: { resources: { food: -12, warriors: -2 }, delegate: { power: 2 } },
@@ -187,7 +187,7 @@ export const ENVIRONMENT_BRIEFINGS: readonly BriefingInput[] = [
         label: 'Beat out flames with wet hides and dig an earthen trench',
         clarity: 80,
         difficulty: 65,
-        delegates: ['warleader', 'elder'],
+        delegates: ['huntmaster', 'elder'],
         tempts: ['duty'],
         success: { resources: { food: -8, cohesion: 4 }, delegate: { favor: 4 } },
         partial: { resources: { food: -15, population: -2, cohesion: -2 } },
@@ -324,7 +324,7 @@ export const RAW_ENVIRONMENT_EVENTS: readonly EnvironmentEventInput[] = [
       seasons: [1, 2], // Summer, Autumn
       placeKinds: ['steppe-edge', 'valley', 'hill-country'],
     },
-    reporter: 'warleader',
+    reporter: 'huntmaster',
     flavorText:
       '{presenter} wipes soot from red-rimmed eyes. "A wall of flame runs before the east wind. Dried scrub roars like a stampeding herd, driving straight toward the tents."',
     effects: {

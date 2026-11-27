@@ -7,7 +7,7 @@ import {
 } from '../../src/content/index.ts';
 import { environmentEventSchema } from '../../src/content/schema.ts';
 import { matchesEnvironmentCondition, resolveEnvironment } from '../../src/engine/environment.ts';
-import { hashState, newGame, reduce } from '../../src/engine/game.ts';
+import { hashState, newGame, presenterOf, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
 
 describe('environment events schema & content', () => {
@@ -184,5 +184,26 @@ describe('environment resolution in engine', () => {
     const next2 = reduce(s2, { type: 'endSeason' });
 
     expect(hashState(next1)).toBe(hashState(next2));
+  });
+
+  it('grass-fire-approaching briefing presenter is available on starting council', () => {
+    const state = newGame(266);
+    const fireBriefing = getBriefing('grass-fire-approaching');
+    const presenter = presenterOf(state, fireBriefing);
+    expect(presenter).toBeDefined();
+    expect(state.characters.some((c) => c.office === fireBriefing.presenter && c.alive)).toBe(true);
+  });
+
+  it('unanswered grass-fire-approaching resolves and records consequence without being discarded', () => {
+    const state = newGame(266);
+    state.pending.push({
+      briefingId: 'grass-fire-approaching',
+      instanceId: `b${state.nextId++}`,
+      turn: state.turn,
+    });
+    const next = reduce(state, { type: 'endSeason' });
+    const resolution = next.resolutions.find((r) => r.briefingId === 'grass-fire-approaching');
+    expect(resolution).toBeDefined();
+    expect(resolution?.executedOptionId).toBeDefined();
   });
 });

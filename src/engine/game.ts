@@ -158,7 +158,11 @@ function drawBriefings(state: GameState, rng: Rng): void {
 }
 
 export function presenterOf(state: GameState, b: BriefingDef): Character | undefined {
-  return living(state).find((c) => c.office === b.presenter);
+  return (
+    living(state).find((c) => c.office === b.presenter) ??
+    living(state).find((c) => b.options.some((o) => o.delegates.includes(c.office))) ??
+    living(state)[0]
+  );
 }
 
 // ---------------------------------------------------------------- actions
@@ -390,7 +394,7 @@ function threats(state: GameState, rng: Rng): void {
   const defense =
     Math.floor(r.warriors * (state.techs.includes('bronze') ? 1.5 : 1)) +
     (state.flags.includes('palisade') ? 10 : 0);
-  if (!rng.chance(Math.max(0, Math.floor((state.rivalStrength - defense) * 0.9) + 2))) return;
+  if (!rng.chance(Math.max(0, Math.floor((state.rivalStrength - defense) * 0.8) + 1))) return;
   if (!state.flags.includes('rival-threat')) state.flags.push('rival-threat');
   const wl = living(state).find((c) => c.office === 'warleader');
   const repelled = defense * 10 >= state.rivalStrength * 8;
@@ -403,7 +407,7 @@ function threats(state: GameState, rng: Rng): void {
         cohesion: -3,
       };
   applyResources(state.resources, losses);
-  state.rivalStrength = clamp(state.rivalStrength - 3, 0, 999);
+  state.rivalStrength = clamp(state.rivalStrength - 4, 0, 999);
   const lie =
     !repelled && wl !== undefined && rng.chance(((100 - wl.traits.honesty) * 6) / 10 + wl.fear / 3);
   const told: Partial<Resources> = lie
