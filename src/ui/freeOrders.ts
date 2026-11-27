@@ -38,5 +38,11 @@ export function freeOrderBook(seed: number, onChange: () => void): FreeOrderBook
       saveFreeOrders(seed, [...loadFreeOrders(seed), o]);
       onChange();
     },
+    replace: (match) => {
+      saveFreeOrders(
+        seed,
+        loadFreeOrders(seed).filter((o) => !match(o)),
+      );
+    },
   };
 }

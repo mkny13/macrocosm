@@ -54,6 +54,7 @@ export function App() {
     if (!sample) return setJudging({ note: 'Claude cannot be reached to judge your orders.' });
     const items = orders.map((order) => ({ order, fortune: 1 + Math.floor(Math.random() * 100) }));
     const prompt = buildJudgePrompt(state, items);
+    const started = Date.now();
     try {
       const raw = await sample.json(prompt, { modelTier: 'default', cache: false });
       const acts = parseJudgement(raw, orders);
@@ -67,7 +68,16 @@ export function App() {
         office: 'judge',
         turn: state.turn,
         lines: [{ items, raw }],
-        calls: [],
+        calls: [
+          {
+            at: new Date().toISOString(),
+            tier: 'default',
+            promptChars: prompt.length,
+            replyChars: JSON.stringify(raw).length,
+            ms: Date.now() - started,
+            tools: [],
+          },
+        ],
       });
       endSeason();
     } catch (e) {

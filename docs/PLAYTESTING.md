@@ -41,3 +41,16 @@ advisor needs a distinct voice (motives, what they say, and how they say it); pu
 against their objections should sometimes work and sometimes prove them right; wants standing
 orders regardless, and to try Claude judging the effects of free orders. Addressed on PR #57,
 #98 and #99.
+
+**2026-11-27, first council session (reviewed from the artifact's record; seed 2088856298,
+three seasons, 19 talk calls).** Worked: advisors argued with each other, named candidates for an
+open office, took orders, and the judge's reports read in voice. Problems found and fixed on
+PR #57: two advisors shared the same habit (aching knees, old wound) and used it in nearly every
+line; an advisor kept calling Mike "child of the hearth" after he asked them to stop; the same
+rationing order went to two advisors and was judged twice, so the band gained food twice from
+rationing; the judge credited food to rationing itself; those duplicates used up the three
+free orders, so Mike's last order (isolate the sick with three volunteers) was refused; an advisor
+stated his own hidden skill outright ("I am clumsy at my work"). Still open: a free order that
+contradicts every option of a matter (no punishment for the woodcutters) gets mapped to the
+nearest option anyway (punish them), which "matters as situations" should fix. Cost: prompts grow
+from about 6k to 21k characters over a season as the talk lengthens; replies 2 to 9 seconds.

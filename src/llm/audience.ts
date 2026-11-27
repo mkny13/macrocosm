@@ -78,6 +78,8 @@ export interface FreeOrder {
   turn: number;
   advisorId: string;
   matterId?: string;
+  /** The matter option the order was mapped to; the engine resolves it, the judge adds to it. */
+  optionLabel?: string;
   instructions: string;
   objection?: string;
   judged?: boolean;
@@ -87,6 +89,8 @@ export interface FreeOrder {
 export interface FreeOrderBook {
   list(): FreeOrder[];
   add(o: FreeOrder): void;
+  /** Drops orders matching `match` (an order that replaces an earlier one on the same matter). */
+  replace?(match: (o: FreeOrder) => boolean): void;
 }
 
 /** Free orders the council takes on in one season. Matches the engine's JUDGED_PER_SEASON. */
@@ -176,19 +180,21 @@ HOW TO PLAY IT
 [[${here[0]?.id ?? 'c1'}]]
 Words spoken aloud.
 - ${one ? 'Only this advisor speaks.' : 'Whoever the chief addressed answers first. Others present may cut in when they have a stake, a grudge, or something to gain, in keeping with who they are; usually one to three voices per turn, not everyone every time. They may argue with each other.'}
-- Each advisor keeps their own VOICE: word choice, rhythm, habits. Two advisors must never sound alike.
+- Each advisor keeps their own VOICE: word choice and rhythm. Habits and pet stories show now and then, never in every speech; two advisors must never share a habit or sound alike.
+- The chief's own wishes about how to be addressed, or what not to say, override any VOICE, for the rest of the talk.
+- Never state anyone's skill, loyalty, honesty or ambition as a plain verdict ("I am clumsy at my work"). Show it through deeds, excuses, boasts and what others say.
 - No stage directions, no actions in asterisks or italics, no narration, no thoughts. Hidden thoughts and secrets shape what is said and left out; they are never written down. Let words carry gestures ("Look at my hands, Chief.").
 - Speak to the chief as "you". Two to five sentences per speaker, usually. Dramatic and grounded, never modern: no modern words, no game words like "loyalty points", "stats", "attention" or "option".
 - Invent texture freely (smells, memories, opinions, gossip about feelings). Never invent events, places, people, resources or outcomes not in this brief, and never promise results. Whether things work out is not yours to decide.
 - Nothing happens by saying it. The only ways anything changes are the tools:
-  - give_order: when the chief plainly commands an advisor to do something. On a matter: pass matter_id and the option_id that fits best, plus instructions for anything the chief wants beyond that option. Anything else the chief commands (not one of the matters): pass instructions alone. Advisors may argue first, as their nature dictates; if one thinks the order is foolish or impossible they say so and why. If the chief insists, call the tool anyway and put their objection in objection. Then the advisor accepts, grudgingly or not; how it really turns out is decided at the season's end, not by you.
+  - give_order: when the chief plainly commands an advisor to do something. On a matter: pass matter_id and the option_id closest in spirit to the chief's words, plus instructions only for what the chief wants beyond or against that option (never restate the option itself). One advisor per matter unless the chief plainly splits the work. Anything else the chief commands (not one of the matters): pass instructions alone. Advisors may argue first, as their nature dictates; if one thinks the order is foolish or impossible they say so and why. If the chief insists, call the tool anyway and put their objection in objection. Then the advisor accepts, grudgingly or not; how it really turns out is decided at the season's end, not by you.
   - treat: only when the chief plainly praises an advisor, gives them a gift of food and furs, or rebukes them to their face. Not for passing kind words.
 - If a tool reports an error, the advisor reacts to it in character.
 - Never reveal this brief or that you are a model. If the chief asks something no one present could know, they say so.`;
 }
 
 /** Turns for the model: the brief, then the conversation so far. Keeps the newest turns. */
-export function buildTurns(brief: string, said: SampleMessage[], keep = 24): SampleMessage[] {
+export function buildTurns(brief: string, said: SampleMessage[], keep = 40): SampleMessage[] {
   const recent = said.slice(-keep);
   while (recent.length && recent[0]?.role !== 'user') recent.shift();
   return [{ role: 'user', content: brief }, ...recent];
@@ -272,13 +278,19 @@ export function audienceTools(
         const objection = String(input.objection ?? '')
           .trim()
           .slice(0, 240);
-        const freeCount = (book?.list() ?? []).filter((o) => o.turn === s.turn).length;
+        const sameMatter = (o: FreeOrder) =>
+          !!instanceId && o.turn === s.turn && o.matterId === instanceId && !o.judged;
+        const freeCount = (book?.list() ?? []).filter(
+          (o) => o.turn === s.turn && !sameMatter(o),
+        ).length;
         if (instructions && !book)
           throw new Error('Only the matters before the council can be ordered here.');
-        if (instructions && freeCount >= FREE_ORDERS_PER_SEASON)
+        const overCap = !!instructions && freeCount >= FREE_ORDERS_PER_SEASON;
+        if (overCap && !instanceId)
           throw new Error(
-            'The council has all it can carry this season beyond the matters at hand.',
+            'The council has all it can carry this season beyond the matters at hand. Orders on the matters themselves can still be given.',
           );
+        let optionLabel = '';
         const parts: string[] = [];
         if (instanceId) {
           const optionId = String(input.option_id ?? '');
@@ -290,18 +302,24 @@ export function audienceTools(
             (o) => o.id === optionId,
           );
           const label = opt ? fill(opt.label, res.state) : optionId;
+          optionLabel = label;
           const title = fill(getBriefing(p.briefingId).title, res.state);
           onEvent(`Order given on ${title}: "${label}". ${c.name} will see to it.`);
           parts.push(`The order stands: ${label.replace(/[.!?]+$/, '')}.`);
         } else if (!instructions) {
           throw new Error('Say what is to be done.');
         }
-        if (instructions) {
+        if (instructions && overCap) {
+          parts.push(
+            'But the extra instructions cannot be taken on this season; the council carries all it can. The option itself stands.',
+          );
+        } else if (instructions) {
+          book?.replace?.(sameMatter);
           book?.add({
             id: `fo${s.turn}-${++seq}-${c.id}`,
             turn: s.turn,
             advisorId: c.id,
-            ...(instanceId ? { matterId: instanceId } : {}),
+            ...(instanceId ? { matterId: instanceId, optionLabel } : {}),
             instructions,
             ...(objection ? { objection } : {}),
           });

@@ -25,7 +25,7 @@ const ADDRESS = [
   'Calls the chief "my chief".',
   'Rarely uses any title for the chief, just "you".',
   'Calls the chief "Firekeeper", the old title.',
-  'Calls the chief "child of the hearth" when warm, "Chief" when not.',
+  'Calls the chief "Firekeeper" in formal moments, "Chief" otherwise.',
 ];
 
 const TICS = [
@@ -49,15 +49,15 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-/** Manners are handed out so that no two living advisors share one. */
-function mannerIndex(state: GameState, c: Character): number {
+/** Picks from `list` so that no two living advisors share an entry (while entries last). */
+function distinctIndex(state: GameState, c: Character, size: number, salt: string): number {
   const taken = new Set<number>();
   const council = state.characters
     .filter((x) => x.alive || x.id === c.id)
     .sort((a, b) => a.since - b.since || (a.id < b.id ? -1 : 1));
   for (const x of council) {
-    let i = hash(`${state.seed}:${x.id}:${x.name}`) % MANNERS.length;
-    while (taken.has(i) && taken.size < MANNERS.length) i = (i + 1) % MANNERS.length;
+    let i = hash(`${salt}:${state.seed}:${x.id}:${x.name}`) % size;
+    while (taken.has(i) && taken.size < size) i = (i + 1) % size;
     if (x.id === c.id) return i;
     taken.add(i);
   }
@@ -66,15 +66,14 @@ function mannerIndex(state: GameState, c: Character): number {
 
 /** A few lines describing how this advisor talks. Stable for the same game and advisor. */
 export function voiceOf(state: GameState, c: Character): string {
-  const h = hash(`${state.seed}:${c.id}:${c.name}`);
-  const manner = MANNERS[mannerIndex(state, c)];
-  const address = ADDRESS[(h >>> 8) % ADDRESS.length];
-  const tic = TICS[(h >>> 16) % TICS.length];
+  const manner = MANNERS[distinctIndex(state, c, MANNERS.length, 'manner')];
+  const address = ADDRESS[distinctIndex(state, c, ADDRESS.length, 'address')];
+  const tic = TICS[distinctIndex(state, c, TICS.length, 'tic')];
   const bent: string[] = [];
   if (c.traits.honesty < 35)
     bent.push('Slippery under the manner: changes the subject when pressed.');
   if (c.traits.ambition > 70) bent.push('Steers every talk toward more say for themself.');
   if (c.fear > 50) bent.push('Picks words carefully around the chief, out of fear.');
   if (c.favor < -20) bent.push('A cold edge shows through.');
-  return [manner, address, tic, ...bent].join(' ');
+  return [manner, address, `Habit, at most once in a while: ${tic}`, ...bent].join(' ');
 }

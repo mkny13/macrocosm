@@ -35,7 +35,7 @@ export function buildJudgePrompt(state: GameState, items: JudgeInput[]): string 
     const c = state.characters.find((x) => x.id === order.advisorId);
     return `- order_id "${order.id}"
   Given to: ${c ? advisorLine(state, c) : 'someone now gone'}
-  The chief's words: "${order.instructions}"${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
+  ${order.optionLabel ? `On a matter, the chief chose the course "${order.optionLabel}". The game resolves that course itself; judge ONLY what the chief's extra words add to it or change about it, not the course's own results.\n  ` : ''}The chief's words: "${order.instructions}"${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
   Fortune roll: ${fortune} of 100 (low is bad luck, high is good luck).`;
   });
   const caps = JUDGED_CAP;
@@ -51,6 +51,7 @@ HOW TO JUDGE
 - Ask whether the order is possible at all in this world and season. Impossible or absurd orders fail, and may cost something (food, cohesion, the advisor's goodwill).
 - Skill and the fortune roll decide most of it. A skilled advisor with a fair roll usually succeeds; a clumsy one with a bad roll usually fails. A disloyal or plotting advisor may do the work badly on purpose or bend it to their own ends.
 - An objection matters. If the advisor's warning was sound, the order is more likely to go wrong, and if it does they feel proven right. If the warning was only self-serving, it may succeed anyway, and they lose face.
+- Nothing comes from nothing. Rationing, waiting or care cannot add food; only hunting, gathering, trade or luck can. Count costs before gains.
 - Effects are small and concrete. Most orders move one or two numbers. Never more than: food ${caps.food}, people ${caps.population}, fighters ${caps.warriors}, cohesion ${caps.cohesion}, knowledge ${caps.knowledge}, rival ${caps.rivalStrength}, and the advisor's loyalty, favor and power ${caps.delegate} each, up or down. Costs are real: hunting parties eat, raids bleed, demands sour moods.
 - The report is what the advisor tells the chief, in the advisor's own voice, one to three sentences, starting with their name and a colon. An honest advisor reports the truth. A dishonest one inflates success or hides failure, and then reported_effects differ from true_effects. Truthful reports have reported_effects equal to the resource part of true_effects.
 

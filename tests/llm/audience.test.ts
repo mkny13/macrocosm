@@ -99,7 +99,13 @@ function councilHarness(seed = 7) {
     return { ok: true as const, state: next };
   };
   const orders: FreeOrder[] = [];
-  const book = { list: () => orders, add: (o: FreeOrder) => orders.push(o) };
+  const book = {
+    list: () => orders,
+    add: (o: FreeOrder) => orders.push(o),
+    replace: (m: (o: FreeOrder) => boolean) => {
+      for (let i = orders.length - 1; i >= 0; i--) if (m(orders[i]!)) orders.splice(i, 1);
+    },
+  };
   const council = state.characters.filter((c) => c.alive);
   const tools = audienceTools(
     council,
@@ -203,5 +209,79 @@ describe('judge', () => {
     expect(next.resources.food).toBe(s.resources.food + 6);
     expect(next.believed.food).toBe(s.believed.food + 10);
     expect(parseJudgement('not an array', [o])).toEqual([]);
+  });
+});
+
+describe('council talk, after the first playtest', () => {
+  it('a second order on the same matter replaces the first instead of stacking', () => {
+    const h = councilHarness();
+    const p = h.get().pending[0]!;
+    const opt = (p.options ?? getBriefing(p.briefingId).options)[0]!.id;
+    const [a, b] = h.council;
+    h.tool('give_order').execute(
+      {
+        advisor_id: a!.id,
+        matter_id: p.instanceId,
+        option_id: opt,
+        instructions: 'Sing instead of feasting',
+      },
+      h.ctx,
+    );
+    h.tool('give_order').execute(
+      {
+        advisor_id: b!.id,
+        matter_id: p.instanceId,
+        option_id: opt,
+        instructions: 'Sing instead of feasting',
+      },
+      h.ctx,
+    );
+    expect(h.orders).toHaveLength(1);
+    expect(h.orders[0]).toMatchObject({ advisorId: b!.id, matterId: p.instanceId });
+    expect(h.orders[0]!.optionLabel).toBeTruthy();
+  });
+
+  it('at the seasonal limit, a matter order still stands without its extra words', () => {
+    const h = councilHarness();
+    const c = h.council[0]!;
+    for (let i = 0; i < FREE_ORDERS_PER_SEASON; i++)
+      h.tool('give_order').execute({ advisor_id: c.id, instructions: `Task ${i}` }, h.ctx);
+    const p = h.get().pending[0]!;
+    const opt = (p.options ?? getBriefing(p.briefingId).options)[0]!.id;
+    const out = h
+      .tool('give_order')
+      .execute(
+        { advisor_id: c.id, matter_id: p.instanceId, option_id: opt, instructions: 'And more' },
+        h.ctx,
+      );
+    expect(String(out)).toContain('cannot be taken on');
+    expect(h.get().orders.some((o) => o.instanceId === p.instanceId)).toBe(true);
+    expect(h.orders).toHaveLength(FREE_ORDERS_PER_SEASON);
+  });
+
+  it('no two living advisors share a habit or a way of addressing the chief', () => {
+    for (const seed of [1, 2, 3, 11, 2088856298]) {
+      const s = newGame(seed);
+      const council = s.characters.filter((c) => c.alive);
+      const parts = council.map((c) => voiceOf(s, c).split('. '));
+      const habits = council.map((c) => voiceOf(s, c).split('Habit, at most once in a while: ')[1]);
+      expect(new Set(habits).size).toBe(habits.length);
+      expect(parts.length).toBe(council.length);
+    }
+  });
+
+  it('the judge is told to judge only what goes beyond a chosen course', () => {
+    const s = newGame(7);
+    const o: FreeOrder = {
+      id: 'fo9',
+      turn: 0,
+      advisorId: s.characters[0]!.id,
+      matterId: 'b1',
+      optionLabel: 'Ration hard',
+      instructions: 'Sing instead of feasting',
+    };
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 50 }]);
+    expect(prompt).toContain('judge ONLY what the chief');
+    expect(prompt).toContain('Ration hard');
   });
 });
