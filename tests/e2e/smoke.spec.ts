@@ -115,6 +115,58 @@ test('advisor dossier renders grouped history sections and fits phone width with
   expect(overflow).toBe(false);
 });
 
+test('banishing an advisor keeps sheet open with banishment record and allows reopening from chat', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+
+  // Open an advisor's dossier from camp
+  await page
+    .getByRole('button', { name: /open dossier/ })
+    .first()
+    .click();
+  const sheet = page.getByTestId('advisor');
+  await expect(sheet).toBeVisible();
+
+  // Get the advisor's name
+  const advisorName = (await sheet.getByRole('heading', { level: 2 }).textContent())?.trim() ?? '';
+  expect(advisorName).toBeTruthy();
+
+  // Click Banish, then Confirm banish
+  await sheet.getByRole('button', { name: 'Banish' }).click();
+  await sheet.getByRole('button', { name: 'Confirm banish' }).click();
+
+  // Sheet must remain open, showing exiled status and the banishment record in treatments
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText(new RegExp(`You banish ${advisorName}`))).toBeVisible();
+  await expect(sheet.getByText(/In exile/i)).toBeVisible();
+
+  // Treatment action buttons should be gone / disabled
+  await expect(sheet.getByRole('button', { name: 'Praise' })).toBeHidden();
+  await expect(sheet.getByRole('button', { name: 'Banish' })).toBeHidden();
+
+  // Check phone-width layout does not overflow when displaying an exiled advisor sheet
+  const overflow = await sheet.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(overflow).toBe(false);
+
+  // Close the sheet
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+
+  // In the council chat feed, click the banished advisor's avatar to reopen their dossier sheet
+  const avatarBtn = page.getByRole('button', { name: `Open ${advisorName}` }).first();
+  await expect(avatarBtn).toBeVisible();
+  await avatarBtn.click();
+
+  // Verify the exiled advisor sheet reopens
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(advisorName);
+  await expect(sheet.getByText(/In exile/i)).toBeVisible();
+  await expect(sheet.getByText(new RegExp(`You banish ${advisorName}`))).toBeVisible();
+});
+
 test('the game survives a reload (autosave)', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Begin' }).click();
