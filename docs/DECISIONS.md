@@ -372,3 +372,23 @@ and not everyone is an adversary waiting to betray you. **By:** Claude.
 3. **Single exposure guarantee between winter census and arrival (`src/engine/game.ts`, `src/engine/scouting.ts`):** When winter census exposes a lying scout resolution, it marks the corresponding map belief `state.world.believed[placeId].exposed = true`. Symmetrically, `exposeScoutLie` checks if either `belief.exposed` or `res?.exposed` is true before rolling, and marks both exposed on success. This prevents any lie from penalizing perceived honesty twice or producing duplicate exposure announcements.
 4. **Pre-update save compatibility (`src/content/tribal.ts`):** The `scouts` briefing retains legacy `send` and `stay` options alongside dynamic scouting options. Saves created prior to dynamic `scoutOptions` resolve pending `send` orders cleanly without throwing `Option send not in scouts`. Newly drawn briefings continue to dynamically receive `hold` and `scout:<placeId>` via `generateScoutOptions`.
 **Why:** Fixes blocking review issues on #14. **By:** Gemini.
+
+### D-036 · 2026-11-26 · Map of reports: paper chart of believed Levant geography and strict data isolation (issue #13)
+
+**Decision:**
+1. **Paper chart visual language (`src/ui/components/MapOfReports.tsx`, `src/ui/styles.css`):**
+   - The map renders as a pure SVG chart (viewBox `0 0 1000 620`), styled with antique parchment colors (`--paper`, `--paper-edge`, `--ink`, `--muted`).
+   - It is intentionally designed as an expedition chart of rumours and spoken reports rather than a strategy game board: no dragging, no unit tokens, and no tile grids (following Mike's design direction and D-016).
+   - Known places are positioned deterministically via `PLACE_COORDS` reflecting real Levant geography (coastal dunes, flint hills, oak ridge, cedar pass, cane spring, fertile terrace, shaded gorge, freshwater sea, basalt valley, long river ford, salt flats, gazelle steppe).
+   - Known places render as circular nodes with kind-appropriate glyphs (`hills`, `pine-tree`, `sprout`, `deer`, `fog`, `fishing`) and their believed name.
+   - Connecting routes between known places are rendered as dashed lines (`stroke-dasharray="4 4"`). For connections leading to unrevealed places, dashed stubs fade into blank parchment to represent uncertainty and unexplored frontier.
+   - The band's current location (`state.world.here`) is visibly distinguished with a campfire marker badge and a "Camp" label.
+2. **Interactive report inspection:**
+   - Clicking or keyboard-activating a place node opens a report card showing the place's name, kind description, qualitative trait impressions (e.g. "plenty of game", "fresh springs", "caves and overhangs", "quiet lands"), and source attribution ("Reported by <Name>, <Season> of year <Year>", or "Known from ancestral memory").
+3. **Strict data isolation:**
+   - `MapOfReports` accepts only `believed: Record<string, PlaceBelief | undefined>`, `here: string`, `characters: Character[]`, and `turn: number`. Ground truth (`state.world.places`) is never passed to or accessed by the component, preventing any truth leakage into the player's view.
+4. **App view toggle (`src/ui/App.tsx`):**
+   - The topbar provides an accessible ARIA tablist toggle (`[Camp] [Map of reports]`) switching between the camp scene and the map of reports without interrupting council chat, pending briefings, or active game state.
+   - On desktop, `CouncilChat` remains docked beside the map; on mobile, the view stacks vertically and fits comfortably without horizontal overflow.
+**Why:** Mike: "a map of 'the world as you've been told', never a board you move pieces on" (design interview 2026-11-26). **By:** Gemini.
+

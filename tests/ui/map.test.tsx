@@ -2,15 +2,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newGame } from '../../src/engine/index.ts';
-import type { Character, PlaceBelief } from '../../src/engine/types.ts';
+import type { PlaceBelief } from '../../src/engine/types.ts';
+import { App } from '../../src/ui/App.tsx';
 import { MapOfReports } from '../../src/ui/components/MapOfReports.tsx';
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {};
+  localStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
 
 describe('MapOfReports component', () => {
@@ -130,6 +133,29 @@ describe('MapOfReports component', () => {
     fireEvent.click(springNode);
 
     expect(screen.getByText(/Known from ancestral memory/i)).toBeDefined();
+
+    // Close button dismisses the card
+    const closeBtn = screen.getByRole('button', { name: /close report/i });
+    fireEvent.click(closeBtn);
+    expect(screen.queryByTestId('place-report-card')).toBeNull();
+  });
+
+  it('supports keyboard navigation to open place reports', () => {
+    const believed: Record<string, PlaceBelief | undefined> = {
+      'cane-spring': {
+        id: 'cane-spring',
+        name: 'the cane spring',
+        kind: 'spring',
+        traits: { game: 50, water: 50, shelter: 50, danger: 50 },
+        reportedTurn: 0,
+      },
+    };
+
+    render(<MapOfReports believed={believed} here="cane-spring" characters={[]} turn={0} />);
+
+    const springNode = screen.getByRole('button', { name: /the cane spring/i });
+    fireEvent.keyDown(springNode, { key: 'Enter' });
+    expect(screen.getByTestId('place-report-card')).toBeDefined();
   });
 
   it('proves data isolation: mutating state.world.places (ground truth) has zero effect on rendered output', () => {
@@ -177,5 +203,40 @@ describe('MapOfReports component', () => {
     expect(postMutationHtml).toBe(initialHtml);
     expect(screen.queryByText(/TRUTH_LEAK_SECRET_LAND/)).toBeNull();
     expect(screen.queryByText(/the secret oasis/)).toBeNull();
+  });
+});
+
+describe('App view toggle', () => {
+  it('switches between camp scene and Map of reports without interrupting council chat or game state', () => {
+    const state = newGame(42);
+    localStorage.setItem('macrocosm.save.v3', JSON.stringify(state));
+
+    render(<App />);
+
+    // Starts in camp view: Scene is visible
+    expect(screen.getByRole('img', { name: /your camp/i })).toBeDefined();
+    expect(screen.queryByRole('img', { name: /map of reported places/i })).toBeNull();
+
+    // Council chat is rendered
+    expect(screen.getAllByTestId('briefing').length).toBeGreaterThan(0);
+
+    // Click "Map of reports" toggle button
+    const mapTab = screen.getByRole('tab', { name: /map of reports/i });
+    fireEvent.click(mapTab);
+
+    // Map of reports is now visible
+    expect(screen.getByRole('img', { name: /map of reported places/i })).toBeDefined();
+    expect(screen.queryByRole('img', { name: /your camp/i })).toBeNull();
+
+    // Council chat remains docked and visible
+    expect(screen.getAllByTestId('briefing').length).toBeGreaterThan(0);
+
+    // Click "Camp" toggle button
+    const campTab = screen.getByRole('tab', { name: /^camp$/i });
+    fireEvent.click(campTab);
+
+    // Camp scene is restored
+    expect(screen.getByRole('img', { name: /your camp/i })).toBeDefined();
+    expect(screen.queryByRole('img', { name: /map of reported places/i })).toBeNull();
   });
 });

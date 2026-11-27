@@ -68,6 +68,36 @@ test('the game survives a reload (autosave)', async ({ page }) => {
   await expect(page.locator('.topbar .who')).toHaveText(who ?? '');
 });
 
+test('map of reports opens, inspects a place report, and returns to camp', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+
+  // Initially in camp view
+  await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+
+  // Click "Map of reports" toggle button
+  await page.getByRole('tab', { name: /map of reports/i }).click();
+
+  // Assert map SVG is visible and current location marker is displayed
+  const mapSvg = page.getByRole('img', { name: 'Map of reported places' });
+  await expect(mapSvg).toBeVisible();
+  await expect(page.locator('.camp-marker')).toBeVisible();
+
+  // Click a place node to open its report card and verify descriptive text and attribution appear
+  const placeNode = mapSvg.getByRole('button', { name: 'the cane spring' });
+  await placeNode.click();
+
+  const reportCard = page.getByTestId('place-report-card');
+  await expect(reportCard).toBeVisible();
+  await expect(reportCard.getByRole('heading', { name: /the cane spring/i })).toBeVisible();
+  await expect(reportCard.getByText(/Known from ancestral memory/i)).toBeVisible();
+
+  // Click "Camp" toggle button and verify camp scene is restored
+  await page.getByRole('tab', { name: /^camp$/i }).click();
+  await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+  await expect(mapSvg).toBeHidden();
+});
+
 test('pwa webmanifest and icons meet installability criteria', async ({ page, request }) => {
   await page.goto('/');
 
