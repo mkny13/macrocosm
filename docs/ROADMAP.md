@@ -62,12 +62,20 @@ Clans and culture:
 - [ ] Chiefdom offices (Steward, Priest, Envoy, Champion); turns become years (D-014)
 - [ ] Personal journeys with a regent left behind (D-019); a scribe as the first biased channel
 
-## M5 · Conversations
+## M5 · Conversations (pulled forward; in playtest)
 
-- [ ] Audiences: summon anyone, ask or order outside the inbox (scripted first; possibly inkjs)
-- [ ] LLM prototype behind a flag (D-011): free-text orders mapped to engine actions with
-      clarification; advisor voice generated from engine facts. Free first (WebLLM) behind
-      `src/llm/provider.ts`; the game must still work fully offline with no model.
+Mike moved this up on 2026-11-26/27: the multiple-choice loop feels formulaic without it. Runs
+inside the claude.ai artifact (Claude via `sample`, D-039); the plain game stays offline-capable.
+See DESIGN.md section 8.
+
+- [x] Audiences with one advisor, engine-checked tools (spike, PR #57)
+- [x] Council talk: everyone or chosen advisors, distinct voices (PR #57)
+- [x] Orders in the chief's own words, objections, Claude-judged outcomes with engine caps (PR #57)
+- [ ] Review real playtest talks for nonsense and voice quality (recorded in the artifact's db)
+- [ ] Standing orders, in the plain game too (#98)
+- [ ] Guided intro before the first decisions (#99)
+- [ ] Matters as situations, not menus; options become what the engine can do
+- [ ] Advisors who come uninvited; multi-turn scenes and negotiations; memory across seasons
 
 ## M6+ · Scale
 

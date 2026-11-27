@@ -466,11 +466,51 @@ more rope than you meant to give). This applies everywhere, including war (7.7):
   for choices (Mike, 2026-11-26): what you build, whom you raise up, and what you promise keep
   mattering for generations.
 
-## 8. Natural language [planned]
+## 8. Natural language [in playtest]
 
-Long-term, players talk to advisors in free text. The rule: **the LLM is the actor, the engine is
-the director.** The engine decides every outcome deterministically; the model only (a) maps the
-player's words onto structured engine actions (validated by schema, with clarification when
-ambiguous) and (b) voices advisors using the facts the engine hands it, including the lies the
-engine decided they tell. Misunderstanding stays an engine mechanic, so a model's parsing mistakes
-never silently become game outcomes. See docs/DECISIONS.md D-005.
+Mike's verdict after the first builds (2026-11-26/27): the multiple-choice loop alone feels
+formulaic, in both the range of decisions and the question, answer, repeat rhythm. He wants
+advisors who are people you talk to, with non-determinism treated as a feature "so long as it has
+some rails to run on". With voices, "the narrative is much better" (playtest, 2026-11-27).
+
+**Where it runs.** Inside a claude.ai artifact, Claude is reached through the `sample` capability
+on Mike's own plan (no API key). Anywhere else (the pages.dev PWA, offline) the game is the plain
+multiple-choice game and must stay fully playable. See DECISIONS D-011 and D-039.
+
+**The rule: the engine is the director, the model is the actor.** The engine writes a private
+brief for each advisor present: true traits in words, hidden motive and talents, plotting,
+unexposed lies, true and believed stores, pending matters with their ids. The model improvises
+talk, opinion and texture, but changes the game only through page tools that go through `reduce`
+(`give_order`, `treat`). Banishing stays a button.
+
+**What the player gets (built on PR #57, artifact only for now):**
+- **Council talk.** One conversation at the chief's fire. Address everyone or any chosen advisors.
+  Those addressed answer; others cut in when they have a stake, so advisors argue with each other.
+  One model call voices everyone present.
+- **Distinct voices.** Each advisor has a fixed manner of speech, a way of addressing the chief and
+  a verbal habit (`src/llm/persona.ts`); no two living advisors share a manner. Hidden traits bend
+  the voice (evasive when dishonest, careful when afraid). Spoken words only: no stage directions,
+  no inner monologue.
+- **Orders in your own words.** On a matter (mapped to the closest option, plus extra
+  instructions) or off any matter. Advisors may object and say why; if the chief insists, the
+  order stands with the objection noted. Sometimes the push succeeds, sometimes the advisor was
+  right and it was impossible.
+- **Judged outcomes (experiment Mike chose).** Up to three free orders a season are judged at the
+  season's end by a separate call that sees true skill, loyalty, honesty, motive, the objection and
+  a fortune roll. Its verdict enters the engine as a `judged` action: the engine caps every number,
+  applies true effects to the world and reported effects to belief (advisors can lie about it),
+  and logs the report, shown in the season summary under "Your Own Orders".
+
+**Planned:**
+- **Standing orders** (#98): lasting directives the engine resolves each season, in the plain game
+  too. Spoken commands will map onto them.
+- **Guided intro** (#99): narration, the council introducing itself, and a coached first matter
+  before real decisions.
+- **Matters as situations, not menus**: describe the situation, let the chief say what to do, and
+  treat the options as what the engine can do behind the scenes.
+- Advisors who come to the chief uninvited; multi-turn scenes and negotiations; memory of past
+  talks across seasons.
+
+Misunderstanding stays an engine mechanic for matter orders. Judged free orders are the one place
+where outcomes are chosen outside the engine, inside hard caps; bots never use them, so balance
+bands are unaffected.
