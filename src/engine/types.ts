@@ -151,6 +151,8 @@ export interface LogEntry {
   text: string;
   /** Character speaking or concerned, if any. */
   characterId?: string;
+  /** Target character accused, warned against, or referenced, if any. */
+  targetCharacterId?: string;
   /** Pre-arrival believed traits recorded for place arrival reports. */
   priorBelief?: PlaceTraits;
   /** Traits revealed upon arrival, recorded to preserve arrival snapshot. */

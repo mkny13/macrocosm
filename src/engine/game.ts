@@ -24,6 +24,7 @@ import type {
   Action,
   Character,
   GameState,
+  LogEntry,
   LogKind,
   Office,
   Pending,
@@ -52,10 +53,17 @@ export const yearOf = (turn: number) => Math.floor(turn / 4) + 1;
 
 const START: Resources = { food: 120, population: 60, warriors: 10, cohesion: 55, knowledge: 10 };
 
-function log(state: GameState, kind: LogKind, text: string, characterId?: string): void {
-  state.log.push(
-    characterId ? { turn: state.turn, kind, text, characterId } : { turn: state.turn, kind, text },
-  );
+function log(
+  state: GameState,
+  kind: LogKind,
+  text: string,
+  characterId?: string,
+  targetCharacterId?: string,
+): void {
+  const entry: LogEntry = { turn: state.turn, kind, text };
+  if (characterId) entry.characterId = characterId;
+  if (targetCharacterId) entry.targetCharacterId = targetCharacterId;
+  state.log.push(entry);
 }
 
 export function newGame(seed: number): GameState {
@@ -591,6 +599,7 @@ function court(state: GameState, rng: Rng): void {
           'whisper',
           `${informant.name} whispers: "${plotter.name} meets with armed men after dark."`,
           informant.id,
+          plotter.id,
         );
         break;
       }
@@ -605,6 +614,7 @@ function court(state: GameState, rng: Rng): void {
         'whisper',
         `${c.name} whispers: "Watch ${rival.name}. They speak against you."`,
         c.id,
+        rival.id,
       );
   }
 
