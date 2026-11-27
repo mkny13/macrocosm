@@ -5,12 +5,14 @@ import {
   ENVIRONMENT_EVENTS,
   PLACES,
   ROUTES,
+  SET_PIECES,
   TECHS,
 } from '../../src/content/index.ts';
 import {
   environmentEventSchema,
   placeDefSchema,
   routeDefSchema,
+  setPieceDefSchema,
 } from '../../src/content/schema.ts';
 import { BACKSTORY_FLAGS } from '../../src/engine/game.ts';
 
@@ -200,5 +202,22 @@ describe('environment content', () => {
     for (const e of withFollowUp) {
       expect(briefingIds).toContain(e.followUpBriefingId);
     }
+  });
+
+  it('set pieces are well-formed and valid against schema', () => {
+    expect(SET_PIECES.length).toBeGreaterThan(0);
+    for (const sp of SET_PIECES) {
+      expect(() => setPieceDefSchema.parse(sp)).not.toThrow();
+      expect(sp.steps.length).toBeGreaterThanOrEqual(1);
+      for (const step of sp.steps) {
+        expect(step.title.length).toBeGreaterThan(0);
+        expect(step.prompt.length).toBeGreaterThan(0);
+        const optIds = step.options.map((o) => o.id);
+        expect(new Set(optIds).size).toBe(optIds.length);
+      }
+    }
+    const hunt = SET_PIECES.find((sp) => sp.id === 'the-great-hunt');
+    expect(hunt).toBeDefined();
+    expect(hunt?.steps).toHaveLength(3);
   });
 });
