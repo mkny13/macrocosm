@@ -67,7 +67,11 @@ export const sensibleBot: Bot = (state, rng) => {
       return a.id.localeCompare(b.id);
     });
 
-    const chosen = sorted[0] ?? rng.pick(council);
+    // Road hazards go to the march leader, the natural delegate on the road.
+    const leader = b?.when.hazard
+      ? council.find((c) => c.id === state.world.travel?.leaderId)
+      : undefined;
+    const chosen = leader ?? sorted[0] ?? rng.pick(council);
     assigned.set(chosen.id, (assigned.get(chosen.id) ?? 0) + 1);
 
     return {

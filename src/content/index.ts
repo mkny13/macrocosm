@@ -1,4 +1,5 @@
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
+import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type ArrivalDef,
@@ -20,6 +21,7 @@ import { TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 export const BRIEFINGS: readonly BriefingDef[] = [
   ...TRIBAL_BRIEFINGS,
   ...ENVIRONMENT_BRIEFINGS,
+  ...HAZARD_BRIEFINGS,
 ].map((b) => briefingSchema.parse(b));
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));

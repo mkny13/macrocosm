@@ -1,8 +1,8 @@
-import { type OptionDef, ROUTES, type RouteDef } from '../content/index.ts';
+import { BRIEFINGS, type OptionDef, ROUTES, type RouteDef } from '../content/index.ts';
 import { getNeighbors, revealPlace } from './places.ts';
 import { applyResources } from './resolve.ts';
 import type { Rng } from './rng.ts';
-import type { GameState, Resolution } from './types.ts';
+import type { Character, GameState, Resolution } from './types.ts';
 
 export const DAYS_PER_SEASON = 4;
 export const ROAD_FOOD_COST = 3;
@@ -78,24 +78,86 @@ export function buildMigrationOptions(state: GameState): OptionDef[] {
   return options;
 }
 
+/** Hazards of the route the band is travelling now (empty in camp or on an unlisted route). */
+export function currentRouteHazards(state: GameState): string[] {
+  const travel = state.world?.travel;
+  if (!travel) return [];
+  return getRouteBetween(state.world.here, travel.to)?.hazards ?? [];
+}
+
+/**
+ * Where a diverted march really goes: a known neighbour of the target (never the origin),
+ * chosen by the march leader's agenda, with Rng breaking ties.
+ */
+function divertedDestination(
+  state: GameState,
+  target: string,
+  leader: Character | undefined,
+  rng: Rng,
+): string {
+  const candidates = getNeighbors(target).filter(
+    (n) => n !== state.world.here && n !== target && state.world.believed[n],
+  );
+  if (candidates.length === 0) return target;
+  const score = (n: string): number => {
+    const t = state.world.believed[n]!.traits;
+    switch (leader?.motivator) {
+      case 'glory':
+        return t.danger;
+      case 'wealth':
+        return t.game;
+      case 'tradition':
+        return getRouteBetween(state.world.here, n) ? 1 : 0;
+      default:
+        return 0;
+    }
+  };
+  const best = Math.max(...candidates.map(score));
+  return rng.pick(candidates.filter((n) => score(n) === best));
+}
+
 /**
  * Handles the migration outcome from resolving an order.
- * If move succeeded or partial, initiates travel along the route.
+ * If move succeeded or partial, initiates travel along the route, led by `leader`.
+ * A diverted march heads for a neighbour of the target instead (the leader may hide it).
  * Failure means the band does not leave this season.
  */
-export function handleMigrationOrder(state: GameState, r: Resolution): void {
+export function handleMigrationOrder(
+  state: GameState,
+  r: Resolution,
+  leader?: Character,
+  rng?: Rng,
+): void {
   if (!r.executedOptionId.startsWith('move:')) return;
   if (r.outcome === 'failure') return;
 
-  const to = r.executedOptionId.slice(5);
-  const route = getRouteBetween(state.world.here, to);
-  const days = route?.days ?? 2;
-  const seasons = travelSeasons(days);
+  const target = r.executedOptionId.slice(5);
+  let to = target;
+  if (r.diverted && rng) to = divertedDestination(state, target, leader, rng);
+  const days = getRouteBetween(state.world.here, to)?.days ?? 2;
 
+  // A road with hazards must be walked: the departure season does not count, so the hazard
+  // briefing can come up on the road. A safe road keeps its single-season arrival.
+  const hazards = getRouteBetween(state.world.here, to)?.hazards ?? [];
+  const perilous = BRIEFINGS.some(
+    (b) => b.when.hazard !== undefined && hazards.includes(b.when.hazard),
+  );
   state.world.travel = {
     to,
-    seasonsLeft: seasons,
+    seasonsLeft: travelSeasons(days),
+    leaderId: leader?.id,
+    ...(perilous ? { startedTurn: state.turn } : {}),
   };
+
+  if (to !== target && !r.lied) {
+    const name = (id: string) => state.world.believed[id]?.name ?? id;
+    state.log.push({
+      turn: state.turn,
+      kind: 'report',
+      text: `${leader?.name ?? 'The march leader'} turned the band toward ${name(to)} instead of ${name(target)}, and says it was the better road.`,
+      characterId: leader?.id,
+    });
+  }
 }
 
 /**
@@ -132,6 +194,8 @@ export function updatePlaceDepletion(state: GameState): void {
  */
 export function processTravel(state: GameState, rng?: Rng): void {
   if (!state.world.travel) return;
+  // The season the band breaks camp is not a season on the road: the road is walked next season.
+  if (state.world.travel.startedTurn === state.turn) return;
 
   state.world.travel.seasonsLeft--;
 

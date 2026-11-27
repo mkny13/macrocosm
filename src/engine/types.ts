@@ -175,6 +175,10 @@ export type PlaceTruth = PlaceDef & {
 export interface TravelState {
   to: string;
   seasonsLeft: number;
+  /** The delegate chosen on the "Break camp?" order; default delegate for road hazards. */
+  leaderId?: string;
+  /** Turn the trip began; the departure season does not count as a season on the road. */
+  startedTurn?: number;
 }
 
 export interface PlaceBelief {
