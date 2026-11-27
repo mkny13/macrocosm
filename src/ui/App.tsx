@@ -13,7 +13,10 @@ export function App() {
   const { state, dispatch, start, quit } = useGame();
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<'camp' | 'map'>('camp');
-  const [dismissedTurn, setDismissedTurn] = useState<number>(() => state?.turn ?? 0);
+  const [dismissedTurn, setDismissedTurn] = useState<number>(() =>
+    // On resume mid-game, the previous season's summary has not been seen yet.
+    state && state.turn > 0 ? state.turn - 1 : (state?.turn ?? 0),
+  );
   const [lastSeed, setLastSeed] = useState<number | undefined>(() => state?.seed);
 
   if (state && state.seed !== lastSeed) {

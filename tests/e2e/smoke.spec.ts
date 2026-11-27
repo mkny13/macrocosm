@@ -1,4 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { BRIEFINGS } from '../../src/content/index.ts';
+
+const toRegex = (template: string) =>
+  new RegExp(
+    `^${template
+      .split(/\{[a-z]+\}/)
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.+')}$`,
+  );
 
 test('start a game, give an order, end a season', async ({ page }) => {
   await page.goto('/');
@@ -29,14 +38,40 @@ test('start a game, give an order, end a season', async ({ page }) => {
   await expect(card.getByText(orderedChoiceText)).toBeVisible();
   const reportedActionRow = card.locator('.detail-row', { hasText: 'Reported action:' });
   await expect(reportedActionRow).toBeVisible();
-  const reportedActionValue = await reportedActionRow.locator('.detail-value').textContent();
-  expect(reportedActionValue?.trim().length).toBeGreaterThan(0);
+  const reportedActionValue =
+    (await reportedActionRow.locator('.detail-value').textContent())?.trim() ?? '';
+  // Break-camp options are built at runtime (src/engine/migration.ts), so "stay" is not in BRIEFINGS.
+  const orderedOption = /^Stay at .+\.$/.test(orderedChoiceText)
+    ? { label: orderedChoiceText, done: 'kept camp where it was' }
+    : BRIEFINGS.flatMap((b) => b.options).find((o) => toRegex(o.label).test(orderedChoiceText));
+  expect(orderedOption, `ordered option "${orderedChoiceText}" found in content`).toBeDefined();
+  const expectedReport = toRegex(orderedOption?.done ?? orderedOption?.label ?? '');
+  if (await card.getByTestId('mismatch-badge').isVisible()) {
+    expect(reportedActionValue).not.toMatch(expectedReport);
+  } else {
+    expect(reportedActionValue).toMatch(expectedReport);
+  }
   const outcomeRow = card.locator('.detail-row', { hasText: 'Reported outcome:' });
   await expect(outcomeRow.locator('.outcome-tag')).toBeVisible();
   await summary.getByRole('button', { name: /Continue to Summer/i }).click();
   await expect(summary).toBeHidden();
 
   await expect(page.getByText(/Summer of year 1/).first()).toBeAttached();
+});
+
+test('a reload before dismissing keeps the season summary up', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: /End the season/ }).click();
+  const confirm = page.getByTestId('end-season');
+  if (await confirm.isVisible()) await confirm.click();
+  await expect(page.getByTestId('season-summary')).toBeVisible();
+
+  await page.reload();
+  const summary = page.getByTestId('season-summary');
+  await expect(summary).toBeVisible();
+  await summary.getByRole('button', { name: /Continue to Summer/i }).click();
+  await expect(summary).toBeHidden();
 });
 
 test('an advisor dossier opens from the camp and closes', async ({ page }) => {
