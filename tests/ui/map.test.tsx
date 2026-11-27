@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newGame } from '../../src/engine/index.ts';
-import type { PlaceBelief } from '../../src/engine/types.ts';
+import type { Character, PlaceBelief } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
-import { MapOfReports } from '../../src/ui/components/MapOfReports.tsx';
+import { MapOfReports, formatAttribution } from '../../src/ui/components/MapOfReports.tsx';
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -138,6 +138,27 @@ describe('MapOfReports component', () => {
     const closeBtn = screen.getByRole('button', { name: /close report/i });
     fireEvent.click(closeBtn);
     expect(screen.queryByTestId('place-report-card')).toBeNull();
+  });
+
+  it('distinguishes arrival observation from initial ancestral knowledge', () => {
+    const characters: Character[] = [];
+    const initialBelief: PlaceBelief = {
+      id: 'cane-spring',
+      name: 'the cane spring',
+      kind: 'spring',
+      traits: { game: 50, water: 50, shelter: 50, danger: 50 },
+      reportedTurn: 0,
+    };
+    const arrivalBelief: PlaceBelief = {
+      id: 'fertile-terrace',
+      name: 'the fertile terrace',
+      kind: 'hill-country',
+      traits: { game: 60, water: 60, shelter: 50, danger: 20 },
+      reportedTurn: 3, // Turn 3: Winter of Year 1
+    };
+
+    expect(formatAttribution(initialBelief, characters)).toBe('Known from ancestral memory');
+    expect(formatAttribution(arrivalBelief, characters)).toBe('Observed upon arrival, Winter of year 1');
   });
 
   it('supports keyboard navigation to open place reports', () => {

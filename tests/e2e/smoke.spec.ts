@@ -98,6 +98,35 @@ test('map of reports opens, inspects a place report, and returns to camp', async
   await expect(mapSvg).toBeHidden();
 });
 
+test('header fits 320px phone width without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+
+  const topbar = page.locator('.topbar');
+  await expect(topbar).toBeVisible();
+  const overflow = await topbar.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(overflow).toBe(false);
+});
+
+test('map renders cleanly and places can be inspected on 390px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+
+  await page.getByRole('tab', { name: /map/i }).click();
+  const mapSvg = page.getByRole('img', { name: 'Map of reported places' });
+  await expect(mapSvg).toBeVisible();
+
+  const caneSpringNode = mapSvg.getByRole('button', { name: 'the cane spring' });
+  await expect(caneSpringNode).toBeVisible();
+  await caneSpringNode.click();
+
+  const reportCard = page.getByTestId('place-report-card');
+  await expect(reportCard).toBeVisible();
+  await expect(reportCard.getByRole('heading', { name: /the cane spring/i })).toBeVisible();
+});
+
 test('pwa webmanifest and icons meet installability criteria', async ({ page, request }) => {
   await page.goto('/');
 
