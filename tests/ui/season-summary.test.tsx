@@ -194,4 +194,211 @@ describe('SeasonSummary component', () => {
     // Summary should now be gone
     expect(screen.queryByTestId('season-summary')).toBeNull();
   });
+
+  it('prevents background interaction and advancing another season while summary is open', () => {
+    localStorage.clear();
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
+
+    // End season 0
+    fireEvent.click(screen.getByRole('button', { name: /End the season/ }));
+    const confirm = screen.queryByTestId('end-season');
+    if (confirm) fireEvent.click(confirm);
+
+    // Summary is visible
+    expect(screen.getByTestId('season-summary')).toBeDefined();
+
+    // Background stage is inert
+    const stage = document.querySelector('main.stage');
+    expect(stage?.hasAttribute('inert')).toBe(true);
+
+    // If an end-season button is attempted to be clicked while summary is open, it does not advance
+    const endSeasonBtn = screen.queryByRole('button', { name: /End the season/i });
+    if (endSeasonBtn) {
+      fireEvent.click(endSeasonBtn);
+    }
+    // Summary is still for season 0 -> 1 (Season Summary: Spring, Year 1)
+    expect(screen.getByText(/Season Summary: Spring, Year 1/i)).toBeDefined();
+  });
+
+  it('traps focus within the modal dialog when tabbing', () => {
+    const { state } = createTestState();
+    render(
+      <div>
+        <button type="button" data-testid="outside-button">
+          Outside
+        </button>
+        <SeasonSummary state={state} onDismiss={() => {}} />
+      </div>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const focusableElements = dialog.querySelectorAll<HTMLElement>(
+      'button:not([tabindex="-1"]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    expect(focusableElements.length).toBeGreaterThan(0);
+    const firstElement = focusableElements[0]!;
+    const lastElement = focusableElements[focusableElements.length - 1]!;
+
+    // Forward tab from last element should wrap to first element
+    lastElement.focus();
+    expect(document.activeElement).toBe(lastElement);
+    fireEvent.keyDown(lastElement, { key: 'Tab', shiftKey: false });
+    expect(document.activeElement).toBe(firstElement);
+
+    // Backward tab (Shift+Tab) from first element should wrap to last element
+    firstElement.focus();
+    expect(document.activeElement).toBe(firstElement);
+    fireEvent.keyDown(firstElement, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(lastElement);
+  });
+
+  it('does not reveal concealed alternate destination or flag mismatch when scout misunderstands destination', () => {
+    const state = newGame(42);
+    state.turn = 1;
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    state.world.places['place-a'] = {
+      id: 'place-a',
+      name: 'The Cane River',
+      kind: 'river-ford',
+      description: 'A rushing river.',
+      traits: { game: 50, water: 50, shelter: 50, danger: 50 },
+    };
+    state.world.places['place-b'] = {
+      id: 'place-b',
+      name: 'The Dark Cave',
+      kind: 'hill-country',
+      description: 'A deep cave.',
+      traits: { game: 50, water: 50, shelter: 50, danger: 50 },
+    };
+
+    state.resolutions.push({
+      turn: 0,
+      instanceId: 'b-scout',
+      briefingId: 'scouts',
+      orderedOptionId: 'scout:place-a',
+      executedOptionId: 'scout:place-b',
+      delegateId: hunter.id,
+      misunderstood: true,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    });
+
+    render(<SeasonSummary state={state} onDismiss={() => {}} />);
+
+    // Scout report must reflect the commanded target, concealing the alternate destination
+    expect(screen.getByText(/scouted toward The Cane River/i)).toBeDefined();
+    expect(screen.queryByText(/scouted toward The Dark Cave/i)).toBeNull();
+
+    // Since the scout reported doing what was commanded, there should be no mismatch badge
+    expect(screen.queryByTestId('mismatch-badge')).toBeNull();
+  });
+
+  it('excludes environmental and raid resolutions from order cards to avoid exposing concealed lies', () => {
+    const state = newGame(42);
+    state.turn = 1;
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+
+    // 1 real order resolution
+    state.resolutions.push({
+      turn: 0,
+      instanceId: 'b1',
+      briefingId: 'council-elders',
+      orderedOptionId: 'listen',
+      executedOptionId: 'listen',
+      delegateId: elder.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'success',
+      reportedOutcome: 'success',
+      lied: false,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    });
+
+    // 1 environmental lie resolution
+    state.resolutions.push({
+      turn: 0,
+      instanceId: 'env0',
+      briefingId: 'harsh-winter',
+      orderedOptionId: 'endure',
+      executedOptionId: 'endure',
+      delegateId: elder.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    });
+
+    // 1 raid lie resolution
+    state.resolutions.push({
+      turn: 0,
+      instanceId: 'raid0',
+      briefingId: 'rival-raid-plan',
+      orderedOptionId: 'raid',
+      executedOptionId: 'raid',
+      delegateId: hunter.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'partial',
+      lied: true,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    });
+
+    render(<SeasonSummary state={state} onDismiss={() => {}} />);
+
+    const cards = screen.getAllByTestId('summary-card');
+    expect(cards.length).toBe(1);
+    expect(screen.queryByText(/harsh-winter/i)).toBeNull();
+    expect(screen.queryByText(/rival-raid-plan/i)).toBeNull();
+  });
+
+  it('displays no order given when briefing was unanswered and advisor acted independently', () => {
+    const state = newGame(42);
+    state.turn = 1;
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+
+    state.resolutions.push({
+      turn: 0,
+      instanceId: 'b-alone',
+      briefingId: 'council-elders',
+      orderedOptionId: 'listen',
+      executedOptionId: 'listen',
+      delegateId: elder.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'success',
+      reportedOutcome: 'success',
+      lied: false,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    });
+
+    state.log.push({
+      turn: 0,
+      kind: 'court',
+      characterId: elder.id,
+      text: `With no word from you, ${elder.name} acted on "Council of Elders" alone.`,
+    });
+
+    render(<SeasonSummary state={state} onDismiss={() => {}} />);
+
+    expect(screen.getByText(/No order given/i)).toBeDefined();
+    expect(screen.queryByTestId('mismatch-badge')).toBeNull();
+  });
 });

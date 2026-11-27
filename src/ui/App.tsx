@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Action } from '../engine/index.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
 import { MapOfReports } from './components/MapOfReports.tsx';
@@ -28,9 +29,14 @@ export function App() {
   const advisor = state.characters.find((c) => c.id === selected && c.alive);
   const showSummary = state.turn > 0 && dismissedTurn < state.turn;
 
+  const safeDispatch = (action: Action) => {
+    if (showSummary && action.type === 'endSeason') return;
+    dispatch(action);
+  };
+
   return (
     <div className="game">
-      <header className="topbar">
+      <header className="topbar" inert={showSummary || undefined}>
         <LeaderPortrait seed={state.leaderName} size={32} />
         <div className="who">
           <strong>{state.leaderName}</strong>
@@ -62,7 +68,7 @@ export function App() {
           Abandon
         </button>
       </header>
-      <main className="stage">
+      <main className="stage" inert={showSummary || undefined}>
         {view === 'map' ? (
           <MapOfReports
             believed={state.world.believed}
@@ -73,14 +79,14 @@ export function App() {
         ) : (
           <Scene state={state} selectedId={selected} onSelect={setSelected} />
         )}
-        <CouncilChat state={state} dispatch={dispatch} onSelect={setSelected} />
+        <CouncilChat state={state} dispatch={safeDispatch} onSelect={setSelected} />
       </main>
       {advisor && (
         <AdvisorSheet
           state={state}
           c={advisor}
           onClose={() => setSelected(null)}
-          onTreat={(t) => dispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
+          onTreat={(t) => safeDispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
         />
       )}
       {showSummary && (

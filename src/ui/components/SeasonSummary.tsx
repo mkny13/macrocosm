@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { BRIEFINGS, ENVIRONMENT_EVENTS, type OptionDef } from '../../content/index.ts';
+import { useEffect, useRef } from 'react';
+import { BRIEFINGS, type OptionDef } from '../../content/index.ts';
 import {
   type Character,
   deltaText,
@@ -90,6 +90,7 @@ function getReportedAction(
 }
 
 export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismiss: () => void }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const prevTurn = state.turn - 1;
   const prevSeasonName = SEASONS[seasonOf(prevTurn)];
   const prevYear = yearOf(prevTurn);
@@ -98,14 +99,63 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
   const nextYear = yearOf(state.turn);
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog) {
+      const focusable = dialog.querySelectorAll<HTMLElement>(
+        'button:not([tabindex="-1"]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      focusable[0]?.focus();
+    }
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onDismiss();
+      if (e.key === 'Escape') {
+        onDismiss();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        const focusable = Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'button:not([tabindex="-1"]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => !el.hasAttribute('disabled'));
+
+        if (focusable.length === 0) {
+          e.preventDefault();
+          return;
+        }
+
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onDismiss]);
 
-  const resolutions = state.resolutions.filter((r) => r.turn === prevTurn);
+  // Exclude environmental and raid resolutions: they are created only when reporters lie,
+  // so displaying them as order cards would expose concealed lies before the census.
+  const isOrderResolution = (r: Resolution) =>
+    !r.instanceId.startsWith('env') &&
+    !r.instanceId.startsWith('raid') &&
+    r.briefingId !== 'rival-raid-plan';
+
+  const resolutions = state.resolutions.filter((r) => r.turn === prevTurn && isOrderResolution(r));
   const seasonalEvents = state.log.filter(
     (e) =>
       e.turn === prevTurn && (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census'),
@@ -121,6 +171,7 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
         onClick={onDismiss}
       />
       <div
+        ref={dialogRef}
         className="season-summary"
         role="dialog"
         aria-modal="true"
@@ -191,15 +242,50 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
 
 function ResolutionCard({ r, state }: { r: Resolution; state: GameState }) {
   const delegate = state.characters.find((c) => c.id === r.delegateId);
-  const briefing =
-    BRIEFINGS.find((b) => b.id === r.briefingId) ??
-    ENVIRONMENT_EVENTS.find((e) => e.id === r.briefingId);
-  const briefingTitle = fill(briefing?.title ?? r.briefingId, state, delegate);
+  const briefing = BRIEFINGS.find((b) => b.id === r.briefingId);
+  const rawTitle = briefing?.title ?? r.briefingId;
+  const titleNoPresenter = fill(rawTitle, state);
+  const titleWithPresenter = fill(rawTitle, state, delegate);
 
-  const orderedText = getOptionLabel(state, r.briefingId, r.orderedOptionId, delegate);
-  const reportedActionText = getReportedAction(state, r.briefingId, r.executedOptionId, delegate);
+  const delegateResolutions = state.resolutions.filter(
+    (x) =>
+      x.turn === r.turn &&
+      x.delegateId === r.delegateId &&
+      !x.instanceId.startsWith('env') &&
+      !x.instanceId.startsWith('raid'),
+  );
 
-  const isMismatch = r.orderedOptionId !== r.executedOptionId;
+  // Check if player left this briefing unanswered and advisor acted independently
+  const actedAlone = state.log.some(
+    (e) =>
+      e.turn === r.turn &&
+      e.kind === 'court' &&
+      e.characterId === r.delegateId &&
+      e.text.startsWith('With no word from you') &&
+      (delegateResolutions.length === 1 ||
+        e.text.includes(`"${titleNoPresenter}"`) ||
+        e.text.includes(`"${titleWithPresenter}"`)),
+  );
+
+  const briefingTitle = titleWithPresenter;
+
+  const isScout =
+    r.briefingId === 'scouts' ||
+    r.orderedOptionId.startsWith('scout:') ||
+    r.executedOptionId.startsWith('scout:');
+
+  // For scouts, destination misunderstandings are concealed: the advisor reports scouting
+  // toward the commanded destination (matching their in-character report), rather than
+  // revealing the alternate destination visited before arrival.
+  const reportedOptionId =
+    isScout && r.orderedOptionId.startsWith('scout:') ? r.orderedOptionId : r.executedOptionId;
+
+  const orderedText = actedAlone
+    ? 'No order given (acted independently)'
+    : getOptionLabel(state, r.briefingId, r.orderedOptionId, delegate);
+  const reportedActionText = getReportedAction(state, r.briefingId, reportedOptionId, delegate);
+
+  const isMismatch = !actedAlone && r.orderedOptionId !== reportedOptionId;
   const outcomeText = OUTCOME_WORDS[r.reportedOutcome] ?? r.reportedOutcome;
   const deltaStr = deltaText(r.reportedEffects.resources);
 

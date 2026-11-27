@@ -8,7 +8,11 @@ test('start a game, give an order, end a season', async ({ page }) => {
   await expect(page.getByText(/the cane spring/i).first()).toBeVisible();
   const briefing = page.getByTestId('briefing').first();
   await expect(briefing).toBeVisible();
-  await briefing.locator('.choice').first().click();
+  const choiceBtn = briefing.locator('.choice').first();
+  const orderedChoiceText = (await choiceBtn.textContent())?.trim() ?? '';
+  await choiceBtn.click();
+  const delegateBtn = briefing.locator('.delegate.chosen').first();
+  const delegateName = (await delegateBtn.locator('strong').textContent())?.trim() ?? '';
   await briefing.getByRole('button', { name: 'Give the order' }).click();
   await expect(briefing.getByText(/will see to it/)).toBeVisible();
 
@@ -19,8 +23,16 @@ test('start a game, give an order, end a season', async ({ page }) => {
   const summary = page.getByTestId('season-summary');
   await expect(summary).toBeVisible();
   await expect(summary.getByRole('heading', { name: /Season Summary/i })).toBeVisible();
-  await expect(summary.getByTestId('summary-card').first()).toBeVisible();
-  await expect(summary.getByText(/Reported action:/i).first()).toBeVisible();
+  const card = summary.getByTestId('summary-card').first();
+  await expect(card).toBeVisible();
+  await expect(card.getByText(delegateName)).toBeVisible();
+  await expect(card.getByText(orderedChoiceText)).toBeVisible();
+  const reportedActionRow = card.locator('.detail-row', { hasText: 'Reported action:' });
+  await expect(reportedActionRow).toBeVisible();
+  const reportedActionValue = await reportedActionRow.locator('.detail-value').textContent();
+  expect(reportedActionValue?.trim().length).toBeGreaterThan(0);
+  const outcomeRow = card.locator('.detail-row', { hasText: 'Reported outcome:' });
+  await expect(outcomeRow.locator('.outcome-tag')).toBeVisible();
   await summary.getByRole('button', { name: /Continue to Summer/i }).click();
   await expect(summary).toBeHidden();
 
