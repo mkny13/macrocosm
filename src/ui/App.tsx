@@ -5,12 +5,20 @@ import { MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
+import { SeasonSummary } from './components/SeasonSummary.tsx';
 import { useGame } from './store.ts';
 
 export function App() {
   const { state, dispatch, start, quit } = useGame();
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<'camp' | 'map'>('camp');
+  const [dismissedTurn, setDismissedTurn] = useState<number>(() => state?.turn ?? 0);
+  const [lastSeed, setLastSeed] = useState<number | undefined>(() => state?.seed);
+
+  if (state && state.seed !== lastSeed) {
+    setLastSeed(state.seed);
+    setDismissedTurn(state.turn);
+  }
 
   if (!state) return <Title onStart={start} />;
   if (state.status.kind !== 'playing')
@@ -18,6 +26,7 @@ export function App() {
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
   const advisor = state.characters.find((c) => c.id === selected && c.alive);
+  const showSummary = state.turn > 0 && dismissedTurn < state.turn;
 
   return (
     <div className="game">
@@ -73,6 +82,9 @@ export function App() {
           onClose={() => setSelected(null)}
           onTreat={(t) => dispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
         />
+      )}
+      {showSummary && (
+        <SeasonSummary state={state} onDismiss={() => setDismissedTurn(state.turn)} />
       )}
     </div>
   );

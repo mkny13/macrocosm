@@ -16,6 +16,14 @@ test('start a game, give an order, end a season', async ({ page }) => {
   const confirm = page.getByTestId('end-season');
   if (await confirm.isVisible()) await confirm.click();
 
+  const summary = page.getByTestId('season-summary');
+  await expect(summary).toBeVisible();
+  await expect(summary.getByRole('heading', { name: /Season Summary/i })).toBeVisible();
+  await expect(summary.getByTestId('summary-card').first()).toBeVisible();
+  await expect(summary.getByText(/Reported action:/i).first()).toBeVisible();
+  await summary.getByRole('button', { name: /Continue to Summer/i }).click();
+  await expect(summary).toBeHidden();
+
   await expect(page.getByText(/Summer of year 1/).first()).toBeAttached();
 });
 
