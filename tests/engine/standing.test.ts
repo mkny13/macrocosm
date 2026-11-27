@@ -8,7 +8,8 @@ import {
 import { makeCharacter } from '../../src/engine/characters.ts';
 import { hashState, newGame, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import type { Action, GameState } from '../../src/engine/types.ts';
+import { resolveStanding } from '../../src/engine/standing.ts';
+import type { Action, Character, GameState } from '../../src/engine/types.ts';
 
 function setupFullCouncil(seed: number): GameState {
   const state = newGame(seed);
@@ -302,14 +303,195 @@ describe('Standing orders: engine and content', () => {
       holderId: elder.id,
     });
 
+    // 1. Direct engine check: resolveStanding increases holder's load by directive.loadCost
+    const directState = JSON.parse(JSON.stringify(state)) as GameState;
+    const directElder = directState.characters.find((c) => c.id === elder.id)!;
+    const initialLoad = directElder.load;
+    resolveStanding(directState, Rng.fromSeed(42));
+    expect(directElder.load).toBe(initialLoad + directive.loadCost);
+    expect(directElder.idleSeasons).toBe(0);
+
+    // 2. Full endSeason check: load pushes elder above capacity, inducing court fatigue
+    const currentElder = state.characters.find((c) => c.id === elder.id)!;
+    currentElder.load = currentElder.capacity; // exactly at capacity
+    currentElder.fatigue = 0;
     state = reduce(state, { type: 'endSeason' });
 
-    // During season resolution, elder's load was increased by directive.loadCost.
-    // At court/season-end, load decays (Math.floor(load / 2) or similar).
-    // Let's verify resolution entry was created and elder carried load
+    // With loadCost added during resolveStanding, load exceeded capacity during court,
+    // causing fatigue accumulation (+25) and resetting idleSeasons
+    const elderAfter = state.characters.find((c) => c.id === elder.id)!;
+    expect(elderAfter.fatigue).toBe(25);
+    expect(elderAfter.idleSeasons).toBe(0);
+
     const res = state.resolutions.find((r) => r.standing && r.delegateId === elder.id);
     expect(res).toBeDefined();
-    // In endSeason, load increased by directive.loadCost
+  });
+
+  it('a rested holder gets success more often and produces better true effects than a fatigued, burned out holder over 200 seeded seasons', () => {
+    let restedSuccesses = 0;
+    let fatiguedSuccesses = 0;
+    let restedFoodGained = 0;
+    let fatiguedFoodGained = 0;
+
+    for (let seed = 1; seed <= 200; seed++) {
+      // Rested holder
+      let sRested = setupFullCouncil(seed);
+      const elderRested = sRested.characters.find((c) => c.office === 'elder')!;
+      elderRested.traits.competence = 50;
+      elderRested.traits.loyalty = 80;
+      elderRested.traits.ambition = 20;
+      elderRested.fatigue = 0;
+      elderRested.burnout = false;
+      elderRested.load = 0;
+      sRested = reduce(sRested, {
+        type: 'issueStanding',
+        directiveId: 'ration-stores',
+        holderId: elderRested.id,
+      });
+      const foodBeforeRested = sRested.resources.food;
+      sRested = reduce(sRested, { type: 'endSeason' });
+      const resRested = sRested.resolutions.find(
+        (r) => r.standing && r.delegateId === elderRested.id && r.turn === 0,
+      );
+      if (resRested?.outcome === 'success') restedSuccesses++;
+      restedFoodGained += sRested.resources.food - foodBeforeRested;
+
+      // Fatigued & burned out holder
+      let sFatigued = setupFullCouncil(seed);
+      const elderFatigued = sFatigued.characters.find((c) => c.office === 'elder')!;
+      elderFatigued.traits.competence = 50;
+      elderFatigued.traits.loyalty = 80;
+      elderFatigued.traits.ambition = 20;
+      elderFatigued.fatigue = 80;
+      elderFatigued.burnout = true;
+      elderFatigued.load = 0;
+      sFatigued = reduce(sFatigued, {
+        type: 'issueStanding',
+        directiveId: 'ration-stores',
+        holderId: elderFatigued.id,
+      });
+      const foodBeforeFatigued = sFatigued.resources.food;
+      sFatigued = reduce(sFatigued, { type: 'endSeason' });
+      const resFatigued = sFatigued.resolutions.find(
+        (r) => r.standing && r.delegateId === elderFatigued.id && r.turn === 0,
+      );
+      if (resFatigued?.outcome === 'success') fatiguedSuccesses++;
+      fatiguedFoodGained += sFatigued.resources.food - foodBeforeFatigued;
+    }
+
+    expect(restedSuccesses).toBeGreaterThan(fatiguedSuccesses);
+    expect(restedSuccesses).toBeGreaterThan(100);
+    expect(fatiguedSuccesses).toBeLessThan(80);
+    expect(restedFoodGained).toBeGreaterThan(fatiguedFoodGained);
+  });
+
+  it('an unburdened holder gets success more often and produces better true effects than an overloaded holder over 200 seeded seasons', () => {
+    let unburdenedSuccesses = 0;
+    let overloadedSuccesses = 0;
+    let unburdenedFoodGained = 0;
+    let overloadedFoodGained = 0;
+
+    for (let seed = 1; seed <= 200; seed++) {
+      // Unburdened holder
+      let sUnburdened = setupFullCouncil(seed);
+      const elderUnburdened = sUnburdened.characters.find((c) => c.office === 'elder')!;
+      elderUnburdened.traits.competence = 50;
+      elderUnburdened.traits.loyalty = 80;
+      elderUnburdened.traits.ambition = 20;
+      elderUnburdened.capacity = 2;
+      elderUnburdened.load = 0;
+      elderUnburdened.fatigue = 0;
+      sUnburdened = reduce(sUnburdened, {
+        type: 'issueStanding',
+        directiveId: 'ration-stores',
+        holderId: elderUnburdened.id,
+      });
+      const foodBeforeUnburdened = sUnburdened.resources.food;
+      sUnburdened = reduce(sUnburdened, { type: 'endSeason' });
+      const resUnburdened = sUnburdened.resolutions.find(
+        (r) => r.standing && r.delegateId === elderUnburdened.id && r.turn === 0,
+      );
+      if (resUnburdened?.outcome === 'success') unburdenedSuccesses++;
+      unburdenedFoodGained += sUnburdened.resources.food - foodBeforeUnburdened;
+
+      // Overloaded holder (load far exceeds capacity)
+      let sOverloaded = setupFullCouncil(seed);
+      const elderOverloaded = sOverloaded.characters.find((c) => c.office === 'elder')!;
+      elderOverloaded.traits.competence = 50;
+      elderOverloaded.traits.loyalty = 80;
+      elderOverloaded.traits.ambition = 20;
+      elderOverloaded.capacity = 2;
+      elderOverloaded.load = 6;
+      elderOverloaded.fatigue = 0;
+      sOverloaded = reduce(sOverloaded, {
+        type: 'issueStanding',
+        directiveId: 'ration-stores',
+        holderId: elderOverloaded.id,
+      });
+      const foodBeforeOverloaded = sOverloaded.resources.food;
+      sOverloaded = reduce(sOverloaded, { type: 'endSeason' });
+      const resOverloaded = sOverloaded.resolutions.find(
+        (r) => r.standing && r.delegateId === elderOverloaded.id && r.turn === 0,
+      );
+      if (resOverloaded?.outcome === 'success') overloadedSuccesses++;
+      overloadedFoodGained += sOverloaded.resources.food - foodBeforeOverloaded;
+    }
+
+    expect(unburdenedSuccesses).toBeGreaterThan(overloadedSuccesses);
+    expect(unburdenedSuccesses).toBeGreaterThan(100);
+    expect(overloadedSuccesses).toBeLessThan(40);
+    expect(unburdenedFoodGained).toBeGreaterThan(overloadedFoodGained);
+  });
+
+  it('demonstrates deterministic outcome and true effects degradation when holder is fatigued or overloaded', () => {
+    // Seed 5 with competence 50 on ration-stores (difficulty 40):
+    // fresh roll succeeds (60% odds), fatigued partially succeeds (30% odds), overloaded fails (10% odds)
+    const runForSeed5 = (mod: (c: Character) => void) => {
+      let state = newGame(5);
+      const elder = state.characters.find((c) => c.office === 'elder')!;
+      elder.traits.competence = 50;
+      elder.traits.loyalty = 80;
+      elder.traits.ambition = 20;
+      mod(elder);
+      state = reduce(state, {
+        type: 'issueStanding',
+        directiveId: 'ration-stores',
+        holderId: elder.id,
+      });
+      state = reduce(state, { type: 'endSeason' });
+      const res = state.resolutions.find(
+        (r) => r.standing && r.delegateId === elder.id && r.turn === 0,
+      )!;
+      return {
+        outcome: res.outcome,
+        trueEffects: res.trueEffects,
+      };
+    };
+
+    const freshResult = runForSeed5((e) => {
+      e.load = 0;
+      e.fatigue = 0;
+      e.burnout = false;
+    });
+    expect(freshResult.outcome).toBe('success');
+    expect(freshResult.trueEffects).toEqual({ resources: { food: 2, cohesion: -1 } });
+
+    const fatiguedResult = runForSeed5((e) => {
+      e.load = 0;
+      e.fatigue = 80;
+      e.burnout = true;
+    });
+    expect(fatiguedResult.outcome).toBe('partial');
+    expect(fatiguedResult.trueEffects).toEqual({ resources: { food: 1, cohesion: -1 } });
+
+    const overloadedResult = runForSeed5((e) => {
+      e.capacity = 2;
+      e.load = 6;
+      e.fatigue = 0;
+      e.burnout = false;
+    });
+    expect(overloadedResult.outcome).toBe('failure');
+    expect(overloadedResult.trueEffects).toEqual({ resources: { cohesion: -2 } });
   });
 
   it('drops an order when its holder dies or is banished', () => {
