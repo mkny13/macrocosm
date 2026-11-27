@@ -6,7 +6,6 @@ import {
   hashState,
   MAX_TURNS,
   newGame,
-  OFFICES,
   reduce,
   TRIUMPH_GATHERING,
   WIN_POPULATION,
@@ -32,12 +31,27 @@ function checkInvariants(s: GameState) {
     expect(offices).toContain('huntmaster');
   }
   for (const c of s.characters) {
-    for (const v of [...Object.values(c.traits), ...Object.values(c.perceived), c.fear, c.power]) {
+    const numericValues = [
+      c.traits.competence,
+      c.traits.loyalty,
+      c.traits.ambition,
+      c.traits.honesty,
+      c.perceived.competence,
+      c.perceived.loyalty,
+      c.perceived.ambition,
+      c.perceived.honesty,
+      c.fear,
+      c.power,
+    ];
+    for (const v of numericValues) {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(100);
     }
     expect(c.favor).toBeGreaterThanOrEqual(-100);
     expect(c.favor).toBeLessThanOrEqual(100);
+    expect(typeof c.motivator).toBe('string');
+    expect(Array.isArray(c.talents)).toBe(true);
+    expect(Array.isArray(c.perceived.talents)).toBe(true);
   }
   expect(s.attention).toBeGreaterThanOrEqual(0);
   expect(Array.isArray(s.triumphs)).toBe(true);

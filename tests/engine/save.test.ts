@@ -28,4 +28,31 @@ describe('loadSave', () => {
     store['macrocosm.save.v2'] = JSON.stringify(old);
     expect(loadSave()).toBeNull();
   });
+
+  it('upgrades a pre-PR version-3 save lacking motivator and talent fields without rejecting it', () => {
+    const current = newGame(1);
+    const prePrSave = JSON.parse(JSON.stringify(current));
+    for (const c of prePrSave.characters) {
+      delete c.motivator;
+      delete c.talents;
+      delete c.perceived.talents;
+      c.agenda = 'glory';
+    }
+    store['macrocosm.save.v3'] = JSON.stringify(prePrSave);
+    const loaded = loadSave();
+    expect(loaded).not.toBeNull();
+    expect(loaded!.characters[0]?.motivator).toBe('glory');
+    expect(loaded!.characters[0]?.talents.length).toBeGreaterThan(0);
+    expect(Array.isArray(loaded!.characters[0]?.perceived.talents)).toBe(true);
+  });
+
+  it('rejects corrupted saves with invalid character fields', () => {
+    const corrupted = {
+      version: 3,
+      world: { here: 'camp' },
+      characters: [{ load: 'corrupted-non-number' }],
+    };
+    store['macrocosm.save.v3'] = JSON.stringify(corrupted);
+    expect(loadSave()).toBeNull();
+  });
 });

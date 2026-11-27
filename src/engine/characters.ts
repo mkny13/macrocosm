@@ -1,5 +1,6 @@
+import { NON_THREATENING_MOTIVATORS, THREATENING_MOTIVATORS } from '../content/index.ts';
 import { clamp, type Rng } from './rng.ts';
-import type { Agenda, Character, GameState, Office, Traits } from './types.ts';
+import type { Character, GameState, Motivator, Office, Traits } from './types.ts';
 
 const ONSETS = [
   'K',
@@ -35,11 +36,23 @@ export const OFFICE_TITLE: Record<Office, string> = {
   speaker: 'Speaker to Strangers',
 };
 
-export const AGENDA_HINT: Record<Agenda, string> = {
-  glory: 'craves glory',
-  wealth: 'hoards for their own hearth',
-  tradition: 'clings to the old ways',
-  power: 'wants a seat closer to yours',
+export const OFFICE_DOMAIN: Record<Office, string> = {
+  elder: 'guide our lore',
+  warleader: 'lead in war',
+  huntmaster: 'lead the hunt',
+  speaker: 'treat with strangers',
+};
+
+export const MOTIVATOR_HINT: Record<Motivator, string> = {
+  duty: 'speaks often of duty and the common good',
+  kin: 'speaks warmly of family hearths and blood ties',
+  faith: 'watches for omens and the will of the spirits',
+  craft: 'obsesses over technique and avoiding waste',
+  recognition: 'brightens visibly when praised or noticed',
+  glory: 'kindles at tales of daring and renown',
+  wealth: 'keeps close count of skins and stores',
+  power: 'measures the standing of every seat at the fire',
+  tradition: 'cites the customs of the ancestors',
 };
 
 const fuzz = (rng: Rng, v: number, spread: number) => clamp(v + rng.int(-spread, spread), 0, 100);
@@ -53,24 +66,33 @@ function rollTraits(rng: Rng): Traits {
   };
 }
 
+const ALL_OFFICES: Office[] = ['elder', 'warleader', 'huntmaster', 'speaker'];
+
 export function makeCharacter(
   rng: Rng,
   state: Pick<GameState, 'nextId' | 'turn'>,
   office: Office,
 ): Character {
   const traits = rollTraits(rng);
-  const agenda = rng.pick<Agenda>(['glory', 'wealth', 'tradition', 'power']);
+  const nonThreatening = rng.chance(50);
+  const motivator: Motivator = nonThreatening
+    ? rng.pick([...NON_THREATENING_MOTIVATORS])
+    : rng.pick([...THREATENING_MOTIVATORS]);
+  const otherOffices = ALL_OFFICES.filter((o) => o !== office);
+  const talent = rng.pick(otherOffices);
   return {
     id: `c${state.nextId}`,
     name: makeName(rng),
     office,
     traits,
-    agenda,
+    motivator,
+    talents: [talent],
     perceived: {
       competence: fuzz(rng, traits.competence, 20),
       loyalty: fuzz(rng, traits.loyalty, 25),
       ambition: fuzz(rng, traits.ambition, 25),
       honesty: fuzz(rng, traits.honesty, 25),
+      talents: [],
     },
     favor: 0,
     fear: 10,
@@ -98,11 +120,14 @@ export function assignRivals(rng: Rng, chars: Character[]): void {
   }
 }
 
-/** Effective competence for a task: reduced when acting outside their office, overloaded, fatigued, or burnt out. */
+/** Effective competence for a task: reduced when acting outside their office (unless talented), overloaded, fatigued, or burnt out. */
 export function effectiveCompetence(c: Character, allowed: readonly Office[]): number {
   let comp = c.traits.competence;
+  const isTalented = c.talents.some((t) => allowed.includes(t));
   if (allowed[0] === c.office) {
     // natural fit
+  } else if (isTalented) {
+    // Hidden talent waives out-of-office competence penalty
   } else if (allowed.includes(c.office)) {
     comp -= 10;
   } else {
