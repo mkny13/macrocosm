@@ -41,6 +41,9 @@ import type {
   Office,
   OptionDef,
   Pending,
+  PlaceBelief,
+  PlaceTraits,
+  PlaceTruth,
   Resources,
   Treatment,
 } from './types.ts';
@@ -378,11 +381,116 @@ function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidat
   state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
 }
 
+export function cloneGameState(s: GameState): GameState {
+  const places: Record<string, PlaceTruth> = {};
+  for (const [k, p] of Object.entries(s.world.places)) {
+    const seasonalModifiers: Partial<Record<0 | 1 | 2 | 3, Partial<PlaceTraits>>> = {};
+    if (p.seasonalModifiers) {
+      for (const [season, mod] of Object.entries(p.seasonalModifiers)) {
+        if (mod) seasonalModifiers[Number(season) as 0 | 1 | 2 | 3] = { ...mod };
+      }
+    }
+    places[k] = {
+      ...p,
+      traits: { ...p.traits },
+      ...(p.seasonalModifiers ? { seasonalModifiers } : {}),
+    };
+  }
+
+  const believedPlaces: Record<string, PlaceBelief | undefined> = {};
+  for (const [k, p] of Object.entries(s.world.believed)) {
+    believedPlaces[k] = p ? { ...p, traits: { ...p.traits } } : undefined;
+  }
+
+  return {
+    version: s.version,
+    seed: s.seed,
+    rng: [...s.rng],
+    turn: s.turn,
+    era: s.era,
+    tribeName: s.tribeName,
+    leaderName: s.leaderName,
+    resources: { ...s.resources },
+    believed: { ...s.believed },
+    world: {
+      here: s.world.here,
+      travel: s.world.travel ? { ...s.world.travel } : undefined,
+      places,
+      believed: believedPlaces,
+    },
+    rivalStrength: s.rivalStrength,
+    characters: s.characters.map((c) => ({
+      ...c,
+      traits: { ...c.traits },
+      talents: [...c.talents],
+      perceived: {
+        ...c.perceived,
+        talents: [...c.perceived.talents],
+      },
+    })),
+    techs: [...s.techs],
+    flags: [...s.flags],
+    pending: s.pending.map((p) => ({
+      ...p,
+      options: p.options ? p.options.map((o) => ({ ...o })) : undefined,
+      candidates: p.candidates
+        ? p.candidates.map((c) => ({
+            ...c,
+            traits: { ...c.traits },
+            talents: [...c.talents],
+            backer: { ...c.backer },
+            impressions: [...c.impressions],
+          }))
+        : undefined,
+    })),
+    orders: s.orders.map((o) => ({ ...o })),
+    attention: s.attention,
+    resolutions: s.resolutions.map((r) => ({ ...r })),
+    log: [...s.log],
+    status: { ...s.status },
+    nextId: s.nextId,
+    triumphs: s.triumphs.map((t) => ({ ...t })),
+    activeTriumph: s.activeTriumph,
+    setPiece: s.setPiece
+      ? {
+          defId: s.setPiece.defId,
+          stepIndex: s.setPiece.stepIndex,
+          choices: Object.fromEntries(
+            Object.entries(s.setPiece.choices).map(([k, v]) => [k, { ...v }]),
+          ),
+          resolution: s.setPiece.resolution
+            ? {
+                ...s.setPiece.resolution,
+                trueEffects: {
+                  ...s.setPiece.resolution.trueEffects,
+                  resources: s.setPiece.resolution.trueEffects.resources
+                    ? { ...s.setPiece.resolution.trueEffects.resources }
+                    : undefined,
+                  delegate: s.setPiece.resolution.trueEffects.delegate
+                    ? { ...s.setPiece.resolution.trueEffects.delegate }
+                    : undefined,
+                },
+                reportedEffects: {
+                  ...s.setPiece.resolution.reportedEffects,
+                  resources: s.setPiece.resolution.reportedEffects.resources
+                    ? { ...s.setPiece.resolution.reportedEffects.resources }
+                    : undefined,
+                  delegate: s.setPiece.resolution.reportedEffects.delegate
+                    ? { ...s.setPiece.resolution.reportedEffects.delegate }
+                    : undefined,
+                },
+              }
+            : undefined,
+        }
+      : undefined,
+  };
+}
+
 /** Apply a player action. Pure: returns a new state; invalid actions return the input unchanged. */
 export function reduce(prev: GameState, action: Action): GameState {
   if (prev.status.kind !== 'playing') return prev;
   if (action.type === 'acknowledgeTriumph' && !prev.activeTriumph) return prev;
-  const state = structuredClone(prev);
+  const state = cloneGameState(prev);
   const rng = Rng.fromState(state.rng);
   switch (action.type) {
     case 'order': {

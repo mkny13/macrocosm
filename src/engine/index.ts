@@ -22,6 +22,7 @@ export {
   ATTENTION_PER_SEASON,
   BACKSTORY_FLAGS,
   type BackstoryFlag,
+  cloneGameState,
   createAppointmentPending,
   hashState,
   MAX_TURNS,

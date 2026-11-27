@@ -167,7 +167,11 @@ export function resolveSetPiece(
   // Per core game philosophy: advisors lie only about bad outcomes to claim success
   let lied = false;
   let reportedOutcome: Outcome = outcome;
-  let reportedFx: Effects = structuredClone(fx);
+  let reportedFx: Effects = {
+    ...fx,
+    resources: fx.resources ? { ...fx.resources } : undefined,
+    delegate: fx.delegate ? { ...fx.delegate } : undefined,
+  };
 
   if (hunter && outcome !== 'success') {
     const lieOdds = clamp(

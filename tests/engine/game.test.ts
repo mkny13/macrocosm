@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
 import {
   BACKSTORY_FLAGS,
+  cloneGameState,
   hashState,
   MAX_TURNS,
   newGame,
@@ -210,6 +211,19 @@ describe('reduce', () => {
     reduce(s, { type: 'endSeason' });
     reduce(s, { type: 'treat', characterId: 'c1', treatment: 'praise' });
     expect(hashState(s)).toBe(before);
+  });
+
+  it('deep-clones game state and completely isolates mutable references', () => {
+    const s = newGame(10);
+    const clone = cloneGameState(s);
+    expect(clone).not.toBe(s);
+    expect(clone.resources).not.toBe(s.resources);
+    expect(clone.believed).not.toBe(s.believed);
+    expect(clone.world.places).not.toBe(s.world.places);
+    expect(clone.characters).not.toBe(s.characters);
+    expect(clone.characters[0]!.traits).not.toBe(s.characters[0]!.traits);
+    clone.resources.food += 100;
+    expect(s.resources.food).not.toBe(clone.resources.food);
   });
 
   it('spends attention and refuses when none is left', () => {
