@@ -198,6 +198,12 @@ test('map of reports opens, inspects a place report, and returns to camp', async
   await expect(reportCard).toBeVisible();
   await expect(reportCard.getByRole('heading', { name: /the cane spring/i })).toBeVisible();
   await expect(reportCard.getByText(/Known from ancestral memory/i)).toBeVisible();
+  const traitsList = reportCard.locator('.report-traits');
+  await expect(traitsList).toBeVisible();
+  await expect(traitsList.getByText(/fresh springs/i)).toBeVisible();
+  await expect(traitsList.getByText(/moderate game/i)).toBeVisible();
+  await expect(traitsList.getByText(/caves and overhangs/i)).toBeVisible();
+  await expect(traitsList.getByText(/quiet lands/i)).toBeVisible();
 
   // Click "Camp" toggle button and verify camp scene is restored
   await page.getByRole('tab', { name: /^camp$/i }).click();
@@ -232,6 +238,9 @@ test('map renders cleanly and places can be inspected on 390px phone', async ({ 
   const reportCard = page.getByTestId('place-report-card');
   await expect(reportCard).toBeVisible();
   await expect(reportCard.getByRole('heading', { name: /the cane spring/i })).toBeVisible();
+  const traitsList = reportCard.locator('.report-traits');
+  await expect(traitsList).toBeVisible();
+  await expect(traitsList.getByText(/fresh springs/i)).toBeVisible();
 });
 
 test('map meets touch target dimensions, font size, and avoids overflow on 320px phone in light and dark themes', async ({
