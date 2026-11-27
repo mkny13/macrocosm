@@ -3,6 +3,7 @@ import {
   type BriefingDef,
   ENVIRONMENT_EVENTS,
   getBriefing,
+  getPlace,
   type OptionDef,
 } from '../content/index.ts';
 import type { Character, GameState, Outcome, Resolution, ResourceDelta } from './types.ts';
@@ -13,11 +14,13 @@ import type { Character, GameState, Outcome, Resolution, ResourceDelta } from '.
 export const RIVAL_NAME = 'Ash Clan';
 
 export function fill(template: string, state: GameState, presenter?: Character): string {
+  const herePlace = state.world?.here ? getPlace(state.world.here).name : 'our camp';
   return template
     .replaceAll('{presenter}', presenter?.name ?? 'Your advisor')
     .replaceAll('{tribe}', state.tribeName)
     .replaceAll('{leader}', state.leaderName)
-    .replaceAll('{rival}', RIVAL_NAME);
+    .replaceAll('{rival}', RIVAL_NAME)
+    .replaceAll('{here}', herePlace);
 }
 
 const OUTCOME_WORDS: Record<Outcome, string> = {

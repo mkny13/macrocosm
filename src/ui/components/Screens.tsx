@@ -11,8 +11,34 @@ import {
 } from '../../engine/index.ts';
 import { Portrait } from './Portrait.tsx';
 
-export function Title({ onStart }: { onStart: (seed?: number) => void }) {
+export function Title({
+  onStart,
+  skipIntro: propSkipIntro,
+  onToggleSkipIntro,
+}: {
+  onStart: (seed?: number) => void;
+  skipIntro?: boolean;
+  onToggleSkipIntro?: (skip: boolean) => void;
+}) {
   const [seed, setSeed] = useState('');
+  const [localSkip, setLocalSkip] = useState(() => {
+    try {
+      return localStorage.getItem('macrocosm.skipIntro') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const isSkip = propSkipIntro !== undefined ? propSkipIntro : localSkip;
+
+  const handleToggle = (checked: boolean) => {
+    setLocalSkip(checked);
+    try {
+      localStorage.setItem('macrocosm.skipIntro', String(checked));
+    } catch {}
+    onToggleSkipIntro?.(checked);
+  };
+
   return (
     <div className="title">
       <h1>Macrocosm</h1>
@@ -37,6 +63,14 @@ export function Title({ onStart }: { onStart: (seed?: number) => void }) {
         >
           Begin
         </button>
+        <label className="skip-intro">
+          <input
+            type="checkbox"
+            checked={isSkip}
+            onChange={(e) => handleToggle(e.target.checked)}
+          />
+          Skip the telling
+        </label>
         <label className="seed">
           Seed (optional, to replay a world):{' '}
           <input

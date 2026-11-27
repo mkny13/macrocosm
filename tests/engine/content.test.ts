@@ -3,12 +3,16 @@ import {
   ARRIVALS,
   BRIEFINGS,
   ENVIRONMENT_EVENTS,
+  INTRO_BEATS,
+  INTRO_CONTENT,
   PLACES,
   ROUTES,
   TECHS,
 } from '../../src/content/index.ts';
 import {
   environmentEventSchema,
+  introBeatSchema,
+  introContentSchema,
   placeDefSchema,
   routeDefSchema,
 } from '../../src/content/schema.ts';
@@ -200,5 +204,30 @@ describe('environment content', () => {
     for (const e of withFollowUp) {
       expect(briefingIds).toContain(e.followUpBriefingId);
     }
+  });
+
+  describe('intro content', () => {
+    it('authors 3 to 5 intro slides and validates against schema', () => {
+      expect(INTRO_BEATS.length).toBeGreaterThanOrEqual(3);
+      expect(INTRO_BEATS.length).toBeLessThanOrEqual(5);
+      for (const b of INTRO_BEATS) {
+        expect(() => introBeatSchema.parse(b)).not.toThrow();
+      }
+      expect(() => introContentSchema.parse(INTRO_CONTENT)).not.toThrow();
+    });
+
+    it('intro slides contain expected placeholders', () => {
+      const allText = INTRO_BEATS.map((b) => `${b.title} ${b.body}`).join(' ');
+      expect(allText).toContain('{leader}');
+      expect(allText).toContain('{tribe}');
+      expect(allText).toContain('{here}');
+      expect(allText).toContain('{rival}');
+    });
+
+    it('starting advisor greetings exist for elder and huntmaster', () => {
+      const offices = INTRO_CONTENT.advisorGreetings.map((g) => g.office);
+      expect(offices).toContain('elder');
+      expect(offices).toContain('huntmaster');
+    });
   });
 });

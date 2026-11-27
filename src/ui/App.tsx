@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Action } from '../engine/index.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
+import { Intro } from './components/Intro.tsx';
 import { MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
@@ -18,27 +19,103 @@ export function App() {
     state && state.turn > 0 ? state.turn - 1 : (state?.turn ?? 0),
   );
   const [lastSeed, setLastSeed] = useState<number | undefined>(() => state?.seed);
+  const [skipIntro, setSkipIntro] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('macrocosm.skipIntro') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  // If state was already loaded from localStorage on mount, it is an existing save, not a new game.
+  const [introPhase, setIntroPhase] = useState<'slides' | 'council' | 'coached' | 'done'>('done');
+  const [coachedStep, setCoachedStep] = useState(0);
 
   if (state && state.seed !== lastSeed) {
     setLastSeed(state.seed);
     setDismissedTurn(state.turn);
   }
 
-  if (!state) return <Title onStart={start} />;
+  if (!state)
+    return (
+      <Title
+        onStart={(s) => {
+          const shouldSkip = (() => {
+            try {
+              return localStorage.getItem('macrocosm.skipIntro') === 'true';
+            } catch {
+              return false;
+            }
+          })();
+          setIntroPhase(shouldSkip ? 'done' : 'slides');
+          setCoachedStep(0);
+          start(s);
+        }}
+        skipIntro={skipIntro}
+        onToggleSkipIntro={(checked) => {
+          setSkipIntro(checked);
+          try {
+            localStorage.setItem('macrocosm.skipIntro', String(checked));
+          } catch {}
+        }}
+      />
+    );
   if (state.status.kind !== 'playing')
-    return <GameOver state={state} onNew={() => start()} onQuit={quit} />;
+    return (
+      <GameOver
+        state={state}
+        onNew={() => {
+          const shouldSkip = (() => {
+            try {
+              return localStorage.getItem('macrocosm.skipIntro') === 'true';
+            } catch {
+              return false;
+            }
+          })();
+          setIntroPhase(shouldSkip ? 'done' : 'slides');
+          setCoachedStep(0);
+          start();
+        }}
+        onQuit={quit}
+      />
+    );
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
-  const advisor = state.characters.find((c) => c.id === selected);
-  const showSummary = state.turn > 0 && dismissedTurn < state.turn;
 
   const safeDispatch = (action: Action) => {
     if (showSummary && action.type === 'endSeason') return;
+    if (action.type === 'endSeason') {
+      setIntroPhase('done');
+    }
     dispatch(action);
   };
 
+  const advisor = state.characters.find((c) => c.id === selected);
+  const showSummary = state.turn > 0 && dismissedTurn < state.turn;
+
   return (
-    <div className="game">
+    <div
+      className={`game ${
+        introPhase !== 'done' ? `intro-active coach-active coach-step-${coachedStep + 1}` : ''
+      }`}
+    >
+      {introPhase !== 'done' && (
+        <Intro
+          state={state}
+          initialPhase={introPhase}
+          coachedStep={coachedStep}
+          onCoachedStepChange={setCoachedStep}
+          onPhaseChange={setIntroPhase}
+          onComplete={() => setIntroPhase('done')}
+          onSkip={() => {
+            try {
+              localStorage.setItem('macrocosm.skipIntro', 'true');
+              setSkipIntro(true);
+            } catch {}
+            setIntroPhase('done');
+          }}
+          dispatch={safeDispatch}
+        />
+      )}
       <header className="topbar" inert={showSummary || undefined}>
         <LeaderPortrait seed={state.leaderName} size={32} />
         <div className="who">

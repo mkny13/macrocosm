@@ -31,6 +31,7 @@ export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMEN
   environmentEventSchema.parse(e),
 );
 
+export * from './intro.ts';
 export * from './motivators.ts';
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
@@ -70,15 +71,20 @@ export function getEnvironmentEvent(id: string): EnvironmentEventDef {
 }
 
 export type {
+  AdvisorGreetingBeat,
   ArrivalDef,
   ArrivalInput,
   BriefingDef,
+  CoachedStepBeat,
   ConditionDef,
   ConditionInput,
   EnvironmentConditionDef,
   EnvironmentEffectsDef,
   EnvironmentEventDef,
   EnvironmentEventInput,
+  IntroBeatDef,
+  IntroContentDef,
+  IntroSlideBeat,
   OptionDef,
   PlaceDef,
   PlaceKind,

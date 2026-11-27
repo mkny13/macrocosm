@@ -206,6 +206,46 @@ export const environmentEventSchema = z
   })
   .strict();
 
+export const introSlideBeatSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    body: z.string().min(1),
+  })
+  .strict();
+
+export const advisorGreetingBeatSchema = z
+  .object({
+    office: office,
+    dialogue: z.string().min(1),
+  })
+  .strict();
+
+export const coachedStepBeatSchema = z
+  .object({
+    id: z.string().min(1),
+    target: z.string().min(1),
+    title: z.string().min(1),
+    instruction: z.string().min(1),
+  })
+  .strict();
+
+export const introContentSchema = z
+  .object({
+    slides: z.array(introSlideBeatSchema).min(3).max(5),
+    advisorGreetings: z.array(advisorGreetingBeatSchema).min(2),
+    coachedSteps: z.array(coachedStepBeatSchema).min(3),
+    voiceIntro: z.string().min(1),
+  })
+  .strict();
+
+export const introBeatSchema = z.union([
+  introSlideBeatSchema,
+  advisorGreetingBeatSchema,
+  coachedStepBeatSchema,
+  introContentSchema,
+]);
+
 export type BriefingDef = z.infer<typeof briefingSchema>;
 export type OptionDef = z.infer<typeof optionSchema>;
 export type TechDef = z.infer<typeof techSchema>;
@@ -227,3 +267,8 @@ export type EnvironmentConditionDef = z.infer<typeof environmentConditionSchema>
 export type EnvironmentEffectsDef = z.infer<typeof environmentEffectsSchema>;
 export type EnvironmentEventDef = z.infer<typeof environmentEventSchema>;
 export type EnvironmentEventInput = z.input<typeof environmentEventSchema>;
+export type IntroSlideBeat = z.infer<typeof introSlideBeatSchema>;
+export type AdvisorGreetingBeat = z.infer<typeof advisorGreetingBeatSchema>;
+export type CoachedStepBeat = z.infer<typeof coachedStepBeatSchema>;
+export type IntroContentDef = z.infer<typeof introContentSchema>;
+export type IntroBeatDef = z.infer<typeof introBeatSchema>;
