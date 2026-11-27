@@ -68,7 +68,7 @@ export function resolveEnvironment(
   if (!selected) return;
 
   const reporter = selected.reporter
-    ? living(state).find((c) => c.office === selected.reporter)
+    ? (living(state).find((c) => c.office === selected.reporter) ?? living(state)[0])
     : undefined;
 
   // 1. Apply true effects to resources

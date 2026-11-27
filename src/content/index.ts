@@ -37,6 +37,7 @@ export const STANDING_DIRECTIVES: readonly StandingDirectiveDef[] = TRIBAL_STAND
   standingDirectiveSchema.parse(s),
 );
 
+export * from './intro.ts';
 export * from './motivators.ts';
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
@@ -87,15 +88,20 @@ export function registerStandingDirective(directive: StandingDirectiveDef): void
 }
 
 export type {
+  AdvisorGreetingBeat,
   ArrivalDef,
   ArrivalInput,
   BriefingDef,
+  CoachedStepBeat,
   ConditionDef,
   ConditionInput,
   EnvironmentConditionDef,
   EnvironmentEffectsDef,
   EnvironmentEventDef,
   EnvironmentEventInput,
+  IntroBeatDef,
+  IntroContentDef,
+  IntroSlideBeat,
   OptionDef,
   PlaceDef,
   PlaceKind,
