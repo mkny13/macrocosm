@@ -5,6 +5,7 @@ test('start a game, give an order, end a season', async ({ page }) => {
   await page.getByRole('button', { name: 'Begin' }).click();
 
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+  await expect(page.getByText(/the cane spring/i).first()).toBeVisible();
   const briefing = page.getByTestId('briefing').first();
   await expect(briefing).toBeVisible();
   await briefing.locator('.choice').first().click();

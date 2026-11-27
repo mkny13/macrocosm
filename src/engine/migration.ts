@@ -139,16 +139,24 @@ export function processTravel(state: GameState): void {
 
   if (state.world.travel.seasonsLeft <= 0) {
     const destination = state.world.travel.to;
+    const priorBelief = state.world.believed[destination]?.traits
+      ? { ...state.world.believed[destination]!.traits }
+      : undefined;
     state.world.here = destination;
     state.world.travel = undefined;
     revealPlace(state, destination);
 
     const destBelief = state.world.believed[destination];
     const destName = destBelief?.name ?? destination;
+    const presenter =
+      state.characters.find((c) => c.office === 'huntmaster' && c.alive) ??
+      state.characters.find((c) => c.alive);
     state.log.push({
       turn: state.turn,
       kind: 'report',
       text: `The band arrives at ${destName}. The journey is complete.`,
+      characterId: presenter?.id,
+      priorBelief,
     });
   }
 }

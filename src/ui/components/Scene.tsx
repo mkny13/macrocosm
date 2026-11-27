@@ -11,8 +11,8 @@ import type { IconName } from '../icons.generated.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
 
-// The camp seen from above. Everything drawn comes from what the leader BELIEVES
-// (state.believed), never the truth: a lying Hunt Master shows you full stores.
+// The scene seen from above. Everything drawn comes from what the leader BELIEVES
+// (state.believed, state.world.believed), never truth: a lying Hunt Master shows you full stores.
 
 const W = 1000;
 const H = 620;
@@ -66,13 +66,26 @@ export function Scene({
   const rival = rivalRumor(state);
   const palisade = state.flags.includes('palisade');
 
+  const isTravelling = state.world.travel !== undefined;
+  const travel = state.world.travel;
+
+  const hereBelief = state.world.believed[state.world.here];
+  const hereName = hereBelief?.name ?? 'our camp';
+
+  const destBelief = travel ? state.world.believed[travel.to] : undefined;
+  const destName = destBelief?.name ?? travel?.to ?? 'unknown lands';
+  const seasonsLeft = travel?.seasonsLeft ?? 0;
+  const seasonsLabel = seasonsLeft === 1 ? '1 season left' : `${seasonsLeft} seasons left`;
+
   return (
-    <div className={`scene season-${SEASON_CLASS[season]}`}>
+    <div
+      className={`scene season-${SEASON_CLASS[season]}${isTravelling ? ' on-road' : ' in-camp'}`}
+    >
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
-        aria-label="Your camp"
+        aria-label={isTravelling ? `On the road to ${destName}, ${seasonsLabel}` : 'Your camp'}
       >
         <defs>
           <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
@@ -143,62 +156,148 @@ export function Scene({
           </text>
         </g>
 
-        {/* Camp */}
-        <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
-        {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
-        <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
-        {Array.from({ length: tents }, (_, i) => {
-          const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
-          return (
-            <SceneIcon key={`tent${i}`} name="tipi" x={p.x} y={p.y} size={42} className="tent" />
-          );
-        })}
-        {Array.from({ length: stores }, (_, i) => (
-          <SceneIcon
-            key={`f${i}`}
-            name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
-            x={300 + (i % 4) * 26}
-            y={300 + Math.floor(i / 4) * 28}
-            size={26}
-            className="store"
-          />
-        ))}
-        {Array.from({ length: lore }, (_, i) => (
-          <SceneIcon
-            key={`l${i}`}
-            name={i === 0 ? 'totem-head' : 'tied-scroll'}
-            x={680 + (i % 3) * 28}
-            y={300 + Math.floor(i / 3) * 30}
-            size={i === 0 ? 40 : 24}
-            className="lore"
-          />
-        ))}
-        {Array.from({ length: spears }, (_, i) => (
-          <SceneIcon
-            key={`w${i}`}
-            name="stone-spear"
-            x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
-            y={CY + 215 + Math.floor(i / 9) * 24}
-            size={30}
-            className="warrior"
-          />
-        ))}
-        <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
+        {!isTravelling ? (
+          /* Camp look */
+          <g className="camp-view">
+            <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
+            {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
+            <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
+            {Array.from({ length: tents }, (_, i) => {
+              const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+              return (
+                <SceneIcon
+                  key={`tent${i}`}
+                  name="tipi"
+                  x={p.x}
+                  y={p.y}
+                  size={42}
+                  className="tent"
+                />
+              );
+            })}
+            {Array.from({ length: stores }, (_, i) => (
+              <SceneIcon
+                key={`f${i}`}
+                name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
+                x={300 + (i % 4) * 26}
+                y={300 + Math.floor(i / 4) * 28}
+                size={26}
+                className="store"
+              />
+            ))}
+            {Array.from({ length: lore }, (_, i) => (
+              <SceneIcon
+                key={`l${i}`}
+                name={i === 0 ? 'totem-head' : 'tied-scroll'}
+                x={680 + (i % 3) * 28}
+                y={300 + Math.floor(i / 3) * 30}
+                size={i === 0 ? 40 : 24}
+                className="lore"
+              />
+            ))}
+            {Array.from({ length: spears }, (_, i) => (
+              <SceneIcon
+                key={`w${i}`}
+                name="stone-spear"
+                x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
+                y={CY + 215 + Math.floor(i / 9) * 24}
+                size={30}
+                className="warrior"
+              />
+            ))}
+            <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
 
-        {/* The council around the fire */}
-        {council.map((c, i) => (
-          <AdvisorAtFire
-            key={c.id}
-            c={c}
-            i={i}
-            n={council.length}
-            selected={selectedId === c.id}
-            onSelect={onSelect}
-          />
-        ))}
+            {/* The council around the fire */}
+            {council.map((c, i) => {
+              const offset =
+                council.length === 2 ? -Math.PI / 4 : -Math.PI / 2 + Math.PI / council.length;
+              const p = ring(i, council.length, 112, offset);
+              return (
+                <AdvisorMedallion
+                  key={c.id}
+                  c={c}
+                  x={p.x}
+                  y={p.y}
+                  selected={selectedId === c.id}
+                  onSelect={onSelect}
+                />
+              );
+            })}
+
+            {/* Believed current camp place name */}
+            <text x={CX} y={CY + 185} className="scene-label camp-name" textAnchor="middle">
+              {hereName}
+            </text>
+          </g>
+        ) : (
+          /* On the road look */
+          <g className="road-view">
+            {/* The winding trail */}
+            <path d="M -60 520 C 220 480, 360 410, 520 370 S 800 290, 1060 230" className="trail" />
+            <path
+              d="M -60 520 C 220 480, 360 410, 520 370 S 800 290, 1060 230"
+              className="trail-inner"
+            />
+
+            {/* Destination marker ahead */}
+            <SceneIcon
+              name="mountains"
+              x={920}
+              y={190}
+              size={64}
+              className="destination-mountains"
+            />
+            <text x={920} y={245} className="scene-label destination-label" textAnchor="middle">
+              {destName}
+            </text>
+
+            {/* Scouts ahead */}
+            <SceneIcon name="stone-spear" x={750} y={285} size={32} className="warrior" />
+            <SceneIcon name="meeple" x={710} y={300} size={30} className="walking-band" />
+
+            {/* Pack bearers behind */}
+            <SceneIcon name="stone-spear" x={250} y={465} size={30} className="warrior" />
+            <SceneIcon name="meeple" x={290} y={445} size={28} className="walking-band" />
+            <SceneIcon name="grain-bundle" x={330} y={425} size={26} className="store" />
+            <SceneIcon name="meat" x={355} y={415} size={26} className="store" />
+
+            {/* The council walking in line along the road */}
+            {council.map((c, i) => {
+              const n = council.length;
+              const startX = CX - ((n - 1) * 90) / 2;
+              const x = startX + i * 90;
+              const t = (x + 60) / 1120;
+              const y = 520 - t * 290 + Math.sin(t * Math.PI) * -20;
+              return (
+                <AdvisorMedallion
+                  key={c.id}
+                  c={c}
+                  x={x}
+                  y={y}
+                  selected={selectedId === c.id}
+                  onSelect={onSelect}
+                />
+              );
+            })}
+
+            {/* Road destination and seasons left */}
+            <text x={CX} y={CY + 185} className="scene-label road-label" textAnchor="middle">
+              On the road to {destName} · {seasonsLabel}
+            </text>
+          </g>
+        )}
       </svg>
 
       <div className="hud">
+        {!isTravelling ? (
+          <span className="chip location" title="Current camp">
+            <Icon name="campfire" size={16} /> {hereName}
+          </span>
+        ) : (
+          <span className="chip location on-road" title="On the road">
+            <Icon name="meeple" size={16} /> On the road: {destName} ({seasonsLabel})
+          </span>
+        )}
         <span className="chip season">
           <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} /> {SEASONS[season]}, year{' '}
           {yearOf(state.turn)}
@@ -224,27 +323,25 @@ export function Scene({
   );
 }
 
-function AdvisorAtFire({
+function AdvisorMedallion({
   c,
-  i,
-  n,
+  x,
+  y,
   selected,
   onSelect,
 }: {
   c: Character;
-  i: number;
-  n: number;
+  x: number;
+  y: number;
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
-  const offset = n === 2 ? -Math.PI / 4 : -Math.PI / 2 + Math.PI / n;
-  const p = ring(i, n, 112, offset);
   const mood = c.favor > 20 ? 'warm' : c.favor < -20 ? 'cold' : c.fear > 40 ? 'afraid' : 'neutral';
   return (
     // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
     <g
       className={`advisor mood-${mood}${selected ? ' selected' : ''}`}
-      transform={`translate(${p.x} ${p.y})`}
+      transform={`translate(${x} ${y})`}
       role="button"
       tabIndex={0}
       aria-label={`${c.name}, open dossier`}

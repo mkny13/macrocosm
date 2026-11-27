@@ -363,6 +363,40 @@ button.link {
 .scene .rival.recent {
   fill: #8e1f12;
 }
+.scene .trail {
+  fill: none;
+  stroke: var(--clearing);
+  stroke-width: 38;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+.scene .trail-inner {
+  fill: none;
+  stroke: #7a5a3a;
+  stroke-width: 6;
+  stroke-dasharray: 12 16;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.scene .destination-mountains {
+  fill: #6b6a64;
+  opacity: 0.9;
+}
+.scene .destination-label {
+  font-size: 15px;
+  fill: #5a544c;
+}
+.scene .walking-band {
+  fill: #3b2d1d;
+  opacity: 0.85;
+}
+.scene .road-label,
+.scene .camp-name {
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--scene-ink);
+}
 .scene-label,
 .scene-name {
   font-family: var(--sans);
@@ -434,6 +468,11 @@ button.link {
 .chip.warn {
   color: var(--danger);
   border-color: var(--danger);
+}
+.chip.on-road {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 .chip.season {
   font-weight: 600;
@@ -660,6 +699,14 @@ button.link {
 .msg.briefing .bubble {
   border-color: var(--accent);
   box-shadow: var(--shadow);
+}
+.mismatch-line {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--paper-edge);
+  font-style: italic;
+  color: var(--danger);
+  font-size: 0.88rem;
 }
 .briefing-thread {
   display: flex;

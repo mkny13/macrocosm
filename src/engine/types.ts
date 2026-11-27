@@ -149,6 +149,8 @@ export interface LogEntry {
   text: string;
   /** Character speaking or concerned, if any. */
   characterId?: string;
+  /** Pre-arrival believed traits recorded for place arrival reports. */
+  priorBelief?: PlaceTraits;
 }
 
 export type GameStatus =

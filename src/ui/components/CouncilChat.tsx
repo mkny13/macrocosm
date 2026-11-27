@@ -45,7 +45,7 @@ export function CouncilChat({
   const history = state.log.map((e, n) => ({ e, n })).slice(-80);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the season or log changes
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
+    end.current?.scrollIntoView?.({ block: 'end' });
   }, [state.turn, state.log.length]);
 
   return (
@@ -59,7 +59,7 @@ export function CouncilChat({
       </header>
       <div className="feed">
         {history.map(({ e, n }) => (
-          <LogMessage key={n} e={e} who={byId(e.characterId)} onSelect={onSelect} />
+          <LogMessage key={n} e={e} who={byId(e.characterId)} state={state} onSelect={onSelect} />
         ))}
         <div className="divider now">
           <span>
@@ -85,10 +85,12 @@ export function CouncilChat({
 function LogMessage({
   e,
   who,
+  state,
   onSelect,
 }: {
   e: LogEntry;
   who: Character | undefined;
+  state: GameState;
   onSelect: (id: string) => void;
 }) {
   if (e.kind === 'season') {
@@ -120,21 +122,56 @@ function LogMessage({
       </div>
     );
   }
-  if ((e.kind === 'report' || e.kind === 'whisper' || e.kind === 'threat') && who) {
-    const text = e.kind === 'report' ? e.text.replace(new RegExp(`^${who.name}: `), '') : e.text;
+
+  const isArrival =
+    e.kind === 'report' &&
+    (e.text.includes('The band arrives at') || e.text.includes('arrives at'));
+  const isDeparture = e.kind === 'report' && e.text.includes('led the band toward');
+  const presenter =
+    state.characters.find((c) => c.office === 'huntmaster' && c.alive) ??
+    state.characters.find((c) => c.alive);
+  const speaker = who ?? (isArrival || isDeparture ? presenter : undefined);
+
+  if ((e.kind === 'report' || e.kind === 'whisper' || e.kind === 'threat') && speaker) {
+    const text =
+      e.kind === 'report' ? e.text.replace(new RegExp(`^${speaker.name}: `), '') : e.text;
+
+    let mismatchLine: string | null = null;
+    if (isArrival && e.priorBelief) {
+      const currentBelief = state.world.believed[state.world.here];
+      if (currentBelief) {
+        const diffs = (['game', 'water', 'shelter', 'danger'] as const).filter(
+          (t) => e.priorBelief && e.priorBelief[t] !== currentBelief.traits[t],
+        );
+        if (diffs.length > 0) {
+          mismatchLine = `It is not what we were told: ${diffs.join(', ')}.`;
+        }
+      }
+    }
+
     return (
-      <div className={`msg from-advisor ${e.kind}`}>
+      <div className={`msg from-advisor ${e.kind}${isArrival ? ' card-arrival' : ''}`}>
         <button
           type="button"
           className="avatar-btn"
-          onClick={() => onSelect(who.id)}
-          aria-label={`Open ${who.name}`}
+          onClick={() => onSelect(speaker.id)}
+          aria-label={`Open ${speaker.name}`}
         >
-          <Portrait c={who} size={36} />
+          <Portrait c={speaker} size={36} />
         </button>
         <div className="bubble">
           <div className="speaker">
-            {who.name}
+            {speaker.name}
+            {isDeparture && (
+              <span className="tag">
+                <Icon name="meeple" size={12} /> set out
+              </span>
+            )}
+            {isArrival && (
+              <span className="tag">
+                <Icon name="campfire" size={12} /> arrived
+              </span>
+            )}
             {e.kind === 'whisper' && (
               <span className="tag">
                 <Icon name="hood" size={12} /> whispers
@@ -146,7 +183,12 @@ function LogMessage({
               </span>
             )}
           </div>
-          {text}
+          <div>{text}</div>
+          {mismatchLine && (
+            <div className="mismatch-line">
+              <em>{mismatchLine}</em>
+            </div>
+          )}
         </div>
       </div>
     );

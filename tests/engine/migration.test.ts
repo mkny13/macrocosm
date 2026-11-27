@@ -187,6 +187,9 @@ describe('migration engine', () => {
     expect(state.world.believed[targetPlace]!.traits).toEqual(
       state.world.places[targetPlace]!.traits,
     );
+    const arrivalEntry = state.log.find((l) => l.text.includes('The band arrives at'));
+    expect(arrivalEntry?.priorBelief).toEqual({ game: 1, water: 1, shelter: 1, danger: 99 });
+    expect(arrivalEntry?.characterId).toBe(hunter.id);
   });
 
   it('staying N seasons in a row lowers true game down to floor, and recovers while away', () => {
@@ -281,7 +284,7 @@ describe('migration engine', () => {
         for (let turn = 0; turn < 4; turn++) {
           // If break-camp is pending, pick stay or move
           const p1 = s1.pending.find((p) => p.briefingId === 'break-camp');
-          if (p1 && p1.options && p1.options.length > 0) {
+          if (p1?.options && p1.options.length > 0) {
             const council1 = s1.characters.filter((c) => c.alive);
             const opt = p1.options[0]!;
             const act: Action = {
