@@ -37,6 +37,44 @@ export const randomBot: Bot = (state, rng) => {
   });
 };
 
+const STANDING_PLAN = [
+  { directiveId: 'ration-stores', office: 'elder' },
+  { directiveId: 'guard-camp', office: 'warleader' },
+] as const;
+
+/** Believed-only trigger for each standing order the sensible bot uses. */
+function standingWanted(state: GameState, directiveId: string): boolean {
+  if (directiveId === 'ration-stores') return state.believed.food < 100;
+  // The rival's strength is hidden; a recently reported threat stands in for "strong".
+  return state.log.some((l) => l.kind === 'threat' && l.turn >= state.turn - 2);
+}
+
+/** Issue up to 2 sensible standing orders; revoke when the need passes or the holder is overloaded. */
+function standingActions(state: GameState, council: GameState['characters']): Action[] {
+  const out: Action[] = [];
+  const active = state.standing ?? [];
+  let count = active.length;
+  for (const o of active) {
+    const holder = council.find((c) => c.id === o.holderId);
+    const plan = STANDING_PLAN.find((p) => p.directiveId === o.directiveId);
+    if (!plan) continue;
+    if (!holder || holder.load >= holder.capacity || !standingWanted(state, o.directiveId)) {
+      out.push({ type: 'revokeStanding', id: o.id });
+      count--;
+    }
+  }
+  for (const plan of STANDING_PLAN) {
+    if (count >= 2) break;
+    if (active.some((o) => o.directiveId === plan.directiveId)) continue;
+    const holder = council.find((c) => c.office === plan.office);
+    if (!holder || holder.burnout || holder.load >= holder.capacity) continue;
+    if (!standingWanted(state, plan.directiveId)) continue;
+    out.push({ type: 'issueStanding', directiveId: plan.directiveId, holderId: holder.id });
+    count++;
+  }
+  return out;
+}
+
 /** Distributes tasks across eligible council members to avoid overloading any single advisor. */
 export const sensibleBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
@@ -140,6 +178,7 @@ export const sensibleBot: Bot = (state, rng) => {
       characterId: accused.id,
       treatment: accused.power > 45 ? 'rebuke' : 'banish',
     });
+  actions.push(...standingActions(state, council));
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
   if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
   return actions;
