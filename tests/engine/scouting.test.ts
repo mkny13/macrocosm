@@ -581,6 +581,48 @@ describe('scouting engine logic', () => {
     expect(exposedInCensus).toBe(true);
   });
 
+  it('an earlier exposed misunderstood resolution does not suppress exposure of a later lie', () => {
+    const state = newGame(3);
+    const scout = createTestScout(state, { id: 'scout-multi' });
+    scout.perceived.honesty = 75;
+    state.characters.push(scout);
+    const placeId = 'freshwater-sea';
+    const mk = (turn: number, ordered: string, exposed: boolean): Resolution => ({
+      turn,
+      instanceId: `r${turn}`,
+      briefingId: 'scouts',
+      orderedOptionId: `scout:${ordered}`,
+      executedOptionId: `scout:${placeId}`,
+      delegateId: scout.id,
+      misunderstood: true,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed,
+    });
+    state.turn = 6;
+    state.resolutions.push(mk(2, 'basalt-valley', true), mk(5, placeId, false));
+    state.world.believed[placeId] = {
+      id: placeId,
+      name: 'Freshwater Sea',
+      kind: 'lake-shore',
+      traits: { game: 90, water: 90, shelter: 50, danger: 10 },
+      reportedBy: scout.id,
+      reportedTurn: 5,
+      lied: true,
+      exposed: false,
+    };
+    let hits = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const copy: GameState = JSON.parse(JSON.stringify(state));
+      if (exposeScoutLie(copy, Rng.fromSeed(seed), placeId)) hits++;
+    }
+    expect(hits).toBeGreaterThan(30);
+  });
+
   it('loads and resolves pre-update save with pending scouts order using former send option without throwing', () => {
     const state = newGame(7);
     const delegate = state.characters[0]!;

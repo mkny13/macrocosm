@@ -207,6 +207,8 @@ export function exposeScoutLie(state: GameState, rng: Rng, placeId: string): boo
   const res = state.resolutions.find(
     (r) =>
       r.delegateId === belief.reportedBy &&
+      r.lied &&
+      r.turn === (belief.reportedTurn ?? belief.turn) &&
       (r.orderedOptionId === `scout:${placeId}` || r.executedOptionId === `scout:${placeId}`),
   );
   if (res?.exposed) {
