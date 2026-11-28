@@ -513,6 +513,7 @@ test('the great hunt set-piece flow plays through all 3 steps and returns to cou
   page,
 }) => {
   await page.goto('/');
+  await page.getByLabel('Seed (optional, to replay a world):').fill('42');
   await beginGame(page);
 
   // End Spring to enter Summer of year 1, which triggers the Great Hunt
@@ -548,16 +549,27 @@ test('the great hunt set-piece flow plays through all 3 steps and returns to cou
   const roleBtn = setPiece.locator('.setpiece-role').first();
   await expect(roleBtn).toBeVisible();
   await roleBtn.click();
+  const foodChip = page.getByTitle('Food, as reported');
+  await expect(foodChip).toBeVisible();
+  const initialFoodText = (await foodChip.textContent())?.trim() ?? '';
+  expect(initialFoodText).toMatch(/^\d+$/);
+  const initialFood = Number(initialFoodText);
   await setPiece.getByRole('button', { name: /Launch the hunt/i }).click();
 
   // Step 3: Dramatic resolution sequence and conclude
   await expect(setPiece.getByRole('heading', { name: /The Spoils and Return/i })).toBeVisible();
   await expect(setPiece.locator('.resolution-card')).toBeVisible();
   await expect(setPiece.locator('.outcome-tag')).toBeVisible();
+  const spoils = setPiece.locator('.resolution-spoils');
+  await expect(spoils).toBeVisible();
+  const foodSpoil = spoils.getByText(/^[+-]\d+ Food$/);
+  await expect(foodSpoil).toBeVisible();
+  const reportedFoodDelta = Number((await foodSpoil.textContent())?.trim().split(' ')[0]);
   await setPiece.getByRole('button', { name: /Conclude hunt/i }).click();
 
   // Verify return to council view and re-enabled season end
   await expect(setPiece).toBeHidden();
+  await expect(foodChip).toHaveText(String(initialFood + reportedFoodDelta));
   await expect(page.getByRole('button', { name: /End the season/ })).toBeEnabled();
 
   // Council chat / logs record the hunt resolution
