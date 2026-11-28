@@ -885,7 +885,9 @@ function upkeep(state: GameState, rng: Rng): void {
   const r = state.resources;
   const season = seasonOf(state.turn);
   let produce = Math.floor((r.population * PRODUCE[season]!) / 10);
-  if (state.world?.travel) {
+  // A season on the road produces nothing; the departure season was spent in camp (D-041).
+  const travel = state.world?.travel;
+  if (travel && travel.startedTurn !== state.turn) {
     produce = 0;
   } else {
     const currentPlace = state.world ? state.world.places[state.world.here] : undefined;

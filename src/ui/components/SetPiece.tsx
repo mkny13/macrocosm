@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type Ref, useState } from 'react';
 import { getSetPiece } from '../../content/index.ts';
 import {
   type Action,
@@ -14,10 +14,12 @@ export function SetPiece({
   state,
   dispatch,
   onSelect,
+  ref,
 }: {
   state: GameState;
   dispatch: (a: Action) => void;
   onSelect: (id: string) => void;
+  ref?: Ref<HTMLDivElement>;
 }) {
   const active = state.setPiece;
   if (!active) return null;
@@ -28,7 +30,7 @@ export function SetPiece({
   if (!step) return null;
 
   return (
-    <div className="setpiece-scene" data-testid="setpiece">
+    <div ref={ref} className="setpiece-scene" data-testid="setpiece">
       <div className="setpiece-header">
         <div className="setpiece-badge">
           <Icon name="hunting-horn" size={16} />

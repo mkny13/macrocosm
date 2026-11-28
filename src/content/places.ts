@@ -177,7 +177,7 @@ const EDGE_PAIRS: readonly {
   {
     from: 'long-river-ford',
     to: 'salt-flats',
-    days: 4,
+    days: 6,
     hazards: ['flash-flood', 'heat-exhaustion'],
   },
   { from: 'long-river-ford', to: 'fertile-terrace', days: 2 },
@@ -188,7 +188,7 @@ const EDGE_PAIRS: readonly {
 
   // oak-ridge connections
   { from: 'oak-ridge', to: 'coastal-dunes', days: 3 },
-  { from: 'oak-ridge', to: 'cedar-pass', days: 4, hazards: ['predators', 'steep-climb'] },
+  { from: 'oak-ridge', to: 'cedar-pass', days: 6, hazards: ['predators', 'steep-climb'] },
 
   // coastal-dunes connections
   { from: 'coastal-dunes', to: 'flint-hills', days: 3 },
@@ -208,7 +208,7 @@ const EDGE_PAIRS: readonly {
   { from: 'gazelle-steppe', to: 'basalt-valley', days: 3, hazards: ['predators'] },
 
   // basalt-valley connections
-  { from: 'basalt-valley', to: 'cedar-pass', days: 4, hazards: ['rockfall', 'steep-climb'] },
+  { from: 'basalt-valley', to: 'cedar-pass', days: 6, hazards: ['rockfall', 'steep-climb'] },
 ];
 
 export const LEVANT_ROUTES: readonly RouteInput[] = EDGE_PAIRS.flatMap((e) => [
