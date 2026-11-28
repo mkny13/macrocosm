@@ -4,9 +4,10 @@ import {
   getMotivator,
   getStandingDirective,
   type OptionDef,
+  type StandingDirectiveDef,
 } from '../content/index.ts';
 
-import { effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
+import { byId, effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
 import { clamp, type Rng } from './rng.ts';
 import type {
   Character,
@@ -118,6 +119,39 @@ export function applyTrueEffects(state: GameState, delegate: Character, fx: Effe
 }
 
 /**
+ * Success bonus that standing orders grant to a briefing order (`boostsBriefings`).
+ * Only orders whose holder is alive and still in a permitted office (and, for
+ * character-targeted directives, whose target still lives) count: orders left by a
+ * departed advisor stay on `state.standing` until `resolveStanding` drops them.
+ */
+export function standingBriefingBonus(
+  state: GameState,
+  briefingId: string,
+  optionId: string,
+): number {
+  let bonus = 0;
+  for (const so of state.standing ?? []) {
+    let d: StandingDirectiveDef;
+    try {
+      d = getStandingDirective(so.directiveId);
+    } catch {
+      continue; // ignore unknown directive
+    }
+    if (!d.boostsBriefings) continue;
+    if (!d.boostsBriefings.ids.includes(briefingId) && !d.boostsBriefings.ids.includes(optionId))
+      continue;
+    const holder = byId(state, so.holderId);
+    if (!holder?.alive || !d.offices.includes(holder.office)) continue;
+    if (d.target === 'character') {
+      const target = so.target ? byId(state, so.target) : undefined;
+      if (!target?.alive) continue;
+    }
+    bonus += d.boostsBriefings.bonus;
+  }
+  return bonus;
+}
+
+/**
  * Resolve one order. Mutates `state` (resources, believed, delegate) and returns the record.
  * `forced` marks orders the council carried out on its own because the leader gave none.
  */
@@ -138,23 +172,7 @@ export function resolveOrder(
   const isPrimaryVacant = !state.characters.some(
     (c) => c.alive && c.office === ordered.delegates[0],
   );
-  let standingBonus = 0;
-  if (state.standing) {
-    for (const so of state.standing) {
-      try {
-        const d = getStandingDirective(so.directiveId);
-        if (
-          d.boostsBriefings &&
-          (d.boostsBriefings.ids.includes(briefing.id) ||
-            d.boostsBriefings.ids.includes(ordered.id))
-        ) {
-          standingBonus += d.boostsBriefings.bonus;
-        }
-      } catch {
-        // ignore unknown directive
-      }
-    }
-  }
+  const standingBonus = standingBriefingBonus(state, briefing.id, ordered.id);
   const p = odds(delegate, ordered, briefing, isPrimaryVacant, standingBonus);
 
   // 1. Interpretation
@@ -170,23 +188,7 @@ export function resolveOrder(
   const isExecPrimaryVacant = !state.characters.some(
     (c) => c.alive && c.office === executed.delegates[0],
   );
-  let standingExecBonus = 0;
-  if (state.standing) {
-    for (const so of state.standing) {
-      try {
-        const d = getStandingDirective(so.directiveId);
-        if (
-          d.boostsBriefings &&
-          (d.boostsBriefings.ids.includes(briefing.id) ||
-            d.boostsBriefings.ids.includes(executed.id))
-        ) {
-          standingExecBonus += d.boostsBriefings.bonus;
-        }
-      } catch {
-        // ignore unknown directive
-      }
-    }
-  }
+  const standingExecBonus = standingBriefingBonus(state, briefing.id, executed.id);
   const pe = misunderstood
     ? odds(delegate, executed, briefing, isExecPrimaryVacant, standingExecBonus)
     : p;

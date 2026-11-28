@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getBriefing,
   getStandingDirective,
   registerStandingDirective,
   STANDING_DIRECTIVES,
@@ -7,6 +8,7 @@ import {
 } from '../../src/content/index.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
 import { hashState, newGame, reduce } from '../../src/engine/game.ts';
+import { odds, standingBriefingBonus } from '../../src/engine/resolve.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { resolveStanding } from '../../src/engine/standing.ts';
 import type { Action, Character, GameState } from '../../src/engine/types.ts';
@@ -725,5 +727,126 @@ describe('Standing orders: engine and content', () => {
     const actions = sensibleBot(state, Rng.fromSeed(42));
     const revokeAction = actions.find((a) => a.type === 'revokeStanding');
     expect(revokeAction).toBeUndefined();
+  });
+
+  describe('boostsBriefings only applies while the holder serves', () => {
+    const huntOdds = (state: GameState): number => {
+      const briefing = getBriefing('great-hunt');
+      const far = briefing.options.find((o) => o.id === 'far')!;
+      const elder = state.characters.find((c) => c.office === 'elder')!;
+      elder.traits.competence = 50;
+      return odds(elder, far, briefing, false, standingBriefingBonus(state, 'great-hunt', 'far'))
+        .success;
+    };
+    const withTraining = (): { state: GameState; huntmaster: Character } => {
+      let state = setupFullCouncil(1);
+      const hm = state.characters.find((c) => c.office === 'huntmaster')!;
+      state = reduce(state, {
+        type: 'issueStanding',
+        directiveId: 'train-young-hunters',
+        holderId: hm.id,
+      });
+      expect(state.standing).toHaveLength(1);
+      return { state, huntmaster: state.characters.find((c) => c.id === hm.id)! };
+    };
+
+    it('a living, serving huntmaster training hunters adds +10 to great-hunt success odds', () => {
+      const base = huntOdds(setupFullCouncil(1));
+      const { state } = withTraining();
+      expect(standingBriefingBonus(state, 'great-hunt', 'far')).toBe(10);
+      expect(huntOdds(state)).toBe(base + 10);
+    });
+
+    it('a banished huntmaster no longer boosts great-hunt odds', () => {
+      const base = huntOdds(setupFullCouncil(1));
+      const { state, huntmaster } = withTraining();
+      const after = reduce(state, {
+        type: 'treat',
+        characterId: huntmaster.id,
+        treatment: 'banish',
+      });
+      expect(after.characters.find((c) => c.id === huntmaster.id)?.alive ?? false).toBe(false);
+      expect(after.standing).toHaveLength(1);
+      expect(standingBriefingBonus(after, 'great-hunt', 'far')).toBe(0);
+      expect(huntOdds(after)).toBe(base);
+    });
+
+    it('a dead huntmaster no longer boosts great-hunt odds', () => {
+      const { state, huntmaster } = withTraining();
+      huntmaster.alive = false;
+      expect(standingBriefingBonus(state, 'great-hunt', 'far')).toBe(0);
+    });
+
+    it('a huntmaster moved out of office no longer boosts great-hunt odds', () => {
+      const { state, huntmaster } = withTraining();
+      huntmaster.office = 'elder';
+      expect(standingBriefingBonus(state, 'great-hunt', 'far')).toBe(0);
+    });
+
+    it('a character-targeted directive stops boosting when its target dies', () => {
+      registerStandingDirective({
+        id: 'fixture-targeted-boost',
+        label: 'Fixture targeted boost',
+        description: 'Test fixture: a targeted directive that boosts the great hunt.',
+        offices: ['speaker'],
+        target: 'character',
+        difficulty: 10,
+        loadCost: 1,
+        success: {},
+        partial: {},
+        failure: {},
+        boostsBriefings: { ids: ['great-hunt'], bonus: 7 },
+        reportText: { success: 's', partial: 'p', failure: 'f' },
+      });
+      let state = setupFullCouncil(1);
+      const speaker = state.characters.find((c) => c.office === 'speaker')!;
+      const elder = state.characters.find((c) => c.office === 'elder')!;
+      state = reduce(state, {
+        type: 'issueStanding',
+        directiveId: 'fixture-targeted-boost',
+        holderId: speaker.id,
+        target: elder.id,
+      });
+      expect(state.standing).toHaveLength(1);
+      expect(standingBriefingBonus(state, 'great-hunt', 'far')).toBe(7);
+      state.characters.find((c) => c.id === elder.id)!.alive = false;
+      expect(standingBriefingBonus(state, 'great-hunt', 'far')).toBe(0);
+    });
+
+    it('banishing the huntmaster mid-season stops his training order from changing the great hunt (seed 5)', () => {
+      // Seed 5 opens with the great hunt. Before the fix the departed huntmaster's
+      // +10 turned this hunt from failure into partial success.
+      const play = (issueTraining: boolean): GameState => {
+        let s = newGame(5);
+        const p = s.pending.find((x) => x.briefingId === 'great-hunt')!;
+        expect(p).toBeDefined();
+        const hm = s.characters.find((c) => c.office === 'huntmaster')!;
+        const elder = s.characters.find((c) => c.office === 'elder')!;
+        if (issueTraining) {
+          s = reduce(s, {
+            type: 'issueStanding',
+            directiveId: 'train-young-hunters',
+            holderId: hm.id,
+          });
+          expect(s.standing).toHaveLength(1);
+        }
+        s = reduce(s, {
+          type: 'order',
+          order: { instanceId: p.instanceId, optionId: 'far', delegateId: elder.id },
+        });
+        s = reduce(s, { type: 'treat', characterId: hm.id, treatment: 'banish' });
+        return reduce(s, { type: 'endSeason' });
+      };
+      const outcome = (s: GameState) =>
+        s.resolutions.find((r) => r.briefingId === 'great-hunt' && !r.standing)!.outcome;
+      const trained = play(true);
+      const untrained = play(false);
+      expect(outcome(untrained)).toBe('failure');
+      expect(outcome(trained)).toBe('failure');
+      expect(trained.standing).toHaveLength(0);
+      expect(
+        trained.log.some((l) => l.kind === 'court' && l.text.includes('Train young hunters')),
+      ).toBe(true);
+    });
   });
 });
