@@ -2,6 +2,12 @@
 
 export { getMotivator } from '../content/index.ts';
 export {
+  drawBriefings,
+  eligible,
+  matchesCondition,
+  presenterOf,
+} from './briefings.ts';
+export {
   CLAN_FACTIONS,
   describeFatigue,
   describeLevel,
@@ -13,6 +19,7 @@ export {
   OFFICE_TITLE,
   rollImpressions,
 } from './characters.ts';
+export { court } from './court.ts';
 export { dossierOf } from './dossier.ts';
 export {
   matchesEnvironmentCondition,
@@ -22,12 +29,14 @@ export {
   ATTENTION_PER_SEASON,
   BACKSTORY_FLAGS,
   type BackstoryFlag,
+  BRIEFINGS_PER_SEASON,
   createAppointmentPending,
   hashState,
+  log,
   MAX_TURNS,
   newGame,
   OFFICES,
-  presenterOf,
+  reassignDeadBackers,
   reduce,
   SEASONS,
   STARTING_OFFICES,
@@ -74,6 +83,7 @@ export {
   resolveScoutReport,
   SCOUTS_BRIEFING_ID,
 } from './scouting.ts';
+export { endSeason } from './season.ts';
 export {
   canTriggerSetPiece,
   getSetPieceStep,

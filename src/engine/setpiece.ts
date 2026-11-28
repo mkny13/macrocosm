@@ -5,8 +5,9 @@ import {
   type SetPieceOptionDef,
   type SetPieceStepDef,
 } from '../content/index.ts';
+import { matchesCondition } from './briefings.ts';
 import { effectiveCompetence, living } from './characters.ts';
-import { matchesCondition, yearOf } from './game.ts';
+import { yearOf } from './log.ts';
 import { applyResources, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';

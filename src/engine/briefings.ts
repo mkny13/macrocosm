@@ -1,0 +1,88 @@
+import { BRIEFINGS, type BriefingDef, type ConditionDef } from '../content/index.ts';
+import { living } from './characters.ts';
+import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
+import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
+import type { Rng } from './rng.ts';
+import { generateScoutOptions } from './scouting.ts';
+import type { Character, GameState, Pending, Resources } from './types.ts';
+
+export function matchesCondition(state: GameState, w: ConditionDef): boolean {
+  if (w.minTurn !== undefined && state.turn < w.minTurn) return false;
+  if (w.maxTurn !== undefined && state.turn > w.maxTurn) return false;
+  if (w.seasons && !w.seasons.includes(seasonOf(state.turn))) return false;
+  if (w.requiresFlags?.some((f) => !state.flags.includes(f))) return false;
+  if (w.forbidsFlags?.some((f) => state.flags.includes(f))) return false;
+  if (w.requiresTechs?.some((t) => !state.techs.includes(t))) return false;
+  if (w.forbidsTechs?.some((t) => state.techs.includes(t))) return false;
+  // Conditions on resources read what the leader believes, not the truth.
+  const seen = state.believed;
+  for (const [k, v] of Object.entries(w.below ?? {}))
+    if (seen[k as keyof Resources] >= v) return false;
+  for (const [k, v] of Object.entries(w.above ?? {}))
+    if (seen[k as keyof Resources] <= v) return false;
+  if (w.rivalAbove !== undefined && state.rivalStrength <= w.rivalAbove) return false;
+  if (w.hazard !== undefined && !currentRouteHazards(state).includes(w.hazard)) return false;
+  return true;
+}
+
+export function eligible(state: GameState, b: BriefingDef): boolean {
+  if (b.appointment) return false;
+  if (b.era !== state.era) return false;
+  if (b.once && state.flags.includes(`seen:${b.id}`)) return false;
+  if (b.routeOptions && state.world?.travel) return false;
+  if (b.scoutOptions && state.world?.travel) return false;
+  if (b.scoutOptions && generateScoutOptions(state).length <= 1) return false;
+  if (state.pending.some((p) => p.briefingId === b.id)) return false;
+  if (!living(state).some((c) => c.office === b.presenter)) return false;
+  return matchesCondition(state, b.when);
+}
+
+export function drawBriefings(state: GameState, rng: Rng): void {
+  // On the road, the road comes first: one hazard briefing for the route being walked.
+  let nonAppointmentCount = state.pending.filter((p) => !p.candidates).length;
+  if (state.world?.travel && nonAppointmentCount < BRIEFINGS_PER_SEASON) {
+    const hazards = BRIEFINGS.filter((b) => b.when.hazard !== undefined && eligible(state, b)).map(
+      (b) => ({ item: b, weight: b.weight }),
+    );
+    const hazard = rng.weighted(hazards);
+    if (hazard) {
+      state.pending.push({
+        briefingId: hazard.id,
+        instanceId: `b${state.nextId++}`,
+        turn: state.turn,
+      });
+      nonAppointmentCount++;
+    }
+  }
+  for (let i = nonAppointmentCount; i < BRIEFINGS_PER_SEASON; i++) {
+    const pool = BRIEFINGS.filter((b) => b.when.hazard === undefined && eligible(state, b)).map(
+      (b) => ({
+        item: b,
+        weight: b.weight,
+      }),
+    );
+    const pick = rng.weighted(pool);
+    if (!pick) break;
+    const item: Pending = {
+      briefingId: pick.id,
+      instanceId: `b${state.nextId++}`,
+      turn: state.turn,
+    };
+    if (pick.routeOptions) {
+      item.options = buildMigrationOptions(state);
+    }
+    if (pick.scoutOptions) {
+      item.options = generateScoutOptions(state);
+    }
+    state.pending.push(item);
+    if (pick.once) state.flags.push(`seen:${pick.id}`);
+  }
+}
+
+export function presenterOf(state: GameState, b: BriefingDef): Character | undefined {
+  return (
+    living(state).find((c) => c.office === b.presenter) ??
+    living(state).find((c) => b.options.some((o) => o.delegates.includes(c.office))) ??
+    living(state)[0]
+  );
+}
