@@ -36,19 +36,48 @@ describe('migration engine', () => {
     }
   });
 
-  it('moving along a route with days D arrives after max(1, ceil(D / DAYS_PER_SEASON)) seasons', () => {
+  it('long routes to cedar-pass and salt-flats take 2 seasons, short adjacent routes take 1 season', () => {
+    const oakToCedar = getRouteBetween('oak-ridge', 'cedar-pass')!;
+    const basaltToCedar = getRouteBetween('basalt-valley', 'cedar-pass')!;
+    const fordToSalt = getRouteBetween('long-river-ford', 'salt-flats')!;
+
+    expect(oakToCedar).toBeDefined();
+    expect(oakToCedar.days).toBeGreaterThanOrEqual(5);
+    expect(travelSeasons(oakToCedar.days)).toBe(2);
+
+    expect(basaltToCedar).toBeDefined();
+    expect(basaltToCedar.days).toBeGreaterThanOrEqual(5);
+    expect(travelSeasons(basaltToCedar.days)).toBe(2);
+
+    expect(fordToSalt).toBeDefined();
+    expect(fordToSalt.days).toBeGreaterThanOrEqual(5);
+    expect(travelSeasons(fordToSalt.days)).toBe(2);
+
+    const caneToSea = getRouteBetween('cane-spring', 'freshwater-sea')!;
+    const fordToTerrace = getRouteBetween('long-river-ford', 'fertile-terrace')!;
+
+    expect(caneToSea).toBeDefined();
+    expect(caneToSea.days).toBeLessThanOrEqual(4);
+    expect(travelSeasons(caneToSea.days)).toBe(1);
+
+    expect(fordToTerrace).toBeDefined();
+    expect(fordToTerrace.days).toBeLessThanOrEqual(4);
+    expect(travelSeasons(fordToTerrace.days)).toBe(1);
+  });
+
+  it('moving along a route spends departure season in camp, then seasonsNeeded seasons on the road', () => {
     expect(DAYS_PER_SEASON).toBeGreaterThanOrEqual(1);
     expect(travelSeasons(1)).toBe(Math.max(1, Math.ceil(1 / DAYS_PER_SEASON)));
     expect(travelSeasons(2)).toBe(Math.max(1, Math.ceil(2 / DAYS_PER_SEASON)));
     expect(travelSeasons(3)).toBe(Math.max(1, Math.ceil(3 / DAYS_PER_SEASON)));
     expect(travelSeasons(4)).toBe(Math.max(1, Math.ceil(4 / DAYS_PER_SEASON)));
 
-    // Test actual game progression along a known route
+    // Test actual game progression along a known 1-season route (cane-spring -> freshwater-sea, 2 days)
     let state = newGame(202);
     const startPlace = state.world.here;
-    // cane-spring connects to freshwater-sea (2 days)
     const targetPlace = 'freshwater-sea';
     const seasonsNeeded = travelSeasons(2);
+    expect(seasonsNeeded).toBe(1);
 
     // Find break-camp pending briefing or force it into pending
     state.pending = [
@@ -61,7 +90,6 @@ describe('migration engine', () => {
     ];
 
     const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
-    // Give hunter high stats to guarantee success
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
 
@@ -75,25 +103,80 @@ describe('migration engine', () => {
     };
 
     state = reduce(state, moveAction);
+    const departureTurn = state.turn;
     state = reduce(state, { type: 'endSeason' });
 
-    if (seasonsNeeded === 1) {
-      // Arrived after 1 season
-      expect(state.world.here).toBe(targetPlace);
-      expect(state.world.travel).toBeUndefined();
-    } else {
-      // Still on the road
-      expect(state.world.here).toBe(startPlace);
-      expect(state.world.travel?.to).toBe(targetPlace);
-      expect(state.world.travel?.seasonsLeft).toBe(seasonsNeeded - 1);
+    // After departure season: band is now on the road, has not yet arrived
+    expect(state.turn).toBe(departureTurn + 1);
+    expect(state.world.here).toBe(startPlace);
+    expect(state.world.travel).toBeDefined();
+    expect(state.world.travel?.to).toBe(targetPlace);
+    expect(state.world.travel?.seasonsLeft).toBe(1);
+    expect(state.world.travel?.startedTurn).toBe(departureTurn);
 
-      // Advance remaining seasons
-      for (let s = 1; s < seasonsNeeded; s++) {
-        state = reduce(state, { type: 'endSeason' });
-      }
-      expect(state.world.here).toBe(targetPlace);
-      expect(state.world.travel).toBeUndefined();
-    }
+    // Now advance 1 season on the road -> band completes journey and arrives
+    state = reduce(state, { type: 'endSeason' });
+    expect(state.turn).toBe(departureTurn + 2);
+    expect(state.world.here).toBe(targetPlace);
+    expect(state.world.travel).toBeUndefined();
+  });
+
+  it('multi-season route spends 2 seasons on the road before arriving', () => {
+    let state = newGame(203);
+    state.world.here = 'oak-ridge';
+    const targetPlace = 'cedar-pass';
+    state.world.believed[targetPlace] = {
+      id: targetPlace,
+      name: 'the cedar pass',
+      kind: 'forest-ridge',
+      traits: { game: 40, water: 60, shelter: 55, danger: 55 },
+    };
+
+    const route = getRouteBetween('oak-ridge', 'cedar-pass')!;
+    expect(travelSeasons(route.days)).toBe(2);
+
+    state.pending = [
+      {
+        briefingId: 'break-camp',
+        instanceId: 'test-camp-multi',
+        turn: state.turn,
+        options: buildMigrationOptions(state),
+      },
+    ];
+
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    hunter.traits.competence = 100;
+    hunter.traits.loyalty = 100;
+
+    state = reduce(state, {
+      type: 'order',
+      order: {
+        instanceId: 'test-camp-multi',
+        optionId: `move:${targetPlace}`,
+        delegateId: hunter.id,
+      },
+    });
+
+    const departureTurn = state.turn;
+    // Tick 1: Departure tick
+    state = reduce(state, { type: 'endSeason' });
+    expect(state.turn).toBe(departureTurn + 1);
+    expect(state.world.here).toBe('oak-ridge');
+    expect(state.world.travel?.to).toBe(targetPlace);
+    expect(state.world.travel?.seasonsLeft).toBe(2);
+
+    // Tick 2: First season on the road
+    state = reduce(state, { type: 'endSeason' });
+    expect(state.turn).toBe(departureTurn + 2);
+    expect(state.world.here).toBe('oak-ridge');
+    expect(state.world.travel?.to).toBe(targetPlace);
+    expect(state.world.travel?.seasonsLeft).toBe(1);
+
+    // Tick 3: Second season on the road -> arrival
+    state = reduce(state, { type: 'endSeason' });
+    expect(state.turn).toBe(departureTurn + 3);
+    expect(state.world.here).toBe(targetPlace);
+    expect(state.world.travel).toBeUndefined();
   });
 
   it('food falls each season on the road and road food cost is applied', () => {
