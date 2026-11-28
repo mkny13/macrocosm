@@ -59,7 +59,14 @@ export {
   STARTING_PLACE_ID,
 } from './places.ts';
 export { type Odds, odds, resolveOrder } from './resolve.ts';
-export { isCurrentSave, upgradeSave } from './save.ts';
+export {
+  isCurrentSave,
+  MIGRATIONS,
+  SAVE_VERSION,
+  type SaveMigration,
+  upgradeSave,
+} from './save.ts';
+export { gameStateSchema } from './saveSchema.ts';
 export {
   exposeScoutLie,
   generateScoutOptions,

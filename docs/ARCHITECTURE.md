@@ -19,7 +19,8 @@ src/
     standing.ts     Standing directives resolution (per-advisor lasting orders)
     environment.ts  Seasonal climate hazards (droughts, floods, harsh winters)
     text.ts         Deterministic report templates
-    save.ts         Version-3 save validator and upgrader (upgradeSave, isCurrentSave)
+    save.ts         Save version contract, ordered MIGRATIONS, and load validator (SAVE_VERSION, MIGRATIONS, upgradeSave, isCurrentSave)
+    saveSchema.ts   Zod schema validation for GameState on load (gameStateSchema)
     dossier.ts      Advisor dossier summaries and history
     index.ts        Public engine API
   content/      Data. Zod schemas (schema.ts) + era briefings, places, hazards, set pieces.
@@ -188,8 +189,8 @@ Every top-level field of `GameState` (`src/engine/types.ts`) has a clear writer 
    - Engine, content, and simulation code are integer-only, pure, and strictly forbidden from calling impure platform APIs (`Math.random`, `Date`, `localStorage`, `fetch`, DOM).
    - Determinism is locked by `tests/engine/golden.test.ts`. Any non-intentional drift in replay hashes across 15 bot/seed combinations triggers an immediate test failure against `tests/engine/__fixtures__/golden-hashes.json`.
 4. **The Save Contract:**
-   - Saved games are versioned (`version: 3`) and stored in `localStorage` key `macrocosm.save.v3`.
-   - `upgradeSave` in `src/engine/save.ts` safely validates base numeric fields and backfills missing properties (motivators, talents, load/fatigue/burnout, standing).
+   - Saved games are versioned (`SAVE_VERSION = 3`) and stored in `localStorage` key `macrocosm.save.v3`.
+   - `upgradeSave` in `src/engine/save.ts` checks the version, runs the ordered `MIGRATIONS` pipeline to backfill defaults (motivators, talents, perceived.talents, standing), and validates the full state against `gameStateSchema` (`src/engine/saveSchema.ts`).
    - `loadSave` in `src/ui/store.ts` purges legacy `v1`/`v2` keys and loads/upgrades `v3` saves, returning `null` on corrupt saves.
 
 ## Ranked Architecture Findings
