@@ -1,6 +1,7 @@
 # UI/UX plan
 
-Status: **audit done, layout direction awaiting Mike's choice** (2026-11-28). This file is the source of
+Status: **audit done; Mike proposed an era-shifting layout (2026-11-28), being argued through** (see
+"The layout grows with the polity" below). This file is the source of
 truth for the UI pass; builders read it before touching `src/ui`. When Mike picks a direction, record it
 here and as a dated entry in `docs/DECISIONS.md`, then file the structural issues.
 
@@ -160,7 +161,46 @@ with its conversation underneath; back to the agenda.
 - Against: loses the chat-room feel of the council; whole-council talk and history need their own homes
   (a Chronicle tab); least like today, so Mike's playtest muscle memory resets.
 
-### Recommendation
+### The layout grows with the polity (Mike's idea, 2026-11-28; leading direction)
+
+Mike: "How about the layout shifts as the game's era and complexity grows?"
+
+This is DESIGN.md 7.2 ("zoom out": fine-grained options disappear by scale) applied to the screen itself.
+A, B and C stop being rivals and become stages:
+
+| Stage | Era | What you rule through | Layout | What dominates |
+|---|---|---|---|---|
+| 1. The fire | Tribal band (now) | 2-4 people around one fire | **A**: camp scene + council beside it, per-advisor tabs | The camp picture |
+| 2. The hall | Chiefdom / first settlement (M4) | 4-8 office holders | **A, denser**: settlement scene, agenda pinned, more tabs | Council and agenda |
+| 3. The court | City-state / kingdom (M6) | a court of 8-15, factions | **B**: list of faces with mood/unread badges, conversation centre, scene/map as side panel | Conversation |
+| 4. The desk | Empire / nation / planet | ministries and reports, few faces | **C**: agenda of dispatches, each with its own conversation; map as the backdrop | Agenda and map |
+
+Why it fits:
+- It is honest to the fiction: a band chief sees the camp; an emperor sees paper and faces, never the camp.
+  The UI telling you "you are farther from the ground now" is part of the game's argument about delegation.
+- Each stage only has to serve its own scale, so no single layout must handle 2 people and 200.
+- Progressive disclosure for free: a new player learns the simple layout first.
+
+The risks, and how to contain them:
+- **Re-learning.** Keep the same building blocks in every stage: the status bar, the agenda, the
+  conversation panel, `Tip`, End the season. Only their arrangement and emphasis change. Bottom tabs on
+  phones keep the same slots; their contents change (Camp → Hall → Court → Desk).
+- **Four layouts to build and test.** Build one shell with layout presets, not four UIs. Only stage 1 is
+  needed now; the others are built when their era exists (M4, M6). E2E smoke runs per preset.
+- **A player who liked the old layout.** Possible escape hatch: a setting to keep a preset. Argue it.
+- **When it shifts.** At the era change only (an era change is already the player's decision, DESIGN 7.10,
+  with a Triumph screen). Not by advisor count mid-era, so the screen never rearranges itself under you
+  mid-season.
+- **Diegesis.** The Triumph/era screen narrates the change ("The council outgrows the fire. They meet now in
+  the hall…"), then the new layout appears with a one-time, skippable tour of what moved.
+- **Going backwards.** A collapse to a smaller polity drops back to the smaller layout. Dramatic, and true.
+- **Saves.** The preset is derived from the era in `GameState`, not stored separately, so loading a save
+  always shows the right layout and the engine stays untouched.
+
+Open questions for Mike: should the player be able to pin a preset? Should stage 2 be its own preset or
+just stage 1 with more on it? Does the court stage (B) need the scene at all?
+
+### Recommendation (before Mike's idea)
 
 **A now, built so it can grow into B.** A fixes both of Mike's pain points with small PRs that don't
 fight #152 (which is editing `CouncilChat.tsx` and the dossier right now), keeps the camp art front and
@@ -171,7 +211,8 @@ picture feels like dead space, moving to B is mostly CSS and a list.
 ## Sequencing
 
 1. Now (filed): #156 abandon confirm, #157 tooltips, #158 sticky status bar on phones, #159 phone map.
-2. After Mike picks a direction: DECISIONS entry, then issues for (a) app shell + status bar on all sizes,
+2. Now that the direction is converging on era-shifting presets: build stage 1 (layout A) as a shell with
+   presets, then later stages with their eras. After Mike confirms: DECISIONS entry, then issues for (a) app shell + status bar on all sizes,
    (b) agenda + folded history, (c) conversation tabs/advisor channels replacing the dossier and audience
    modals, (d) phone navigation. (c) waits for #152 to merge to avoid both editing `CouncilChat.tsx`.
 
