@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { getStandingDirective, STANDING_DIRECTIVES } from '../../content/index.ts';
 import {
+  type Action,
   type AdvisorDossier,
   type Character,
   describeFatigue,
@@ -44,13 +46,20 @@ export function AdvisorSheet({
   c,
   onTreat,
   onClose,
+  dispatch,
+  onIssueStanding,
+  onRevokeStanding,
 }: {
   state: GameState;
   c: Character;
   onTreat: (t: Treatment) => void;
   onClose: () => void;
+  dispatch?: (action: Action) => void;
+  onIssueStanding?: (directiveId: string, target?: string) => void;
+  onRevokeStanding?: (id: string) => void;
 }) {
   const [armed, setArmed] = useState(false);
+  const [pendingDirectiveId, setPendingDirectiveId] = useState<string>('');
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -87,6 +96,32 @@ export function AdvisorSheet({
   ];
   const dossier = dossierOf(state, c.id);
   const canAct = state.attention > 0;
+
+  const handleIssue = (directiveId: string, target?: string) => {
+    if (onIssueStanding) {
+      onIssueStanding(directiveId, target);
+    } else if (dispatch) {
+      dispatch({ type: 'issueStanding', holderId: c.id, directiveId, target });
+    }
+  };
+
+  const handleRevoke = (id: string) => {
+    if (onRevokeStanding) {
+      onRevokeStanding(id);
+    } else if (dispatch) {
+      dispatch({ type: 'revokeStanding', id });
+    }
+  };
+
+  const holderOrders = (state.standing ?? []).filter((o) => o.holderId === c.id);
+  const atCap = holderOrders.length >= 2;
+  const isDuplicate = (directiveId: string) =>
+    holderOrders.some((o) => o.directiveId === directiveId);
+  const officeDirectives = STANDING_DIRECTIVES.filter((d) => d.offices.includes(c.office));
+  const otherLiving = state.characters.filter((ch) => ch.alive && ch.id !== c.id);
+  const pendingDirective = pendingDirectiveId
+    ? officeDirectives.find((d) => d.id === pendingDirectiveId)
+    : undefined;
 
   return (
     <div className="sheet-backdrop">
@@ -175,6 +210,131 @@ export function AdvisorSheet({
             <span className="muted small">In exile.</span>
           )}
         </div>
+        <section className="standing-section" data-testid="standing-orders">
+          <h3>Standing orders</h3>
+          {c.alive ? (
+            <>
+              {holderOrders.length === 0 ? (
+                <p className="muted small empty">No standing orders in place.</p>
+              ) : (
+                <ul className="standing-orders-list">
+                  {holderOrders.map((order) => {
+                    let directiveLabel = order.directiveId;
+                    try {
+                      directiveLabel = getStandingDirective(order.directiveId).label;
+                    } catch {}
+                    const target = order.target
+                      ? state.characters.find((ch) => ch.id === order.target)
+                      : undefined;
+                    return (
+                      <li
+                        key={order.id}
+                        className="standing-order-item"
+                        data-testid="standing-order-item"
+                      >
+                        <div className="standing-order-info">
+                          <span className="standing-order-label">
+                            <strong>{directiveLabel}</strong>
+                            {target && (
+                              <span className="standing-order-target">
+                                {' '}
+                                · Watching {target.name}
+                              </span>
+                            )}
+                          </span>
+                          <span className="standing-order-since muted small">
+                            Since {SEASONS[seasonOf(order.since)]} y{yearOf(order.since)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="ghost small revoke-btn"
+                          aria-label={`Revoke ${directiveLabel}`}
+                          onClick={() => handleRevoke(order.id)}
+                        >
+                          Revoke
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <div className="give-standing">
+                <h4>Give a standing order</h4>
+                {atCap ? (
+                  <p className="muted small">At capacity (maximum 2 standing orders).</p>
+                ) : (
+                  <>
+                    <div className="standing-control-row">
+                      <select
+                        id="standing-order-select"
+                        aria-label="Give a standing order"
+                        className="standing-select"
+                        value={pendingDirectiveId}
+                        disabled={atCap}
+                        onChange={(e) => {
+                          const dirId = e.target.value;
+                          if (!dirId) return;
+                          const def = officeDirectives.find((d) => d.id === dirId);
+                          if (def?.target === 'character') {
+                            setPendingDirectiveId(dirId);
+                          } else {
+                            handleIssue(dirId);
+                            setPendingDirectiveId('');
+                          }
+                        }}
+                      >
+                        <option value="">Choose an order…</option>
+                        {officeDirectives.map((d) => {
+                          const dup = isDuplicate(d.id);
+                          const noTargets = d.target === 'character' && otherLiving.length === 0;
+                          const disabled = atCap || dup || noTargets;
+                          return (
+                            <option key={d.id} value={d.id} disabled={disabled}>
+                              {d.label}
+                              {dup ? ' (Active)' : noTargets ? ' (No other advisors)' : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    {pendingDirective && pendingDirective.target === 'character' && (
+                      <div className="target-picker" data-testid="target-picker">
+                        <span className="muted small">Watch which advisor:</span>
+                        <div className="target-picker-options">
+                          {otherLiving.map((other) => (
+                            <button
+                              key={other.id}
+                              type="button"
+                              className="ghost small"
+                              onClick={() => {
+                                handleIssue(pendingDirective.id, other.id);
+                                setPendingDirectiveId('');
+                              }}
+                            >
+                              {other.name}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            className="ghost small cancel"
+                            onClick={() => setPendingDirectiveId('')}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="muted small empty">Exiled advisors cannot hold orders.</p>
+          )}
+        </section>
         <h3>What you remember</h3>
         <div className="dossier-groups">
           {DOSSIER_SECTIONS.map(({ key, title, empty }) => {

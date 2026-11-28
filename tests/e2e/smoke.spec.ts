@@ -148,6 +148,62 @@ test('an advisor dossier opens from the camp and closes', async ({ page }) => {
   await expect(sheet).toBeHidden();
 });
 
+test('give an advisor a standing order, end the season, and see reported result in summary', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await beginGame(page);
+
+  // Open the first advisor's dossier from camp
+  await page
+    .getByRole('button', { name: /open dossier/ })
+    .first()
+    .click();
+  const sheet = page.getByTestId('advisor');
+  await expect(sheet).toBeVisible();
+
+  // Standing orders section is visible
+  const standingSection = sheet.getByTestId('standing-orders');
+  await expect(standingSection).toBeVisible();
+
+  // Select an order that doesn't need a target
+  const select = standingSection.getByLabel(/Give a standing order/i);
+  await expect(select).toBeVisible();
+  const option = select.locator('option:not([disabled]):not([value=""])').first();
+  const directiveValue = await option.getAttribute('value');
+  const directiveLabel = (await option.textContent())?.trim() ?? '';
+  expect(directiveValue).toBeTruthy();
+
+  await select.selectOption(directiveValue!);
+
+  // Order should now appear in the active standing orders list
+  await expect(
+    standingSection.getByTestId('standing-order-item').getByText(directiveLabel),
+  ).toBeVisible();
+
+  // Close the sheet
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  // Give a normal briefing order so season can end
+  const briefing = page.getByTestId('briefing').first();
+  await briefing.locator('.choice').first().click();
+  await briefing.getByRole('button', { name: 'Give the order' }).click();
+
+  // End the season
+  await page.getByRole('button', { name: /End the season/ }).click();
+  const confirm = page.getByTestId('end-season');
+  if (await confirm.isVisible()) await confirm.click();
+
+  // Season summary should show standing orders section with the report
+  const summary = page.getByTestId('season-summary');
+  await expect(summary).toBeVisible();
+  const standingSummary = summary.getByTestId('season-summary-standing');
+  await expect(standingSummary).toBeVisible();
+  await expect(standingSummary.getByText(directiveLabel)).toBeVisible();
+  await expect(standingSummary.locator('.outcome-tag')).toBeVisible();
+});
+
 test('advisor dossier renders grouped history sections and fits phone width without overflow', async ({
   page,
 }) => {

@@ -168,6 +168,7 @@ export function App() {
           c={advisor}
           onClose={() => setSelected(null)}
           onTreat={(t) => safeDispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
+          dispatch={safeDispatch}
         />
       )}
       {showSummary && (
