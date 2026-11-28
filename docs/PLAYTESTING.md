@@ -22,3 +22,17 @@ fun is your call.
 - 2026-11-28 (Mike): UI needs a deep pass: resource icons need tooltips; too much scrolling up to see
   important things; too much jumping between conversations and the main page. Audit and plan in
   docs/UI_PLAN.md; issues #156-#159.
+- 2026-11-28 (Mike, LLM playtest artifact, seasons 3-5): "Improving but still feels repetitive
+  structure and not truly wide open. I tried pushing for an out of the box solution and it didn't
+  really work. All decisions seem independent and quickly resolved. Advisors are a bit long winded
+  and stilted." Diagnosis from the talk logs (review: https://claude.ai/artifact/VjjVJXsHaausb4HdvYuYWu):
+  - One root cause: open talk on top of a one-shot deck. Every spoken order is judged once at
+    season end and closed; chronicle lines are passive (nothing acts on them); repeatable cards
+    return word for word and ignore how they were settled (the sacred grove, seasons 1 and 5).
+  - The failed plan: "everyone but Bukan scout a site". The 3-free-orders cap was used up (option
+    extras and "stay at the fire" counted), Vaaron voiced the cap as "the council is full", and a
+    successful scout only gave knowledge +2 because talk can't reach the engine's scouting. Fix: #166.
+  - Verbosity: Mike ~15 words a turn, advisors 54-69 words a speech, often 3 at once; catchphrases
+    in 60-100% of lines. Fix: #165.
+  - Proposed main bet, waiting for Mike: open threads with clocks (lasting objects that advance each
+    season and return as model-written matters), hybrid with the deck as backbone and offline game.
