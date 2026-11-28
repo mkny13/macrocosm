@@ -65,7 +65,7 @@ Clans and culture:
 ## M5 · Conversations (pulled forward; in playtest)
 
 Mike moved this up on 2026-11-26/27: the multiple-choice loop feels formulaic without it. Runs
-inside the claude.ai artifact (Claude via `sample`, D-039); the plain game stays offline-capable.
+inside the claude.ai artifact (Claude via `sample`, D-041); the plain game stays offline-capable.
 See DESIGN.md section 8.
 
 - [x] Audiences with one advisor, engine-checked tools (spike, PR #57)
@@ -75,7 +75,12 @@ See DESIGN.md section 8.
 - [ ] Standing orders, in the plain game too (#98): engine, content and saves done (#104); UI to
       issue, see and revoke them still to come; then map spoken commands onto them in council talk
 - [x] Guided intro before the first decisions (#99, built in #108); a voiced version is still open
-- [ ] Matters as situations, not menus; options become what the engine can do
+- [x] Matters as situations, not menus; a matter can be settled the chief's own way, judged within
+      that matter's own limits (PR #57, D-041 amendment 2)
+- [ ] Research how people run LLMs as RPG game masters and map it onto the sim (D-042, north star:
+      the improvising "mind game")
+- [ ] Hidden purpose: outcomes that reward real management, leadership, politics and IR practice
+      (D-042, VISION.md), with sources noted per mechanic
 - [ ] Advisors who come uninvited; multi-turn scenes and negotiations; memory across seasons
 
 ## M6+ · Scale

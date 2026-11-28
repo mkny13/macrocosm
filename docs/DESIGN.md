@@ -499,7 +499,7 @@ some rails to run on". With voices, "the narrative is much better" (playtest, 20
 
 **Where it runs.** Inside a claude.ai artifact, Claude is reached through the `sample` capability
 on Mike's own plan (no API key). Anywhere else (the pages.dev PWA, offline) the game is the plain
-multiple-choice game and must stay fully playable. See DECISIONS D-011 and D-039.
+multiple-choice game and must stay fully playable. See DECISIONS D-011 and D-041.
 
 **The rule: the engine is the director, the model is the actor.** The engine writes a private
 brief for each advisor present: true traits in words, hidden motive and talents, plotting,
@@ -515,8 +515,20 @@ talk, opinion and texture, but changes the game only through page tools that go 
   a verbal habit (`src/llm/persona.ts`); no two living advisors share a manner. Hidden traits bend
   the voice (evasive when dishonest, careful when afraid). Spoken words only: no stage directions,
   no inner monologue.
-- **Orders in your own words.** On a matter (mapped to the closest option, plus extra
-  instructions) or off any matter. Advisors may object and say why; if the chief insists, the
+- **Matters as situations, not menus** (Mike asked for this "properly", 2026-11-27). With voices
+  on, each matter shows only the situation and "Speak to <presenter>"; the old options stay one tap
+  away as "Give a plain order instead". In talk, advisors lay the matter out and argue for what
+  they would do, never reading options out as a list. If the chief's words truly amount to one of
+  the known options, that option is ordered (with any extra words judged on top). If not, the
+  matter is **settled the chief's own way**: no option is forced onto the words (the playtest case:
+  "no punishment for the woodcutters" was ordered as the option to punish them). The judge decides the whole
+  outcome, bounded by the widest effects that matter's own options can reach, so a sound plan can
+  match the best known way and a poor one can do worse than the worst. Settling a matter this way
+  does not use one of the season's three free orders. Matters that drive engine machinery (moving
+  camp, scouting, filling an office) still need one of their own options. If the judge cannot be
+  reached, the presenter acts alone as with any unanswered matter.
+- **Orders in your own words.** On a matter (an option plus extra instructions, or the chief's own
+  way) or off any matter. Advisors may object and say why; if the chief insists, the
   order stands with the objection noted. Sometimes the push succeeds, sometimes the advisor was
   right and it was impossible.
 - **Judged outcomes (experiment Mike chose).** Up to three free orders a season are judged at the
@@ -531,10 +543,15 @@ talk, opinion and texture, but changes the game only through page tools that go 
   onto them through an engine-checked tool.
 - **Guided intro** (#99, built in #108): narration, the council introducing itself, and a coached
   first matter before real decisions. Next: voice it with Claude inside the artifact.
-- **Matters as situations, not menus**: describe the situation, let the chief say what to do, and
-  treat the options as what the engine can do behind the scenes.
 - Advisors who come to the chief uninvited; multi-turn scenes and negotiations; memory of past
   talks across seasons.
+
+**North star (Mike, 2026-11-27): an improvising game master.** What Mike is really hoping for is a
+simplified (not 3D, not open world) take on the adaptive "mind game" in *Ender's Game*: a game that
+follows the player in unexpected directions, with Claude improvising alongside him on top of the
+simulation. Use what people running LLMs as RPG game masters have learned (research in progress,
+see VISION.md), while the sim keeps the rails. Every new LLM feature should be judged by whether
+it lets the player take the game somewhere the content did not plan for.
 
 Misunderstanding stays an engine mechanic for matter orders. Judged free orders are the one place
 where outcomes are chosen outside the engine, inside hard caps; bots never use them, so balance

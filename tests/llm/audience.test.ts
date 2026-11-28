@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
-import { type Action, type GameState, newGame, reduce } from '../../src/engine/index.ts';
+import {
+  type Action,
+  type GameState,
+  newGame,
+  reduce,
+  settledOnlyByOptions,
+} from '../../src/engine/index.ts';
 import {
   audienceTools,
   buildBrief,
@@ -283,5 +289,116 @@ describe('council talk, after the first playtest', () => {
     const prompt = buildJudgePrompt(s, [{ order: o, fortune: 50 }]);
     expect(prompt).toContain('judge ONLY what the chief');
     expect(prompt).toContain('Ration hard');
+  });
+});
+
+describe('matters as situations', () => {
+  const ordinary = (s: GameState) =>
+    s.pending.find((p) => !p.candidates && !settledOnlyByOptions(getBriefing(p.briefingId)))!;
+
+  it('the brief lays matters out as situations, not menus', () => {
+    const s = newGame(7);
+    const brief = buildBrief(
+      s,
+      s.characters.filter((c) => c.alive),
+    );
+    expect(brief).toContain('Matters are situations, not menus');
+    expect(brief).toContain('Never force the chief');
+  });
+
+  it('an order on a matter with no option settles it the chief’s way, replacing any option', () => {
+    const h = councilHarness();
+    const p = ordinary(h.get());
+    const opt = (p.options ?? getBriefing(p.briefingId).options)[0]!.id;
+    const c = h.council[0]!;
+    h.tool('give_order').execute(
+      { advisor_id: c.id, matter_id: p.instanceId, option_id: opt },
+      h.ctx,
+    );
+    expect(h.get().orders.some((o) => o.instanceId === p.instanceId)).toBe(true);
+    h.tool('give_order').execute(
+      { advisor_id: c.id, matter_id: p.instanceId, instructions: 'Punish them before everyone' },
+      h.ctx,
+    );
+    expect(h.get().orders.some((o) => o.instanceId === p.instanceId)).toBe(false);
+    expect(h.orders).toEqual([
+      expect.objectContaining({ matterId: p.instanceId, ownCourse: true, advisorId: c.id }),
+    ]);
+    // Choosing a known way afterwards drops the chief's own way again.
+    h.tool('give_order').execute(
+      { advisor_id: c.id, matter_id: p.instanceId, option_id: opt },
+      h.ctx,
+    );
+    expect(h.orders).toHaveLength(0);
+  });
+
+  it('settling matters the chief’s way does not use up the season’s free orders', () => {
+    const h = councilHarness();
+    const c = h.council[0]!;
+    const p = ordinary(h.get());
+    h.tool('give_order').execute(
+      { advisor_id: c.id, matter_id: p.instanceId, instructions: 'Our own way' },
+      h.ctx,
+    );
+    for (let i = 0; i < FREE_ORDERS_PER_SEASON; i++)
+      h.tool('give_order').execute({ advisor_id: c.id, instructions: `Task ${i}` }, h.ctx);
+    expect(h.orders).toHaveLength(FREE_ORDERS_PER_SEASON + 1);
+  });
+
+  it('matters that move camp, scout or fill an office still need one of their own ways', () => {
+    const h = councilHarness();
+    const s = structuredClone(h.get());
+    const first = s.pending[0]!;
+    s.pending.push({ ...first, instanceId: 'mv', briefingId: 'break-camp' });
+    let state = s;
+    const tools = audienceTools(
+      h.council,
+      () => state,
+      (a) => {
+        const next = reduce(state, a);
+        if (next === state) return { ok: false as const };
+        state = next;
+        return { ok: true as const, state: next };
+      },
+      () => {},
+      { list: () => [], add: () => {} },
+    );
+    expect(() =>
+      tools[0]!.execute(
+        { advisor_id: h.council[0]!.id, matter_id: 'mv', instructions: 'Fly there' },
+        h.ctx,
+      ),
+    ).toThrow(/known ways/);
+  });
+
+  it('the judge weighs the whole matter, and its verdict closes it in the engine', () => {
+    const s = newGame(7);
+    const p = ordinary(s);
+    const o: FreeOrder = {
+      id: 'fo1',
+      turn: s.turn,
+      advisorId: s.characters[0]!.id,
+      matterId: p.instanceId,
+      ownCourse: true,
+      instructions: 'Punish them before everyone',
+    };
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 40 }]);
+    expect(prompt).toContain('THEIR OWN WAY');
+    expect(prompt).toContain(getBriefing(p.briefingId).title.slice(0, 10));
+    const [act] = parseJudgement(
+      [
+        {
+          order_id: 'fo1',
+          outcome: 'partial',
+          true_effects: { cohesion: -2 },
+          reported_effects: { cohesion: -2 },
+          report: 'Ama: Done.',
+        },
+      ],
+      [o],
+    );
+    expect(act).toMatchObject({ matterId: p.instanceId });
+    const next = reduce(s, act!);
+    expect(next.pending.some((x) => x.instanceId === p.instanceId)).toBe(false);
   });
 });

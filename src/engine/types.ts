@@ -203,6 +203,8 @@ export interface LogEntry {
   revealedTraits?: PlaceTraits;
   /** Set on the report of a free-form order judged outside the engine (audiences). */
   judged?: true;
+  /** Set when that judged order settled a whole matter in the chief's own way. */
+  matter?: true;
   /** Standing order report flag. */
   standing?: boolean;
 }
@@ -325,6 +327,7 @@ export interface AdvisorDossier {
 
 export type Action =
   | { type: 'order'; order: Order }
+  /** Withdraws the order given on a matter (the chief will settle it another way). */
   | { type: 'cancelOrder'; instanceId: string }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
@@ -350,6 +353,11 @@ export interface JudgedEffects {
 export interface JudgedAction {
   type: 'judged';
   characterId: string;
+  /**
+   * A pending matter this order settles in the chief's own way, in place of its options. The
+   * matter closes; its limits are the widest its own options reach (see JUDGED_CAP).
+   */
+  matterId?: string;
   order: string;
   outcome: Outcome;
   trueEffects: JudgedEffects;

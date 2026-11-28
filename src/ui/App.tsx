@@ -225,7 +225,15 @@ export function App() {
         ) : (
           <Scene state={state} selectedId={selected} onSelect={setSelected} />
         )}
-        <CouncilChat state={state} dispatch={safeDispatch} onSelect={setSelected} />
+        <CouncilChat
+          state={state}
+          dispatch={safeDispatch}
+          onSelect={setSelected}
+          {...(canTalk ? { onTalk: (ids: string[]) => setTalking(ids) } : {})}
+          ownCourses={
+            canTalk && !talking ? unjudged(state.seed, state.turn).filter((o) => o.ownCourse) : []
+          }
+        />
       </main>
       {advisor && (
         <AdvisorSheet

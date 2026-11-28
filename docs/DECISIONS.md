@@ -478,3 +478,34 @@ Bots never use it, so balance bands are untouched; a save that contains judged a
 only from its state, not from a seed. Standing orders (lasting directives the engine
 resolves each season) are wanted regardless and are engine work for Mahler. Talks and
 judgements are recorded in the artifact's database for playtest review.
+
+**Amendment 2 2026-11-27 (matters as situations).** Mike's playtest showed the talk forcing his
+words onto the nearest option ("no punishment for the woodcutters" was ordered as the option to punish them). Now a matter can be **settled the chief's own way**: `give_order` with a matter and
+instructions but no option records an own-way order (and withdraws any option ordered there with
+the new `cancelOrder` action). At the season's end the judge decides the whole outcome, and the
+`judged` action carries `matterId`: the engine closes that matter (the presenter does not act
+alone), allows one verdict per matter outside the three-a-season free-order limit, and caps each
+number at the widest effect that matter's own options can reach (`matterLimits`), never less
+than `JUDGED_CAP`. Matters whose options drive engine machinery (`routeOptions`, `scoutOptions`,
+appointments; `settledOnlyByOptions`) refuse it. With voices on, the council panel shows matters
+as situations with "Speak to <presenter>" and keeps the options behind "Give a plain order
+instead". **Why:** options should be what the band knows how to do, not a cage on what the chief
+may say. Bounding by the matter's own options keeps the scale honest without new content.
+**Alternatives:** blending several options (still a menu underneath); writing free-text
+handlers into content (does not scale). **By:** Mike (direction), Claude (design).
+
+### D-042 · 2026-11-27 · North star: an improvising "mind game", with a hidden purpose
+
+**Decision:** The LLM layer aims at a simplified (no 3D, no open world) version of the adaptive
+mind game in *Ender's Game*: the player can take the game in directions no content planned, and
+Claude improvises with them, while the engine keeps the rails (D-041: the engine directs, the
+model acts, and every change goes through `reduce`). Longer term the game carries a hidden
+purpose: what works in the game should be what works in real management, leadership, politics
+and international relations, worked in through outcomes and character reactions, never as
+lessons. **Why:** Mike, 2026-11-27, after playing the council talk: "what I'm really hoping for"
+is that game; and "similar to how the Ender's Game game had an ulterior purpose ... subtly,
+invisibly, work in actual best practices". **Consequences:** new LLM features are judged by
+whether they let the player go somewhere unplanned; research on how others run LLMs as RPG game
+masters informs the next design steps (written up from the Audiences thread); judge rules and
+content should cite the real practice they model. Recorded in VISION.md "The mind game" and
+DESIGN.md section 8. **By:** Mike.

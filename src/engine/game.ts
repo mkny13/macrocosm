@@ -423,6 +423,11 @@ export function reduce(prev: GameState, action: Action): GameState {
       state.orders.push({ ...order });
       break;
     }
+    case 'cancelOrder': {
+      if (!state.orders.some((o) => o.instanceId === action.instanceId)) return prev;
+      state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
+      break;
+    }
     case 'appoint': {
       const p = state.pending.find((x) => x.instanceId === action.instanceId);
       if (!p?.candidates || !p.office) return prev;
@@ -431,9 +436,6 @@ export function reduce(prev: GameState, action: Action): GameState {
       appointCandidate(state, rng, p, cand);
       break;
     }
-    case 'cancelOrder':
-      state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
-      break;
     case 'treat': {
       const c = byId(state, action.characterId);
       if (!c?.alive || state.attention <= 0) return prev;
@@ -515,22 +517,44 @@ export const JUDGED_CAP: Readonly<Record<ResourceKey | 'rivalStrength' | 'delega
   delegate: 10,
 };
 
-function capJudged(fx: JudgedEffects): Effects {
+export type JudgedLimits = Readonly<Record<ResourceKey | 'rivalStrength' | 'delegate', number>>;
+
+/** Free orders that settle a matter may reach as far as that matter's own options do. */
+export function matterLimits(options: readonly OptionDef[]): JudgedLimits {
+  const lim = { ...JUDGED_CAP };
+  for (const o of options)
+    for (const fx of [o.success, o.partial, o.failure, o.divert]) {
+      if (!fx) continue;
+      for (const k of ['food', 'population', 'warriors', 'cohesion', 'knowledge'] as const)
+        lim[k] = Math.max(lim[k], Math.abs(fx.resources?.[k] ?? 0));
+      lim.rivalStrength = Math.max(lim.rivalStrength, Math.abs(fx.rivalStrength ?? 0));
+      for (const v of Object.values(fx.delegate ?? {}))
+        lim.delegate = Math.max(lim.delegate, Math.abs(v ?? 0));
+    }
+  return lim;
+}
+
+/** Matters whose options drive the engine's own machinery (moving camp, scouting, offices). */
+export function settledOnlyByOptions(b: BriefingDef): boolean {
+  return b.routeOptions || b.scoutOptions || b.appointment;
+}
+
+function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Effects {
   const cap = (v: unknown, n: number) =>
     typeof v === 'number' && Number.isFinite(v) ? clamp(Math.trunc(v), -n, n) : 0;
   const resources: ResourceDelta = {};
   for (const k of ['food', 'population', 'warriors', 'cohesion', 'knowledge'] as const) {
-    const v = cap(fx.resources?.[k], JUDGED_CAP[k]);
+    const v = cap(fx.resources?.[k], lim[k]);
     if (v) resources[k] = v;
   }
   const d = fx.delegate ?? {};
   return {
     resources,
-    rivalStrength: cap(fx.rivalStrength, JUDGED_CAP.rivalStrength),
+    rivalStrength: cap(fx.rivalStrength, lim.rivalStrength),
     delegate: {
-      power: cap(d.power, JUDGED_CAP.delegate),
-      loyalty: cap(d.loyalty, JUDGED_CAP.delegate),
-      favor: cap(d.favor, JUDGED_CAP.delegate),
+      power: cap(d.power, lim.delegate),
+      loyalty: cap(d.loyalty, lim.delegate),
+      favor: cap(d.favor, lim.delegate),
     },
   };
 }
@@ -539,20 +563,34 @@ function applyJudged(state: GameState, a: JudgedAction): boolean {
   const c = byId(state, a.characterId);
   if (!c?.alive) return false;
   if (!['success', 'partial', 'failure'].includes(a.outcome)) return false;
-  const used = state.log.filter((e) => e.turn === state.turn && e.judged).length;
-  if (used >= JUDGED_PER_SEASON) return false;
   const report = String(a.report ?? '')
     .trim()
     .slice(0, 600);
   if (!report) return false;
-  applyTrueEffects(state, c, capJudged(a.trueEffects ?? {}));
-  applyResources(state.believed, capJudged(a.reportedEffects ?? {}).resources);
+  let lim: JudgedLimits = JUDGED_CAP;
+  if (a.matterId) {
+    // Settling a matter the chief's own way: it replaces the matter's options, so it is
+    // bounded by them, and does not use up the season's free orders.
+    const p = state.pending.find((x) => x.instanceId === a.matterId);
+    if (!p || p.candidates) return false;
+    const b = getBriefing(p.briefingId);
+    if (settledOnlyByOptions(b)) return false;
+    lim = matterLimits(p.options ?? b.options);
+    state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
+    state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
+  } else {
+    const used = state.log.filter((e) => e.turn === state.turn && e.judged && !e.matter).length;
+    if (used >= JUDGED_PER_SEASON) return false;
+  }
+  applyTrueEffects(state, c, capJudged(a.trueEffects ?? {}, lim));
+  applyResources(state.believed, capJudged(a.reportedEffects ?? {}, lim).resources);
   state.log.push({
     turn: state.turn,
     kind: 'report',
     text: report,
     characterId: c.id,
     judged: true,
+    ...(a.matterId ? { matter: true as const } : {}),
   });
   return true;
 }

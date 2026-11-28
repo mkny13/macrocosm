@@ -54,3 +54,12 @@ stated his own hidden skill outright ("I am clumsy at my work"). Still open: a f
 contradicts every option of a matter (no punishment for the woodcutters) gets mapped to the
 nearest option anyway (punish them), which "matters as situations" should fix. Cost: prompts grow
 from about 6k to 21k characters over a season as the talk lengthens; replies 2 to 9 seconds.
+
+**2026-11-27, Mike's follow-ups (evening).** "Child of the hearth" is fine as a way some advisors
+address the chief; he objected in character because it sounds patronizing, which is the point
+(restored in `persona.ts`; his in-talk wishes about address still override it). Asked to fix
+"matters as situations" properly: done on PR #57 (DESIGN.md section 8, D-041 amendment 2). Then
+the big steer: what he really wants is a simplified version of the adaptive mind game in
+*Ender's Game*, where he can take the game in unexpected directions and Claude improvises with
+him; and, longer term, a hidden purpose of working in real management, leadership, politics and
+international-relations practice (VISION.md "The mind game").

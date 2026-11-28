@@ -44,6 +44,22 @@ carries the player from that band to planetary government, at whatever pace Mike
 strategies work (conqueror, traders, faith, science, industry, neutral diplomacy), and each one
 empowers the people most likely to betray you. Full design: DESIGN.md section 7.
 
+## The mind game (Mike, 2026-11-27)
+
+What Mike is really hoping for: a simplified version (no 3D, no open world) of the adaptive game
+in *Ender's Game*, the one that answers whatever the player tries. He wants to take the game in
+unexpected directions and have Claude improvise with him, while the simulation underneath keeps
+it honest. Best practices from people using LLMs to run RPGs apply, even though this game is
+built around a sim. See DESIGN.md section 8.
+
+**The ulterior purpose (longer term).** Like that game, this one can have a purpose beneath the
+play: subtly and invisibly work in real best practices from management, leadership, politics and
+international relations, so that what wins in the game is what works in life (delegating well,
+reading people, building trust, negotiating, managing alliances). Never as lessons, quizzes or
+labels; only through what succeeds, what fails, and how advisors and rivals react. Content and
+judging rules should draw on real sources for these practices, and the decision log should note
+which practice a mechanic models.
+
 ## What it is not
 
 - Not a tactics game. No maps you click units across. The map shows the world as you have been told it.

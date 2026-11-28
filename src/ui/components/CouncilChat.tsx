@@ -11,8 +11,10 @@ import {
   presenterOf,
   SEASONS,
   seasonOf,
+  settledOnlyByOptions,
   yearOf,
 } from '../../engine/index.ts';
+import type { FreeOrder } from '../../llm/audience.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
@@ -35,10 +37,16 @@ export function CouncilChat({
   state,
   dispatch,
   onSelect,
+  onTalk,
+  ownCourses = [],
 }: {
   state: GameState;
   dispatch: (a: Action) => void;
   onSelect: (id: string) => void;
+  /** Set when Claude can voice the council: matters become situations to talk through. */
+  onTalk?: (ids: string[]) => void;
+  /** Matters the chief has settled their own way in talk this season. */
+  ownCourses?: FreeOrder[];
 }) {
   const end = useRef<HTMLDivElement>(null);
   const byId = (id?: string) => state.characters.find((c) => c.id === id);
@@ -73,11 +81,17 @@ export function CouncilChat({
             instanceId={p.instanceId}
             dispatch={dispatch}
             onSelect={onSelect}
+            {...(onTalk ? { onTalk } : {})}
+            own={ownCourses.find((o) => o.matterId === p.instanceId)}
           />
         ))}
         <div ref={end} />
       </div>
-      <EndSeason state={state} onEnd={() => dispatch({ type: 'endSeason' })} />
+      <EndSeason
+        state={state}
+        settled={ownCourses.map((o) => o.matterId ?? '')}
+        onEnd={() => dispatch({ type: 'endSeason' })}
+      />
     </section>
   );
 }
@@ -229,17 +243,22 @@ function BriefingThread({
   instanceId,
   dispatch,
   onSelect,
+  onTalk,
+  own,
 }: {
   state: GameState;
   instanceId: string;
   dispatch: (a: Action) => void;
   onSelect: (id: string) => void;
+  onTalk?: (ids: string[]) => void;
+  own?: FreeOrder | undefined;
 }) {
   const p = state.pending.find((x) => x.instanceId === instanceId);
   const order = state.orders.find((o) => o.instanceId === instanceId);
   const [optionId, setOptionId] = useState<string | null>(order?.optionId ?? null);
   const [delegateId, setDelegateId] = useState<string | null>(order?.delegateId ?? null);
   const [editing, setEditing] = useState(!order);
+  const [plain, setPlain] = useState(false);
   // An order can also arrive from outside this thread (an audience); show it when it does.
   // biome-ignore lint/correctness/useExhaustiveDependencies: sync only when the order itself changes
   useEffect(() => {
@@ -256,6 +275,9 @@ function BriefingThread({
   const opt = options.find((o) => o.id === optionId);
   const delegate = council.find((c) => c.id === (order?.delegateId ?? delegateId));
   const ordered = options.find((o) => o.id === order?.optionId);
+  // With voices, a matter is a situation to talk through, not a menu; the menu stays one tap away.
+  const situation = !!onTalk && !p.candidates && !settledOnlyByOptions(b) && !plain;
+  const ownBy = own ? council.find((c) => c.id === own.advisorId) : undefined;
 
   const choose = (id: string) => {
     setOptionId(id);
@@ -325,6 +347,33 @@ function BriefingThread({
             }}
           >
             Appoint to office
+          </button>
+        </div>
+      ) : own && !order ? (
+        <div className="msg from-you" data-testid="own-course">
+          <div className="bubble you">
+            <div className="speaker">You</div>"{own.instructions}" {ownBy?.name ?? 'They'} will see
+            to it your way.
+            {presenter && (
+              <button type="button" className="link" onClick={() => onTalk?.([presenter.id])}>
+                Talk again
+              </button>
+            )}
+          </div>
+          <LeaderPortrait seed={state.leaderName} size={36} />
+        </div>
+      ) : situation && !order ? (
+        <div className="reply" data-testid="situation">
+          <div className="reply-label">What will you do?</div>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => onTalk?.(presenter ? [presenter.id] : [])}
+          >
+            Speak to {presenter ? presenter.name : 'the council'}
+          </button>
+          <button type="button" className="link" onClick={() => setPlain(true)}>
+            Give a plain order instead
           </button>
         </div>
       ) : order && !editing && ordered && delegate ? (
@@ -408,10 +457,21 @@ function BriefingThread({
   );
 }
 
-function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
+function EndSeason({
+  state,
+  settled,
+  onEnd,
+}: {
+  state: GameState;
+  settled: string[];
+  onEnd: () => void;
+}) {
   const [confirm, setConfirm] = useState(false);
   const unansweredMatters = state.pending.filter(
-    (p) => !p.candidates && !state.orders.some((o) => o.instanceId === p.instanceId),
+    (p) =>
+      !p.candidates &&
+      !settled.includes(p.instanceId) &&
+      !state.orders.some((o) => o.instanceId === p.instanceId),
   );
   const pendingAppointments = state.pending.filter((p) => p.candidates && p.candidates.length > 0);
   const needsConfirm = unansweredMatters.length > 0 || pendingAppointments.length > 0;

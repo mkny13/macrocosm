@@ -37,7 +37,7 @@ No browser installed? `SKIP_E2E=1 npm run verify`, or set `PW_CHROMIUM_PATH` to 
   change moves them, either fix the change or update the band and log why in `docs/DECISIONS.md`.
 - **Never edit an existing test to make it pass** without saying why in the PR body. CI flags it.
 - **LLM advisors act; the engine directs.** Models voice advisors and call engine-checked tools; the
-  only outcomes chosen outside the engine are capped `judged` orders (D-039). The game must stay
+  only outcomes chosen outside the engine are capped `judged` orders (D-041, D-042). The game must stay
   fully playable with no model. See DESIGN.md "Natural language".
 - Architecture-level choices get a dated entry in `docs/DECISIONS.md` before the code.
 

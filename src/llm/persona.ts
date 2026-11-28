@@ -26,6 +26,7 @@ const ADDRESS = [
   'Rarely uses any title for the chief, just "you".',
   'Calls the chief "Firekeeper", the old title.',
   'Calls the chief "Firekeeper" in formal moments, "Chief" otherwise.',
+  'Calls the chief "child of the hearth", as the old ones say to the young, fondly or not.',
 ];
 
 const TICS = [
