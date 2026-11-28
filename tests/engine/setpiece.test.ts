@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { getSetPiece } from '../../src/content/index.ts';
+import { getSetPiece, registerSetPiece, unregisterSetPiece } from '../../src/content/index.ts';
 import {
+  type SetPieceDef,
   setPieceDefSchema,
   setPieceOptionSchema,
   setPieceStepSchema,
 } from '../../src/content/schema.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import { canTriggerSetPiece, triggerSetPiece } from '../../src/engine/setpiece.ts';
+import {
+  canTriggerSetPiece,
+  getSetPieceStep,
+  resolveSetPiece,
+  triggerSetPiece,
+} from '../../src/engine/setpiece.ts';
 import type { Action } from '../../src/engine/types.ts';
+import { randomBot } from '../../src/sim/bots.ts';
 
 describe('generic set-piece schema and Great Hunt content', () => {
   it('validates generic set-piece schema for options, steps, and defs', () => {
@@ -183,9 +190,9 @@ describe('engine set-piece triggering and progression', () => {
 
   it('chief personally taking risky role grants large cohesion boost on success and risks injury', () => {
     let sawSuccess = false;
-    let sawInjuryOrPartial = false;
+    let sawChiefInjured = false;
 
-    for (let seed = 1; seed <= 50; seed++) {
+    for (let seed = 1; seed <= 100; seed++) {
       const s = newGame(seed);
       s.turn = 1;
       triggerSetPiece(s, Rng.fromSeed(seed));
@@ -203,17 +210,261 @@ describe('engine set-piece triggering and progression', () => {
         sawSuccess = true;
         expect(s2.resources.cohesion - beforeCohesion).toBeGreaterThanOrEqual(10);
       }
-      if (res?.chiefInjured || res?.outcome !== 'success') {
-        sawInjuryOrPartial = true;
-        if (res?.chiefInjured) {
-          expect(s2.flags).toContain('chief-injured');
-        }
+      if (res?.chiefInjured) {
+        sawChiefInjured = true;
+        expect(s2.flags).toContain('chief-injured');
       }
-      if (sawSuccess && sawInjuryOrPartial) break;
+      if (sawSuccess && sawChiefInjured) break;
     }
 
     expect(sawSuccess).toBe(true);
-    expect(sawInjuryOrPartial).toBe(true);
+    expect(sawChiefInjured).toBe(true);
+  });
+
+  it('runs identical set-piece playthroughs deterministically given identical seeds', () => {
+    const seed = 777;
+    const runPlaythrough = () => {
+      let s = newGame(seed);
+      s.turn = 1;
+      triggerSetPiece(s, Rng.fromSeed(seed));
+      s = reduce(s, { type: 'setPieceChoice', stepIndex: 0, optionId: 'aurochs' });
+      s = reduce(s, {
+        type: 'setPieceChoice',
+        stepIndex: 1,
+        optionId: 'drive',
+        roleCharacterId: 'chief',
+      });
+      s = reduce(s, { type: 'setPieceChoice', stepIndex: 2, optionId: 'conclude' });
+      return s;
+    };
+
+    const sA = runPlaythrough();
+    const sB = runPlaythrough();
+    expect(sA).toEqual(sB);
+  });
+
+  it('property: set-piece progression maintains engine invariants across seeds', () => {
+    for (let seed = 10; seed <= 40; seed++) {
+      let s = newGame(seed);
+      s.turn = 1;
+      triggerSetPiece(s, Rng.fromSeed(seed));
+      const snapshot = structuredClone(s);
+
+      // Invalid step index returns unmodified state
+      const invalid = reduce(s, { type: 'setPieceChoice', stepIndex: 99, optionId: 'none' });
+      expect(invalid).toEqual(snapshot);
+
+      // Play through with bots
+      const rng = Rng.fromSeed(seed);
+      const actions = randomBot(s, rng);
+      for (const a of actions) {
+        if (a.type === 'setPieceChoice') {
+          s = reduce(s, a);
+        }
+      }
+      expect(s.resources.food).toBeGreaterThanOrEqual(0);
+      expect(s.resources.cohesion).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('ending summer with banished huntmaster resolves hunt cleanly without throwing', () => {
+    let s = newGame(42);
+    // Banish huntmaster in spring
+    const hm = s.characters.find((c) => c.office === 'huntmaster');
+    expect(hm).toBeDefined();
+    s = reduce(s, { type: 'treat', characterId: hm!.id, treatment: 'banish' });
+    expect(s.characters.some((c) => c.office === 'huntmaster' && c.alive)).toBe(false);
+    // End spring -> turn 1 (summer)
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.turn).toBe(1);
+    expect(s.setPiece?.defId).toBe('the-great-hunt');
+    // End summer without appointing replacement or making setPieceChoice
+    expect(() => {
+      s = reduce(s, { type: 'endSeason' });
+    }).not.toThrow();
+    expect(s.setPiece).toBeUndefined();
+    expect(s.turn).toBe(2);
+  });
+
+  it('randomBot does not throw when council is empty during set piece step 1', () => {
+    let s = newGame(42);
+    for (const c of s.characters) {
+      s = reduce(s, { type: 'treat', characterId: c.id, treatment: 'banish' });
+    }
+    expect(s.characters.filter((c) => c.alive)).toHaveLength(0);
+    s.turn = 1;
+    triggerSetPiece(s, Rng.fromSeed(42));
+    // Advance to step 1
+    s = reduce(s, { type: 'setPieceChoice', stepIndex: 0, optionId: 'gazelle' });
+    expect(s.setPiece?.stepIndex).toBe(1);
+    // randomBot must not call rng.pick on empty council across any seed
+    for (let seed = 1; seed <= 20; seed++) {
+      const rng = Rng.fromSeed(seed);
+      const actions = randomBot(s, rng);
+      expect(actions.length).toBeGreaterThan(0);
+      const step1Action = actions.find(
+        (a): a is Extract<Action, { type: 'setPieceChoice' }> =>
+          a.type === 'setPieceChoice' && a.stepIndex === 1,
+      );
+      expect(step1Action).toBeDefined();
+      expect(step1Action?.roleCharacterId).toBe('chief');
+    }
+  });
+
+  it('dishonest hunter lie report text does not reveal resistance or failure before boast', () => {
+    let tested = false;
+    for (let seed = 1; seed <= 50; seed++) {
+      let s = newGame(seed);
+      s.turn = 1;
+      const hunter = s.characters.find((c) => c.office === 'huntmaster');
+      if (hunter) {
+        hunter.traits.honesty = 0;
+        hunter.fear = 80;
+      }
+      triggerSetPiece(s, Rng.fromSeed(seed));
+      s = reduce(s, { type: 'setPieceChoice', stepIndex: 0, optionId: 'gazelle' });
+      s = reduce(s, {
+        type: 'setPieceChoice',
+        stepIndex: 1,
+        optionId: 'ambush',
+        roleCharacterId: hunter?.id,
+      });
+      const res = s.setPiece?.resolution;
+      if (res?.lied) {
+        tested = true;
+        const reportLog = s.log.find((l) => l.kind === 'report' && l.turn === 1);
+        expect(reportLog).toBeDefined();
+        expect(reportLog!.text).not.toContain('met hard resistance');
+        expect(reportLog!.text).not.toContain('failed to bring down');
+        break;
+      }
+    }
+    expect(tested).toBe(true);
+  });
+
+  it('agenda diversion downgrades outcome, modifies delegate power, and is recorded for census exposure', () => {
+    let tested = false;
+    for (let seed = 1; seed <= 100; seed++) {
+      let s = newGame(seed);
+      s.turn = 1;
+      const hunter = s.characters.find((c) => c.office === 'huntmaster');
+      if (hunter) {
+        hunter.motivator = 'power';
+        hunter.traits.ambition = 95;
+        hunter.traits.loyalty = 10;
+        hunter.power = 60;
+      }
+      triggerSetPiece(s, Rng.fromSeed(seed));
+      s = reduce(s, { type: 'setPieceChoice', stepIndex: 0, optionId: 'gazelle' });
+      const beforePower = hunter?.power ?? 0;
+      s = reduce(s, {
+        type: 'setPieceChoice',
+        stepIndex: 1,
+        optionId: 'ambush',
+        roleCharacterId: hunter?.id,
+      });
+      const res = s.setPiece?.resolution;
+      if (res?.diverted) {
+        tested = true;
+        expect(res.diverted).toBe(true);
+        // Delegate gains power from diverted agenda
+        const afterHunter = s.characters.find((c) => c.office === 'huntmaster');
+        expect(afterHunter!.power).toBeGreaterThan(beforePower);
+        // Must be recorded in state.resolutions for winter census exposure
+        const spRes = s.resolutions.find((r) => r.briefingId === 'the-great-hunt');
+        expect(spRes).toBeDefined();
+        expect(spRes?.diverted).toBe(true);
+        break;
+      }
+    }
+    expect(tested).toBe(true);
+  });
+
+  it('changing believed local game trait from 0 to 100 derives different quarry options and hunter counsel', () => {
+    const sLow = newGame(42);
+    sLow.turn = 1;
+    sLow.world.believed[sLow.world.here] = {
+      ...sLow.world.believed[sLow.world.here]!,
+      traits: {
+        ...sLow.world.believed[sLow.world.here]!.traits,
+        game: 0,
+      },
+    };
+    const def = getSetPiece('the-great-hunt');
+    const stepLow = getSetPieceStep(sLow, def, 0);
+    expect(stepLow).toBeDefined();
+
+    const sHigh = newGame(42);
+    sHigh.turn = 1;
+    sHigh.world.believed[sHigh.world.here] = {
+      ...sHigh.world.believed[sHigh.world.here]!,
+      traits: {
+        ...sHigh.world.believed[sHigh.world.here]!.traits,
+        game: 100,
+      },
+    };
+    const stepHigh = getSetPieceStep(sHigh, def, 0);
+    expect(stepHigh).toBeDefined();
+
+    // Prompts / counsel should differ based on believed game
+    expect(stepLow!.prompt).not.toEqual(stepHigh!.prompt);
+    // Quarry options should differ (e.g. low game lacks aurochs, high game includes massive quarry)
+    const lowOptionIds = stepLow!.options.map((o) => o.id);
+    const highOptionIds = stepHigh!.options.map((o) => o.id);
+    expect(lowOptionIds).not.toEqual(highOptionIds);
+  });
+
+  it('generic 1-step scene executes and resolves cleanly without assuming quarry/plan steps', () => {
+    const customDef: SetPieceDef = {
+      id: 'custom-scene',
+      title: 'Custom Generic Scene',
+      era: 'tribal',
+      when: {},
+      steps: [
+        {
+          id: 'single-step',
+          title: 'Decide the Matter',
+          prompt: 'A decision is needed.',
+          options: [
+            {
+              id: 'choice-a',
+              label: 'Take path A',
+              clarity: 80,
+              difficulty: 40,
+              delegates: ['elder'],
+              success: { resources: { food: 20 } },
+              partial: { resources: { food: 10 } },
+              failure: { resources: { food: 0 } },
+            },
+          ],
+        },
+      ],
+    };
+
+    const s = newGame(42);
+    s.setPiece = {
+      defId: 'custom-scene',
+      stepIndex: 0,
+      choices: {},
+    };
+
+    expect(() => {
+      resolveSetPiece(s, Rng.fromSeed(42), customDef, s.setPiece!);
+    }).not.toThrow();
+
+    // Also test step progression via reduce
+    registerSetPiece(customDef);
+    try {
+      const s1 = reduce(s, {
+        type: 'setPieceChoice',
+        stepIndex: 0,
+        optionId: 'choice-a',
+      });
+      expect(s1.setPiece).toBeUndefined();
+      expect(s1.resources.food).toBeGreaterThan(s.resources.food - 5);
+    } finally {
+      unregisterSetPiece('custom-scene');
+    }
   });
 
   it('dishonest hunter reports can exaggerate kill size relative to true resources', () => {

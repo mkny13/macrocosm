@@ -94,8 +94,16 @@ export function registerStandingDirective(directive: StandingDirectiveDef): void
   standingDirectiveIndex.set(directive.id, standingDirectiveSchema.parse(directive));
 }
 
+export function registerSetPiece(setPiece: SetPieceDef): void {
+  setPieceIndex.set(setPiece.id, setPieceDefSchema.parse(setPiece));
+}
+
+export function unregisterSetPiece(id: string): void {
+  setPieceIndex.delete(id);
+}
+
 export function getSetPiece(id: string): SetPieceDef {
-  const s = setPieceIndex.get(id);
+  const s = setPieceIndex.get(id) ?? SET_PIECES.find((sp) => sp.id === id);
   if (!s) throw new Error(`Unknown set piece ${id}`);
   return s;
 }

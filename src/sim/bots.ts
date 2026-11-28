@@ -1,6 +1,7 @@
 import { BRIEFINGS, getSetPiece } from '../content/index.ts';
 import { reduce } from '../engine/game.ts';
 import { Rng } from '../engine/rng.ts';
+import { getSetPieceStep } from '../engine/setpiece.ts';
 import type { Action, GameState } from '../engine/types.ts';
 
 // Simple automated players, used by tests and the balance simulator.
@@ -17,15 +18,15 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
 
   // Step 0: Quarry
   if (currentStep === 0) {
-    const step0 = def.steps[0]!;
+    const step0 = getSetPieceStep(state, def, 0) ?? def.steps[0]!;
     let opt0: (typeof step0.options)[number];
     if (isSensible) {
-      const here = state.world.believed[state.world.here];
+      const here = state.world?.believed?.[state.world.here];
       const game = here?.traits.game ?? 50;
-      if (game >= 65) {
-        opt0 = step0.options.find((o) => o.id === 'aurochs') ?? step0.options[0]!;
-      } else if (game >= 45) {
-        opt0 = step0.options.find((o) => o.id === 'ibex') ?? step0.options[0]!;
+      if (game >= 65 && step0.options.some((o) => o.id === 'aurochs')) {
+        opt0 = step0.options.find((o) => o.id === 'aurochs')!;
+      } else if (game >= 35 && step0.options.some((o) => o.id === 'ibex')) {
+        opt0 = step0.options.find((o) => o.id === 'ibex')!;
       } else {
         opt0 = step0.options.find((o) => o.id === 'gazelle') ?? step0.options[0]!;
       }
@@ -42,7 +43,7 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
 
   // Step 1: Plan and Role
   if (currentStep === 1) {
-    const step1 = def.steps[1]!;
+    const step1 = getSetPieceStep(state, def, 1) ?? def.steps[1]!;
     const council = state.characters.filter((c) => c.alive);
     const opt1 = isSensible
       ? (step1.options.find((o) => o.id === 'ambush') ?? step1.options[0]!)
@@ -56,7 +57,8 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
         roleCharacterId = hm?.id ?? council[0]?.id ?? 'chief';
       }
     } else {
-      roleCharacterId = rng.chance(40) ? 'chief' : (rng.pick(council)?.id ?? 'chief');
+      roleCharacterId =
+        council.length === 0 || rng.chance(40) ? 'chief' : (rng.pick(council)?.id ?? 'chief');
     }
     actions.push({
       type: 'setPieceChoice',

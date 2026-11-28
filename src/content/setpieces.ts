@@ -18,6 +18,18 @@ export const RAW_SET_PIECES: readonly SetPieceInput[] = [
           '{hunter} kneels by the tracks in the dust. "The great migration is passing. We must choose what prey to pursue and where our hunters make their stand."',
         options: [
           {
+            id: 'small-game',
+            label: 'Scour the scrub for sparse hares and birds',
+            clarity: 85,
+            difficulty: 35,
+            delegates: ['huntmaster', 'warleader', 'elder'],
+            riskyRole: false,
+            success: { resources: { food: 35 }, delegate: { favor: 2 } },
+            partial: { resources: { food: 15 } },
+            failure: { resources: { food: 5 } },
+            outcomeText: 'Hunters scoured the brush for small game and waterfowl.',
+          },
+          {
             id: 'gazelle',
             label: 'Run down gazelle on the open flats',
             clarity: 80,
