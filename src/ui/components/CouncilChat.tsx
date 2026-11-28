@@ -42,12 +42,17 @@ export function CouncilChat({
   onSelect: (id: string) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
+  const setPieceRef = useRef<HTMLDivElement>(null);
   const byId = (id?: string) => state.characters.find((c) => c.id === id);
   const history = state.log.map((e, n) => ({ e, n })).slice(-80);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the season or log changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the season, log, or set piece changes
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' });
-  }, [state.turn, state.log.length]);
+    if (state.setPiece) {
+      setPieceRef.current?.scrollIntoView?.({ block: 'start' });
+    } else {
+      end.current?.scrollIntoView?.({ block: 'end' });
+    }
+  }, [state.turn, state.log.length, state.setPiece?.stepIndex, Boolean(state.setPiece)]);
 
   return (
     <section className="chat" aria-label="Council">
@@ -67,7 +72,9 @@ export function CouncilChat({
             Now: {SEASONS[seasonOf(state.turn)]}, year {yearOf(state.turn)}
           </span>
         </div>
-        {state.setPiece && <SetPiece state={state} dispatch={dispatch} onSelect={onSelect} />}
+        {state.setPiece && (
+          <SetPiece ref={setPieceRef} state={state} dispatch={dispatch} onSelect={onSelect} />
+        )}
         {state.pending.map((p) => (
           <BriefingThread
             key={p.instanceId}
