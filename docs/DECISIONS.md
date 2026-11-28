@@ -257,7 +257,7 @@ and loose leash are how a commander reads you, not a switch on the order. **By:*
 backstory flags (`predecessor_favoured_hunter`, `elder_owed_a_debt`, `elder_resented_predecessor`).
 War Leader and Speaker to Strangers arrive dynamically at season end upon threat/parley condition triggers
 defined in content data (`ARRIVALS`). Briefings filter by living presenters; camp SVG scales across 2-4 advisors.
-Balance simulation with 500 sensible bot playthroughs confirms 36.0% win rate and 14.6% coup rate, well within
+Balance simulation with 500 sensible bot playthroughs (measured at commit efc5d9b) confirms 36.0% win rate and 19.2% coup rate, well within
 the D-008 contract bands. **Why:** Mike's vision for an inherited chief opening where the growing council
 acts as a tutorial introducing systems one at a time (D-015, #11). **By:** Claude.
 

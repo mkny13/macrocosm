@@ -139,6 +139,7 @@ export function App() {
 
   const safeDispatch = (action: Action) => {
     if (showSummary && action.type === 'endSeason') return;
+    if (state.setPiece && action.type === 'endSeason') return;
     if (action.type === 'endSeason') setIntroPhase('done');
     if (
       action.type === 'endSeason' &&

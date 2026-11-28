@@ -363,6 +363,14 @@ Set piece engine mechanics (D-024, D-040):
 - **The Great Hunt (`the-great-hunt`):** Triggers once per year in late summer or autumn. Evaluates 3 steps: (1) Quarry & ground, shaped by believed local place traits; (2) Plan & role, choosing tactical posture and whether the chief or an advisor takes personal risk; (3) Resolution, executing through the delegation pipeline.
 - **Shared currencies & delegation:** Outcomes land in food, casualties, cohesion, and advisor standings. A chief leading personally risks injury on failure but secures a major cohesion triumph on success. A dishonest hunter may exaggerate reported kill size over true harvest, liable to exposure in the winter census.
 - **Pure and deterministic:** Managed by `reduce` with `{ type: 'setPieceChoice', stepIndex, optionId, roleCharacterId }` actions; invalid choices leave state untouched. Ending the season without manual choice auto-resolves through the delegation pipeline, ensuring the hunt is never skipped without resolution.
+- **Set-piece scene UI & interaction flow (D-041):**
+  - **Docked scene presentation:** Active set pieces render prominently in `CouncilChat` with a distinctive hunting horn badge, header, and step title, framing the moment as a major scene rather than an ordinary briefing.
+  - **Season-end locking:** The season cannot end while a set piece is unresolved; the season-end button is disabled and warns the player that the hunt requires command.
+  - **Three-step progression:**
+    - *Step 1 (Quarry & Ground):* Presents believed prey choices adapted to local believed place traits and accompanied by the huntmaster's counsel.
+    - *Step 2 (Plan & Role):* Displays tactical plan options alongside a risky role selector allowing the chief to lead personally (glory on triumph, risk of wound on failure) or delegate the point to an advisor (sparing the chief, weighed by perceived competence and office fit).
+    - *Step 3 (Resolution sequence):* Displays dramatic outcome banner, narrative report, reported spoils (meat, warriors, wounds), and a conclusion button returning the player to the normal council view.
+  - **Strict information hiding:** The scene UI strictly consumes believed resources and perceived traits, never exposing true harvest numbers or hidden character traits.
 
 Rules that hold for every domain:
 
