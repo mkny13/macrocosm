@@ -1,0 +1,245 @@
+import { z } from 'zod';
+import {
+  effectsSchema,
+  optionSchema,
+  placeDefSchema,
+  placeKindSchema,
+  placeTraitsSchema,
+} from '../content/schema.ts';
+
+const eraSchema = z.enum(['tribal', 'chiefdom']);
+const officeSchema = z.enum(['elder', 'warleader', 'huntmaster', 'speaker']);
+const motivatorSchema = z.enum([
+  'duty',
+  'kin',
+  'faith',
+  'craft',
+  'recognition',
+  'glory',
+  'wealth',
+  'power',
+  'tradition',
+]);
+const outcomeSchema = z.enum(['success', 'partial', 'failure']);
+const logKindSchema = z.enum([
+  'report',
+  'season',
+  'census',
+  'whisper',
+  'court',
+  'coup',
+  'era',
+  'tech',
+  'threat',
+]);
+
+export const traitsSchema = z.object({
+  competence: z.number().int(),
+  loyalty: z.number().int(),
+  ambition: z.number().int(),
+  honesty: z.number().int(),
+});
+
+export const perceivedTraitsSchema = z.object({
+  competence: z.number().int(),
+  loyalty: z.number().int(),
+  ambition: z.number().int(),
+  honesty: z.number().int(),
+  talents: z.array(officeSchema),
+});
+
+export const characterSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  office: officeSchema,
+  traits: traitsSchema,
+  motivator: motivatorSchema,
+  talents: z.array(officeSchema),
+  perceived: perceivedTraitsSchema,
+  favor: z.number().int(),
+  fear: z.number().int(),
+  power: z.number().int(),
+  rivalId: z.string().nullable(),
+  plotting: z.number().int(),
+  alive: z.boolean(),
+  since: z.number().int(),
+  load: z.number().int(),
+  fatigue: z.number().int(),
+  capacity: z.number().int(),
+  burnout: z.boolean(),
+  idleSeasons: z.number().int(),
+  experience: z.number().int(),
+});
+
+export const candidateBackerSchema = z.object({
+  kind: z.enum(['advisor', 'faction']),
+  id: z.string(),
+  name: z.string(),
+});
+
+export const candidateSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  office: officeSchema,
+  traits: traitsSchema,
+  motivator: motivatorSchema,
+  talents: z.array(officeSchema),
+  backer: candidateBackerSchema,
+  impressions: z.array(z.string()),
+});
+
+export const resourcesSchema = z.object({
+  food: z.number().int(),
+  population: z.number().int(),
+  warriors: z.number().int(),
+  cohesion: z.number().int(),
+  knowledge: z.number().int(),
+});
+
+export const pendingSchema = z.object({
+  briefingId: z.string(),
+  instanceId: z.string(),
+  turn: z.number().int(),
+  options: z.array(optionSchema).optional(),
+  candidates: z.array(candidateSchema).optional(),
+  office: officeSchema.optional(),
+});
+
+export const orderSchema = z.object({
+  instanceId: z.string(),
+  optionId: z.string(),
+  delegateId: z.string(),
+});
+
+export const standingOrderSchema = z.object({
+  id: z.string(),
+  directiveId: z.string(),
+  holderId: z.string(),
+  since: z.number().int(),
+  target: z.string().optional(),
+});
+
+export const resolutionSchema = z.object({
+  turn: z.number().int(),
+  instanceId: z.string(),
+  briefingId: z.string(),
+  orderedOptionId: z.string(),
+  executedOptionId: z.string(),
+  delegateId: z.string(),
+  misunderstood: z.boolean(),
+  diverted: z.boolean(),
+  outcome: outcomeSchema,
+  reportedOutcome: outcomeSchema,
+  lied: z.boolean(),
+  trueEffects: effectsSchema,
+  reportedEffects: effectsSchema,
+  exposed: z.boolean(),
+  standing: z.boolean().optional(),
+});
+
+export const logEntrySchema = z.object({
+  turn: z.number().int(),
+  kind: logKindSchema,
+  text: z.string(),
+  characterId: z.string().optional(),
+  targetCharacterId: z.string().optional(),
+  priorBelief: placeTraitsSchema.optional(),
+  revealedTraits: placeTraitsSchema.optional(),
+  standing: z.boolean().optional(),
+});
+
+export const gameStatusSchema = z.union([
+  z.object({ kind: z.literal('playing') }),
+  z.object({ kind: z.literal('won'), reason: z.string() }),
+  z.object({ kind: z.literal('lost'), reason: z.string() }),
+]);
+
+export const triumphSchema = z.object({
+  id: z.string(),
+  turn: z.number().int(),
+});
+
+export const placeTruthSchema = placeDefSchema
+  .extend({
+    baseGame: z.number().int().optional(),
+    seasonsStayed: z.number().int().optional(),
+  })
+  .passthrough();
+
+export const travelStateSchema = z.object({
+  to: z.string(),
+  seasonsLeft: z.number().int(),
+  leaderId: z.string().optional(),
+  startedTurn: z.number().int().optional(),
+});
+
+export const placeBeliefSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: placeKindSchema,
+  traits: placeTraitsSchema,
+  reportedTurn: z.number().int().optional(),
+  turn: z.number().int().optional(),
+  reportedBy: z.string().optional(),
+  lied: z.boolean().optional(),
+  diverted: z.boolean().optional(),
+  exposed: z.boolean().optional(),
+});
+
+export const worldStateSchema = z.object({
+  here: z.string(),
+  travel: travelStateSchema.optional(),
+  places: z.record(z.string(), placeTruthSchema),
+  believed: z.record(z.string(), placeBeliefSchema.optional()),
+});
+
+export const setPieceChoiceSchema = z.object({
+  optionId: z.string(),
+  roleCharacterId: z.string().optional(),
+});
+
+export const setPieceResolutionSchema = z.object({
+  outcome: outcomeSchema,
+  reportedOutcome: outcomeSchema,
+  trueEffects: effectsSchema,
+  reportedEffects: effectsSchema,
+  misunderstood: z.boolean(),
+  diverted: z.boolean(),
+  lied: z.boolean(),
+  chiefInjured: z.boolean().optional(),
+});
+
+export const activeSetPieceSchema = z.object({
+  defId: z.string(),
+  stepIndex: z.number().int(),
+  choices: z.record(z.string(), setPieceChoiceSchema),
+  resolution: setPieceResolutionSchema.optional(),
+});
+
+export const gameStateSchema = z.object({
+  version: z.literal(3),
+  seed: z.number().int(),
+  rng: z.array(z.number().int()),
+  turn: z.number().int(),
+  era: eraSchema,
+  tribeName: z.string(),
+  leaderName: z.string(),
+  resources: resourcesSchema,
+  believed: resourcesSchema,
+  world: worldStateSchema,
+  rivalStrength: z.number().int(),
+  characters: z.array(characterSchema),
+  techs: z.array(z.string()),
+  flags: z.array(z.string()),
+  pending: z.array(pendingSchema),
+  orders: z.array(orderSchema),
+  attention: z.number().int(),
+  resolutions: z.array(resolutionSchema),
+  log: z.array(logEntrySchema),
+  status: gameStatusSchema,
+  nextId: z.number().int(),
+  triumphs: z.array(triumphSchema),
+  activeTriumph: z.string().nullable(),
+  standing: z.array(standingOrderSchema).optional(),
+  setPiece: activeSetPieceSchema.optional(),
+});
