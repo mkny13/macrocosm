@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { triggerSetPiece } from '../../src/engine/setpiece.ts';
-import type { Action } from '../../src/engine/types.ts';
 import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
 import { SetPiece } from '../../src/ui/components/SetPiece.tsx';
 
@@ -35,7 +34,9 @@ describe('SetPiece UI component', () => {
     expect(prompt).toBeDefined();
 
     // Quarry options rendered
-    const quarryButtons = screen.getAllByRole('button', { name: /gazelle|aurochs|small game|ibex/i });
+    const quarryButtons = screen.getAllByRole('button', {
+      name: /gazelle|aurochs|small game|ibex/i,
+    });
     expect(quarryButtons.length).toBeGreaterThanOrEqual(2);
 
     // Click an option (e.g., aurochs)
@@ -83,7 +84,9 @@ describe('SetPiece UI component', () => {
     fireEvent.click(chiefRoleBtn);
 
     // Confirm plan
-    const launchBtn = screen.getByRole('button', { name: /launch the hunt|execute plan|commit plan/i });
+    const launchBtn = screen.getByRole('button', {
+      name: /launch the hunt|execute plan|commit plan/i,
+    });
     fireEvent.click(launchBtn);
 
     expect(dispatch).toHaveBeenCalledWith({

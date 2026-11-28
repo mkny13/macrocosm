@@ -131,7 +131,9 @@ function QuarryStep({
                   )}
                 </div>
                 <div className="choice-sub muted">
-                  Difficulty: {o.difficulty > 60 ? 'Formidable' : o.difficulty > 40 ? 'Moderate' : 'Simple'} · Clarity: {o.clarity}%
+                  Difficulty:{' '}
+                  {o.difficulty > 60 ? 'Formidable' : o.difficulty > 40 ? 'Moderate' : 'Simple'} ·
+                  Clarity: {o.clarity}%
                 </div>
               </button>
             );
@@ -316,9 +318,7 @@ function ResolutionStep({
         </div>
 
         <div className="resolution-body">
-          <p className="resolution-narrative">
-            {lastReportLog?.text ?? step.prompt}
-          </p>
+          <p className="resolution-narrative">{lastReportLog?.text ?? step.prompt}</p>
 
           <div className="resolution-spoils">
             {reportedMeat !== 0 && (

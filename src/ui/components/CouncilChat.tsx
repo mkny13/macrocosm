@@ -67,9 +67,7 @@ export function CouncilChat({
             Now: {SEASONS[seasonOf(state.turn)]}, year {yearOf(state.turn)}
           </span>
         </div>
-        {state.setPiece && (
-          <SetPiece state={state} dispatch={dispatch} onSelect={onSelect} />
-        )}
+        {state.setPiece && <SetPiece state={state} dispatch={dispatch} onSelect={onSelect} />}
         {state.pending.map((p) => (
           <BriefingThread
             key={p.instanceId}
@@ -441,7 +439,9 @@ function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
         className={needsConfirm && !confirm && !isSetPieceActive ? 'secondary' : 'primary'}
         data-testid={needsConfirm && !confirm ? undefined : 'end-season'}
         disabled={isSetPieceActive}
-        title={isSetPieceActive ? 'Resolve the active set piece before ending the season.' : undefined}
+        title={
+          isSetPieceActive ? 'Resolve the active set piece before ending the season.' : undefined
+        }
         onClick={() => {
           if (isSetPieceActive) return;
           if (needsConfirm && !confirm) return setConfirm(true);
