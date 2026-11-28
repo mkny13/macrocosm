@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { newGame, reduce } from '../../src/engine/index.ts';
+import { newGame, reduce, triggerSetPiece } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
 import type { Action } from '../../src/engine/types.ts';
 import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
 
@@ -169,5 +170,66 @@ describe('CouncilChat appointment UI', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'endSeason' });
     expect(screen.queryByText(/matter.*await your word/i)).toBeNull();
     expect(screen.queryByText(/appointment.*unmade/i)).toBeNull();
+  });
+});
+
+describe('CouncilChat scrolling behavior', () => {
+  it('scrolls set-piece into view with { block: "start" } when active, and updates on step changes', () => {
+    const scrollCalls: Array<{ element: HTMLElement; options?: ScrollIntoViewOptions }> = [];
+    window.HTMLElement.prototype.scrollIntoView = function (
+      this: HTMLElement,
+      options?: ScrollIntoViewOptions,
+    ) {
+      scrollCalls.push({ element: this, options });
+    };
+
+    let state = newGame(42);
+    state.turn = 1;
+    triggerSetPiece(state, Rng.fromSeed(42));
+    expect(state.setPiece).toBeDefined();
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    const { rerender } = render(
+      <CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />,
+    );
+
+    const setPieceEl = screen.getByTestId('setpiece');
+    expect(scrollCalls.length).toBeGreaterThanOrEqual(1);
+    const lastCall = scrollCalls[scrollCalls.length - 1]!;
+    expect(lastCall.element).toBe(setPieceEl);
+    expect(lastCall.options).toEqual({ block: 'start' });
+
+    // Advancing the stepIndex should trigger scrolling to set-piece again
+    state = reduce(state, { type: 'setPieceChoice', stepIndex: 0, optionId: 'aurochs' });
+    expect(state.setPiece?.stepIndex).toBe(1);
+
+    scrollCalls.length = 0;
+    rerender(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    expect(scrollCalls.length).toBeGreaterThanOrEqual(1);
+    const stepCall = scrollCalls[scrollCalls.length - 1]!;
+    expect(stepCall.element).toBe(screen.getByTestId('setpiece'));
+    expect(stepCall.options).toEqual({ block: 'start' });
+  });
+
+  it('scrolls to feed end with { block: "end" } when setPiece is undefined', () => {
+    const scrollCalls: Array<{ element: HTMLElement; options?: ScrollIntoViewOptions }> = [];
+    window.HTMLElement.prototype.scrollIntoView = function (
+      this: HTMLElement,
+      options?: ScrollIntoViewOptions,
+    ) {
+      scrollCalls.push({ element: this, options });
+    };
+
+    const state = newGame(42);
+    expect(state.setPiece).toBeUndefined();
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    expect(scrollCalls.length).toBeGreaterThanOrEqual(1);
+    const lastCall = scrollCalls[scrollCalls.length - 1]!;
+    expect(lastCall.options).toEqual({ block: 'end' });
+    expect(screen.queryByTestId('setpiece')).toBeNull();
   });
 });

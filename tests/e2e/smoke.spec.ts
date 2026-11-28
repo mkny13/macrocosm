@@ -529,6 +529,7 @@ test('the great hunt set-piece flow plays through all 3 steps and returns to cou
   // Set-piece scene is now active in council
   const setPiece = page.getByTestId('setpiece');
   await expect(setPiece).toBeVisible();
+  await expect(setPiece).toBeInViewport();
   await expect(setPiece.getByRole('heading', { name: /Quarry and Ground/i })).toBeVisible();
 
   // Season-ending button is locked while the hunt is underway
