@@ -181,8 +181,8 @@ describe('migration engine', () => {
 
   it('food falls each season on the road and road food cost is applied', () => {
     let state = newGame(303);
-    // Set up a multi-season journey (e.g. 4 days -> 2 seasons)
-    // Long route: long-river-ford to salt-flats is 4 days
+    // Set up a multi-season journey (6 days -> 2 seasons)
+    // Long route: long-river-ford to salt-flats is 6 days
     state.world.here = 'long-river-ford';
     const targetPlace = 'salt-flats';
     state.world.believed[targetPlace] = {
@@ -205,7 +205,6 @@ describe('migration engine', () => {
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
 
-    const initialFood = state.resources.food;
 
     state = reduce(state, {
       type: 'order',
@@ -216,10 +215,14 @@ describe('migration engine', () => {
       },
     });
 
+    // The departure season is spent in camp (D-041); then a season on the road
+    state = reduce(state, { type: 'endSeason' });
+    expect(state.world.travel?.to).toBe(targetPlace);
+    const foodOnSettingOut = state.resources.food;
     state = reduce(state, { type: 'endSeason' });
 
     // Band spent the season on the road: food should fall
-    expect(state.resources.food).toBeLessThan(initialFood);
+    expect(state.resources.food).toBeLessThan(foodOnSettingOut);
     expect(ROAD_FOOD_COST).toBeGreaterThan(0);
   });
 
@@ -295,8 +298,9 @@ describe('migration engine', () => {
       },
     });
 
+    // Departure season in camp, then seasonsNeeded seasons on the road (D-041)
     const seasonsNeeded = travelSeasons(2);
-    for (let s = 0; s < seasonsNeeded; s++) {
+    for (let s = 0; s < seasonsNeeded + 1; s++) {
       state = reduce(state, { type: 'endSeason' });
     }
 
