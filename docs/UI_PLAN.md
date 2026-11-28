@@ -215,7 +215,7 @@ picture feels like dead space, moving to B is mostly CSS and a list.
 ## Sequencing
 
 1. Small fixes (filed): #156 abandon confirm, #157 tooltips, #158 sticky status bar on phones, #159 phone map.
-2. Stage 1, the fire (filed 2026-11-28, see issues linking D-046): app shell with stage presets and phone
+2. Stage 1, the fire (filed 2026-11-28: #161 shell, #162 look, #163 agenda, #164 advisor tabs): app shell with stage presets and phone
    bottom tabs; the "look" control; agenda and folded history; advisor conversations as tabs beside the camp
    (replacing the dossier and audience modals). The council and conversation pieces wait for #152.
 3. Stage 2, the hall: with M4 (ROADMAP), including the era-change narration and one-time tour.
