@@ -452,9 +452,14 @@ partly visible and colour how they act and speak.
 **Motives can change** through what happens to them: a slighted traditionalist turns to power, a
 wealth-seeker made rich turns to glory, a soldier who loses a son turns to kin. Advisors have arcs.
 
-**People remember.** Each advisor keeps a short list of **debts and grudges** about you and each
-other ("you shamed me before the council", "you kept your word about my son"). Memories fade
-unless renewed, drive choices, whispers and reports, and later feed the conversation layer.
+**People remember [built].** Each advisor keeps a short list of **debts and grudges** about you and each
+other ("you shamed me before the council", "you rewarded my service with meat and furs", "Ashka took the credit for my hunt").
+Advisors hold 1–2 partly visible **quirks** (proud, cautious, pious, greedy, vengeful, soft-hearted) that color how they act,
+speak, and react to ruler decisions. Memories fade over time (decaying at winter census, expiring at weight 0) unless renewed;
+vengeful advisors hold grudges longer and whisper false accusations against rivals with increased frequency. Memory capacity
+is strictly capped at 6 per advisor, pruning deterministically by lowest weight then oldest turn. Debts and grudges shift
+loyalty drift, fear recovery, and coup discontent. The advisor sheet reveals observed quirks and lists active memories
+in plain words without leaking numeric weights.
 
 **Appointing is political [built].** When an office opens (via banishment, failed coup death, or
 dynamic office arrival), two or three candidates are put forward, each backed by someone (another

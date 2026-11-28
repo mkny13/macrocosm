@@ -1,9 +1,10 @@
-import { getMotivator } from '../content/index.ts';
+import { getMemoryDecay, getMotivator, getQuirkModifiers, MEMORY_KINDS } from '../content/index.ts';
 import { byId, living } from './characters.ts';
 import { removeCharacter } from './lifecycle.ts';
-import { log } from './log.ts';
+import { log, seasonOf } from './log.ts';
 import { clamp, type Rng } from './rng.ts';
-import type { GameState } from './types.ts';
+import { whisperText } from './text.ts';
+import type { GameState, Memory } from './types.ts';
 
 export function court(state: GameState, rng: Rng): void {
   const council = living(state);
@@ -59,10 +60,32 @@ export function court(state: GameState, rng: Rng): void {
     c.load = Math.max(0, Math.floor(c.load / 2));
   }
 
+  // Memories fade at the winter census.
+  if (seasonOf(state.turn) === 3) {
+    for (const c of council.slice().sort((a, b) => a.id.localeCompare(b.id))) {
+      const remaining: Memory[] = [];
+      for (const m of c.memories) {
+        m.weight -= getMemoryDecay(c, m, state.turn);
+        if (m.weight > 0) remaining.push(m);
+      }
+      c.memories = remaining;
+    }
+  }
+
   for (const c of council) {
-    const target = 50 + c.favor / 2;
+    const qMods = getQuirkModifiers(c.quirks);
+    let rulerDebt = 0;
+    let rulerGrudge = 0;
+    for (const m of c.memories) {
+      if (m.targetId) continue;
+      if (MEMORY_KINDS[m.kind].polarity === 'debt') rulerDebt += m.weight;
+      else rulerGrudge += m.weight;
+    }
+    const memoryLoyaltyShift = Math.floor((rulerDebt - rulerGrudge) * 1.5);
+    const target = clamp(50 + c.favor / 2 + memoryLoyaltyShift, 0, 100);
     c.traits.loyalty = clamp(c.traits.loyalty + Math.sign(target - c.traits.loyalty), 0, 100);
-    c.fear = clamp(c.fear - 2 + (heavyLoad ? 2 : 0), 0, 100);
+    const fearDecayBonus = rulerDebt >= 5 ? 1 : 0;
+    c.fear = clamp(c.fear - 2 - fearDecayBonus + (heavyLoad ? 2 : 0), 0, 100);
     if (c.power > 20) c.power = clamp(c.power - 1, 0, 100);
     c.favor = clamp(c.favor - Math.sign(c.favor) * 2, -100, 100);
     if (c.power > 50 && rng.chance(30)) c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
@@ -72,7 +95,13 @@ export function court(state: GameState, rng: Rng): void {
       c.plotting = 0;
     } else {
       const discontent =
-        c.traits.ambition + c.power / 2 - c.traits.loyalty - c.fear / 2 - c.favor / 4;
+        c.traits.ambition +
+        c.power / 2 -
+        c.traits.loyalty -
+        c.fear / 2 -
+        c.favor / 4 +
+        (rulerGrudge - rulerDebt) * 2 +
+        (qMods.plotDiscontentModifier ?? 0);
       if (c.plotting === 0) {
         if (discontent > 30 && rng.chance(Math.min(25, (discontent - 30) / 2))) c.plotting = 1;
       } else if (discontent < 15 && rng.chance(50)) {
@@ -101,15 +130,17 @@ export function court(state: GameState, rng: Rng): void {
   }
   for (const c of council) {
     const rival = c.rivalId ? byId(state, c.rivalId) : undefined;
-    if (!rival?.alive || rival.plotting > 0 || c.traits.ambition < 60) continue;
-    if (rng.chance(8))
-      log(
-        state,
-        'whisper',
-        `${c.name} whispers: "Watch ${rival.name}. They speak against you."`,
-        c.id,
-        rival.id,
-      );
+    if (!rival?.alive || rival.plotting > 0) continue;
+    const qMods = getQuirkModifiers(c.quirks);
+    const rivalGrudge = c.memories.find(
+      (m) => m.targetId === rival.id && (m.kind === 'credit_taken' || m.kind === 'passed_over'),
+    );
+    if (c.traits.ambition < 60 && !rivalGrudge) continue;
+    let chance = c.traits.ambition >= 60 ? 8 : 4;
+    if (rivalGrudge) chance = Math.round((chance + 12) * qMods.falseAccusationMultiplier);
+    if (rng.chance(clamp(chance, 1, 80))) {
+      log(state, 'whisper', whisperText(c, rival, rivalGrudge), c.id, rival.id);
+    }
   }
 
   // Coups.

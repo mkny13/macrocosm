@@ -1,5 +1,9 @@
-import { NON_THREATENING_MOTIVATORS, THREATENING_MOTIVATORS } from '../content/index.ts';
-import { clamp, type Rng } from './rng.ts';
+import {
+  ALL_QUIRKS,
+  NON_THREATENING_MOTIVATORS,
+  THREATENING_MOTIVATORS,
+} from '../content/index.ts';
+import { clamp, Rng } from './rng.ts';
 import type {
   Candidate,
   CandidateBacker,
@@ -7,6 +11,7 @@ import type {
   GameState,
   Motivator,
   Office,
+  Quirk,
   Traits,
 } from './types.ts';
 
@@ -76,6 +81,23 @@ function rollTraits(rng: Rng): Traits {
 
 const ALL_OFFICES: Office[] = ['elder', 'warleader', 'huntmaster', 'speaker'];
 
+/**
+ * Rolls 1-2 distinct quirks. Draws from a sub-stream seeded by the current rng state, so the main
+ * stream is not advanced: adding quirks does not reshuffle every seeded game's briefings or dice.
+ */
+export function rollQuirks(source: Rng): Quirk[] {
+  const [a = 0, b = 0] = source.state();
+  const rng = Rng.fromSeed(Math.imul(a ^ 0x5bd1e995, 31) + b);
+  const count = rng.pick([1, 2]);
+  const available = [...ALL_QUIRKS];
+  const picked: Quirk[] = [];
+  for (let i = 0; i < count; i++) {
+    const q = rng.pick(available.filter((item) => !picked.includes(item)));
+    picked.push(q);
+  }
+  return picked;
+}
+
 export function makeCharacter(
   rng: Rng,
   state: Pick<GameState, 'nextId' | 'turn'>,
@@ -88,6 +110,7 @@ export function makeCharacter(
     : rng.pick([...THREATENING_MOTIVATORS]);
   const otherOffices = ALL_OFFICES.filter((o) => o !== office);
   const talent = rng.pick(otherOffices);
+  const quirks = rollQuirks(rng);
   return {
     id: `c${state.nextId}`,
     name: makeName(rng),
@@ -95,12 +118,15 @@ export function makeCharacter(
     traits,
     motivator,
     talents: [talent],
+    quirks,
+    memories: [],
     perceived: {
       competence: fuzz(rng, traits.competence, 20),
       loyalty: fuzz(rng, traits.loyalty, 25),
       ambition: fuzz(rng, traits.ambition, 25),
       honesty: fuzz(rng, traits.honesty, 25),
       talents: [],
+      quirks: [...quirks],
     },
     favor: 0,
     fear: 10,
@@ -213,6 +239,7 @@ export function generateCandidates(
     const otherOffices = ALL_OFFICES.filter((o) => o !== office);
     const talent = rng.pick(otherOffices);
     const impressions = rollImpressions(rng, traits, motivator);
+    const quirks = rollQuirks(rng);
 
     candidates.push({
       id: `cand-${state.nextId++}`,
@@ -221,6 +248,7 @@ export function generateCandidates(
       traits,
       motivator,
       talents: [talent],
+      quirks,
       backer,
       impressions,
     });

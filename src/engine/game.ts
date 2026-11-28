@@ -1,6 +1,9 @@
 import {
+  addMemory,
+  createMemory,
   getBriefing,
   getMotivator,
+  getQuirkModifiers,
   getStandingDirective,
   type StandingDirectiveDef,
 } from '../content/index.ts';
@@ -221,6 +224,7 @@ export function reduce(prev: GameState, action: Action): GameState {
 function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
   const others = living(state).filter((o) => o.id !== c.id);
   const mDef = getMotivator(c.motivator);
+  const qMods = getQuirkModifiers(c.quirks);
   switch (t) {
     case 'praise': {
       const favorBonus = mDef.praiseReaction?.favorBonus ?? 0;
@@ -229,25 +233,48 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.traits.loyalty = clamp(c.traits.loyalty + 3 + loyaltyBonus, 0, 100);
       c.fear = clamp(c.fear - 3, 0, 100);
       log(state, 'court', `You praise ${c.name} before the council.`, c.id);
+      addMemory(
+        c,
+        createMemory(state, 'praised', {
+          summary: 'You spoke of my worth before the council',
+          weight: 2,
+        }),
+      );
       break;
     }
-    case 'reward':
+    case 'reward': {
       applyResources(state.resources, { food: -10 });
       applyResources(state.believed, { food: -10 });
-      c.favor = clamp(c.favor + 15, -100, 100);
+      c.favor = clamp(c.favor + 15 + (qMods.rewardFavorBonus ?? 0), -100, 100);
       c.traits.loyalty = clamp(c.traits.loyalty + 6, 0, 100);
       c.power = clamp(c.power + 4, 0, 100);
       c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
       log(state, 'court', `You reward ${c.name} with meat and furs.`, c.id);
+      addMemory(
+        c,
+        createMemory(state, 'rewarded', {
+          summary: 'You rewarded my service with meat and furs',
+          weight: 3,
+        }),
+      );
       break;
+    }
     case 'rebuke': {
       const favorBonus = mDef.rebukeReaction?.favorBonus ?? 0;
-      const loyaltyBonus = mDef.rebukeReaction?.loyaltyBonus ?? 0;
+      const loyaltyBonus =
+        (mDef.rebukeReaction?.loyaltyBonus ?? 0) + (qMods.rebukeLoyaltyDelta ?? 0);
       c.favor = clamp(c.favor - 15 + favorBonus, -100, 100);
       c.fear = clamp(c.fear + 12, 0, 100);
       c.traits.loyalty = clamp(c.traits.loyalty - 4 + loyaltyBonus, 0, 100);
       for (const o of others) o.fear = clamp(o.fear + 2, 0, 100);
       log(state, 'court', `You rebuke ${c.name} in front of everyone.`, c.id);
+      addMemory(
+        c,
+        createMemory(state, 'rebuked', {
+          summary: 'You shamed me before the council',
+          weight: 3 + (qMods.rebukeGrudgeWeightBonus ?? 0),
+        }),
+      );
       break;
     }
     case 'banish': {

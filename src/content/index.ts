@@ -45,7 +45,9 @@ export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
 );
 
 export * from './intro.ts';
+export * from './memories.ts';
 export * from './motivators.ts';
+export * from './quirks.ts';
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));

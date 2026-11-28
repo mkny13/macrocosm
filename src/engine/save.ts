@@ -58,6 +58,12 @@ function migrateV3Defaults(raw: unknown): unknown {
     if (!Array.isArray(c.talents) || c.talents.length === 0) {
       c.talents = [FALLBACK_TALENTS[c.office as Office] ?? 'elder'];
     }
+    if (!Array.isArray(c.quirks) || c.quirks.length === 0) {
+      c.quirks = ['cautious'];
+    }
+    if (!Array.isArray(c.memories)) {
+      c.memories = [];
+    }
     const traits = c.traits ?? {
       competence: 50,
       loyalty: 50,
@@ -65,9 +71,14 @@ function migrateV3Defaults(raw: unknown): unknown {
       honesty: 50,
     };
     if (!c.perceived || typeof c.perceived !== 'object') {
-      c.perceived = { ...traits, talents: [] };
-    } else if (!Array.isArray(c.perceived.talents)) {
-      c.perceived.talents = [];
+      c.perceived = { ...traits, talents: [], quirks: [...c.quirks] };
+    } else {
+      if (!Array.isArray(c.perceived.talents)) {
+        c.perceived.talents = [];
+      }
+      if (!Array.isArray(c.perceived.quirks)) {
+        c.perceived.quirks = [...c.quirks];
+      }
     }
   }
 

@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { getStandingDirective, STANDING_DIRECTIVES } from '../../content/index.ts';
 import {
   type Action,
-  type AdvisorDossier,
   type Character,
   describeFatigue,
   describeLevel,
   dossierOf,
   type GameState,
+  getQuirk,
   MOTIVATOR_HINT,
   OFFICE_TITLE,
   SEASONS,
@@ -19,7 +19,7 @@ import { competenceWord } from './CouncilChat.tsx';
 import { Portrait } from './Portrait.tsx';
 
 const DOSSIER_SECTIONS: {
-  key: keyof AdvisorDossier;
+  key: 'reports' | 'exposures' | 'treatments' | 'whispers';
   title: string;
   empty: string;
 }[] = [
@@ -158,6 +158,17 @@ export function AdvisorSheet({
               Carrying {c.load} matter{c.load === 1 ? '' : 's'} · {describeFatigue(c)}
             </div>
             <div className="muted small">Bearing: {MOTIVATOR_HINT[c.motivator]}</div>
+            {c.perceived.quirks && c.perceived.quirks.length > 0 && (
+              <div className="muted small" data-testid="advisor-quirks">
+                Quirks & Demeanor:{' '}
+                {c.perceived.quirks
+                  .map((q) => {
+                    const def = getQuirk(q);
+                    return `${def.label} (${def.hint})`;
+                  })
+                  .join(' · ')}
+              </div>
+            )}
             {c.perceived.talents.length > 0 && (
               <div className="muted small" data-testid="revealed-talents">
                 Revealed talent: {c.perceived.talents.map((t) => OFFICE_TITLE[t]).join(', ')}
@@ -337,6 +348,23 @@ export function AdvisorSheet({
         </section>
         <h3>What you remember</h3>
         <div className="dossier-groups">
+          <section className="dossier-section" data-testid="advisor-memories">
+            <h4>Known Memories</h4>
+            {c.memories.length === 0 ? (
+              <p className="muted small empty">No debts or grudges held.</p>
+            ) : (
+              <ul className="memory">
+                {c.memories.map((m) => (
+                  <li key={m.id}>
+                    <span className="kind">
+                      {SEASONS[seasonOf(m.turn)]} y{yearOf(m.turn)}
+                    </span>
+                    <span className="entry-text">{m.summary}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
           {DOSSIER_SECTIONS.map(({ key, title, empty }) => {
             const entries = dossier[key];
             return (

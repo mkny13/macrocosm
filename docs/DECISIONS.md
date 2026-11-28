@@ -477,3 +477,26 @@ left and arrived in the same end-season, so the road view never showed in normal
 2. **Full schema validation on load:** `src/engine/saveSchema.ts` declares `gameStateSchema` mirroring `src/engine/types.ts` with integer validation (`z.number().int()`). `upgradeSave` checks the save version, executes `MIGRATIONS`, validates with `gameStateSchema.safeParse`, and returns the validated state (preserving key order for identical `hashState`) or `null` if invalid.
 3. **Compatibility rule:** A new optional field needs a default in a migration step; a breaking shape change bumps `SAVE_VERSION` and adds a step.
 **Why:** Prevent corrupted or hand-edited `localStorage` saves from reaching `reduce` with invalid shapes while ensuring every game-produced save loads to an identical `hashState`. **By:** Gemini.
+
+### D-044 · 2026-11-28 · Debts, grudges and quirks: advisors remember what you did (issue #40)
+
+**Decision:**
+1. **Declarative Quirks & Demeanor:** Each advisor rolls 1–2 distinct quirks from `ALL_QUIRKS` (`'proud' | 'cautious' | 'pious' | 'greedy' | 'vengeful' | 'soft-hearted'`), declared in `src/content/quirks.ts` with demeanor hints and behavioral modifiers. Behavioral differences are driven completely by data tables (`QUIRKS`), avoiding hardcoded branching:
+   - `proud`: suffers higher loyalty loss (-8 vs -4) and higher grudge weight (5 vs 3) when rebuked.
+   - `cautious`: reduces rash plot discontent (-15) and plot odds.
+   - `pious`: respects sacred traditions and ancestors.
+   - `greedy`: increased diversion chance (+10) and demands more reward favor (+5).
+   - `vengeful`: holds grudges twice as long (decay at half-rate) and has a 2.5x multiplier for whispering false accusations against rivals when holding a grudge.
+   - `soft-hearted`: suffers loyalty loss (-8), fear spike (+6 extra), and forms a grudge memory when witnessing an advisor banished.
+2. **Short memory of debts and grudges:** Advisors record memories of kind `rebuked`, `praised`, `rewarded`, `passed_over`, `credit_taken`, and `betrayed` with base weights and plain-language summaries.
+   - Ruler treatments create debts (praise, reward) and grudges (rebuke, banishment impact on soft-hearted witnesses).
+   - Domain rivalry: passed-over domain rivals gain a grudge memory (`"{rival} took credit for my domain"`).
+   - Successful delegation generates positive debt memories toward the ruler (`"You trusted my counsel on..."`).
+3. **Capacity cap and deterministic decay:**
+   - Strict capacity limit of 6 memories per character. When capacity is exceeded, memories are pruned deterministically by lowest weight then oldest turn.
+   - Memories fade over time, decaying by 1 weight per year at the winter census and expiring once weight reaches 0 (vengeful grudges decay every alternate winter).
+4. **Court phase integration:** Accumulated ruler debt/grudge balance shifts loyalty drift, fear recovery, and coup discontent. Vengeful advisors holding a rival grudge have increased whisper frequency.
+5. **Dossier & UI Visibility:** `AdvisorSheet.tsx` displays "Quirks & Demeanor" and "Known Memories" in plain language without leaking internal numeric stats or weights.
+6. **Balance validation:** Evaluated across 500 sensible bot playthroughs over an 80-season horizon: Gathering triumphs 49.0% (contract band 20–70%), coups 11.0% (contract band 2–40%), average turns 67.7.
+**Why:** Mike: "yes to advisors remembering specific things you did, and to one or two quirks per advisor. This relational aspect is going to be the key" (DESIGN.md 7.14, D-025). **By:** Gemini.
+7. **RNG and golden fixture:** `rollQuirks` draws from a sub-stream seeded by the current rng state, so the main stream is not advanced and seeded briefings, dice and balance bands are unchanged. Every character now carries `quirks`/`memories`, so `hashState` changes and `tests/engine/__fixtures__/golden-hashes.json` was regenerated (`UPDATE_GOLDEN=1`) per D-042; this PR intentionally changes game state shape.
