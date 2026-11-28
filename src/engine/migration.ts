@@ -1,4 +1,4 @@
-import { BRIEFINGS, type OptionDef, ROUTES, type RouteDef } from '../content/index.ts';
+import { type OptionDef, ROUTES, type RouteDef } from '../content/index.ts';
 import { getNeighbors, revealPlace } from './places.ts';
 import { applyResources } from './resolve.ts';
 import type { Rng } from './rng.ts';
@@ -136,17 +136,14 @@ export function handleMigrationOrder(
   if (r.diverted && rng) to = divertedDestination(state, target, leader, rng);
   const days = getRouteBetween(state.world.here, to)?.days ?? 2;
 
-  // A road with hazards must be walked: the departure season does not count, so the hazard
-  // briefing can come up on the road. A safe road keeps its single-season arrival.
-  const hazards = getRouteBetween(state.world.here, to)?.hazards ?? [];
-  const perilous = BRIEFINGS.some(
-    (b) => b.when.hazard !== undefined && hazards.includes(b.when.hazard),
-  );
+  // Travel-pacing contract (D-041): every move is walked. The departure season is spent in
+  // camp (normal production); the band is then on the road for travelSeasons(days) seasons,
+  // so the road view shows and road hazards can fire, and it arrives at the start of the next.
   state.world.travel = {
     to,
     seasonsLeft: travelSeasons(days),
     leaderId: leader?.id,
-    ...(perilous ? { startedTurn: state.turn } : {}),
+    startedTurn: state.turn,
   };
 
   if (to !== target && !r.lied) {

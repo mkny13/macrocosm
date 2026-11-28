@@ -444,3 +444,19 @@ uses a hazard-free route (`fertile-terrace`) because `salt-flats` carries hazard
 
 
 
+### D-041 · 2026-11-28 · Travel-pacing contract: every move is walked (issue #53)
+
+**Decision:**
+1. **Every move spends at least one season on the road.** A successful (or partial) `move:` order sets
+   `world.travel` with `startedTurn` for every route, not only hazardous ones (amends D-037). The departure
+   season is spent in camp: normal camp food production, and `processTravel` skips it.
+2. **Route length:** routes of 1–4 days take 1 season on the road (`travelSeasons`), so an adjacent move ordered
+   in season T is on the road during T+1 and arrives at the start of T+2. Long or difficult crossings (the mountain
+   pass to `cedar-pass` from `oak-ridge` and `basalt-valley`, and the desert crossing `long-river-ford` ↔
+   `salt-flats`) are 6 days, so 2 seasons on the road.
+3. **On the road:** the scene shows the road view (no campfire), the band produces 0 food, `ROAD_FOOD_COST`
+   applies each road season, and road hazard briefings can fire.
+4. **Balance:** bot win/coup rates stay inside the D-008 / D-025 bands with `ROAD_FOOD_COST` unchanged; no band moved.
+**Why:** Mike (issue #53): "Every move spends at least one season on the road ... Keep the simulation balance within
+the D-008 bands. If it drifts out, adjust route days or road costs, not the bands." Previously a safe 1-season move
+left and arrived in the same end-season, so the road view never showed in normal play. **By:** Claude.
