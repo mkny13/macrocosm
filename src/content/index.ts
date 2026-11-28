@@ -21,11 +21,12 @@ import {
 } from './schema.ts';
 import { RAW_SET_PIECES } from './setpieces.ts';
 import { TRIBAL_STANDING } from './standing.ts';
-import { TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
+import { ROAD_BRIEFINGS, TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.
 export const BRIEFINGS: readonly BriefingDef[] = [
   ...TRIBAL_BRIEFINGS,
+  ...ROAD_BRIEFINGS,
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
 ].map((b) => briefingSchema.parse(b));

@@ -45,7 +45,7 @@ Clans and culture:
 - [x] Standing orders (per-advisor form of the "Standing agenda" line, DESIGN.md 7.5): advisors pursue a standing directive on their own; the sensible bot issues and revokes them, bands unchanged
 - [x] Advisor dossier (#4)
 - [ ] Second opinions (#6)
-- [ ] Grow tribal content toward 30+ briefings, rewritten for life on the move (#5)
+- [x] Grow tribal content toward 30+ briefings, rewritten for life on the move (#5)
 
 ## M3 · Blood and succession
 
