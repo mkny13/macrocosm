@@ -223,6 +223,36 @@ describe('migration engine', () => {
     expect(ROAD_FOOD_COST).toBeGreaterThan(0);
   });
 
+  it('departure season produces camp food; a season on the road produces nothing and pays ROAD_FOOD_COST', () => {
+    const base = newGame(606);
+    base.pending = [];
+    base.turn = 1; // summer: camp production is large
+    base.resources.population = 60;
+    base.resources.food = 100;
+    base.believed.food = 100;
+    const here = base.world.here;
+    base.world.places[here]!.traits.game = 60;
+
+    // Same seed and same RNG draws: the only difference is whether the band left camp this season.
+    const departing = structuredClone(base);
+    departing.world.travel = { to: 'freshwater-sea', seasonsLeft: 1, startedTurn: base.turn };
+    const onRoad = structuredClone(base);
+    onRoad.world.travel = { to: 'freshwater-sea', seasonsLeft: 2, startedTurn: base.turn - 1 };
+
+    const afterDeparture = reduce(departing, { type: 'endSeason' });
+    const afterRoad = reduce(onRoad, { type: 'endSeason' });
+
+    const PRODUCE_SUMMER = 7;
+    const campProduce = Math.floor(Math.floor((60 * PRODUCE_SUMMER) / 10) * 60 / 50);
+    expect(campProduce).toBeGreaterThan(0);
+    expect(afterDeparture.resources.food - afterRoad.resources.food).toBe(
+      campProduce + ROAD_FOOD_COST,
+    );
+    // Departure season: still on the road afterwards, nothing walked yet
+    expect(afterDeparture.world.travel?.seasonsLeft).toBe(1);
+    expect(afterRoad.world.travel?.seasonsLeft).toBe(1);
+  });
+
   it('arrival calls revealPlace so belief equals truth for the new here', () => {
     let state = newGame(404);
     const targetPlace = 'freshwater-sea';

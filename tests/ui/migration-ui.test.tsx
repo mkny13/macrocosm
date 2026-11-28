@@ -317,13 +317,13 @@ describe('CouncilChat travel lines and mismatch', () => {
     expect(screen.queryByText(/it is not what we were told/i)).toBeNull();
   });
 
-  it('normal play: a one-season migration arrives in the new camp in the same end-season', () => {
+  it('normal play: a one-season migration spends the next season on the road, then arrives in camp', () => {
     let state = newGame(50);
     const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
 
-    // A hazard-free route arrives within the same end-season (hazardous roads are walked, see #23)
+    // A hazard-free one-season route: every move spends at least one season on the road (D-041)
     state.world.here = 'long-river-ford';
     state.world.believed['fertile-terrace'] = {
       id: 'fertile-terrace',
@@ -366,12 +366,25 @@ describe('CouncilChat travel lines and mismatch', () => {
 
     state = reduce(state, { type: 'endSeason' });
 
-    // A one-season route sets out and arrives within the same end-season
+    // Travel-pacing contract (D-041): the band spends the next season on the road
+    expect(state.world.travel?.to).toBe('fertile-terrace');
+    expect(state.world.here).toBe('long-river-ford');
+
+    const { unmount } = render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
+    expect(document.querySelector('.fire')).toBeNull();
+    expect(document.querySelector('.clearing')).toBeNull();
+    expect(screen.getAllByText(/the salt flats/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1 season left/i).length).toBeGreaterThan(0);
+    unmount();
+
+    // Ending the road season arrives in the new camp
+    state = reduce(state, { type: 'endSeason' });
     expect(state.world.travel).toBeUndefined();
     expect(state.world.here).toBe('fertile-terrace');
 
     render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
     expect(document.querySelector('.fire')).not.toBeNull();
+    expect(screen.queryByText(/season left/i)).toBeNull();
   });
 
   it('arrival message does not falsely show mismatch after staying another season when game depletes', () => {
