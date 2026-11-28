@@ -5,14 +5,18 @@ import {
   type StandingDirectiveDef,
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
-import { assignRivals, byId, living, makeCharacter, makeName, OFFICE_TITLE } from './characters.ts';
+import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import {
+  appointCandidate,
+  createAppointmentPending,
+  reassignDeadBackers,
+  removeCharacter,
+} from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
   BRIEFINGS_PER_SEASON,
-  createAppointmentPending,
   log,
   MAX_TURNS,
-  reassignDeadBackers,
   SEASONS,
   seasonOf,
   TRIUMPH_GATHERING,
@@ -24,19 +28,11 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
-import type {
-  Action,
-  Candidate,
-  Character,
-  GameState,
-  Office,
-  Pending,
-  Resources,
-  Treatment,
-} from './types.ts';
+import type { Action, Character, GameState, Office, Resources, Treatment } from './types.ts';
 
 export {
   ATTENTION_PER_SEASON,
+  appointCandidate,
   BRIEFINGS_PER_SEASON,
   createAppointmentPending,
   drawBriefings,
@@ -46,6 +42,7 @@ export {
   matchesCondition,
   presenterOf,
   reassignDeadBackers,
+  removeCharacter,
   SEASONS,
   seasonOf,
   TRIUMPH_GATHERING,
@@ -118,85 +115,6 @@ export function newGame(seed: number): GameState {
 }
 
 // ---------------------------------------------------------------- actions
-
-function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidate): void {
-  const loyaltyBonus = 8;
-  const backerFavorShift = 8;
-  const rivalFavorShift = -8;
-
-  const fresh: Character = {
-    id: `c${state.nextId++}`,
-    name: cand.name,
-    office: p.office!,
-    traits: {
-      ...cand.traits,
-      loyalty: clamp(cand.traits.loyalty + loyaltyBonus, 0, 100),
-    },
-    motivator: cand.motivator,
-    talents: cand.talents,
-    perceived: {
-      competence: clamp(cand.traits.competence + rng.int(-20, 20), 0, 100),
-      loyalty: clamp(cand.traits.loyalty + loyaltyBonus + rng.int(-25, 25), 0, 100),
-      ambition: clamp(cand.traits.ambition + rng.int(-25, 25), 0, 100),
-      honesty: clamp(cand.traits.honesty + rng.int(-25, 25), 0, 100),
-      talents: [],
-    },
-    favor: 0,
-    fear: 10,
-    power: rng.int(10, 30),
-    rivalId: null,
-    plotting: 0,
-    alive: true,
-    since: state.turn,
-    load: 0,
-    fatigue: 0,
-    capacity: rng.int(2, 3),
-    burnout: false,
-    idleSeasons: 0,
-    experience: 0,
-  };
-
-  if (cand.backer.kind === 'advisor') {
-    const backerAdv = state.characters.find((c) => c.alive && c.id === cand.backer.id);
-    if (backerAdv) {
-      backerAdv.favor = clamp(backerAdv.favor + backerFavorShift, -100, 100);
-    }
-  } else if (cand.backer.kind === 'faction') {
-    applyResources(state.resources, { cohesion: 5 });
-    applyResources(state.believed, { cohesion: 5 });
-  }
-
-  const penalized = new Set<string>();
-  for (const other of p.candidates ?? []) {
-    if (other.id === cand.id) continue;
-    if (other.backer.kind === 'advisor') {
-      if (cand.backer.kind === 'advisor' && other.backer.id === cand.backer.id) continue;
-      if (!penalized.has(other.backer.id)) {
-        penalized.add(other.backer.id);
-        const rivalAdv = state.characters.find((c) => c.alive && c.id === other.backer.id);
-        if (rivalAdv) {
-          rivalAdv.favor = clamp(rivalAdv.favor + rivalFavorShift, -100, 100);
-        }
-      }
-    } else if (other.backer.kind === 'faction') {
-      applyResources(state.resources, { cohesion: -2 });
-      applyResources(state.believed, { cohesion: -2 });
-    }
-  }
-
-  state.characters.push(fresh);
-  assignRivals(rng, state.characters);
-
-  log(
-    state,
-    'court',
-    `${fresh.name} joins your council as ${OFFICE_TITLE[fresh.office]}, backed by ${cand.backer.name}.`,
-    fresh.id,
-  );
-
-  state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
-  state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
-}
 
 /** Apply a player action. Pure: returns a new state; invalid actions return the input unchanged. */
 export function reduce(prev: GameState, action: Action): GameState {
@@ -333,27 +251,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       break;
     }
     case 'banish': {
-      c.alive = false;
-      c.plotting = 0;
-      reassignDeadBackers(state, rng, c.id);
-      for (const o of others) {
-        o.fear = clamp(o.fear + 8, 0, 100);
-        if (o.rivalId === c.id) o.favor = clamp(o.favor + 5, -100, 100);
-      }
-      state.orders = state.orders.filter((o) => o.delegateId !== c.id);
-      log(state, 'court', `You banish ${c.name}. The council watches in silence.`, c.id);
-      // A powerful exile may not go quietly.
-      if (rng.chance(c.power - 40)) {
-        applyResources(state.resources, { warriors: -3, cohesion: -10 });
-        applyResources(state.believed, { warriors: -3, cohesion: -10 });
-        log(
-          state,
-          'coup',
-          `${c.name} refuses exile. Warriors loyal to them fight before fleeing.`,
-          c.id,
-        );
-      }
-      createAppointmentPending(state, rng, c.office);
+      removeCharacter(state, rng, c, 'banished');
       break;
     }
   }
