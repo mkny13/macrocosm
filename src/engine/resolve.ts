@@ -1,7 +1,10 @@
 import {
+  addMemory,
   type BriefingDef,
+  createMemory,
   getBriefing,
   getMotivator,
+  getQuirkModifiers,
   getStandingDirective,
   type OptionDef,
   type StandingDirectiveDef,
@@ -9,6 +12,7 @@ import {
 
 import { byId, effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
 import { clamp, type Rng } from './rng.ts';
+import { fill } from './text.ts';
 import type {
   Character,
   Effects,
@@ -52,9 +56,19 @@ export function odds(
   const mDef = getMotivator(c.motivator);
   const tempted = opt.tempts.includes(c.motivator);
   const restless = t.ambition - t.loyalty;
+  const qMods = getQuirkModifiers(c.quirks);
   const divert =
     mDef.canDivert && (tempted || restless > 20)
-      ? clamp((tempted ? 20 : 0) + restless / 2 + c.power / 5 - c.fear / 4 - c.favor / 10, 0, 60)
+      ? clamp(
+          (tempted ? 20 : 0) +
+            restless / 2 +
+            c.power / 5 -
+            c.fear / 4 -
+            c.favor / 10 +
+            (qMods.divertBonus ?? 0),
+          0,
+          60,
+        )
       : 0;
   const success = clamp(50 + comp - opt.difficulty + bonusSuccess, 5, 95);
   const partial = clamp(25, 0, 100 - success);
@@ -162,6 +176,7 @@ export function resolveOrder(
   optionId: string,
   delegate: Character,
   options?: OptionDef[],
+  byRuler = true,
 ): Resolution {
   const briefing = getBriefing(pending.briefingId);
   const opts = options ?? pending.options ?? briefing.options;
@@ -267,6 +282,36 @@ export function resolveOrder(
   // Your opinion of them follows what you were told.
   const shift = reportedOutcome === 'success' ? 4 : reportedOutcome === 'partial' ? 0 : -5;
   delegate.perceived.competence = clamp(delegate.perceived.competence + shift, 0, 100);
+
+  // Memories of the ruler's choices form only when the ruler gave the order. When an advisor acted
+  // alone, nobody was trusted or passed over. Gratitude follows the *reported* outcome, never the
+  // true one, so the dossier cannot reveal an unexposed lie.
+  if (byRuler) {
+    // Passed-over holder of the same domain gains a grudge.
+    const primaryOffice = executed.delegates[0];
+    for (const other of state.characters) {
+      if (!other.alive || other.id === delegate.id || other.office !== primaryOffice) continue;
+      addMemory(
+        other,
+        createMemory(state, 'credit_taken', {
+          targetId: delegate.id,
+          targetName: delegate.name,
+          summary: `${delegate.name} took credit for my domain`,
+        }),
+      );
+    }
+
+    if (reportedOutcome === 'success') {
+      const briefingTitle = briefing.title ? fill(briefing.title, state, delegate) : 'our mission';
+      addMemory(
+        delegate,
+        createMemory(state, 'praised', {
+          summary: `You trusted my counsel on "${briefingTitle}"`,
+          weight: 2,
+        }),
+      );
+    }
+  }
 
   return {
     turn: state.turn,

@@ -7,7 +7,7 @@ import {
   type OptionDef,
   SET_PIECES,
 } from '../content/index.ts';
-import type { Character, GameState, Outcome, Resolution, ResourceDelta } from './types.ts';
+import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta } from './types.ts';
 
 // Deterministic text templates. A future LLM layer may rephrase these, but it
 // receives the same facts and must never change them (see docs/ARCHITECTURE.md).
@@ -37,6 +37,18 @@ export function deltaText(d: ResourceDelta | undefined): string {
   return parts.length ? ` (${parts.join(', ')})` : '';
 }
 
+export function quirkReportFlavor(c: Character, outcome: Outcome): string {
+  for (const q of c.quirks ?? []) {
+    if (q === 'proud' && outcome === 'success') return ' "None could have led this better."';
+    if (q === 'cautious') return ' "Every precaution was kept."';
+    if (q === 'pious') return ' "The spirits favoured our path."';
+    if (q === 'greedy') return ' "The stores were counted closely."';
+    if (q === 'soft-hearted') return ' "All returned safely from the trial."';
+    if (q === 'vengeful') return ' "Let any who doubt me see this done."';
+  }
+  return '';
+}
+
 /** What the delegate tells you. Never mentions diversion; may contain a lie. */
 export function reportText(
   state: GameState,
@@ -60,13 +72,22 @@ export function reportText(
     const traitInfo = belief
       ? ` (game: ${belief.traits.game}, water: ${belief.traits.water}, shelter: ${belief.traits.shelter}, danger: ${belief.traits.danger})`
       : '';
-    return `${c.name}: "We ${did}. ${how}."${confusion}${traitInfo}`;
+    const flavor = quirkReportFlavor(c, r.reportedOutcome);
+    return `${c.name}: "We ${did}. ${how}."${confusion}${flavor}${traitInfo}`;
   }
   const executed = opts.find((o) => o.id === r.executedOptionId);
   const did = fill(executed?.done ?? 'did as asked', state, c);
   const how = OUTCOME_WORDS[r.reportedOutcome];
   const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
-  return `${c.name}: "We ${did}. ${how}."${confusion}${deltaText(r.reportedEffects.resources)}`;
+  const flavor = quirkReportFlavor(c, r.reportedOutcome);
+  return `${c.name}: "We ${did}. ${how}."${confusion}${flavor}${deltaText(r.reportedEffects.resources)}`;
+}
+
+export function whisperText(speaker: Character, target: Character, memory?: Memory): string {
+  if (memory) {
+    return `${speaker.name} whispers: "Watch ${target.name}. ${memory.summary}. They speak against you."`;
+  }
+  return `${speaker.name} whispers: "Watch ${target.name}. They speak against you."`;
 }
 
 export function exposureText(state: GameState, r: Resolution, c: Character | undefined): string {

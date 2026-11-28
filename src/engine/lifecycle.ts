@@ -1,9 +1,11 @@
+import { addMemory, createMemory, getQuirkModifiers } from '../content/index.ts';
 import {
   assignRivals,
   CLAN_FACTIONS,
   generateCandidates,
   living,
   OFFICE_TITLE,
+  rollQuirks,
 } from './characters.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
@@ -99,6 +101,7 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
   const backerFavorShift = 8;
   const rivalFavorShift = -8;
 
+  const quirks = cand.quirks ?? rollQuirks(rng);
   const fresh: Character = {
     id: `c${state.nextId++}`,
     name: cand.name,
@@ -109,12 +112,15 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
     },
     motivator: cand.motivator,
     talents: cand.talents,
+    quirks,
+    memories: [],
     perceived: {
       competence: clamp(cand.traits.competence + rng.int(-20, 20), 0, 100),
       loyalty: clamp(cand.traits.loyalty + loyaltyBonus + rng.int(-25, 25), 0, 100),
       ambition: clamp(cand.traits.ambition + rng.int(-25, 25), 0, 100),
       honesty: clamp(cand.traits.honesty + rng.int(-25, 25), 0, 100),
       talents: [],
+      quirks: [...quirks],
     },
     favor: 0,
     fear: 10,
@@ -186,7 +192,17 @@ export function removeCharacter(
     c.plotting = 0;
     reassignDeadBackers(state, rng, c.id);
     for (const o of others) {
-      o.fear = clamp(o.fear + 8, 0, 100);
+      const oMods = getQuirkModifiers(o.quirks);
+      o.fear = clamp(o.fear + 8 + (oMods.witnessBanishFearBonus ?? 0), 0, 100);
+      if (oMods.witnessBanishLoyaltyLoss) {
+        o.traits.loyalty = clamp(o.traits.loyalty - oMods.witnessBanishLoyaltyLoss, 0, 100);
+      }
+      if (oMods.witnessBanishGrudge) {
+        addMemory(
+          o,
+          createMemory(state, 'betrayed', { summary: 'You cast an advisor into exile', weight: 3 }),
+        );
+      }
       if (o.rivalId === c.id) o.favor = clamp(o.favor + 5, -100, 100);
     }
     state.orders = state.orders.filter((o) => o.delegateId !== c.id);

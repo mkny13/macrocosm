@@ -40,9 +40,12 @@ function createTestScout(
     office: 'huntmaster',
     motivator: 'glory',
     traits,
+    quirks: [],
+    memories: [],
     perceived: {
       ...traits,
       talents: [],
+      quirks: [],
     },
     ...otherOverrides,
   };

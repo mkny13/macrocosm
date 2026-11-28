@@ -39,6 +39,27 @@ export type Motivator =
   | 'power'
   | 'tradition';
 
+/** Quirks that color how advisors behave, speak, and react to ruler actions. */
+export type Quirk = 'proud' | 'cautious' | 'pious' | 'greedy' | 'vengeful' | 'soft-hearted';
+
+/** Kinds of memorable debts and grudges an advisor can form. */
+export type MemoryKind =
+  | 'rebuked'
+  | 'praised'
+  | 'rewarded'
+  | 'passed_over'
+  | 'credit_taken'
+  | 'betrayed';
+
+export interface Memory {
+  id: string;
+  kind: MemoryKind;
+  targetId?: string;
+  summary: string;
+  turn: number;
+  weight: number;
+}
+
 export interface Traits {
   /** 0-100. How well they execute and how well they understand orders. */
   competence: number;
@@ -59,8 +80,12 @@ export interface Character {
   motivator: Motivator;
   /** Hidden domain talents outside their primary office. */
   talents: Office[];
+  /** Quirks coloring how they behave and react. */
+  quirks: Quirk[];
+  /** Memories of debts and grudges held by this character. */
+  memories: Memory[];
   /** What the player believes about this character's traits and discovered talents. */
-  perceived: Traits & { talents: Office[] };
+  perceived: Traits & { talents: Office[]; quirks: Quirk[] };
   /** -100..100. How the player has treated them (praise, rewards vs rebukes). */
   favor: number;
   /** 0-100. How much they fear you. Suppresses plotting but encourages lying. */
@@ -99,6 +124,7 @@ export interface Candidate {
   traits: Traits;
   motivator: Motivator;
   talents: Office[];
+  quirks?: Quirk[];
   backer: CandidateBacker;
   /** 1-2 word impression descriptors concealing numeric traits. */
   impressions: string[];
@@ -319,6 +345,7 @@ export interface AdvisorDossier {
   exposures: DossierEntry[];
   treatments: DossierEntry[];
   whispers: DossierEntry[];
+  memories?: Memory[];
 }
 
 export type Action =

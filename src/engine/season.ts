@@ -86,6 +86,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     const availableOptions = p.options ?? b.options;
     let order = state.orders.find((o) => o.instanceId === p.instanceId);
     let delegate = order ? byId(state, order.delegateId) : undefined;
+    const byRuler = Boolean(order && delegate?.alive);
     if (!order || !delegate?.alive) {
       // The leader said nothing: the presenter acts on their own judgment, and gains standing.
       // On the road, the march leader handles the hazard unless the presenter is someone else's call.
@@ -106,7 +107,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
         presenter.id,
       );
     }
-    const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions);
+    const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
     state.resolutions.push(r);
     handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);

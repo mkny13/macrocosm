@@ -63,6 +63,12 @@ function checkInvariants(s: GameState) {
     expect(typeof c.motivator).toBe('string');
     expect(Array.isArray(c.talents)).toBe(true);
     expect(Array.isArray(c.perceived.talents)).toBe(true);
+    expect(Array.isArray(c.quirks)).toBe(true);
+    expect(c.quirks.length).toBeGreaterThanOrEqual(1);
+    expect(c.quirks.length).toBeLessThanOrEqual(2);
+    expect(Array.isArray(c.perceived.quirks)).toBe(true);
+    expect(Array.isArray(c.memories)).toBe(true);
+    expect(c.memories.length).toBeLessThanOrEqual(6);
   }
   expect(s.attention).toBeGreaterThanOrEqual(0);
   expect(Array.isArray(s.triumphs)).toBe(true);
