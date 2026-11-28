@@ -1,6 +1,7 @@
-import { BRIEFINGS } from '../content/index.ts';
+import { BRIEFINGS, getSetPiece } from '../content/index.ts';
 import { reduce } from '../engine/game.ts';
 import { Rng } from '../engine/rng.ts';
+import { getSetPieceStep } from '../engine/setpiece.ts';
 import type { Action, GameState } from '../engine/types.ts';
 
 // Simple automated players, used by tests and the balance simulator.
@@ -8,10 +9,85 @@ import type { Action, GameState } from '../engine/types.ts';
 
 export type Bot = (state: GameState, rng: Rng) => Action[];
 
+export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boolean): Action[] {
+  if (!state.setPiece) return [];
+  const def = getSetPiece(state.setPiece.defId);
+  if (!def) return [];
+  const actions: Action[] = [];
+  let currentStep = state.setPiece.stepIndex;
+
+  // Step 0: Quarry
+  if (currentStep === 0) {
+    const step0 = getSetPieceStep(state, def, 0) ?? def.steps[0]!;
+    let opt0: (typeof step0.options)[number];
+    if (isSensible) {
+      const here = state.world?.believed?.[state.world.here];
+      const game = here?.traits.game ?? 50;
+      if (game >= 65 && step0.options.some((o) => o.id === 'aurochs')) {
+        opt0 = step0.options.find((o) => o.id === 'aurochs')!;
+      } else if (game >= 35 && step0.options.some((o) => o.id === 'ibex')) {
+        opt0 = step0.options.find((o) => o.id === 'ibex')!;
+      } else {
+        opt0 = step0.options.find((o) => o.id === 'gazelle') ?? step0.options[0]!;
+      }
+    } else {
+      opt0 = rng.pick(step0.options);
+    }
+    actions.push({
+      type: 'setPieceChoice',
+      stepIndex: 0,
+      optionId: opt0.id,
+    });
+    currentStep = 1;
+  }
+
+  // Step 1: Plan and Role
+  if (currentStep === 1) {
+    const step1 = getSetPieceStep(state, def, 1) ?? def.steps[1]!;
+    const council = state.characters.filter((c) => c.alive);
+    const opt1 = isSensible
+      ? (step1.options.find((o) => o.id === 'ambush') ?? step1.options[0]!)
+      : rng.pick(step1.options);
+    let roleCharacterId: string | undefined;
+    if (isSensible) {
+      if (state.believed.cohesion < 50 && !state.flags.includes('chief-injured')) {
+        roleCharacterId = 'chief';
+      } else {
+        const hm = council.find((c) => c.office === 'huntmaster' && !c.burnout);
+        roleCharacterId = hm?.id ?? council[0]?.id ?? 'chief';
+      }
+    } else {
+      roleCharacterId =
+        council.length === 0 || rng.chance(40) ? 'chief' : (rng.pick(council)?.id ?? 'chief');
+    }
+    actions.push({
+      type: 'setPieceChoice',
+      stepIndex: 1,
+      optionId: opt1.id,
+      roleCharacterId,
+    });
+    currentStep = 2;
+  }
+
+  // Step 2: Resolution
+  if (currentStep === 2) {
+    const step2 = def.steps[2]!;
+    const opt2 = step2.options[0]!;
+    actions.push({
+      type: 'setPieceChoice',
+      stepIndex: 2,
+      optionId: opt2.id,
+    });
+  }
+
+  return actions;
+}
+
 /** Gives random orders to random council members; never treats anyone. */
 export const randomBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
-  return state.pending.flatMap((p): Action[] => {
+  const spActions = botSetPieceActions(state, rng, false);
+  const pendingActions: Action[] = state.pending.flatMap((p): Action[] => {
     if (p.candidates && p.candidates.length > 0) {
       const cand = rng.pick(p.candidates);
       return [
@@ -35,6 +111,7 @@ export const randomBot: Bot = (state, rng) => {
       },
     ];
   });
+  return [...spActions, ...pendingActions];
 };
 
 const STANDING_PLAN = [
@@ -79,6 +156,7 @@ function standingActions(state: GameState, council: GameState['characters']): Ac
 export const sensibleBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
   const assigned = new Map<string, number>(council.map((c) => [c.id, c.load]));
+  const spActions = botSetPieceActions(state, rng, true);
 
   const actions: Action[] = state.pending.flatMap((p): Action[] => {
     if (p.candidates && p.candidates.length > 0) {
@@ -181,12 +259,13 @@ export const sensibleBot: Bot = (state, rng) => {
   actions.push(...standingActions(state, council));
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
   if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
-  return actions;
+  return [...spActions, ...actions];
 };
 
 /** Always delegates to the highest-perceived-competence advisor, testing that over-reliance triggers burnout. */
 export const favouriteBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
+  const spActions = botSetPieceActions(state, rng, false);
   const favourite = [...council].sort(
     (a, b) => b.perceived.competence - a.perceived.competence || a.id.localeCompare(b.id),
   )[0];
@@ -219,7 +298,7 @@ export const favouriteBot: Bot = (state, rng) => {
 
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
   if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
-  return actions;
+  return [...spActions, ...actions];
 };
 
 /** Play a whole game. Returns the final state and every action taken (for replays). */

@@ -148,11 +148,12 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onDismiss]);
 
-  // Exclude environmental and raid resolutions: they are created only when reporters lie,
+  // Exclude environmental, raid, and set piece resolutions: they are created only when reporters lie or divert,
   // so displaying them as order cards would expose concealed lies before the census.
   const isOrderResolution = (r: Resolution) =>
     !r.instanceId.startsWith('env') &&
     !r.instanceId.startsWith('raid') &&
+    !r.instanceId.startsWith('setpiece') &&
     r.briefingId !== 'rival-raid-plan';
 
   const resolutions = state.resolutions.filter((r) => r.turn === prevTurn && isOrderResolution(r));

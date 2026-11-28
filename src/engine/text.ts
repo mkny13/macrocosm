@@ -5,6 +5,7 @@ import {
   getBriefing,
   getPlace,
   type OptionDef,
+  SET_PIECES,
 } from '../content/index.ts';
 import type { Character, GameState, Outcome, Resolution, ResourceDelta } from './types.ts';
 
@@ -71,7 +72,8 @@ export function reportText(
 export function exposureText(state: GameState, r: Resolution, c: Character | undefined): string {
   const b = BRIEFINGS.find((x) => x.id === r.briefingId);
   const env = !b ? ENVIRONMENT_EVENTS.find((e) => e.id === r.briefingId) : undefined;
-  const title = b ? b.title : env ? env.title : r.briefingId;
+  const sp = !b && !env ? SET_PIECES.find((s) => s.id === r.briefingId) : undefined;
+  const title = b ? b.title : env ? env.title : sp ? sp.title : r.briefingId;
   const who = c?.name ?? 'Someone';
   if (r.diverted && !r.lied)
     return `The census shows ${who} bent your order on "${fill(title, state)}" to serve their own ends.`;

@@ -426,5 +426,21 @@ uses a hazard-free route (`fertile-terrace`) because `salt-flats` carries hazard
 5. **Save compatibility:** Version-3 saves lacking `standing` default to `[]` on load, maintaining full backwards compatibility.
 **Why:** Lasting directives empower strategic executive rule through advisors without adding micro-management or altering existing balance bands. **By:** Gemini.
 
+### D-040 · 2026-11-27 · Generic set-piece schema and the Great Hunt engine (issue #28)
+
+**Decision:**
+1. **Generic set-piece schema:** Set pieces are multi-step decision scenes authored as data (`src/content/schema.ts`, `src/content/setpieces.ts`) validated with zod (`setPieceDefSchema`, `setPieceStepSchema`, `setPieceOptionSchema`). Future river crossings, battles, and council votes will reuse this generic schema.
+2. **The Great Hunt (`the-great-hunt`):** The first set piece, triggering once per year during season transition in late summer or autumn (`when: { seasons: [1, 2] }`) when tribal era conditions are met. It consists of 3 steps:
+   - Step 1 (Quarry and ground): Options derived from believed place traits (`world.believed[world.here].traits`) presented alongside the hunter's counsel (which may be inaccurate or shaded based on honesty).
+   - Step 2 (Plan and risky role): Tactical plans (ambush, drive, long chase) where either an advisor or the chief personally can take the lead risky role.
+   - Step 3 (Resolution sequence): Resolves through the delegation pipeline into shared currencies (food, casualties/injuries, cohesion, advisor power/favor/ambition).
+3. **Delegation pipeline & chief risk:**
+   - If the chief personally takes the risky role, success yields a large cohesion boost (+12 cohesion), but partial or failed execution carries an injury risk (`chief-injured` flag).
+   - If an advisor takes the lead, they gain power, favor, and ambition on success, but may divert or misunderstand based on their motivator and clarity.
+   - Hunter honesty governs reporting: a dishonest huntmaster may exaggerate the kill size in `state.believed.food` compared to true `state.resources.food`, setting up winter census exposure.
+4. **Engine state, immutability, and bot play:** `GameState` tracks active set pieces via `setPiece?: ActiveSetPiece` (`defId`, `stepIndex`, `choices`, `resolution`). Actions advance deterministically via `{ type: 'setPieceChoice', stepIndex, optionId, roleCharacterId }`, and invalid actions return state unchanged. If the season ends while a set piece is unresolved, the engine resolves it automatically through the delegation pipeline (the huntmaster takes command), preventing the hunt from being skipped without resolution. Bots evaluate active set pieces and advance through all steps so simulations make progress without stalling.
+**Why:** Mike: "briefings stay the backbone, plus a few set pieces for big moments ... the great hunt comes first ... holistic cross-effects into shared currencies" (DESIGN.md 7.13, D-023, D-024). **By:** Gemini.
+
+
 
 
