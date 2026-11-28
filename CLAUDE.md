@@ -6,7 +6,7 @@ You rule through advisors who may misunderstand, fail, scheme, or lie. Web app /
 Owner: Mike. He directs and plays; he does not review code. Report outcomes in plain language.
 Read first: [docs/VISION.md](docs/VISION.md) (why), [docs/DESIGN.md](docs/DESIGN.md) (rules),
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (code map), [docs/ROADMAP.md](docs/ROADMAP.md) (what's next),
-[docs/DECISIONS.md](docs/DECISIONS.md) (why things are the way they are), [docs/WRITING.md](docs/WRITING.md) (content voice; tone is dramatic),
+[docs/DECISIONS.md](docs/DECISIONS.md) (why things are the way they are), [docs/WRITING.md](docs/WRITING.md) (content voice; tone is dramatic), [docs/UI_PLAN.md](docs/UI_PLAN.md) (UI audit and layout plan; read before touching src/ui),
 [docs/agents/BEST_PRACTICES.md](docs/agents/BEST_PRACTICES.md) (how agents work here).
 
 ## Commands

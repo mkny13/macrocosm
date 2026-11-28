@@ -86,3 +86,4 @@ political systems as institution bundles (7.10), save slots and cloud sync.
 7. ~~Heir depth~~ Decided 2026-11-26: no heirs early; light heirs arrive with hereditary institutions (D-021).
 8. ~~Succession in a democracy~~ Decided 2026-11-26: opposition interlude after a lost election; autocrat path allowed; protégés stay loyal (D-022).
 9. ~~Domain mechanics~~ Decided 2026-11-26: briefings plus set pieces; set pieces shrink with scale (tentative); the great hunt first (D-024).
+10. **UI layout** (open, 2026-11-28): camp and council side by side with tabs, the messenger, or the briefing desk. See docs/UI_PLAN.md.

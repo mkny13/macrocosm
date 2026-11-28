@@ -1,0 +1,186 @@
+# UI/UX plan
+
+Status: **audit done, layout direction awaiting Mike's choice** (2026-11-28). This file is the source of
+truth for the UI pass; builders read it before touching `src/ui`. When Mike picks a direction, record it
+here and as a dated entry in `docs/DECISIONS.md`, then file the structural issues.
+
+## Why now
+
+Mike, 2026-11-28: "The UI could use a deep pass now that some core functionality is hammered out. From the
+small (the resource icons need tooltips) to the large (there's a lot of scrolling up to see important
+elements, and jumping between conversations and the main page)."
+
+Two things change the ground under the UI:
+
+- **#151 / #152: advisor conversation becomes the default** when a model is present (claude.ai artifact).
+  PR #57 shows conversations ("audiences") as a modal sheet over the game. If we keep that, the
+  "jumping between conversations and the main page" problem becomes the main way to play. The layout must
+  give conversation a permanent home next to the game state, not a pop-over.
+- The game must stay fully playable offline with no model (macrocosm.pages.dev PWA on Android), so the
+  same layout has to work for multiple-choice-only play.
+
+## Audit (2026-11-28, desktop 1440x900 and 1280x720, Pixel 7 portrait and landscape)
+
+What works: the council-as-chat feed reads well and has character; the scene gives atmosphere and shows
+beliefs (stores, tents, rival rumor); the season summary's "ordered / reported action / reported outcome"
+is clear; phone sheets already slide up from the bottom.
+
+Problems, roughly in order of how much they hurt:
+
+1. **Vital numbers scroll away on phones.** Below 900px the whole page scrolls. The council auto-scrolls to
+   the current matters, which pushes the top bar, the resource HUD and the scene off screen. Checking food
+   while deciding means scrolling up. (Filed: #158.)
+2. **Conversations live somewhere else.** The advisor dossier is a modal over everything; PR #57's audience
+   is another modal. You can't look at the camp, the matter, and the person you're talking to at once.
+3. **One feed mixes history and the present.** The council keeps the last 80 log entries above this season's
+   matters. On desktop it auto-scrolls to the bottom, so last season's reports, the things you most want to
+   compare against, are above the fold; on phones everything is.
+4. **Nothing tells you what still needs you.** There's no count or list of open matters; you find them by
+   scrolling. "End the season" is disabled with a red note when a set piece needs you, but you have to find
+   the set piece.
+5. **Icons don't explain themselves.** HUD chips have `title` text but the HUD has `pointer-events: none`,
+   so nothing ever shows; touch never shows `title` anyway. "Attention left: ●●" is unexplained.
+   (Filed: #157.)
+6. **Desktop spends most of the screen on a picture.** The scene is ~70% of the width at 1440px. It's
+   atmospheric but mostly decorative; the text you act on is squeezed into a 430px column.
+7. **Phone landscape is unusable**: it gets the desktop two-column layout with a 412px-tall screen.
+   (Covered by #158.)
+8. **One tap destroys the campaign.** "Abandon" sits next to the Camp/Map toggle and deletes the save with
+   no confirm. (Filed: #156.)
+9. **Map of reports on phones**: labels overlap, map letterboxed. (Filed: #159.)
+10. Smaller: the disabled "Give the order" button looks like an enabled tan button; the season summary
+    blocks the whole game (fine on desktop, heavy on phones); treatments in the dossier don't say they cost
+    attention until you run out.
+
+## What the research says (sources at the end)
+
+- **One primary navigation pattern, with badges where things are waiting.** Discord's Android rework moved
+  to a single bottom-tab navigation because tabs plus drawers made the hierarchy ambiguous, and badged
+  tabs for unread items.
+- **Don't let important events happen off screen unnoticed**; keep commands and information in a
+  consistent place rather than split across regions (Game Developer, strategy UI dos and don'ts).
+- **Progressive disclosure.** Paradox's CK3 tutorial rework cut ~2/3 of the text and revealed UI only when
+  it was needed; message containers sized to their content.
+- **Core state visible at a glance, detail on demand** (Stellaris; "too much information puts off new
+  players, not enough handicaps players").
+- **Bottom sheet for a quick decision about what's on screen; full screen for sustained work** (bottom
+  sheet vs full screen). A conversation with an advisor is sustained work, so on a phone it should be a
+  screen, not a sheet over the camp.
+- **3-4 options max per choice, shown consistently; don't bury key information behind a choice**
+  (dialogue-system design).
+- **Touch targets 44pt / 48dp; long-press replaces hover/right-click on touch; destructive actions take a
+  deliberate second step** (mobile UI for complex games).
+
+## Changes we want whatever the direction
+
+- A **persistent status bar** (resources, season, attention) that never scrolls away. #158 is the interim
+  phone version.
+- **Agenda**: a pinned list of what needs you this season (matters, set piece) with a count; tap to jump.
+- **Fold past seasons**: history collapses into one line per season ("Summer, year 1: 3 orders, 1 raid")
+  that expands on tap. The current season is never below a wall of history.
+- **Conversations inline, never modal**: talking to an advisor happens in the same panel as the council.
+- **App-shell scrolling**: only the conversation scrolls; chrome stays put.
+- **Shared `Tip` component** for every icon (#157).
+
+## Three layout directions (Mike to choose)
+
+All three keep the paper-and-ink look and the scene art. They differ in what gets the most space and how
+conversation sits next to the game.
+
+### A. Camp and council side by side, with tabs (evolution of today)
+
+```
+Desktop
+┌──────────────────────────────────────────────────────────────────┐
+│ Gooru of the Orita · 👥60 🗡10 🌾120 🗿55 📜10 · Spring y1 · ●● ⋯│  status bar, always
+├───────────────────────────────┬──────────────────────────────────┤
+│                               │ [Council] [Vith•] [Ora]          │  tabs: council + one per
+│         camp scene            │ Needs you: Herd divides · Carry  │  advisor you're talking to
+│      (or map, toggle)         │ ── Summer y1 (folded) ▸          │  agenda pinned on top
+│   tap a face → opens their    │ ── Now: Spring y1 ──             │
+│   tab on the right            │  matter, choices / talk box      │
+│                               │ [ End the season ]               │
+└───────────────────────────────┴──────────────────────────────────┘
+Phone: status bar on top, bottom tabs  [Camp] [Council •2] [Map];
+an advisor conversation opens as a full screen with a back arrow.
+```
+
+- For: least rework; each step is a small PR; the scene keeps its place; tapping a face in the camp opens
+  that person's conversation right beside it (no modal), dossier as a collapsible header in their tab.
+- Against: on phones you still flip between Camp and Council (one tap, and state is kept, but it's a flip);
+  on desktop the picture still takes most of the width.
+
+### B. The messenger (conversation is the main screen)
+
+```
+Desktop
+┌──────────────────────────────────────────────────────────────────┐
+│ status bar                                                       │
+├────────┬──────────────────────────────────┬──────────────────────┤
+│Council•│  Council / or one advisor        │ [Camp] [Map] [Dossier]│
+│Vith  2 │  folded history ▸                │  small live scene    │
+│Ora     │  Now: matters, talk, orders      │  or map, or the open │
+│Ha    ⚠ │                                  │  advisor's dossier   │
+│        │  [say something…]  [End season]  │                      │
+└────────┴──────────────────────────────────┴──────────────────────┘
+Phone: status bar; the conversation fills the screen; a strip of faces
+across the top switches who you're talking to (badges on each);
+pull down (or a Camp button) to glance at the scene/map as a sheet.
+```
+
+- For: built for #151, where talking is the game; no jumping at all; scales to later eras with a cabinet
+  of 8-12 people (a list of faces with unread/mood badges is how messaging apps handle many people); the
+  advisor list doubles as an at-a-glance mood/loyalty board.
+- Against: the most work; the scene becomes a thumbnail (atmosphere drops); offline multiple-choice play
+  feels like a messaging app rather than a camp; 3 columns are tight at 1280px.
+
+### C. The briefing desk (agenda first)
+
+```
+Desktop
+┌──────────────────────────────────────────────────────────────────┐
+│ status bar                                                       │
+├──────────────────┬───────────────────────────────────────────────┤
+│ THIS SEASON      │  The herd divides          — Vith, Hunt Master │
+│ ☐ Herd divides   │  "The herd has split at the dry creek…"        │
+│ ☑ What we carry  │  ○ Follow the big herd east                    │
+│ ⚠ The great hunt │  ○ Keep to the old trail      [Give the order] │
+│ STANDING ORDERS  │  ── talk about this with Vith ──               │
+│ VENTURES         │  [say something…]                              │
+│ [camp thumbnail] │                                                │
+│ [Chronicle]      │                      [End the season]          │
+└──────────────────┴───────────────────────────────────────────────┘
+Phone: the agenda is the home screen; tap a matter to open it full screen
+with its conversation underneath; back to the agenda.
+```
+
+- For: kills scrolling structurally (no endless feed; the agenda is the list of what needs you); feels like
+  ruling, which is the vision ("the player only makes executive decisions"); each matter's conversation is
+  scoped to that matter, which suits the season-end judge (#153) and ventures (#155).
+- Against: loses the chat-room feel of the council; whole-council talk and history need their own homes
+  (a Chronicle tab); least like today, so Mike's playtest muscle memory resets.
+
+### Recommendation
+
+**A now, built so it can grow into B.** A fixes both of Mike's pain points with small PRs that don't
+fight #152 (which is editing `CouncilChat.tsx` and the dossier right now), keeps the camp art front and
+centre for offline play, and its per-advisor tabs are the same component B's advisor list would use. Take
+C's best idea into A regardless: the pinned agenda. If, after playing A with conversation on, the camp
+picture feels like dead space, moving to B is mostly CSS and a list.
+
+## Sequencing
+
+1. Now (filed): #156 abandon confirm, #157 tooltips, #158 sticky status bar on phones, #159 phone map.
+2. After Mike picks a direction: DECISIONS entry, then issues for (a) app shell + status bar on all sizes,
+   (b) agenda + folded history, (c) conversation tabs/advisor channels replacing the dossier and audience
+   modals, (d) phone navigation. (c) waits for #152 to merge to avoid both editing `CouncilChat.tsx`.
+
+## Sources
+
+- Discord, "How Discord made Android in-app navigation easier": https://discord.com/blog/how-discord-made-android-in-app-navigation-easier
+- Game Developer, "UI strategy game design dos and don'ts": https://www.gamedeveloper.com/design/ui-strategy-game-design-dos-and-don-ts
+- Game Developer, "Deep dive: refreshing the Crusader Kings III tutorial mode through optimized UX": https://www.gamedeveloper.com/design/deep-dive-refreshing-the-crusader-kings-iii-tutorial-mode-through-optimized-ux
+- PC Gamer, "Why I love Stellaris' slick interface": https://www.pcgamer.com/why-i-love-stellaris-slick-interface
+- ScreensDesign, "Bottom sheet vs full screen mobile UX": https://screensdesign.com/articles/bottom-sheet-vs-full-screen-mobile-ux/
+- Ocean View Games, "Mobile UI design for complex games" (2026): https://oceanviewgames.co.uk/blog/posts/mobile-ui-design-complex-games
+- Game Developer, "Branching conversation systems and the working writer, part 2": https://www.gamedeveloper.com/design/branching-conversation-systems-and-the-working-writer-part-2-design-considerations
