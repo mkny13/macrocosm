@@ -205,7 +205,6 @@ describe('migration engine', () => {
     hunter.traits.competence = 100;
     hunter.traits.loyalty = 100;
 
-
     state = reduce(state, {
       type: 'order',
       order: {
@@ -246,7 +245,7 @@ describe('migration engine', () => {
     const afterRoad = reduce(onRoad, { type: 'endSeason' });
 
     const PRODUCE_SUMMER = 7;
-    const campProduce = Math.floor(Math.floor((60 * PRODUCE_SUMMER) / 10) * 60 / 50);
+    const campProduce = Math.floor((Math.floor((60 * PRODUCE_SUMMER) / 10) * 60) / 50);
     expect(campProduce).toBeGreaterThan(0);
     expect(afterDeparture.resources.food - afterRoad.resources.food).toBe(
       campProduce + ROAD_FOOD_COST,
