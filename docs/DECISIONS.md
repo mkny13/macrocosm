@@ -477,3 +477,28 @@ left and arrived in the same end-season, so the road view never showed in normal
 2. **Full schema validation on load:** `src/engine/saveSchema.ts` declares `gameStateSchema` mirroring `src/engine/types.ts` with integer validation (`z.number().int()`). `upgradeSave` checks the save version, executes `MIGRATIONS`, validates with `gameStateSchema.safeParse`, and returns the validated state (preserving key order for identical `hashState`) or `null` if invalid.
 3. **Compatibility rule:** A new optional field needs a default in a migration step; a breaking shape change bumps `SAVE_VERSION` and adds a step.
 **Why:** Prevent corrupted or hand-edited `localStorage` saves from reaching `reduce` with invalid shapes while ensuring every game-produced save loads to an identical `hashState`. **By:** Gemini.
+
+### D-046 · 2026-11-28 · The layout grows with the polity; a "look" control instead of layout overrides
+
+(D-044 and D-045 are reserved by issue #152.)
+
+**Decision:**
+1. **Layout presets by stage, derived from the era.** The UI is one app shell with layout presets: the
+   fire (tribal band), the hall (chiefdom / first settlement), the court (city-state / kingdom), the desk
+   (empire and beyond). The preset is a pure UI function of `state.era` (`stageOf(era)`), never stored in
+   `GameState`, so loading a save always shows the right layout and the engine is untouched. Until the hall
+   preset exists, every era maps to the fire.
+2. **Shared building blocks in every stage:** status bar, agenda, conversation panel, `Tip`, End the
+   season. Stages change arrangement and emphasis, not controls. Phones keep the same bottom-tab slots.
+3. **Shifts only at an era change**, narrated by the era/Triumph screen and followed by a one-time,
+   skippable tour of what moved. A collapse to a smaller polity drops back to the smaller preset. Never a
+   shift mid-season or by advisor count.
+4. **No layout override.** Instead every stage has a "look" control that shows the scene or map full
+   screen. Every stage pairs text with visuals; no stage is text only.
+5. **The hall is its own preset**, built with M4; the court and desk are built when their eras exist (M6+).
+
+**Why:** Mike, 2026-11-28: "How about the layout shifts as the game's era and complexity grows?" It applies
+DESIGN 7.2 (zoom out) to the screen: a band chief sees the camp, an emperor sees faces and dispatches. Mike
+chose the hall as its own stage, visuals with the text in every stage, and the "look" control over
+pinning old layouts (option 3 of 3, 2026-11-28). Details and audit: docs/UI_PLAN.md. **By:** Claude.
+

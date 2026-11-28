@@ -16,3 +16,9 @@ Useful things to notice:
 
 Balance numbers from bots (`npm run simulate`) only tell us the game isn't broken. Whether it is
 fun is your call.
+
+## Feedback log
+
+- 2026-11-28 (Mike): UI needs a deep pass: resource icons need tooltips; too much scrolling up to see
+  important things; too much jumping between conversations and the main page. Audit and plan in
+  docs/UI_PLAN.md; issues #156-#159.
