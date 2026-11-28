@@ -247,6 +247,7 @@ export function Intro({
               treatment: t,
             });
           }}
+          dispatch={dispatch}
         />
       )}
     </div>

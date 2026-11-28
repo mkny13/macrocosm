@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BRIEFINGS, type OptionDef } from '../../content/index.ts';
+import { BRIEFINGS, getStandingDirective, type OptionDef } from '../../content/index.ts';
 import {
   type Character,
   deltaText,
@@ -150,13 +150,19 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
 
   // Exclude environmental, raid, and set piece resolutions: they are created only when reporters lie or divert,
   // so displaying them as order cards would expose concealed lies before the census.
+  // Exclude standing order resolutions as well; they are listed in their own Standing orders section.
   const isOrderResolution = (r: Resolution) =>
     !r.instanceId.startsWith('env') &&
     !r.instanceId.startsWith('raid') &&
     !r.instanceId.startsWith('setpiece') &&
-    r.briefingId !== 'rival-raid-plan';
+    r.briefingId !== 'rival-raid-plan' &&
+    !r.standing &&
+    !r.instanceId.startsWith('standing');
 
   const resolutions = state.resolutions.filter((r) => r.turn === prevTurn && isOrderResolution(r));
+  const standingResolutions = state.resolutions.filter(
+    (r) => r.turn === prevTurn && (r.standing || r.instanceId.startsWith('standing')),
+  );
   const seasonalEvents = state.log.filter(
     (e) =>
       e.turn === prevTurn && (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census'),
@@ -204,6 +210,17 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
             </div>
           )}
         </section>
+
+        {standingResolutions.length > 0 && (
+          <section className="season-summary-standing" data-testid="season-summary-standing">
+            <h3>Standing orders</h3>
+            <div className="summary-cards">
+              {standingResolutions.map((r) => (
+                <StandingResolutionCard key={r.instanceId} r={r} state={state} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {seasonalEvents.length > 0 && (
           <section className="season-summary-events">
@@ -316,6 +333,65 @@ function ResolutionCard({ r, state }: { r: Resolution; state: GameState }) {
           <span className="detail-label">Reported action:</span>
           <span className="detail-value">{reportedActionText}</span>
         </div>
+        <div className="detail-row">
+          <span className="detail-label">Reported outcome:</span>
+          <span className="detail-value">
+            <span className={`outcome-tag outcome-${r.reportedOutcome}`}>{outcomeText}</span>
+            {deltaStr && <span className="delta-text">{deltaStr}</span>}
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function StandingResolutionCard({ r, state }: { r: Resolution; state: GameState }) {
+  const holder = state.characters.find((c) => c.id === r.delegateId);
+  let directiveLabel = r.briefingId;
+  try {
+    directiveLabel = getStandingDirective(r.briefingId).label;
+  } catch {}
+
+  const standingResolutionsForHolder = state.resolutions.filter(
+    (x) =>
+      x.turn === r.turn &&
+      (x.standing || x.instanceId.startsWith('standing')) &&
+      x.delegateId === r.delegateId,
+  );
+  const orderIndex = standingResolutionsForHolder.indexOf(r);
+  const logEntriesForHolder = state.log.filter(
+    (e) => e.turn === r.turn && e.standing && e.characterId === r.delegateId,
+  );
+  const logEntry = logEntriesForHolder[orderIndex] ?? logEntriesForHolder[0];
+  const target = logEntry?.targetCharacterId
+    ? state.characters.find((c) => c.id === logEntry.targetCharacterId)
+    : undefined;
+
+  const outcomeText = OUTCOME_WORDS[r.reportedOutcome] ?? r.reportedOutcome;
+  const deltaStr = deltaText(r.reportedEffects.resources);
+
+  return (
+    <article className="summary-card" data-testid="standing-summary-card">
+      <div className="card-top">
+        <div className="card-delegate">
+          {holder && <Portrait c={holder} size={36} />}
+          <div>
+            <strong>{holder?.name ?? 'Unknown advisor'}</strong>
+            <div className="muted small">
+              {directiveLabel}
+              {target ? ` · Watching ${target.name}` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card-details">
+        {logEntry && (
+          <div className="detail-row">
+            <span className="detail-label">Report:</span>
+            <span className="detail-value">{logEntry.text}</span>
+          </div>
+        )}
         <div className="detail-row">
           <span className="detail-label">Reported outcome:</span>
           <span className="detail-value">
