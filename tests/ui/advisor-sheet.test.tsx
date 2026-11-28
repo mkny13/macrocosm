@@ -66,3 +66,161 @@ describe('AdvisorSheet and CouncilChat with exiled advisors', () => {
     expect(onSelect).toHaveBeenCalledWith(advisor.id);
   });
 });
+
+describe('AdvisorSheet standing orders', () => {
+  it('lists active standing orders with label, since season/year, and target, and revokes them', () => {
+    const state = newGame(1);
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    state.standing = [
+      {
+        id: 'so1',
+        directiveId: 'ration-stores',
+        holderId: elder.id,
+        since: 0,
+      },
+      {
+        id: 'so2',
+        directiveId: 'watch-advisor',
+        holderId: elder.id,
+        since: 0,
+        target: hunter.id,
+      },
+    ];
+
+    const dispatch = vi.fn();
+    render(
+      <AdvisorSheet
+        state={state}
+        c={elder}
+        onClose={() => {}}
+        onTreat={() => {}}
+        dispatch={dispatch}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Standing orders' })).toBeDefined();
+    expect(screen.getByText('Ration the stores')).toBeDefined();
+    expect(screen.getByText('Watch a named advisor')).toBeDefined();
+    expect(screen.getByText(new RegExp(hunter.name))).toBeDefined();
+    expect(screen.getAllByText(/Since Spring y1/i).length).toBe(2);
+
+    const revokeButtons = screen.getAllByRole('button', { name: /Revoke/i });
+    expect(revokeButtons.length).toBe(2);
+    fireEvent.click(revokeButtons[0]!);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'revokeStanding', id: 'so1' });
+  });
+
+  it('issues a standing order without target from the give standing order control', () => {
+    const state = newGame(1);
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const dispatch = vi.fn();
+
+    render(
+      <AdvisorSheet
+        state={state}
+        c={elder}
+        onClose={() => {}}
+        onTreat={() => {}}
+        dispatch={dispatch}
+      />,
+    );
+
+    const select = screen.getByLabelText(/Give a standing order/i);
+    expect(select).toBeDefined();
+
+    fireEvent.change(select, { target: { value: 'ration-stores' } });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'issueStanding',
+      holderId: elder.id,
+      directiveId: 'ration-stores',
+      target: undefined,
+    });
+  });
+
+  it('opens target picker for directives needing target and dispatches issueStanding with chosen target', () => {
+    const state = newGame(1);
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    const dispatch = vi.fn();
+
+    render(
+      <AdvisorSheet
+        state={state}
+        c={elder}
+        onClose={() => {}}
+        onTreat={() => {}}
+        dispatch={dispatch}
+      />,
+    );
+
+    const select = screen.getByLabelText(/Give a standing order/i);
+    fireEvent.change(select, { target: { value: 'watch-advisor' } });
+
+    // Target picker should now be open
+    const targetPicker = screen.getByTestId('target-picker');
+    expect(targetPicker).toBeDefined();
+    expect(screen.getByRole('button', { name: hunter.name })).toBeDefined();
+    // Cannot pick self
+    expect(screen.queryByRole('button', { name: elder.name })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: hunter.name }));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'issueStanding',
+      holderId: elder.id,
+      directiveId: 'watch-advisor',
+      target: hunter.id,
+    });
+  });
+
+  it('disables duplicate directives and enforces 2-per-holder cap', () => {
+    let state = newGame(1);
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    state.standing = [
+      {
+        id: 'so1',
+        directiveId: 'ration-stores',
+        holderId: elder.id,
+        since: 0,
+      },
+    ];
+
+    const { rerender } = render(
+      <AdvisorSheet
+        state={state}
+        c={elder}
+        onClose={() => {}}
+        onTreat={() => {}}
+        dispatch={() => {}}
+      />,
+    );
+
+    const select = screen.getByLabelText(/Give a standing order/i) as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    const rationOption = screen.getByRole('option', {
+      name: /Ration the stores/i,
+    }) as HTMLOptionElement;
+    expect(rationOption.disabled).toBe(true);
+
+    // Now add a 2nd order to reach cap
+    state = structuredClone(state);
+    state.standing!.push({
+      id: 'so2',
+      directiveId: 'watch-advisor',
+      holderId: elder.id,
+      since: 0,
+    });
+
+    rerender(
+      <AdvisorSheet
+        state={state}
+        c={elder}
+        onClose={() => {}}
+        onTreat={() => {}}
+        dispatch={() => {}}
+      />,
+    );
+
+    expect(screen.getByText(/maximum 2 standing orders|at capacity/i)).toBeDefined();
+  });
+});

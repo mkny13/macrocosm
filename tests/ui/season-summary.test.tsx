@@ -401,4 +401,55 @@ describe('SeasonSummary component', () => {
     expect(screen.getByText(/No order given/i)).toBeDefined();
     expect(screen.queryByTestId('mismatch-badge')).toBeNull();
   });
+
+  it('displays a Standing orders section with each holder reported result and reported outcome without revealing truth', () => {
+    const { state } = createTestState();
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+
+    // Add standing order resolutions for prevTurn (turn 0)
+    state.resolutions.push({
+      turn: 0,
+      instanceId: 'standing-so1-0',
+      briefingId: 'ration-stores',
+      orderedOptionId: 'ration-stores',
+      executedOptionId: 'ration-stores',
+      delegateId: elder.id,
+      misunderstood: false,
+      diverted: true,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: { resources: { cohesion: -2 }, delegate: { power: 5 } },
+      reportedEffects: { resources: { food: 2, cohesion: -1 } },
+      exposed: false,
+      standing: true,
+    });
+
+    state.log.push({
+      turn: 0,
+      kind: 'report',
+      text: `${elder.name}: "We measured every basket. The stores grow, though the hearths complain." (+2 food, -1 cohesion)`,
+      characterId: elder.id,
+      standing: true,
+    });
+
+    render(<SeasonSummary state={state} onDismiss={() => {}} />);
+
+    // Standing orders section exists
+    const standingSection = screen.getByTestId('season-summary-standing');
+    expect(standingSection).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Standing orders/i })).toBeDefined();
+
+    // Contains holder name and directive label
+    expect(standingSection.textContent).toContain(elder.name);
+    expect(standingSection.textContent).toContain('Ration the stores');
+
+    // Contains reported text and outcome
+    expect(standingSection.textContent).toContain('We measured every basket');
+    expect(standingSection.textContent).toContain('went well');
+
+    // Does NOT contain hidden truth (e.g. failure, diverted, lied)
+    expect(standingSection.textContent).not.toContain('failed');
+    expect(standingSection.textContent).not.toContain('diverted');
+  });
 });

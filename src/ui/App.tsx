@@ -256,6 +256,7 @@ export function App() {
                 },
               }
             : {})}
+          dispatch={safeDispatch}
         />
       )}
       {talking && (

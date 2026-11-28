@@ -1063,6 +1063,92 @@ button.link {
   gap: 0.4rem;
   align-items: center;
 }
+.standing-section {
+  margin-top: 0.8rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--paper-edge);
+}
+.standing-orders-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.standing-order-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+}
+.standing-order-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.standing-order-label {
+  font-size: 0.88rem;
+  color: var(--ink);
+  word-break: break-word;
+}
+.standing-order-target {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.standing-order-since {
+  display: block;
+}
+.give-standing {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.give-standing h4 {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-family: var(--sans);
+  margin: 0 0 0.25rem;
+}
+.standing-control-row {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+.standing-select {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--paper-edge);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  box-sizing: border-box;
+}
+.target-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+  padding: 0.5rem 0.6rem;
+  margin-top: 0.25rem;
+}
+.target-picker-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
 .dossier-groups {
   display: flex;
   flex-direction: column;
@@ -1235,6 +1321,10 @@ button.link {
   font-family: var(--sans);
   font-size: 0.85rem;
   color: var(--muted);
+}
+.season-summary-standing {
+  border-top: 1px solid var(--paper-edge);
+  padding-top: 1rem;
 }
 .season-summary-events {
   border-top: 1px solid var(--paper-edge);
