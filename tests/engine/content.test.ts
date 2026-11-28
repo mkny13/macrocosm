@@ -56,6 +56,38 @@ describe('content', () => {
     }
   });
 
+  describe('tribal era breadth (#5)', () => {
+    const tribal = BRIEFINGS.filter((b) => b.era === 'tribal');
+    // Appointment briefings are candidate pickers and scout briefings are engine-shaped.
+    const authored = tribal.filter((b) => !b.appointment && !b.scoutOptions);
+
+    it('has at least 30 tribal briefings', () => {
+      expect(tribal.length).toBeGreaterThanOrEqual(30);
+    });
+
+    it('every required flag is set by some option', () => {
+      for (const b of BRIEFINGS)
+        for (const f of b.when.requiresFlags ?? []) expect(flagsSet).toContain(f);
+    });
+
+    it('authored tribal briefings have 2-3 options and a tempting option', () => {
+      for (const b of authored) {
+        expect(b.options.length, b.id).toBeGreaterThanOrEqual(2);
+        expect(b.options.length, b.id).toBeLessThanOrEqual(3);
+        expect(
+          b.options.some((o) => o.tempts.length > 0),
+          b.id,
+        ).toBe(true);
+      }
+    });
+
+    it('every option offers at least two delegates', () => {
+      for (const b of authored)
+        for (const o of b.options)
+          expect(o.delegates.length, `${b.id}/${o.id}`).toBeGreaterThanOrEqual(2);
+    });
+  });
+
   it('arrivals are well-formed', () => {
     expect(ARRIVALS.length).toBeGreaterThan(0);
     for (const a of ARRIVALS) {
