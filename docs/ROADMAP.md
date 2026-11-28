@@ -56,6 +56,7 @@ Clans and culture:
 ## M4 · Settling down: the first transition
 
 - [ ] Settling is your decision once conditions allow; the council fights over it (D-020)
+- [ ] The hall layout preset, with era-change narration and a one-time tour of what moved (D-046)
 - [ ] Choose the first political system: council of elders, hereditary chief, or rule by the shrine (D-026)
 - [ ] Not everyone settles: a roll with a range of outcomes, from no one leaving to a bitter split (D-026)
 - [ ] Fields, herds, storage and a few lasting builds; the dangers of staying put (D-026)
@@ -86,4 +87,4 @@ political systems as institution bundles (7.10), save slots and cloud sync.
 7. ~~Heir depth~~ Decided 2026-11-26: no heirs early; light heirs arrive with hereditary institutions (D-021).
 8. ~~Succession in a democracy~~ Decided 2026-11-26: opposition interlude after a lost election; autocrat path allowed; protégés stay loyal (D-022).
 9. ~~Domain mechanics~~ Decided 2026-11-26: briefings plus set pieces; set pieces shrink with scale (tentative); the great hunt first (D-024).
-10. **UI layout** (open, 2026-11-28): leading idea is Mike's: the layout grows with the polity (camp → hall → court → desk). See docs/UI_PLAN.md.
+10. ~~UI layout~~ Decided 2026-11-28: the layout grows with the polity (fire → hall → court → desk), with a "look" control instead of overrides (D-046, docs/UI_PLAN.md).

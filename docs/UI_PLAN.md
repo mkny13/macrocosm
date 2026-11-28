@@ -1,7 +1,7 @@
 # UI/UX plan
 
-Status: **audit done; Mike proposed an era-shifting layout (2026-11-28), being argued through** (see
-"The layout grows with the polity" below). This file is the source of
+Status: **decided 2026-11-28: the layout grows with the polity (D-046).** Stage 1 (the fire) is being
+built; see Sequencing. This file is the source of
 truth for the UI pass; builders read it before touching `src/ui`. When Mike picks a direction, record it
 here and as a dated entry in `docs/DECISIONS.md`, then file the structural issues.
 
@@ -161,7 +161,7 @@ with its conversation underneath; back to the agenda.
 - Against: loses the chat-room feel of the council; whole-council talk and history need their own homes
   (a Chronicle tab); least like today, so Mike's playtest muscle memory resets.
 
-### The layout grows with the polity (Mike's idea, 2026-11-28; leading direction)
+### The layout grows with the polity (Mike's idea, 2026-11-28; DECIDED, D-046)
 
 Mike: "How about the layout shifts as the game's era and complexity grows?"
 
@@ -201,10 +201,8 @@ Mike's answers (2026-11-28):
 - **The hall is its own stage** (its own preset, not stage 1 with more on it).
 - **Visuals accompany the text in every stage.** The court keeps a settlement picture; the desk keeps a
   map. No stage is text only.
-- Keeping an old arrangement: still open; options laid out for Mike: (a) no override, the era decides;
-  (b) pin any earlier stage's layout in settings; (c) no layout override, but every stage has a "look"
-  control that opens the scene or map full screen. Claude recommends (c): it keeps the zoom-out message
-  and the visuals, and avoids a camp layout trying to show a 15-person court.
+- **Keeping an old arrangement: no override.** Every stage has a "look" control that opens the scene or map
+  full screen (Mike chose this option, 2026-11-28).
 
 ### Recommendation (before Mike's idea)
 
@@ -216,11 +214,12 @@ picture feels like dead space, moving to B is mostly CSS and a list.
 
 ## Sequencing
 
-1. Now (filed): #156 abandon confirm, #157 tooltips, #158 sticky status bar on phones, #159 phone map.
-2. Now that the direction is converging on era-shifting presets: build stage 1 (layout A) as a shell with
-   presets, then later stages with their eras. After Mike confirms: DECISIONS entry, then issues for (a) app shell + status bar on all sizes,
-   (b) agenda + folded history, (c) conversation tabs/advisor channels replacing the dossier and audience
-   modals, (d) phone navigation. (c) waits for #152 to merge to avoid both editing `CouncilChat.tsx`.
+1. Small fixes (filed): #156 abandon confirm, #157 tooltips, #158 sticky status bar on phones, #159 phone map.
+2. Stage 1, the fire (filed 2026-11-28, see issues linking D-046): app shell with stage presets and phone
+   bottom tabs; the "look" control; agenda and folded history; advisor conversations as tabs beside the camp
+   (replacing the dossier and audience modals). The council and conversation pieces wait for #152.
+3. Stage 2, the hall: with M4 (ROADMAP), including the era-change narration and one-time tour.
+4. Stages 3 and 4: with M6+.
 
 ## Sources
 
