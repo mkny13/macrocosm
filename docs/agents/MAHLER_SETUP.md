@@ -21,7 +21,7 @@ contract in [`.mahler/project.toml`](../../.mahler/project.toml).
    routing_mode = "measured"
    repo = "mkny13/macrocosm"
    path = "/Volumes/ExtSSD160/scripts/macrocosm"
-   max_parallel = 1                # raise to 2 once the engine/content split proves stable
+   max_parallel = 1                # keep 1 until #132 & #133 merge; see docs/ARCHITECTURE.md "Concurrency & max_parallel"
    worktree_root = "/Volumes/ExtSSD160/.mahler-worktrees"
    setup = "npm ci --prefer-offline"
    verify = "npm run verify"
