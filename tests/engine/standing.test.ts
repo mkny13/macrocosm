@@ -193,6 +193,11 @@ describe('Standing orders: engine and content', () => {
   });
 
   it('determinism: same seed and actions give the same hashState', () => {
+    let baseline = setupFullCouncil(42);
+    baseline = reduce(baseline, { type: 'endSeason' });
+    baseline = reduce(baseline, { type: 'endSeason' });
+    const baseHash = hashState(baseline);
+
     const run = () => {
       let state = setupFullCouncil(42);
       const elder = state.characters.find((c) => c.office === 'elder')!;
@@ -210,10 +215,27 @@ describe('Standing orders: engine and content', () => {
       });
       state = reduce(state, { type: 'endSeason' });
       state = reduce(state, { type: 'endSeason' });
-      return hashState(state);
+      return state;
     };
 
-    expect(run()).toBe(run());
+    const s1 = run();
+    const s2 = run();
+    expect(s1.standing).toHaveLength(2);
+    expect(s1.standing).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ directiveId: 'ration-stores' }),
+        expect.objectContaining({ directiveId: 'hunt-near-camp' }),
+      ]),
+    );
+    expect(s1.resolutions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ standing: true, briefingId: 'ration-stores' }),
+        expect.objectContaining({ standing: true, briefingId: 'hunt-near-camp' }),
+      ]),
+    );
+    expect(hashState(s1)).not.toBe(baseHash);
+    expect(hashState(s1)).toBe(hashState(s2));
+    expect(s1.resolutions).toEqual(s2.resolutions);
   });
 
   it('a high-competence, loyal holder gets success more often than a low-competence, disloyal one over 200 seeded seasons', () => {
