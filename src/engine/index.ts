@@ -32,7 +32,6 @@ export {
   BRIEFINGS_PER_SEASON,
   CHRONICLE_KEEP,
   CHRONICLE_PER_SEASON,
-  createAppointmentPending,
   hashState,
   JUDGED_CAP,
   JUDGED_PER_SEASON,
@@ -41,7 +40,6 @@ export {
   matterLimits,
   newGame,
   OFFICES,
-  reassignDeadBackers,
   reduce,
   SEASONS,
   STARTING_OFFICES,
@@ -53,6 +51,12 @@ export {
   WIN_POPULATION,
   yearOf,
 } from './game.ts';
+export {
+  appointCandidate,
+  createAppointmentPending,
+  reassignDeadBackers,
+  removeCharacter,
+} from './lifecycle.ts';
 export {
   BREAK_CAMP_BRIEFING_ID,
   buildMigrationOptions,

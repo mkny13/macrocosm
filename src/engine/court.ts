@@ -1,6 +1,7 @@
 import { getMotivator } from '../content/index.ts';
 import { byId, living } from './characters.ts';
-import { createAppointmentPending, log, reassignDeadBackers } from './log.ts';
+import { removeCharacter } from './lifecycle.ts';
+import { log } from './log.ts';
 import { clamp, type Rng } from './rng.ts';
 import type { GameState } from './types.ts';
 
@@ -134,16 +135,6 @@ export function court(state: GameState, rng: Rng): void {
       );
       return;
     }
-    plotter.alive = false;
-    plotter.plotting = 0;
-    reassignDeadBackers(state, rng, plotter.id);
-    for (const c of council) c.fear = clamp(c.fear + 10, 0, 100);
-    log(
-      state,
-      'coup',
-      `${plotter.name} tried to seize power and failed. They are dead.`,
-      plotter.id,
-    );
-    createAppointmentPending(state, rng, plotter.office);
+    removeCharacter(state, rng, plotter, 'coup', council);
   }
 }

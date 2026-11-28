@@ -11,12 +11,13 @@ src/
     rng.ts          Rng: pure-rand xoroshiro128plus with serializable state
     characters.ts   Advisor generation, candidate generation, rivals, competence by office
     resolve.ts      The delegation pipeline (interpret → agenda → execute → report)
-    game.ts         newGame, reduce(state, action), treat, appointments, hashState
+    game.ts         newGame, reduce(state, action), treat, hashState
+    lifecycle.ts    Single owner for character lifecycle (removeCharacter, appointCandidate, createAppointmentPending, reassignDeadBackers)
     season.ts       endSeason pipeline, checkSetPieces, arrivals, resolveOrders, upkeep, threats, census, checkEnd
     ventures.ts     Ventures the chief invents in talk: verdict steps, unjudged drift, endings (D-044)
     court.ts        Court politics, fatigue/burnout, load decay, whispers, plotting, and coups (court)
     briefings.ts    Condition matching, briefing eligibility, drawBriefings, presenterOf
-    log.ts          Shared log helper, appointment pending helpers, season/turn constants
+    log.ts          Shared log helper, season/turn constants
     places.ts       World of named places: initWorld, revealPlace (truth → believed), getRoutes, getNeighbors
     migration.ts    Travel progression, road hazards, camp moves
     scouting.ts     Scout orders, border exploration, rumor revelation
@@ -174,16 +175,16 @@ Every top-level field of `GameState` (`src/engine/types.ts`) has a clear writer 
 | `believed` | `Resources` | `engine/game.ts` (`newGame`, `treat`), `engine/season.ts` (`census`, `upkeep`, `threats`), `engine/resolve.ts`, `engine/standing.ts`, `engine/setpiece.ts` | `ui/*`, `sim/*`, `engine/*` | Resources perceived by ruler; reconciled to truth during winter census |
 | `world` | `WorldState` | `engine/places.ts` (`initWorld`), `engine/migration.ts`, `engine/scouting.ts`, `engine/season.ts` | `ui/*`, `sim/*`, `engine/*` | Levant place graph (`places` truth, `believed` beliefs, `here`, `travel`) |
 | `rivalStrength` | `number` | `engine/game.ts` (`newGame`), `engine/season.ts` (`threats`), `engine/resolve.ts` (`applyEffects`) | `engine/season.ts` (`threats`), `engine/briefings.ts` (`matchesCondition`) | Hidden strength of the rival clan |
-| `characters` | `Character[]` | `engine/characters.ts`, `engine/game.ts`, `engine/court.ts`, `engine/season.ts`, `engine/resolve.ts` | `ui/*`, `sim/*`, `engine/*` | Advisors and candidates; contains hidden `traits` and player `perceived` |
+| `characters` | `Character[]` | `engine/characters.ts`, `engine/lifecycle.ts`, `engine/game.ts`, `engine/court.ts`, `engine/season.ts`, `engine/resolve.ts` | `ui/*`, `sim/*`, `engine/*` | Advisors and candidates; contains hidden `traits` and player `perceived` |
 | `techs` | `string[]` | `engine/game.ts` (`newGame`), `engine/resolve.ts` (`applyEffects`) | `engine/*`, `content/*`, `ui/*` | Unlocked technological discoveries |
 | `flags` | `string[]` | `engine/game.ts`, `engine/briefings.ts`, `engine/season.ts`, `engine/resolve.ts`, `engine/setpiece.ts` | `engine/*`, `content/*`, `ui/*` | Narrative state and backstory flags |
-| `pending` | `Pending[]` | `engine/game.ts` (`newGame`, `appointCandidate`), `engine/briefings.ts` (`drawBriefings`), `engine/season.ts` (`arrivals`, `resolveOrders`, `endSeason`), `engine/log.ts` (`createAppointmentPending`) | `ui/*`, `sim/*`, `engine/*` | Current season's briefings and pending appointments |
-| `orders` | `Order[]` | `engine/game.ts` (`reduce` for `'order'`, `'cancelOrder'`), cleared in `engine/season.ts` (`resolveOrders`) | `ui/*`, `engine/game.ts`, `engine/season.ts` | Staged orders awaiting season resolution |
+| `pending` | `Pending[]` | `engine/game.ts` (`newGame`), `engine/lifecycle.ts` (`appointCandidate`, `createAppointmentPending`), `engine/briefings.ts` (`drawBriefings`), `engine/season.ts` (`arrivals`, `resolveOrders`, `endSeason`) | `ui/*`, `sim/*`, `engine/*` | Current season's briefings and pending appointments |
+| `orders` | `Order[]` | `engine/game.ts` (`reduce` for `'order'`, `'cancelOrder'`), `engine/lifecycle.ts` (`appointCandidate`, `removeCharacter`), cleared in `engine/season.ts` (`resolveOrders`) | `ui/*`, `engine/game.ts`, `engine/season.ts` | Staged orders awaiting season resolution |
 | `attention` | `number` | `engine/game.ts` (`newGame`, decremented on `'treat'`), reset in `engine/season.ts` (`endSeason`) | `ui/*`, `engine/game.ts` | Available attention points for advisor treatments |
 | `resolutions` | `Resolution[]` | `engine/season.ts` (`resolveOrders`, `threats`), `engine/standing.ts`, `engine/setpiece.ts` | `engine/season.ts` (`census`), `engine/dossier.ts`, `ui/*` | Historical resolution outcomes with truth vs report |
 | `log` | `LogEntry[]` | `engine/log.ts` (`log` helper across engine modules) | `ui/*`, `sim/*` (threat log), `engine/dossier.ts` | Narrative chronicle entries |
 | `status` | `GameStatus` | `engine/game.ts` (`newGame`), `engine/season.ts` (`checkEnd`), `engine/court.ts` (`court`) | `ui/*`, `sim/*`, `engine/game.ts`, `engine/season.ts` | Active game status (`'playing'`, `'won'`, `'lost'`) |
-| `nextId` | `number` | `engine/game.ts` (`newGame`, `appointCandidate`, `issueStanding`), `engine/briefings.ts` (`drawBriefings`), `engine/log.ts` (`createAppointmentPending`) | `engine/*` | Monotonic counter for unique IDs |
+| `nextId` | `number` | `engine/game.ts` (`newGame`, `issueStanding`), `engine/lifecycle.ts` (`appointCandidate`, `createAppointmentPending`), `engine/briefings.ts` (`drawBriefings`) | `engine/*` | Monotonic counter for unique IDs |
 | `triumphs` | `Triumph[]` | `engine/game.ts` (`newGame`), `engine/season.ts` (`checkEnd`) | `ui/*`, `engine/season.ts` | Achieved milestones |
 | `activeTriumph` | `string \| null` | `engine/season.ts` (`checkEnd`), cleared in `engine/game.ts` (`'acknowledgeTriumph'`) | `ui/*`, `sim/*`, `engine/game.ts` | Active triumph modal state |
 | `standing` | `StandingOrder[]?` | `engine/game.ts` (`issueStanding`, `revokeStanding`), `engine/standing.ts` | `ui/*`, `sim/*`, `engine/standing.ts`, `engine/game.ts` | Active lasting advisor directives |
@@ -191,10 +192,11 @@ Every top-level field of `GameState` (`src/engine/types.ts`) has a clear writer 
 
 ## Cross-Module Invariants
 
-1. **Character Lifecycle & Office Vacancies:**
-   - **Death and Banishment:** Advisors lose living status (`alive = false`) in exactly two places: `src/engine/game.ts` (`treat` with `'banish'`) and `src/engine/court.ts` (`court` coup).
-   - **Backer Integrity:** When an advisor dies or is exiled, any pending candidate in `state.pending` that lists them in `backer: { kind: 'advisor', id }` must not crash subsequent appointment orders.
-   - **Office Continuity:** Whenever an advisor leaves the council, `createAppointmentPending` generates a replacement slate of 2–3 candidates with distinct backers. The office remains vacant until an `'appoint'` action is chosen.
+1. **Character Lifecycle & Office Vacancies (`src/engine/lifecycle.ts`):**
+   - **Single Owner (`src/engine/lifecycle.ts`):** Character removal (`removeCharacter`), backer reassignment (`reassignDeadBackers`), pending appointment creation (`createAppointmentPending`), and candidate appointment (`appointCandidate`) are owned exclusively by `src/engine/lifecycle.ts`. Enforced mechanically by `tests/engine/lifecycle-owner.test.ts`.
+   - **Death and Banishment:** `src/engine/lifecycle.ts` (`removeCharacter`) is the only module permitted to set `.alive = false` (invoked by `treat` with `'banish'` in `src/engine/game.ts` and failed coups in `src/engine/court.ts`). Only `src/engine/characters.ts` (`makeCharacter`) and `src/engine/lifecycle.ts` (`appointCandidate`) may instantiate characters with `alive: true`.
+   - **Backer Integrity:** When an advisor dies or is exiled, `removeCharacter` calls `reassignDeadBackers` so any pending candidate in `state.pending` that listed them in `backer: { kind: 'advisor', id }` is reassigned to a living advisor or clan faction.
+   - **Office Continuity:** Whenever an advisor leaves the council, `removeCharacter` calls `createAppointmentPending` to generate a replacement slate of 2–3 candidates with distinct backers. The office remains vacant until an `'appoint'` action is chosen (`appointCandidate`).
 2. **Truth vs. Believed & Perceived:**
    - Hiding ground truth is the foundational mechanic: engine simulation code updates true `resources` and evaluates true character `traits`.
    - UI views and bot decision algorithms (`src/sim/bots.ts`) must strictly consume `state.believed`, `c.perceived`, and `world.believed`.
@@ -216,7 +218,7 @@ The following architectural findings are prioritized for refactoring before furt
 | Rank | Severity | Issue / Finding | Evidence (file:line / follow-ups) | Recommendation |
 |---|---|---|---|---|
 | 1 | **High** | Split the season pipeline out of `game.ts` | `src/engine/season.ts`, `src/engine/court.ts`, `src/engine/briefings.ts`. Extracted `endSeason` and season sub-phases out of `game.ts` to prevent merge conflicts across engine issues. Related to standing order integration (#106) and bot standing order evaluation (#110). | **Refactor now** (#132 - completed) |
-| 2 | **High** | Single owner for character lifecycle | `src/engine/game.ts:536-550`, `src/engine/game.ts:882`, `src/engine/characters.ts:160`. `alive = false` is set ad-hoc in `treat` and `court`. Orphaned backer IDs linger in `Pending` appointments, and dead advisors retain active standing directives unless manually cleaned. Explains advisor aging/death (#36), heir succession (#34), and backer reassignment (#105). | **Refactor now** (#133) |
+| 2 | **High** | Single owner for character lifecycle | `src/engine/lifecycle.ts`, `tests/engine/lifecycle-owner.test.ts`. Consolidated character removal (`removeCharacter`), backer reassignment (`reassignDeadBackers`), and appointment lifecycle (`createAppointmentPending`, `appointCandidate`) into `src/engine/lifecycle.ts`. Related to advisor aging/death (#36), heir succession (#34), and backer reassignment (#105). | **Refactor now** (#133 - completed) |
 | 3 | **Medium** | Explicit save-version contract & full load validation | `src/engine/save.ts:31-75`, `src/ui/store.ts:11-27`. `upgradeSave` uses brittle manual type casts (`as unknown as RawCharacter[]`) rather than schema validation (like Zod in `src/content/schema.ts`). Evolving state fields (such as `standing` and `setPiece`) risk undetected runtime corruption. | **Refactor now** (#134) |
 | 4 | **Medium** | Split `tribal.ts` by theme | `src/content/tribal.ts` (~1200+ lines). Monolithic content file bundling all tribal briefings (food, hazards, migration, rival, tech). Major bottleneck for content contributors and agent worktrees. | **Refactor now** (#135) |
 | 5 | **High** | Golden determinism replay guard | `tests/engine/golden.test.ts`, `tests/engine/__fixtures__/golden-hashes.json`. Replays previously had no committed golden fixture, leaving the simulation vulnerable to silent behavioral drift during refactoring. | **Refactor now** (#131 - completed) |

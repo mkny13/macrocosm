@@ -3,9 +3,9 @@ import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
 import { court } from './court.ts';
 import { resolveEnvironment } from './environment.ts';
+import { createAppointmentPending } from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
-  createAppointmentPending,
   log,
   SEASONS,
   seasonOf,
