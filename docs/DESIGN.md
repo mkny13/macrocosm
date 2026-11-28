@@ -553,6 +553,28 @@ simulation. Use what people running LLMs as RPG game masters have learned (resea
 see VISION.md), while the sim keeps the rails. Every new LLM feature should be judged by whether
 it lets the player take the game somewhere the content did not plan for.
 
+**What the research says (2026-11-27; full write-up with sources in the Claude Doc "LLM game
+masters: lessons for Macrocosm", summarised here).** Projects that made an LLM game master hold
+together all keep the world in ordinary code and let the model write only through checked tools
+(a function-calling GM scored 4.39 of 5 on consistency against 3.69 for plain prompting). Pinned
+facts survive and everything else drifts. Over-compliant GMs break the story. A "no" works
+best shown in the world (consequences, another character's argument) rather than as a refusal.
+Drama-management research says: accommodate off-script moves and re-plan, intervene rarely and
+invisibly, and model the player's style. Proposed next steps, in order:
+1. **Chronicle**: Claude records short facts (promises, names, grudges, findings) through a tool
+   after talks and verdicts; briefs carry the chronicle instead of old transcripts (also cuts the
+   6k to 21k prompt growth).
+2. **Ventures**: the chief can start something no content offered; it becomes engine data
+   (holder, goal, stakes) judged each season until it succeeds, fails or is dropped. No-model
+   fallback: the holder acts on their own.
+3. **Pressures and moves**: the brief names threats in motion; Claude may make a small move from
+   a fixed list (an advisor comes uninvited, a rumour, a stranger), engine-checked and capped.
+4. **Player model**: pure engine counters of the chief's habits (explains intent, checks reports,
+   keeps promises, overrules objections) that shape pressures and carry the hidden purpose
+   (VISION.md). Principles to model first: mission command (give intent, not steps), selectorate
+   theory (keep the coalition that matters), Axelrod's cooperation (nice, provocable, forgiving,
+   clear; the shadow of the future).
+
 Misunderstanding stays an engine mechanic for matter orders. Judged free orders are the one place
 where outcomes are chosen outside the engine, inside hard caps; bots never use them, so balance
 bands are unaffected.
