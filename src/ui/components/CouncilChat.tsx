@@ -16,6 +16,7 @@ import {
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
+import { SetPiece } from './SetPiece.tsx';
 
 // The council chamber as a conversation: past seasons scroll up, this season's matters wait
 // at the bottom with their choices inline. Built so free-text speech can slot in later.
@@ -66,6 +67,7 @@ export function CouncilChat({
             Now: {SEASONS[seasonOf(state.turn)]}, year {yearOf(state.turn)}
           </span>
         </div>
+        {state.setPiece && <SetPiece state={state} dispatch={dispatch} onSelect={onSelect} />}
         {state.pending.map((p) => (
           <BriefingThread
             key={p.instanceId}
@@ -407,27 +409,41 @@ function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
   );
   const pendingAppointments = state.pending.filter((p) => p.candidates && p.candidates.length > 0);
   const needsConfirm = unansweredMatters.length > 0 || pendingAppointments.length > 0;
+  const isSetPieceActive = Boolean(state.setPiece);
 
   const warnParts: string[] = [];
-  if (unansweredMatters.length > 0) {
+  if (isSetPieceActive) {
     warnParts.push(
-      `${unansweredMatters.length} matter${unansweredMatters.length > 1 ? 's' : ''} still await your word. Your advisors will act on their own, and gain standing for it.`,
+      'The Great Hunt requires your command. Resolve the hunt before the season can end.',
     );
-  }
-  if (pendingAppointments.length > 0) {
-    warnParts.push(
-      `${pendingAppointments.length} appointment${pendingAppointments.length > 1 ? 's remain' : ' remains'} unmade; the office${pendingAppointments.length > 1 ? 's' : ''} will stay vacant.`,
-    );
+  } else {
+    if (unansweredMatters.length > 0) {
+      warnParts.push(
+        `${unansweredMatters.length} matter${unansweredMatters.length > 1 ? 's' : ''} still await your word. Your advisors will act on their own, and gain standing for it.`,
+      );
+    }
+    if (pendingAppointments.length > 0) {
+      warnParts.push(
+        `${pendingAppointments.length} appointment${pendingAppointments.length > 1 ? 's remain' : ' remains'} unmade; the office${pendingAppointments.length > 1 ? 's' : ''} will stay vacant.`,
+      );
+    }
   }
 
   return (
     <footer className="chat-foot">
-      {needsConfirm && confirm && <p className="warn">{warnParts.join(' ')}</p>}
+      {(isSetPieceActive || (needsConfirm && confirm)) && (
+        <p className="warn">{warnParts.join(' ')}</p>
+      )}
       <button
         type="button"
-        className={needsConfirm && !confirm ? 'secondary' : 'primary'}
+        className={needsConfirm && !confirm && !isSetPieceActive ? 'secondary' : 'primary'}
         data-testid={needsConfirm && !confirm ? undefined : 'end-season'}
+        disabled={isSetPieceActive}
+        title={
+          isSetPieceActive ? 'Resolve the active set piece before ending the season.' : undefined
+        }
         onClick={() => {
+          if (isSetPieceActive) return;
           if (needsConfirm && !confirm) return setConfirm(true);
           setConfirm(false);
           onEnd();

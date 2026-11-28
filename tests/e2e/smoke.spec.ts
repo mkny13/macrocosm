@@ -508,3 +508,63 @@ test('pwa webmanifest and icons meet installability criteria', async ({ page, re
     );
   }
 });
+
+test('the great hunt set-piece flow plays through all 3 steps and returns to council view', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await beginGame(page);
+
+  // End Spring to enter Summer of year 1, which triggers the Great Hunt
+  await page.getByRole('button', { name: /End the season/ }).click();
+  const confirm = page.getByTestId('end-season');
+  if (await confirm.isVisible()) await confirm.click();
+
+  const summary = page.getByTestId('season-summary');
+  await expect(summary).toBeVisible();
+  await summary.getByRole('button', { name: /Continue to Summer/i }).click();
+  await expect(summary).toBeHidden();
+
+  // Set-piece scene is now active in council
+  const setPiece = page.getByTestId('setpiece');
+  await expect(setPiece).toBeVisible();
+  await expect(setPiece.getByRole('heading', { name: /Quarry and Ground/i })).toBeVisible();
+
+  // Season-ending button is locked while the hunt is underway
+  const endSeasonBtn = page.getByRole('button', { name: /End the season/ });
+  await expect(endSeasonBtn).toBeDisabled();
+
+  // Step 1: Select quarry and proceed
+  const quarryBtn = setPiece.locator('.setpiece-choice').first();
+  await expect(quarryBtn).toBeVisible();
+  await quarryBtn.click();
+  await setPiece.getByRole('button', { name: /Choose quarry/i }).click();
+
+  // Step 2: Select plan and role, then launch the hunt
+  await expect(setPiece.getByRole('heading', { name: /Plan and Risky Role/i })).toBeVisible();
+  const planBtn = setPiece.locator('.setpiece-choice').first();
+  await expect(planBtn).toBeVisible();
+  await planBtn.click();
+  const roleBtn = setPiece.locator('.setpiece-role').first();
+  await expect(roleBtn).toBeVisible();
+  await roleBtn.click();
+  await setPiece.getByRole('button', { name: /Launch the hunt/i }).click();
+
+  // Step 3: Dramatic resolution sequence and conclude
+  await expect(setPiece.getByRole('heading', { name: /The Spoils and Return/i })).toBeVisible();
+  await expect(setPiece.locator('.resolution-card')).toBeVisible();
+  await expect(setPiece.locator('.outcome-tag')).toBeVisible();
+  await setPiece.getByRole('button', { name: /Conclude hunt/i }).click();
+
+  // Verify return to council view and re-enabled season end
+  await expect(setPiece).toBeHidden();
+  await expect(page.getByRole('button', { name: /End the season/ })).toBeEnabled();
+
+  // Council chat / logs record the hunt resolution
+  await expect(
+    page
+      .locator('.msg, .from-advisor, .season-log, .log-entry')
+      .getByText(/hunt|kill|prey|quarry|aurochs|gazelle|game|beasts/i)
+      .first(),
+  ).toBeVisible();
+});
