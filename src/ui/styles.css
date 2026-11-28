@@ -1723,3 +1723,108 @@ button.link {
 .coach-active.coach-step-4 [data-testid="end-season"] {
   animation: coach-glow 2.5s infinite;
 }
+
+/* Set piece scenes (The Great Hunt, etc.) */
+.setpiece-scene {
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.setpiece-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  border-bottom: 1px solid var(--paper-edge);
+  padding-bottom: 0.4rem;
+}
+.setpiece-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.setpiece-header h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-family: var(--serif);
+  color: var(--ink);
+}
+.setpiece-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.setpiece-choice .choice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.setpiece-choice .choice-sub {
+  font-size: 0.8rem;
+  margin-top: 0.2rem;
+}
+.setpiece-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.setpiece-role.chosen {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--paper));
+}
+.setpiece-action-btn {
+  margin-top: 0.4rem;
+  align-self: flex-start;
+}
+.resolution-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.resolution-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.resolution-narrative {
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  margin: 0;
+  font-style: italic;
+}
+.resolution-spoils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+.spoil-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  background: var(--bg);
+}
+.spoil-item.ok {
+  color: var(--ok);
+}
+.spoil-item.danger {
+  color: var(--danger);
+}
