@@ -59,6 +59,7 @@ import type {
   ResourceKey,
   Resources,
   Treatment,
+  Venture,
 } from './types.ts';
 
 export const STARTING_OFFICES: Office[] = ['elder', 'huntmaster'];
@@ -428,6 +429,39 @@ export function reduce(prev: GameState, action: Action): GameState {
       state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
       break;
     }
+    case 'startVenture': {
+      const holder = byId(state, action.holderId);
+      if (!holder?.alive) return prev;
+      const title = clip(action.title, 80);
+      const goal = clip(action.goal, 240);
+      if (!title || !goal) return prev;
+      const active = (state.ventures ?? []).filter((v) => v.status === 'active');
+      if (active.length >= VENTURES_ACTIVE) return prev;
+      if (active.some((v) => v.title.toLowerCase() === title.toLowerCase())) return prev;
+      const v: Venture = {
+        id: `v${state.nextId++}`,
+        title,
+        goal,
+        holderId: holder.id,
+        since: state.turn,
+        progress: 0,
+        status: 'active',
+      };
+      state.ventures = [...(state.ventures ?? []), v].slice(-VENTURES_KEPT);
+      holder.load++;
+      log(state, 'court', `${holder.name} takes up a venture of your own: ${title}.`, holder.id);
+      break;
+    }
+    case 'dropVenture': {
+      const v = state.ventures?.find((x) => x.id === action.id && x.status === 'active');
+      if (!v) return prev;
+      v.status = 'dropped';
+      v.ended = state.turn;
+      const holder = byId(state, v.holderId);
+      if (holder) holder.load = Math.max(0, holder.load - 1);
+      log(state, 'court', `You let the venture drop: ${v.title}.`, v.holderId);
+      break;
+    }
     case 'record': {
       const text = String(action.text ?? '')
         .replace(/\s+/g, ' ')
@@ -518,6 +552,17 @@ export function reduce(prev: GameState, action: Action): GameState {
   return state;
 }
 
+/** Ventures: how many may run at once, how many are kept, how far one season can move one. */
+export const VENTURES_ACTIVE = 3;
+export const VENTURES_KEPT = 12;
+export const VENTURE_STEP = 40;
+
+const clip = (v: unknown, n: number) =>
+  String(v ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, n);
+
 /** Chronicle limits: facts per season, facts kept, characters per fact. */
 export const CHRONICLE_PER_SEASON = 8;
 export const CHRONICLE_KEEP = 60;
@@ -588,7 +633,14 @@ function applyJudged(state: GameState, a: JudgedAction): boolean {
     .slice(0, 600);
   if (!report) return false;
   let lim: JudgedLimits = JUDGED_CAP;
-  if (a.matterId) {
+  let venture: Venture | undefined;
+  if (a.ventureId) {
+    // One season's step of a venture: one verdict per venture per season, outside the free orders.
+    venture = state.ventures?.find((v) => v.id === a.ventureId && v.status === 'active');
+    if (!venture || venture.holderId !== c.id) return false;
+    if (state.log.some((e) => e.turn === state.turn && e.judged && e.venture === venture?.id))
+      return false;
+  } else if (a.matterId) {
     // Settling a matter the chief's own way: it replaces the matter's options, so it is
     // bounded by them, and does not use up the season's free orders.
     const p = state.pending.find((x) => x.instanceId === a.matterId);
@@ -599,7 +651,9 @@ function applyJudged(state: GameState, a: JudgedAction): boolean {
     state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
     state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
   } else {
-    const used = state.log.filter((e) => e.turn === state.turn && e.judged && !e.matter).length;
+    const used = state.log.filter(
+      (e) => e.turn === state.turn && e.judged && !e.matter && !e.venture,
+    ).length;
     if (used >= JUDGED_PER_SEASON) return false;
   }
   applyTrueEffects(state, c, capJudged(a.trueEffects ?? {}, lim));
@@ -611,8 +665,60 @@ function applyJudged(state: GameState, a: JudgedAction): boolean {
     characterId: c.id,
     judged: true,
     ...(a.matterId ? { matter: true as const } : {}),
+    ...(venture ? { venture: venture.id } : {}),
   });
+  if (venture) stepVenture(state, venture, a);
   return true;
+}
+
+function stepVenture(state: GameState, v: Venture, a: JudgedAction): void {
+  const step =
+    typeof a.progress === 'number' && Number.isFinite(a.progress)
+      ? clamp(Math.trunc(a.progress), -VENTURE_STEP, VENTURE_STEP)
+      : 0;
+  v.progress = clamp(v.progress + step, 0, 100);
+  const end =
+    a.ventureEnd === 'failed'
+      ? 'failed'
+      : a.ventureEnd === 'done' || v.progress >= 100
+        ? 'done'
+        : undefined;
+  if (end) finishVenture(state, v, end);
+}
+
+function finishVenture(state: GameState, v: Venture, end: 'done' | 'failed'): void {
+  v.status = end;
+  v.ended = state.turn;
+  if (end === 'done') v.progress = 100;
+  const holder = byId(state, v.holderId);
+  if (holder) holder.load = Math.max(0, holder.load - 1);
+  log(
+    state,
+    'court',
+    end === 'done' ? `The venture is done: ${v.title}.` : `The venture has failed: ${v.title}.`,
+    v.holderId,
+  );
+}
+
+/**
+ * Ventures no verdict reached this season (no Claude, or the judge could not be reached) still
+ * move: the holder works on alone, slowly, as skill allows. A dead holder ends the venture.
+ */
+function tendVentures(state: GameState, rng: Rng): void {
+  for (const v of state.ventures ?? []) {
+    if (v.status !== 'active') continue;
+    const holder = byId(state, v.holderId);
+    if (!holder?.alive) {
+      finishVenture(state, v, 'failed');
+      continue;
+    }
+    if (state.log.some((e) => e.turn === state.turn && e.judged && e.venture === v.id)) continue;
+    v.progress = clamp(
+      v.progress + rng.int(1, 4) + Math.trunc(holder.traits.competence / 25),
+      0,
+      99,
+    );
+  }
 }
 
 function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
@@ -684,6 +790,7 @@ function endSeason(state: GameState, rng: Rng): void {
     }
   }
   state.setPiece = undefined;
+  tendVentures(state, rng);
   resolveOrders(state, rng);
   resolveStanding(state, rng);
   upkeep(state, rng);

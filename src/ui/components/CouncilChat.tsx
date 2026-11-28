@@ -74,6 +74,7 @@ export function CouncilChat({
             Now: {SEASONS[seasonOf(state.turn)]}, year {yearOf(state.turn)}
           </span>
         </div>
+        <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
         {state.pending.map((p) => (
           <BriefingThread
             key={p.instanceId}
@@ -236,6 +237,83 @@ function techName(id: string) {
   } catch {
     return id;
   }
+}
+
+/**
+ * Ventures the chief began in talk. Only what the chief can know is shown: who holds it, since
+ * when, and the last word that came back (true progress stays hidden, like every other truth).
+ */
+function Ventures({
+  state,
+  dispatch,
+  onSelect,
+}: {
+  state: GameState;
+  dispatch: (a: Action) => void;
+  onSelect: (id: string) => void;
+}) {
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const list = (state.ventures ?? []).filter(
+    (v) => v.status === 'active' || v.ended === state.turn - 1,
+  );
+  if (!list.length) return null;
+  const lastWord = (id: string) =>
+    [...state.log].reverse().find((e) => e.venture === id && e.kind === 'report')?.text;
+  return (
+    <div className="ventures" data-testid="ventures">
+      <div className="reply-label">Your ventures</div>
+      {list.map((v) => {
+        const holder = state.characters.find((c) => c.id === v.holderId);
+        const word = lastWord(v.id);
+        return (
+          <div key={v.id} className="venture">
+            {holder && (
+              <button
+                type="button"
+                className="avatar-btn"
+                onClick={() => onSelect(holder.id)}
+                aria-label={`Open ${holder.name}`}
+              >
+                <Portrait c={holder} size={28} badge={false} />
+              </button>
+            )}
+            <div>
+              <strong>{v.title}</strong>
+              <span className="muted small">
+                {' '}
+                ·{' '}
+                {v.status === 'active'
+                  ? `${holder?.name ?? 'Someone'}, since ${SEASONS[seasonOf(v.since)]} of year ${yearOf(v.since)}`
+                  : v.status === 'done'
+                    ? 'done'
+                    : v.status === 'failed'
+                      ? 'failed'
+                      : 'dropped'}
+              </span>
+              {word && <p className="small muted">{word}</p>}
+              {v.status === 'active' &&
+                (confirm === v.id ? (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      dispatch({ type: 'dropVenture', id: v.id });
+                      setConfirm(null);
+                    }}
+                  >
+                    Yes, call it off
+                  </button>
+                ) : (
+                  <button type="button" className="link" onClick={() => setConfirm(v.id)}>
+                    Call it off
+                  </button>
+                ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function BriefingThread({

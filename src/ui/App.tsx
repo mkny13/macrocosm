@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Action } from '../engine/index.ts';
+import { ventureOrders } from '../llm/audience.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.ts';
 import { saveTalk } from '../llm/log.ts';
 import { getSample, sampleErrorText } from '../llm/sample.ts';
@@ -98,7 +99,7 @@ export function App() {
 
   // Orders in the chief's own words are judged by Claude before the season turns (D-041).
   const judgeThenEnd = async () => {
-    const orders = unjudged(state.seed, state.turn);
+    const orders = [...unjudged(state.seed, state.turn), ...ventureOrders(state)];
     setJudging({});
     const sample = await getSample();
     if (!sample) return setJudging({ note: 'Claude cannot be reached to judge your orders.' });
@@ -139,7 +140,11 @@ export function App() {
   const safeDispatch = (action: Action) => {
     if (showSummary && action.type === 'endSeason') return;
     if (action.type === 'endSeason') setIntroPhase('done');
-    if (action.type === 'endSeason' && canTalk && unjudged(state.seed, state.turn).length) {
+    if (
+      action.type === 'endSeason' &&
+      canTalk &&
+      (unjudged(state.seed, state.turn).length || ventureOrders(state).length)
+    ) {
       void judgeThenEnd();
       return;
     }

@@ -538,3 +538,22 @@ held by advisors and rivals as worldviews, made true or false per game by hidden
 weighed by the judge through several lenses with a hidden per-game lean, with real tensions left
 unresolved. What the game rewards is reading the situation. **By:** Mike.
 
+### D-044 · 2026-11-27 · Ventures: undertakings the chief invents
+
+**Decision:** `GameState.ventures` holds undertakings no content offered ("find the people
+across the river"), each with a title, a goal in the chief's words, one holder, a start season,
+a hidden progress from 0 to 100 and a status (active, done, failed, dropped). New actions:
+`startVenture` (living holder, title and goal required, at most 3 active, no duplicate titles,
+adds to the holder's load) and `dropVenture`. Each season the judge takes one step per active
+venture: a `judged` action with `ventureId`, `progress` (capped at ±40) and optionally
+`ventureEnd`; it does not use the three free orders, and its effects keep `JUDGED_CAP`. Reaching
+100 or `ventureEnd: done` finishes it; `failed` ends it; a dead holder fails it. With no verdict
+(no Claude, or the judge unreachable) `tendVentures` at season's end moves it slowly by the
+holder's skill, never to completion. In talk, `start_venture` and `drop_venture` tools; an
+advisor's objection goes into the chronicle. The council panel lists ventures with holder,
+start and the last report, never the true progress. Bots never start ventures, so balance
+bands are untouched. **Why:** research step 2 (DESIGN.md section 8): an unplanned direction must
+persist across seasons to matter; Mike said start (2026-11-27). **Alternatives:** chaining free
+orders by hand (nothing persists), content-authored quests (not the player's own idea).
+**By:** Mike (direction), Claude (design).
+

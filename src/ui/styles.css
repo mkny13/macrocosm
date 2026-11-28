@@ -1728,3 +1728,22 @@ button.link {
 .coach-active.coach-step-4 [data-testid="end-season"] {
   animation: coach-glow 2.5s infinite;
 }
+
+/* Ventures the chief began in talk (D-044). */
+.ventures {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.venture {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  border-radius: 10px;
+}
+.venture p {
+  margin: 4px 0 0;
+}

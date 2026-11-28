@@ -29,7 +29,8 @@ src/
                 engine-checked tools (give_order with free instructions, treat) (D-041).
               persona.ts: each advisor's fixed voice. judge.ts: season-end verdicts on free
                 orders (and matters settled the chief's own way), applied through the engine's
-                capped `judged` action. Both carry the chronicle (`GameState.chronicle`, D-043).
+                capped `judged` action. Both carry the chronicle (`GameState.chronicle`, D-043)
+                and ventures (`GameState.ventures`, D-044).
               log.ts: playtest record of talks and calls in the artifact's db.
               Must not be imported by engine/content/sim.
 tests/

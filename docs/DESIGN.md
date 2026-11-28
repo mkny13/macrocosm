@@ -566,9 +566,10 @@ invisibly, and model the player's style. Proposed next steps, in order:
    chronicle, and a talk sends only this season's words (cuts the 6k to 21k prompt growth). The
    judge may also bend the fortune roll, rarely and either way, when it serves the story or the
    fun (Mike: a good DM knows when to ignore the plan or the dice), saying why in its record.
-2. **Ventures**: the chief can start something no content offered; it becomes engine data
-   (holder, goal, stakes) judged each season until it succeeds, fails or is dropped. No-model
-   fallback: the holder acts on their own.
+2. **Ventures** [built on PR #57, D-044]: the chief can start something no content offered; it
+   becomes engine data (holder, goal, hidden progress) judged each season until it is done,
+   fails or is dropped. No-model fallback: the holder works on alone, slowly. Shown in the
+   council panel without the true progress.
 3. **Pressures and moves**: the brief names threats in motion; Claude may make a small move from
    a fixed list (an advisor comes uninvited, a rumour, a stranger), engine-checked and capped.
 4. **Player model**: pure engine counters of the chief's habits (explains intent, checks reports,

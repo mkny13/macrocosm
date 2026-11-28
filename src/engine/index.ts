@@ -39,6 +39,8 @@ export {
   seasonOf,
   settledOnlyByOptions,
   TRIUMPH_GATHERING,
+  VENTURE_STEP,
+  VENTURES_ACTIVE,
   WIN_POPULATION,
   yearOf,
 } from './game.ts';

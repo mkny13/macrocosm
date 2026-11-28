@@ -205,6 +205,8 @@ export interface LogEntry {
   judged?: true;
   /** Set when that judged order settled a whole matter in the chief's own way. */
   matter?: true;
+  /** The venture a judged report or a venture's own news belongs to. */
+  venture?: string;
   /** Standing order report flag. */
   standing?: boolean;
 }
@@ -289,8 +291,29 @@ export interface GameState {
    * keeps it bounded but never reads meaning into it.
    */
   chronicle?: ChronicleEntry[];
+  /** Undertakings the chief invented in their own words, judged season by season (D-044). */
+  ventures?: Venture[];
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
+}
+
+export type VentureStatus = 'active' | 'done' | 'failed' | 'dropped';
+
+/**
+ * An undertaking no content offered ("find the people across the river"), carried by one
+ * advisor across seasons until it is done, fails, or is dropped (D-044).
+ */
+export interface Venture {
+  id: string;
+  title: string;
+  goal: string;
+  holderId: string;
+  since: number;
+  /** 0-100; 100 means done. */
+  progress: number;
+  status: VentureStatus;
+  /** Season the status last changed. */
+  ended?: number;
 }
 
 export interface ChronicleEntry {
@@ -342,6 +365,9 @@ export type Action =
   | { type: 'order'; order: Order }
   /** Withdraws the order given on a matter (the chief will settle it another way). */
   | { type: 'cancelOrder'; instanceId: string }
+  /** Starts, or drops, a venture the chief invented (D-044). */
+  | { type: 'startVenture'; title: string; goal: string; holderId: string }
+  | { type: 'dropVenture'; id: string }
   /** Records a short fact in the chronicle (D-043). */
   | { type: 'record'; text: string; about?: string[] }
   | { type: 'treat'; characterId: string; treatment: Treatment }
@@ -373,6 +399,12 @@ export interface JudgedAction {
    * matter closes; its limits are the widest its own options reach (see JUDGED_CAP).
    */
   matterId?: string;
+  /** A venture this verdict is one season's step of (D-044). */
+  ventureId?: string;
+  /** Venture only: change in progress (capped at VENTURE_STEP each way). */
+  progress?: number;
+  /** Venture only: the judge says it is finished one way or the other. */
+  ventureEnd?: 'done' | 'failed';
   order: string;
   outcome: Outcome;
   trueEffects: JudgedEffects;

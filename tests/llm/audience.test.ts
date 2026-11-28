@@ -14,6 +14,7 @@ import {
   FREE_ORDERS_PER_SEASON,
   type FreeOrder,
   splitSpeech,
+  ventureOrders,
 } from '../../src/llm/audience.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../../src/llm/judge.ts';
 import { voiceOf } from '../../src/llm/persona.ts';
@@ -445,5 +446,54 @@ describe('the chronicle in talk', () => {
     expect(facts).toEqual([
       { type: 'record', text: 'The river people know our name now.', about: [o.advisorId] },
     ]);
+  });
+});
+
+describe('ventures in talk', () => {
+  it('start_venture begins one held by the advisor; the brief and the judge see it', () => {
+    const h = councilHarness();
+    const c = h.council[0]!;
+    h.tool('start_venture').execute(
+      {
+        advisor_id: c.id,
+        title: 'Find the river people',
+        goal: 'Meet them and learn if they trade.',
+        objection: 'The river is high.',
+      },
+      h.ctx,
+    );
+    const v = h.get().ventures![0]!;
+    expect(v).toMatchObject({ holderId: c.id, status: 'active' });
+    expect(h.get().chronicle?.[0]?.text).toContain('The river is high.');
+    expect(buildBrief(h.get(), h.council)).toContain(`venture_id "${v.id}"`);
+    const [item] = ventureOrders(h.get());
+    expect(item).toMatchObject({ ventureId: v.id, advisorId: c.id });
+    expect(buildJudgePrompt(h.get(), [{ order: item!, fortune: 50 }])).toContain('A VENTURE');
+    const [act] = parseJudgement(
+      [
+        {
+          order_id: item!.id,
+          outcome: 'success',
+          report: 'We found them.',
+          progress: 35,
+          venture_end: 'done',
+        },
+      ],
+      [item!],
+    );
+    expect(act).toMatchObject({ ventureId: v.id, progress: 35, ventureEnd: 'done' });
+    expect(reduce(h.get(), act!).ventures![0]!.status).toBe('done');
+  });
+
+  it('drop_venture calls one off; a bad id is refused', () => {
+    const h = councilHarness();
+    const c = h.council[0]!;
+    h.tool('start_venture').execute(
+      { advisor_id: c.id, title: 'A wall', goal: 'Build a wall.' },
+      h.ctx,
+    );
+    expect(() => h.tool('drop_venture').execute({ venture_id: 'nope' }, h.ctx)).toThrow();
+    h.tool('drop_venture').execute({ venture_id: h.get().ventures![0]!.id }, h.ctx);
+    expect(h.get().ventures![0]!.status).toBe('dropped');
   });
 });
