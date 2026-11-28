@@ -573,9 +573,12 @@ invisibly, and model the player's style. Proposed next steps, in order:
    a fixed list (an advisor comes uninvited, a rumour, a stranger), engine-checked and capped.
 4. **Player model**: pure engine counters of the chief's habits (explains intent, checks reports,
    keeps promises, overrules objections) that shape pressures and carry the hidden purpose
-   (VISION.md). Principles to model first: mission command (give intent, not steps), selectorate
-   theory (keep the coalition that matters), Axelrod's cooperation (nice, provocable, forgiving,
-   clear; the shadow of the future).
+   (VISION.md). Never one framework per area (Mike, 2026-11-27: that leads to over-optimising
+   and predictable, one-track stories). Competing theories are voiced by advisors and rivals;
+   hidden per-game conditions decide which holds; rivals run different playbooks; the judge
+   weighs several lenses with a hidden per-game lean. Candidate lenses include mission command
+   and close control, selectorate theory and legitimacy, Axelrod's reciprocity and realist
+   self-help; see VISION.md.
 
 Misunderstanding stays an engine mechanic for matter orders. Judged free orders are the one place
 where outcomes are chosen outside the engine, inside hard caps; bots never use them, so balance

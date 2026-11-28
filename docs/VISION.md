@@ -60,6 +60,15 @@ labels; only through what succeeds, what fails, and how advisors and rivals reac
 judging rules should draw on real sources for these practices, and the decision log should note
 which practice a mechanic models.
 
+**No single right answer (Mike, 2026-11-27).** These fields are not hard sciences and their
+theories compete. One framework per area would mean over-optimising and "boring, one track
+stories", a game too easily gamed and predictable. So: advisors and rivals hold competing
+theories and argue for them; hidden conditions rolled per game decide which theory holds this
+time (what works depends on the situation); rival leaders each follow their own playbook; the
+judge weighs several lenses with a hidden per-game lean; and real tensions (trust versus
+oversight, firmness versus goodwill) stay unresolved. The lesson is reading the situation, not
+memorising a doctrine.
+
 ## What it is not
 
 - Not a tactics game. No maps you click units across. The map shows the world as you have been told it.

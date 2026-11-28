@@ -531,3 +531,10 @@ fun". **Alternatives:** summarising transcripts (lossy, unbounded), keeping full
 (cost grows 3x per season). **Open:** whether 60 facts is enough over a long dynasty; old
 promises may need pinning. **By:** Mike (direction), Claude (design).
 
+**D-042 amendment 2026-11-27 (no single right answer).** Mike: the hidden-purpose principles
+must not be one framework per area; these are contested fields, and one framework would make
+the game easy to game, predictable and one-track. Real practice enters as competing theories:
+held by advisors and rivals as worldviews, made true or false per game by hidden conditions,
+weighed by the judge through several lenses with a hidden per-game lean, with real tensions left
+unresolved. What the game rewards is reading the situation. **By:** Mike.
+

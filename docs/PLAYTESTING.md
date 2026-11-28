@@ -70,3 +70,8 @@ when it serves the story or is just fun." Built as a judge allowed to bend fortu
 direction, rarely, with its reason kept in the record (D-043). When reviewing playtests, check
 `bent` in the `judged-*` records to see whether it fudges too often or only in his favour.
 
+**2026-11-27, on the hidden purpose.** Mike: one principle per area is "too simple"; these aren't
+hard sciences and theories compete; a single framework "leads to over optimizing and thus boring,
+one track stories. I don't want it so easily gamed and predictable." Recorded as a D-042
+amendment and in VISION.md "No single right answer".
+
