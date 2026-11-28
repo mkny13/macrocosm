@@ -187,7 +187,7 @@ The risks, and how to contain them:
   phones keep the same slots; their contents change (Camp → Hall → Court → Desk).
 - **Four layouts to build and test.** Build one shell with layout presets, not four UIs. Only stage 1 is
   needed now; the others are built when their era exists (M4, M6). E2E smoke runs per preset.
-- **A player who liked the old layout.** Possible escape hatch: a setting to keep a preset. Argue it.
+- **A player who liked the old layout.** See the open question below.
 - **When it shifts.** At the era change only (an era change is already the player's decision, DESIGN 7.10,
   with a Triumph screen). Not by advisor count mid-era, so the screen never rearranges itself under you
   mid-season.
@@ -197,8 +197,14 @@ The risks, and how to contain them:
 - **Saves.** The preset is derived from the era in `GameState`, not stored separately, so loading a save
   always shows the right layout and the engine stays untouched.
 
-Open questions for Mike: should the player be able to pin a preset? Should stage 2 be its own preset or
-just stage 1 with more on it? Does the court stage (B) need the scene at all?
+Mike's answers (2026-11-28):
+- **The hall is its own stage** (its own preset, not stage 1 with more on it).
+- **Visuals accompany the text in every stage.** The court keeps a settlement picture; the desk keeps a
+  map. No stage is text only.
+- Keeping an old arrangement: still open; options laid out for Mike: (a) no override, the era decides;
+  (b) pin any earlier stage's layout in settings; (c) no layout override, but every stage has a "look"
+  control that opens the scene or map full screen. Claude recommends (c): it keeps the zoom-out message
+  and the visuals, and avoids a camp layout trying to show a 15-person court.
 
 ### Recommendation (before Mike's idea)
 
