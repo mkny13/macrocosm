@@ -24,7 +24,8 @@ src/
     index.ts        Public engine API
   content/      Data. Zod schemas (schema.ts) + era briefings, places, hazards, set pieces.
     schema.ts       Zod validation schemas for briefings, places, set pieces, directives
-    tribal.ts       Tribal era briefings, options, conditions, and narrative outcomes
+    tribal.ts       Barrel for tribal-era content; order of every exported array is a contract (tests/content-order.test.ts)
+    tribal/         techs.ts, arrivals.ts, briefings-{hunt-and-trade,camp-and-kin,council}.ts, roads.ts (+ roads-*.ts, opt.ts helper)
     places.ts       Graph of named Levant places (~12,000 BP) and route connections
     hazards.ts      Road and migration hazard briefings
     environment.ts  Seasonal climate event definitions

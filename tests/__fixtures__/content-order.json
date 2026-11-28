@@ -1,0 +1,65 @@
+{
+  "TRIBAL_TECHS": {
+    "ids": ["foraging-lore", "pottery", "agriculture", "bronze", "oral-law"],
+    "length": 701
+  },
+  "TRIBAL_BRIEFINGS": {
+    "ids": [
+      "break-camp",
+      "great-hunt",
+      "stranger-traders",
+      "rival-raid-plan",
+      "elders-teaching",
+      "planting-question",
+      "bronze-smith",
+      "winter-stores",
+      "marriage-alliance",
+      "sickness",
+      "young-warriors",
+      "sacred-grove",
+      "scouts",
+      "clan-gathering",
+      "predecessor-hunter-favour",
+      "elder-debt",
+      "elder-grudge",
+      "appoint-elder",
+      "appoint-warleader",
+      "appoint-huntmaster",
+      "appoint-speaker"
+    ],
+    "length": 23295
+  },
+  "ROAD_BRIEFINGS": {
+    "ids": [
+      "herd-tracks-split",
+      "ford-scouting",
+      "ford-crossing",
+      "smoke-on-horizon",
+      "smoke-parley",
+      "waterhole-fouled",
+      "pass-before-snow",
+      "carry-or-leave",
+      "cache-recovered",
+      "leave-the-lame",
+      "scouts-tall-tale",
+      "ground-wearing-out",
+      "last-of-the-grass",
+      "grass-fire-ahead",
+      "night-watch-winter",
+      "wandering-herders",
+      "spring-rights",
+      "lean-spring",
+      "wolves-on-the-flank"
+    ],
+    "length": 25650
+  },
+  "TRIBAL_ARRIVALS": {
+    "ids": [
+      "Council requires a War Leader",
+      "War Leader office opens",
+      "Council requires a Speaker to Strangers",
+      "Speaker to Strangers office opens"
+    ],
+    "length": 861
+  }
+}
