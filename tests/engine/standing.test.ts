@@ -640,6 +640,28 @@ describe('Standing orders: engine and content', () => {
     expect(nudged).toBe(true);
   });
 
+  function mockElderBriefing(turn: number): GameState['pending'][number] {
+    return {
+      briefingId: 'elder-briefing',
+      instanceId: 'inst-1',
+      turn,
+      options: [
+        {
+          id: 'opt-elder',
+          label: 'Elder task',
+          clarity: 100,
+          difficulty: 0,
+          delegates: ['elder'],
+          tempts: [],
+          success: {},
+          partial: {},
+          failure: {},
+          done: 'did elder task',
+        },
+      ],
+    };
+  }
+
   it('sensibleBot revokes active standing order when pending briefing would overload holder', () => {
     let state = setupFullCouncil(1);
     const elder = state.characters.find((c) => c.office === 'elder')!;
@@ -657,55 +679,25 @@ describe('Standing orders: engine and content', () => {
     const orderId = state.standing![0]!.id;
 
     // Add a pending briefing delegated to elder
-    state.pending = [
-      {
-        briefingId: 'elder-briefing',
-        instanceId: 'inst-1',
-        turn: state.turn,
-        options: [
-          {
-            id: 'opt-elder',
-            text: 'Elder task',
-            delegates: ['elder'],
-            effects: {},
-          },
-        ],
-      },
-    ];
+    state.pending = [mockElderBriefing(state.turn)];
 
     const actions = sensibleBot(state, Rng.fromSeed(42));
     const revokeAction = actions.find((a) => a.type === 'revokeStanding');
     expect(revokeAction).toEqual({ type: 'revokeStanding', id: orderId });
     // And does not issue a new standing order that would push elder's projected load past capacity
-    const issueAction = actions.find(
-      (a) => a.type === 'issueStanding' && a.holderId === elder.id,
-    );
+    const issueAction = actions.find((a) => a.type === 'issueStanding' && a.holderId === elder.id);
     expect(issueAction).toBeUndefined();
   });
 
   it('sensibleBot does not issue new standing order when it would overload holder', () => {
-    let state = setupFullCouncil(1);
+    const state = setupFullCouncil(1);
     const elder = state.characters.find((c) => c.office === 'elder')!;
     elder.load = 1;
     elder.capacity = 2;
     state.believed.food = 50; // standingWanted('ration-stores') is true
     state.standing = [];
 
-    state.pending = [
-      {
-        briefingId: 'elder-briefing',
-        instanceId: 'inst-1',
-        turn: state.turn,
-        options: [
-          {
-            id: 'opt-elder',
-            text: 'Elder task',
-            delegates: ['elder'],
-            effects: {},
-          },
-        ],
-      },
-    ];
+    state.pending = [mockElderBriefing(state.turn)];
 
     const actions = sensibleBot(state, Rng.fromSeed(42));
     const issueAction = actions.find(
@@ -728,21 +720,7 @@ describe('Standing orders: engine and content', () => {
     });
     expect(state.standing).toHaveLength(1);
 
-    state.pending = [
-      {
-        briefingId: 'elder-briefing',
-        instanceId: 'inst-1',
-        turn: state.turn,
-        options: [
-          {
-            id: 'opt-elder',
-            text: 'Elder task',
-            delegates: ['elder'],
-            effects: {},
-          },
-        ],
-      },
-    ];
+    state.pending = [mockElderBriefing(state.turn)];
 
     const actions = sensibleBot(state, Rng.fromSeed(42));
     const revokeAction = actions.find((a) => a.type === 'revokeStanding');

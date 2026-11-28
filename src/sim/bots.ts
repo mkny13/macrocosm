@@ -126,6 +126,14 @@ function standingWanted(state: GameState, directiveId: string): boolean {
   return state.log.some((l) => l.kind === 'threat' && l.turn >= state.turn - 2);
 }
 
+function directiveLoadCost(directiveId: string): number {
+  try {
+    return getStandingDirective(directiveId).loadCost;
+  } catch {
+    return 1;
+  }
+}
+
 /** Issue up to 2 sensible standing orders; revoke when the need passes or the holder is overloaded. */
 function standingActions(
   state: GameState,
@@ -142,18 +150,12 @@ function standingActions(
     const plan = STANDING_PLAN.find((p) => p.directiveId === o.directiveId);
     if (!plan) {
       if (holder) {
-        let cost = 1;
-        try {
-          cost = getStandingDirective(o.directiveId).loadCost;
-        } catch {}
+        const cost = directiveLoadCost(o.directiveId);
         projected.set(holder.id, (projected.get(holder.id) ?? 0) + cost);
       }
       continue;
     }
-    let cost = 1;
-    try {
-      cost = getStandingDirective(o.directiveId).loadCost;
-    } catch {}
+    const cost = directiveLoadCost(o.directiveId);
     const current = (holder ? projected.get(holder.id) : undefined) ?? 0;
     const projectedLoad = current + cost;
     if (!holder || projectedLoad > holder.capacity || !standingWanted(state, o.directiveId)) {
@@ -169,10 +171,7 @@ function standingActions(
     if (active.some((o) => o.directiveId === plan.directiveId)) continue;
     const holder = council.find((c) => c.office === plan.office);
     if (!holder || holder.burnout) continue;
-    let cost = 1;
-    try {
-      cost = getStandingDirective(plan.directiveId).loadCost;
-    } catch {}
+    const cost = directiveLoadCost(plan.directiveId);
     const current = projected.get(holder.id) ?? 0;
     if (current + cost > holder.capacity) continue;
     if (!standingWanted(state, plan.directiveId)) continue;
