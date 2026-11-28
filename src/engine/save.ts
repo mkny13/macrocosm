@@ -1,4 +1,9 @@
+import { gameStateSchema } from './saveSchema.ts';
 import type { Character, GameState, Motivator, Office } from './types.ts';
+
+export const SAVE_VERSION = 3 as const;
+
+export type SaveMigration = (raw: unknown) => unknown;
 
 const VALID_MOTIVATORS = new Set<string>([
   'duty',
@@ -24,13 +29,12 @@ interface RawCharacter extends Partial<Character> {
 }
 
 /**
- * Upgrades a version-3 game state if characters lack motivator or talent fields
- * (e.g. saves created before motivators and hidden talents existed).
- * Returns the upgraded state, or null if the save is not a valid version-3 game.
+ * In-place v3 save upgrade step: backfills motivator, talents, perceived.talents,
+ * and standing defaults for v3 saves created before those fields existed.
  */
-export function upgradeSave(s: unknown): GameState | null {
-  const g = s as GameState | null;
-  if (g?.version !== 3 || !g.world || typeof g.world.here !== 'string') return null;
+function migrateV3Defaults(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (g?.version !== SAVE_VERSION || !g.world || typeof g.world.here !== 'string') return null;
   if (!Array.isArray(g.characters)) return null;
 
   const validBase = g.characters.every(
@@ -74,7 +78,30 @@ export function upgradeSave(s: unknown): GameState | null {
   return g;
 }
 
-/** True when a parsed save is a version-3 game whose characters carry the load/fatigue, motivator, and talent fields. */
+export const MIGRATIONS: readonly SaveMigration[] = [migrateV3Defaults];
+
+/**
+ * Upgrades and validates a saved game state against the SAVE_VERSION contract and full schema.
+ * Returns the validated state, or null if the save is not a valid version-3 game.
+ */
+export function upgradeSave(s: unknown): GameState | null {
+  if (!s || typeof s !== 'object' || (s as { version?: unknown }).version !== SAVE_VERSION) {
+    return null;
+  }
+
+  let current: unknown = s;
+  for (const step of MIGRATIONS) {
+    current = step(current);
+    if (current === null) return null;
+  }
+
+  const parsed = gameStateSchema.safeParse(current);
+  if (!parsed.success) return null;
+
+  return current as GameState;
+}
+
+/** True when a parsed save is a valid current-version game state. */
 export function isCurrentSave(s: unknown): s is GameState {
   return upgradeSave(s) !== null;
 }

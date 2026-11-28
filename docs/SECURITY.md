@@ -39,15 +39,15 @@
 ## 4. Browser Untrusted Input
 
 - **What exists:**
-  1. *Local Storage Deserialization:* `src/ui/store.ts` retrieves player game state from browser `localStorage.getItem('macrocosm.save.v3')` and deserializes it via `JSON.parse(...) as GameState` without runtime schema validation.
+  1. *Local Storage Deserialization:* `src/ui/store.ts` retrieves player game state from browser `localStorage.getItem('macrocosm.save.v3')`, parses it with `JSON.parse`, and validates it on load via `upgradeSave` (`src/engine/save.ts`) using the Zod `gameStateSchema` (`src/engine/saveSchema.ts`).
   2. *SVG Icon Rendering:* `src/ui/components/Icon.tsx` renders SVGs from the vetted `@iconify-json/game-icons` set via `dangerouslySetInnerHTML`. Previously, an optional `title` attribute string was concatenated directly into the SVG markup: `(title ? `<title>${title}</title>` : '') + icon.body`.
 - **Finding:**
   1. Passing unescaped characters (such as `&`, `<`, `>`, `"`) or closing tags (`</title><script>`) to `Icon`'s `title` attribute allowed HTML/SVG markup injection into the DOM.
-  2. Unvalidated `JSON.parse` in `src/ui/store.ts` could cause runtime errors if local storage is corrupted or modified by hand. Because this data is strictly local to the user's browser, this is a stability and robustness concern rather than an escalation vulnerability.
+  2. Unvalidated `JSON.parse` in `src/ui/store.ts` could previously cause runtime errors if local storage was corrupted or modified by hand. Because this data is strictly local to the user's browser, this is a stability and robustness concern rather than an escalation vulnerability.
 - **Severity:** Medium (`Icon.tsx` unescaped title injection); Low (`src/ui/store.ts` save deserialization).
 - **Status:**
   - **Fixed in this PR:** `src/ui/components/Icon.tsx` now escapes `&`, `<`, `>`, and `"` before embedding the `title` in SVG innerHTML. Unit tests in `tests/security.test.ts` verify that injected `<script>` tags render as inert text rather than DOM elements.
-  - **Recommendation:** Add runtime schema validation with Zod (`GameStateSchema.safeParse`) when loading saves in `src/ui/store.ts` to gracefully handle corrupt local storage saves.
+  - **Fixed (#134):** Saves are now schema-validated on load via `upgradeSave` and `gameStateSchema.safeParse` (`src/engine/save.ts`, `src/engine/saveSchema.ts`), rejecting corrupt or malformed local storage saves before they reach `reduce`.
   - **Recommendation:** Implement a strict Content-Security-Policy (CSP) in deployment hosting headers (e.g., `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'`).
 
 ---

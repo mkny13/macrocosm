@@ -11,7 +11,12 @@ src/
     rng.ts          Rng: pure-rand xoroshiro128plus with serializable state
     characters.ts   Advisor generation, candidate generation, rivals, competence by office
     resolve.ts      The delegation pipeline (interpret → agenda → execute → report)
-    game.ts         newGame, reduce(state, action), the season loop, census, court, win/loss, hashState
+    game.ts         newGame, reduce(state, action), treat, appointments, hashState
+    season.ts       endSeason pipeline, checkSetPieces, arrivals, resolveOrders, upkeep, threats, census, checkEnd
+    ventures.ts     Ventures the chief invents in talk: verdict steps, unjudged drift, endings (D-044)
+    court.ts        Court politics, fatigue/burnout, load decay, whispers, plotting, and coups (court)
+    briefings.ts    Condition matching, briefing eligibility, drawBriefings, presenterOf
+    log.ts          Shared log helper, appointment pending helpers, season/turn constants
     places.ts       World of named places: initWorld, revealPlace (truth → believed), getRoutes, getNeighbors
     migration.ts    Travel progression, road hazards, camp moves
     scouting.ts     Scout orders, border exploration, rumor revelation
@@ -19,12 +24,14 @@ src/
     standing.ts     Standing directives resolution (per-advisor lasting orders)
     environment.ts  Seasonal climate hazards (droughts, floods, harsh winters)
     text.ts         Deterministic report templates
-    save.ts         Version-3 save validator and upgrader (upgradeSave, isCurrentSave)
+    save.ts         Save version contract, ordered MIGRATIONS, and load validator (SAVE_VERSION, MIGRATIONS, upgradeSave, isCurrentSave)
+    saveSchema.ts   Zod schema validation for GameState on load (gameStateSchema)
     dossier.ts      Advisor dossier summaries and history
     index.ts        Public engine API
   content/      Data. Zod schemas (schema.ts) + era briefings, places, hazards, set pieces.
     schema.ts       Zod validation schemas for briefings, places, set pieces, directives
-    tribal.ts       Tribal era briefings, options, conditions, and narrative outcomes
+    tribal.ts       Barrel for tribal-era content; order of every exported array is a contract (tests/content-order.test.ts)
+    tribal/         techs.ts, arrivals.ts, briefings-{hunt-and-trade,camp-and-kin,council}.ts, roads.ts (+ roads-*.ts, opt.ts helper)
     places.ts       Graph of named Levant places (~12,000 BP) and route connections
     hazards.ts      Road and migration hazard briefings
     environment.ts  Seasonal climate event definitions
@@ -92,7 +99,7 @@ Each directory in `src/` has strict dependency boundaries:
             ▼
 ┌────────────────────────────────────────────────────────┐
 │                        engine                          │
-│     (game.ts, resolve.ts, characters.ts, types.ts)     │
+│  (game.ts, season.ts, court.ts, briefings.ts, types.ts)│
 └───────────▲────────────────────────────────────────────┘
             │ imports definitions & schemas
             │
@@ -130,9 +137,10 @@ Adapted from OpenFrontIO's deterministic core and similar projects (docs/RESEARC
 
 ## Season Pipeline Order
 
-The full seasonal cycle runs deterministically when `reduce(state, { type: 'endSeason' })` executes. In `src/engine/game.ts` (lines 557–584), the calls run in this exact order:
+The full seasonal cycle runs deterministically when `reduce(state, { type: 'endSeason' })` executes. In `src/engine/season.ts` (`endSeason`), the calls run in this exact order:
 
 1. **Active set-piece auto-resolution (`resolveSetPiece`)**: If a multi-step set piece (such as the Great Hunt) was left unfinished by the player, it resolves automatically through default advisor delegation (huntmaster leads). `state.setPiece` is then cleared to `undefined`.
+   Then **ventures (`tendVentures` in `src/engine/ventures.ts`)**: a venture whose holder died fails; one with no verdict this season drifts forward a little by the holder's skill (D-044).
 2. **Resolve briefings & orders (`resolveOrders`)**: Processes each item in `state.pending` (excluding candidate appointments). If no player order was staged, the presenter acts autonomously (gaining +5 power). Each order resolves via `resolveOrder` (`interpret` → `agenda` → `execute` → `report`), modifying reality and logging reports. Dispatches `handleMigrationOrder` and `handleScoutOrder`. Pending briefings are cleared (retaining appointments), and `state.orders` is reset to `[]`.
 3. **Resolve standing orders (`resolveStanding`)**: Iterates all active `state.standing` directives, resolving them through the delegation pipeline and logging advisor execution reports.
 4. **Upkeep & consumption (`upkeep`)**: Applies baseline food consumption (`POPULATION * FOOD_PER_PERSON`) and camp food production based on local place traits, elder competence, and rationing directives. Adjusts population (growth or starvation) and cohesion. Updates advisor task load decay and fatigue strain.
@@ -142,12 +150,12 @@ The full seasonal cycle runs deterministically when `reduce(state, { type: 'endS
 8. **Seasonal environment (`resolveEnvironment`)**: Evaluates seasonal environmental hazards (e.g. harsh winter, floods, droughts) against current season and era conditions.
 9. **Advisor arrivals (`arrivals`)**: Checks unrepresented council offices (`warleader`, `speaker`). If era conditions match, logs arrival text and creates a pending appointment.
 10. **Winter census (`census`)**: Triggers only in winter (`seasonOf(state.turn) === 3`). Synchronizes `state.believed = { ...state.resources }`. Uncovers discrepancies and lies in past resolutions and place beliefs, logging exposures.
-11. **Court politics & coups (`court`)**: Updates living advisor plotting counters based on loyalty, fear, ambition, and rivalries. Tests for coup attempts; if a coup succeeds, the leader is deposed. Decays accumulated advisor power.
+11. **Court politics & coups (`court` in `src/engine/court.ts`)**: Updates living advisor plotting counters based on loyalty, fear, ambition, and rivalries. Tests for coup attempts; if a coup succeeds, the leader is deposed. Decays accumulated advisor power.
 12. **End-game check (`checkEnd`)**: Evaluates win condition (Gathering triumph at population ≥ 80 with clan-unification flags) or loss conditions (population < 15, cohesion ≤ 0, or successful coup).
 13. **Halt on terminal status**: If `state.status.kind !== 'playing'`, the pipeline halts immediately without advancing the turn counter.
 14. **Advance turn**: Increments `state.turn++`, advances turn numbers on lingering pending appointments, resets `state.attention = ATTENTION_PER_SEASON` (3), and logs the new season.
 15. **Check set pieces (`checkSetPieces`)**: Evaluates trigger conditions for narrative set pieces (e.g. Great Hunt in late summer/autumn). If conditions are met, activates `state.setPiece`.
-16. **Draw briefings (`drawBriefings`)**: Selects weighted briefings from the era pool matching conditions (`matchesCondition`) using deterministic `rng`, populating `state.pending` up to council hand size.
+16. **Draw briefings (`drawBriefings` in `src/engine/briefings.ts`)**: Selects weighted briefings from the era pool matching conditions (`matchesCondition`) using deterministic `rng`, populating `state.pending` up to council hand size.
 
 ## GameState Ownership
 
@@ -158,33 +166,33 @@ Every top-level field of `GameState` (`src/engine/types.ts`) has a clear writer 
 | `version` | `3` | `engine/game.ts` (`newGame`) | `engine/save.ts`, `ui/store.ts` | Save schema version contract |
 | `seed` | `number` | `engine/game.ts` (`newGame`) | `ui/store.ts`, tests | Initial game seed |
 | `rng` | `number[]` | `engine/game.ts` (`newGame`, `reduce`) | `engine/rng.ts` | Serialized pure-rand xoroshiro128+ state |
-| `turn` | `number` | `engine/game.ts` (`newGame`, `endSeason`) | `engine/*`, `sim/*`, `ui/*` | Current turn index (season) |
+| `turn` | `number` | `engine/game.ts` (`newGame`), `engine/season.ts` (`endSeason`) | `engine/*`, `sim/*`, `ui/*` | Current turn index (season) |
 | `era` | `Era` | `engine/game.ts` (`newGame`) | `engine/*`, `content/*`, `ui/*` | Current civilization era (`'tribal'`) |
 | `tribeName` | `string` | `engine/game.ts` (`newGame`) | `ui/*`, `engine/game.ts` | Procedurally generated tribe name |
-| `leaderName` | `string` | `engine/game.ts` (`newGame`) | `ui/*`, `engine/game.ts` | Procedurally generated chief name |
-| `resources` | `Resources` | `engine/game.ts`, `engine/resolve.ts`, `engine/standing.ts`, `engine/setpiece.ts` | `engine/*` (hidden from player) | Ground truth resources (food, population, warriors, cohesion, knowledge) |
-| `believed` | `Resources` | `engine/game.ts` (`newGame`, `census`, `court`, `treat`), `engine/resolve.ts`, `engine/standing.ts`, `engine/setpiece.ts` | `ui/*`, `sim/*`, `engine/*` | Resources perceived by ruler; reconciled to truth during winter census |
-| `world` | `WorldState` | `engine/places.ts` (`initWorld`), `engine/migration.ts`, `engine/scouting.ts`, `engine/game.ts` | `ui/*`, `sim/*`, `engine/*` | Levant place graph (`places` truth, `believed` beliefs, `here`, `travel`) |
-| `rivalStrength` | `number` | `engine/game.ts` (`newGame`, `threats`), `engine/resolve.ts` (`applyEffects`) | `engine/game.ts` (`threats`, `court`) | Hidden strength of the rival clan |
-| `characters` | `Character[]` | `engine/characters.ts`, `engine/game.ts`, `engine/resolve.ts` | `ui/*`, `sim/*`, `engine/*` | Advisors and candidates; contains hidden `traits` and player `perceived` |
+| `leaderName` | `string` | `engine/game.ts` (`newGame`) | `ui/*`, `engine/game.ts`, `engine/season.ts` | Procedurally generated chief name |
+| `resources` | `Resources` | `engine/game.ts`, `engine/season.ts`, `engine/resolve.ts`, `engine/standing.ts`, `engine/setpiece.ts` | `engine/*` (hidden from player) | Ground truth resources (food, population, warriors, cohesion, knowledge) |
+| `believed` | `Resources` | `engine/game.ts` (`newGame`, `treat`), `engine/season.ts` (`census`, `upkeep`, `threats`), `engine/resolve.ts`, `engine/standing.ts`, `engine/setpiece.ts` | `ui/*`, `sim/*`, `engine/*` | Resources perceived by ruler; reconciled to truth during winter census |
+| `world` | `WorldState` | `engine/places.ts` (`initWorld`), `engine/migration.ts`, `engine/scouting.ts`, `engine/season.ts` | `ui/*`, `sim/*`, `engine/*` | Levant place graph (`places` truth, `believed` beliefs, `here`, `travel`) |
+| `rivalStrength` | `number` | `engine/game.ts` (`newGame`), `engine/season.ts` (`threats`), `engine/resolve.ts` (`applyEffects`) | `engine/season.ts` (`threats`), `engine/briefings.ts` (`matchesCondition`) | Hidden strength of the rival clan |
+| `characters` | `Character[]` | `engine/characters.ts`, `engine/game.ts`, `engine/court.ts`, `engine/season.ts`, `engine/resolve.ts` | `ui/*`, `sim/*`, `engine/*` | Advisors and candidates; contains hidden `traits` and player `perceived` |
 | `techs` | `string[]` | `engine/game.ts` (`newGame`), `engine/resolve.ts` (`applyEffects`) | `engine/*`, `content/*`, `ui/*` | Unlocked technological discoveries |
-| `flags` | `string[]` | `engine/game.ts`, `engine/resolve.ts`, `engine/setpiece.ts` | `engine/*`, `content/*`, `ui/*` | Narrative state and backstory flags |
-| `pending` | `Pending[]` | `engine/game.ts` (`newGame`, `drawBriefings`, `arrivals`, `createAppointmentPending`, `cancelOrder`, `endSeason`) | `ui/*`, `sim/*`, `engine/game.ts` | Current season's briefings and pending appointments |
-| `orders` | `Order[]` | `engine/game.ts` (`reduce` for `'order'`, `'cancelOrder'`), cleared in `endSeason` | `ui/*`, `engine/game.ts` | Staged orders awaiting season resolution |
-| `attention` | `number` | `engine/game.ts` (`newGame`, reset in `endSeason`, decremented on `'treat'`) | `ui/*`, `engine/game.ts` | Available attention points for advisor treatments |
-| `resolutions` | `Resolution[]` | `engine/game.ts` (`resolveOrders`), `engine/standing.ts`, `engine/setpiece.ts` | `engine/game.ts` (`census`), `engine/dossier.ts`, `ui/*` | Historical resolution outcomes with truth vs report |
-| `log` | `LogEntry[]` | `engine/game.ts` (`log` helper across engine modules) | `ui/*`, `sim/*` (threat log), `engine/dossier.ts` | Narrative chronicle entries |
-| `status` | `GameStatus` | `engine/game.ts` (`newGame`, `checkEnd`, `court`) | `ui/*`, `sim/*`, `engine/game.ts` | Active game status (`'playing'`, `'won'`, `'lost'`) |
-| `nextId` | `number` | `engine/game.ts` (`newGame`, `nextInstanceId`) | `engine/game.ts` | Monotonic counter for unique IDs |
-| `triumphs` | `Triumph[]` | `engine/game.ts` (`newGame`, `checkEnd`) | `ui/*`, `engine/game.ts` | Achieved milestones |
-| `activeTriumph` | `string \| null` | `engine/game.ts` (`checkEnd`, cleared on `'acknowledgeTriumph'`) | `ui/*`, `sim/*`, `engine/game.ts` | Active triumph modal state |
+| `flags` | `string[]` | `engine/game.ts`, `engine/briefings.ts`, `engine/season.ts`, `engine/resolve.ts`, `engine/setpiece.ts` | `engine/*`, `content/*`, `ui/*` | Narrative state and backstory flags |
+| `pending` | `Pending[]` | `engine/game.ts` (`newGame`, `appointCandidate`), `engine/briefings.ts` (`drawBriefings`), `engine/season.ts` (`arrivals`, `resolveOrders`, `endSeason`), `engine/log.ts` (`createAppointmentPending`) | `ui/*`, `sim/*`, `engine/*` | Current season's briefings and pending appointments |
+| `orders` | `Order[]` | `engine/game.ts` (`reduce` for `'order'`, `'cancelOrder'`), cleared in `engine/season.ts` (`resolveOrders`) | `ui/*`, `engine/game.ts`, `engine/season.ts` | Staged orders awaiting season resolution |
+| `attention` | `number` | `engine/game.ts` (`newGame`, decremented on `'treat'`), reset in `engine/season.ts` (`endSeason`) | `ui/*`, `engine/game.ts` | Available attention points for advisor treatments |
+| `resolutions` | `Resolution[]` | `engine/season.ts` (`resolveOrders`, `threats`), `engine/standing.ts`, `engine/setpiece.ts` | `engine/season.ts` (`census`), `engine/dossier.ts`, `ui/*` | Historical resolution outcomes with truth vs report |
+| `log` | `LogEntry[]` | `engine/log.ts` (`log` helper across engine modules) | `ui/*`, `sim/*` (threat log), `engine/dossier.ts` | Narrative chronicle entries |
+| `status` | `GameStatus` | `engine/game.ts` (`newGame`), `engine/season.ts` (`checkEnd`), `engine/court.ts` (`court`) | `ui/*`, `sim/*`, `engine/game.ts`, `engine/season.ts` | Active game status (`'playing'`, `'won'`, `'lost'`) |
+| `nextId` | `number` | `engine/game.ts` (`newGame`, `appointCandidate`, `issueStanding`), `engine/briefings.ts` (`drawBriefings`), `engine/log.ts` (`createAppointmentPending`) | `engine/*` | Monotonic counter for unique IDs |
+| `triumphs` | `Triumph[]` | `engine/game.ts` (`newGame`), `engine/season.ts` (`checkEnd`) | `ui/*`, `engine/season.ts` | Achieved milestones |
+| `activeTriumph` | `string \| null` | `engine/season.ts` (`checkEnd`), cleared in `engine/game.ts` (`'acknowledgeTriumph'`) | `ui/*`, `sim/*`, `engine/game.ts` | Active triumph modal state |
 | `standing` | `StandingOrder[]?` | `engine/game.ts` (`issueStanding`, `revokeStanding`), `engine/standing.ts` | `ui/*`, `sim/*`, `engine/standing.ts`, `engine/game.ts` | Active lasting advisor directives |
-| `setPiece` | `ActiveSetPiece?` | `engine/game.ts` (`triggerSetPiece`, `setPieceChoice`, cleared in `endSeason`), `engine/setpiece.ts` | `ui/*`, `sim/*`, `engine/setpiece.ts`, `engine/game.ts` | Active multi-step narrative set piece |
+| `setPiece` | `ActiveSetPiece?` | `engine/setpiece.ts` (`triggerSetPiece`, `reduceSetPieceChoice`), cleared in `engine/season.ts` (`endSeason`) | `ui/*`, `sim/*`, `engine/setpiece.ts`, `engine/season.ts` | Active multi-step narrative set piece |
 
 ## Cross-Module Invariants
 
 1. **Character Lifecycle & Office Vacancies:**
-   - **Death and Banishment:** Advisors lose living status (`alive = false`) in exactly two places in `src/engine/game.ts`: line 539 (`treat` with `'banish'`) and line 882 (`court` coup).
+   - **Death and Banishment:** Advisors lose living status (`alive = false`) in exactly two places: `src/engine/game.ts` (`treat` with `'banish'`) and `src/engine/court.ts` (`court` coup).
    - **Backer Integrity:** When an advisor dies or is exiled, any pending candidate in `state.pending` that lists them in `backer: { kind: 'advisor', id }` must not crash subsequent appointment orders.
    - **Office Continuity:** Whenever an advisor leaves the council, `createAppointmentPending` generates a replacement slate of 2–3 candidates with distinct backers. The office remains vacant until an `'appoint'` action is chosen.
 2. **Truth vs. Believed & Perceived:**
@@ -197,8 +205,8 @@ Every top-level field of `GameState` (`src/engine/types.ts`) has a clear writer 
    - Engine, content, and simulation code are integer-only, pure, and strictly forbidden from calling impure platform APIs (`Math.random`, `Date`, `localStorage`, `fetch`, DOM).
    - Determinism is locked by `tests/engine/golden.test.ts`. Any non-intentional drift in replay hashes across 15 bot/seed combinations triggers an immediate test failure against `tests/engine/__fixtures__/golden-hashes.json`.
 4. **The Save Contract:**
-   - Saved games are versioned (`version: 3`) and stored in `localStorage` key `macrocosm.save.v3`.
-   - `upgradeSave` in `src/engine/save.ts` safely validates base numeric fields and backfills missing properties (motivators, talents, load/fatigue/burnout, standing).
+   - Saved games are versioned (`SAVE_VERSION = 3`) and stored in `localStorage` key `macrocosm.save.v3`.
+   - `upgradeSave` in `src/engine/save.ts` checks the version, runs the ordered `MIGRATIONS` pipeline to backfill defaults (motivators, talents, perceived.talents, standing), and validates the full state against `gameStateSchema` (`src/engine/saveSchema.ts`).
    - `loadSave` in `src/ui/store.ts` purges legacy `v1`/`v2` keys and loads/upgrades `v3` saves, returning `null` on corrupt saves.
 
 ## Ranked Architecture Findings
@@ -207,7 +215,7 @@ The following architectural findings are prioritized for refactoring before furt
 
 | Rank | Severity | Issue / Finding | Evidence (file:line / follow-ups) | Recommendation |
 |---|---|---|---|---|
-| 1 | **High** | Split the season pipeline out of `game.ts` | `src/engine/game.ts:557-584`. `endSeason` orchestrates ~12 disparate sub-phases inside a 966-line hub file. It causes merge conflicts across nearly every engine issue. Related to standing order integration (#106) and bot standing order evaluation (#110). | **Refactor now** (#132) |
+| 1 | **High** | Split the season pipeline out of `game.ts` | `src/engine/season.ts`, `src/engine/court.ts`, `src/engine/briefings.ts`. Extracted `endSeason` and season sub-phases out of `game.ts` to prevent merge conflicts across engine issues. Related to standing order integration (#106) and bot standing order evaluation (#110). | **Refactor now** (#132 - completed) |
 | 2 | **High** | Single owner for character lifecycle | `src/engine/game.ts:536-550`, `src/engine/game.ts:882`, `src/engine/characters.ts:160`. `alive = false` is set ad-hoc in `treat` and `court`. Orphaned backer IDs linger in `Pending` appointments, and dead advisors retain active standing directives unless manually cleaned. Explains advisor aging/death (#36), heir succession (#34), and backer reassignment (#105). | **Refactor now** (#133) |
 | 3 | **Medium** | Explicit save-version contract & full load validation | `src/engine/save.ts:31-75`, `src/ui/store.ts:11-27`. `upgradeSave` uses brittle manual type casts (`as unknown as RawCharacter[]`) rather than schema validation (like Zod in `src/content/schema.ts`). Evolving state fields (such as `standing` and `setPiece`) risk undetected runtime corruption. | **Refactor now** (#134) |
 | 4 | **Medium** | Split `tribal.ts` by theme | `src/content/tribal.ts` (~1200+ lines). Monolithic content file bundling all tribal briefings (food, hazards, migration, rival, tech). Major bottleneck for content contributors and agent worktrees. | **Refactor now** (#135) |

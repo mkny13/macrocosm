@@ -582,3 +582,11 @@ left and arrived in the same end-season, so the road view never showed in normal
 3. **`max_parallel = 1` concurrency constraint:** Retain `max_parallel = 1` in `~/.mahler/config.toml` until the monolithic `src/engine/game.ts` season pipeline (#132) and character lifecycle (#133) refactors are merged.
 4. **Target `max_parallel = 2`:** Once #132, #133, and #135 (theme-split for `tribal.ts`) land, raise `max_parallel` to 2. Decoupling the engine pipeline and content files removes the `game.ts` and `tribal.ts` merge bottlenecks, allowing independent engine and content issues to build in parallel without file overlap serialization.
 **Why:** Lock current simulation behavior prior to structural refactoring (#117); prevent worktree collisions across Mahler agents. **By:** Gemini.
+
+### D-043 · 2026-11-28 · Explicit save-version contract and load schema validation (issue #134)
+
+**Decision:**
+1. **Explicit version and migration pipeline:** `src/engine/save.ts` defines `SAVE_VERSION = 3` and an ordered `MIGRATIONS` array of `(raw: unknown) => unknown` steps. Today it holds one step: the in-place v3 upgrade (backfilling `motivator`, `talents`, `perceived.talents`, and `standing`).
+2. **Full schema validation on load:** `src/engine/saveSchema.ts` declares `gameStateSchema` mirroring `src/engine/types.ts` with integer validation (`z.number().int()`). `upgradeSave` checks the save version, executes `MIGRATIONS`, validates with `gameStateSchema.safeParse`, and returns the validated state (preserving key order for identical `hashState`) or `null` if invalid.
+3. **Compatibility rule:** A new optional field needs a default in a migration step; a breaking shape change bumps `SAVE_VERSION` and adds a step.
+**Why:** Prevent corrupted or hand-edited `localStorage` saves from reaching `reduce` with invalid shapes while ensuring every game-produced save loads to an identical `hashState`. **By:** Gemini.

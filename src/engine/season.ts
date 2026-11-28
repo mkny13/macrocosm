@@ -1,0 +1,281 @@
+import { ARRIVALS, getBriefing, getSetPiece, SET_PIECES } from '../content/index.ts';
+import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
+import { byId, living } from './characters.ts';
+import { court } from './court.ts';
+import { resolveEnvironment } from './environment.ts';
+import {
+  ATTENTION_PER_SEASON,
+  createAppointmentPending,
+  log,
+  SEASONS,
+  seasonOf,
+  TRIUMPH_GATHERING,
+  WIN_POPULATION,
+  yearOf,
+} from './log.ts';
+import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './migration.ts';
+import { applyResources, resolveOrder } from './resolve.ts';
+import { clamp, type Rng } from './rng.ts';
+import { handleScoutOrder } from './scouting.ts';
+import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
+import { resolveStanding } from './standing.ts';
+import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
+import type { GameState, Office, Pending, Resources } from './types.ts';
+import { tendVentures } from './ventures.ts';
+
+export function endSeason(state: GameState, rng: Rng): void {
+  if (state.setPiece && !state.setPiece.resolution) {
+    const def = getSetPiece(state.setPiece.defId);
+    if (def) {
+      resolveSetPiece(state, rng, def, state.setPiece);
+    }
+  }
+  state.setPiece = undefined;
+  tendVentures(state, rng);
+  resolveOrders(state, rng);
+  resolveStanding(state, rng);
+  upkeep(state, rng);
+
+  updatePlaceDepletion(state);
+  processTravel(state, rng);
+  threats(state, rng);
+  resolveEnvironment(state, rng);
+  arrivals(state, rng);
+  if (seasonOf(state.turn) === 3) census(state, rng);
+  court(state, rng);
+  checkEnd(state);
+  if (state.status.kind !== 'playing') return;
+  state.turn++;
+  for (const p of state.pending) p.turn = state.turn;
+  state.attention = ATTENTION_PER_SEASON;
+  log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
+  checkSetPieces(state, rng);
+  drawBriefings(state, rng);
+}
+
+function checkSetPieces(state: GameState, rng: Rng): void {
+  for (const sp of SET_PIECES) {
+    if (canTriggerSetPiece(state, sp)) {
+      triggerSetPiece(state, rng, sp.id);
+      break;
+    }
+  }
+}
+
+function arrivals(state: GameState, rng: Rng): void {
+  const unarrived: Office[] = ['warleader', 'speaker'];
+  for (const office of unarrived) {
+    if (state.characters.some((c) => c.office === office)) continue;
+    if (state.pending.some((p) => p.office === office || p.briefingId === `appoint-${office}`))
+      continue;
+    const def = ARRIVALS.find(
+      (a) => a.office === office && a.era === state.era && matchesCondition(state, a.when),
+    );
+    if (!def) continue;
+    log(state, 'court', fill(def.logText, state));
+    createAppointmentPending(state, rng, office);
+  }
+}
+
+function resolveOrders(state: GameState, rng: Rng): void {
+  const pending: Pending[] = [...state.pending];
+  for (const p of pending) {
+    if (p.candidates && p.office) {
+      // Pending appointment remains vacant until an appointment order/action is made
+      continue;
+    }
+    const b = getBriefing(p.briefingId);
+    const availableOptions = p.options ?? b.options;
+    let order = state.orders.find((o) => o.instanceId === p.instanceId);
+    let delegate = order ? byId(state, order.delegateId) : undefined;
+    if (!order || !delegate?.alive) {
+      // The leader said nothing: the presenter acts on their own judgment, and gains standing.
+      // On the road, the march leader handles the hazard unless the presenter is someone else's call.
+      const leader =
+        b.when.hazard !== undefined ? byId(state, state.world.travel?.leaderId ?? '') : undefined;
+      const presenter = leader?.alive ? leader : presenterOf(state, b);
+      if (!presenter) continue;
+      const opt =
+        availableOptions.find((o) => o.tempts.includes(presenter.motivator)) ?? availableOptions[0];
+      if (!opt) continue;
+      order = { instanceId: p.instanceId, optionId: opt.id, delegateId: presenter.id };
+      delegate = presenter;
+      presenter.power = clamp(presenter.power + 5, 0, 100);
+      log(
+        state,
+        'court',
+        `With no word from you, ${presenter.name} acted on "${fill(b.title, state)}" alone.`,
+        presenter.id,
+      );
+    }
+    const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions);
+    state.resolutions.push(r);
+    handleMigrationOrder(state, r, delegate, rng);
+    handleScoutOrder(state, rng, r, delegate, p, availableOptions);
+    log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);
+    for (const t of r.trueEffects.techs ?? [])
+      log(state, 'tech', `Your people have learned something new: ${t}.`);
+  }
+  state.pending = state.pending.filter((p) => p.candidates && p.candidates.length > 0);
+  state.orders = [];
+}
+
+const PRODUCE = [6, 7, 8, 2];
+
+function upkeep(state: GameState, rng: Rng): void {
+  const r = state.resources;
+  const season = seasonOf(state.turn);
+  let produce = Math.floor((r.population * PRODUCE[season]!) / 10);
+  // A season on the road produces nothing; the departure season was spent in camp (D-041).
+  const travel = state.world?.travel;
+  if (travel && travel.startedTurn !== state.turn) {
+    produce = 0;
+  } else {
+    const currentPlace = state.world ? state.world.places[state.world.here] : undefined;
+    if (currentPlace) {
+      produce = Math.floor((produce * currentPlace.traits.game) / 50);
+    }
+  }
+  if (season === 3 && state.techs.includes('foraging-lore'))
+    produce += Math.floor(r.population / 5);
+  if (season !== 3 && state.techs.includes('agriculture')) produce += Math.floor(r.population / 4);
+  const eat = Math.floor((r.population * 5) / 10 + (r.warriors * 3) / 10);
+  // Food rots: a little always (more without pottery), and a surplus rots faster.
+  const surplus = Math.max(0, r.food - r.population * 2);
+  const spoil =
+    Math.floor(surplus / 5) +
+    (season === 3 && !state.techs.includes('pottery') ? Math.floor(r.food / 8) : 0);
+  const delta = produce - eat - spoil;
+  const food = r.food + delta;
+  const change: Partial<Resources> = { food: delta };
+  if (food < 0) {
+    change.population = -Math.ceil(-food / 3);
+    change.cohesion = -6;
+    log(state, 'season', 'The stores are empty. People are starving.');
+  } else if (season < 3 && food > r.population) {
+    change.population = Math.max(1, Math.floor(r.population / 18));
+  }
+  change.cohesion = (change.cohesion ?? 0) + (r.cohesion < 50 ? 1 : r.cohesion > 60 ? -1 : 0);
+  const knowledge =
+    1 + Math.floor((living(state).find((c) => c.office === 'elder')?.traits.competence ?? 0) / 30);
+  change.knowledge = knowledge;
+  applyResources(state.resources, change);
+  // The leader sees the same seasonal change applied to what they believe.
+  applyResources(state.believed, change);
+  if (rng.chance(5)) {
+    applyResources(state.resources, { food: 15 });
+    applyResources(state.believed, { food: 15 });
+    log(state, 'season', 'A beached whale! The gods are generous this season.');
+  }
+}
+
+function threats(state: GameState, rng: Rng): void {
+  state.rivalStrength = clamp(state.rivalStrength + rng.int(0, 3), 0, 999);
+  const r = state.resources;
+  const defense =
+    Math.floor(r.warriors * (state.techs.includes('bronze') ? 1.5 : 1)) +
+    (state.flags.includes('palisade') ? 10 : 0);
+  if (!rng.chance(Math.max(0, Math.floor((state.rivalStrength - defense) * 0.8) + 1))) return;
+  if (!state.flags.includes('rival-threat')) state.flags.push('rival-threat');
+  const wl = living(state).find((c) => c.office === 'warleader');
+  const repelled = defense * 10 >= state.rivalStrength * 8;
+  const losses: Partial<Resources> = repelled
+    ? { warriors: -rng.int(0, 2) }
+    : {
+        food: -Math.min(r.food, Math.floor(state.rivalStrength * 0.5)),
+        population: -Math.floor(state.rivalStrength / 8),
+        warriors: -rng.int(1, 2),
+        cohesion: -3,
+      };
+  applyResources(state.resources, losses);
+  state.rivalStrength = clamp(state.rivalStrength - 4, 0, 999);
+  const lie =
+    !repelled && wl !== undefined && rng.chance(((100 - wl.traits.honesty) * 6) / 10 + wl.fear / 3);
+  const told: Partial<Resources> = lie
+    ? Object.fromEntries(Object.entries(losses).map(([k, v]) => [k, Math.trunc((v ?? 0) / 3)]))
+    : losses;
+  applyResources(state.believed, told);
+  const teller = wl ? `${wl.name} reports` : 'Survivors report';
+  log(
+    state,
+    'threat',
+    repelled
+      ? `The ${RIVAL_NAME} raided at dawn. ${teller}: "We drove them off."`
+      : `The ${RIVAL_NAME} raided at dawn. ${teller}: "${lie ? 'They took little. We held.' : 'They took much. We could not hold them.'}"`,
+    wl?.id,
+  );
+  if (lie && wl) {
+    state.resolutions.push({
+      turn: state.turn,
+      instanceId: `raid${state.turn}`,
+      briefingId: 'rival-raid-plan',
+      orderedOptionId: 'raid',
+      executedOptionId: 'raid',
+      delegateId: wl.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'partial',
+      lied: true,
+      trueEffects: { resources: losses },
+      reportedEffects: { resources: told },
+      exposed: false,
+    });
+  }
+}
+
+function census(state: GameState, rng: Rng): void {
+  const diffs = (Object.keys(state.resources) as (keyof Resources)[])
+    .map((k) => [k, state.resources[k] - state.believed[k]] as const)
+    .filter(([, d]) => d !== 0);
+  if (diffs.length) {
+    const text = diffs.map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d}`).join(', ');
+    log(state, 'census', `The winter count differs from what you were told: ${text}.`);
+  } else {
+    log(state, 'census', 'The winter count matches what you were told.');
+  }
+  state.believed = { ...state.resources };
+  for (const r of state.resolutions) {
+    if (r.exposed || !(r.lied || r.diverted)) continue;
+    if (!rng.chance(55)) continue;
+    r.exposed = true;
+    const targetPlaceId = r.orderedOptionId.startsWith('scout:')
+      ? r.orderedOptionId.slice(6)
+      : r.executedOptionId.startsWith('scout:')
+        ? r.executedOptionId.slice(6)
+        : undefined;
+    if (targetPlaceId && state.world?.believed[targetPlaceId]) {
+      state.world.believed[targetPlaceId].exposed = true;
+    }
+    const c = byId(state, r.delegateId);
+    if (c) {
+      if (r.lied) c.perceived.honesty = clamp(c.perceived.honesty - 15, 0, 100);
+      if (r.diverted) c.perceived.loyalty = clamp(c.perceived.loyalty - 12, 0, 100);
+    }
+    log(state, 'census', exposureText(state, r, c), c?.id);
+  }
+}
+
+function checkEnd(state: GameState): void {
+  if (state.status.kind !== 'playing') return;
+  const r = state.resources;
+  if (
+    state.flags.includes('clans-joined') &&
+    r.population >= WIN_POPULATION &&
+    !state.triumphs.some((t) => t.id === TRIUMPH_GATHERING)
+  ) {
+    state.triumphs.push({ id: TRIUMPH_GATHERING, turn: state.turn });
+    state.activeTriumph = TRIUMPH_GATHERING;
+    log(state, 'era', `The clans unite under ${state.leaderName}. A chiefdom is born.`);
+  }
+
+  if (r.population < 15) {
+    state.status = { kind: 'lost', reason: 'Too few of your people remain. The tribe is no more.' };
+  } else if (r.cohesion <= 0) {
+    state.status = {
+      kind: 'lost',
+      reason: 'The families drift apart to other fires. Your tribe has scattered.',
+    };
+  }
+  if (state.status.kind === 'lost') log(state, 'era', state.status.reason);
+}
