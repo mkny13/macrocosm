@@ -84,7 +84,7 @@ export function CouncilChat({
             onSelect={onSelect}
           />
         ))}
-        <div ref={end} />
+        <div ref={end} data-testid="chat-feed-end" />
       </div>
       <EndSeason state={state} onEnd={() => dispatch({ type: 'endSeason' })} />
     </section>

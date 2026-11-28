@@ -229,6 +229,7 @@ describe('CouncilChat scrolling behavior', () => {
 
     expect(scrollCalls.length).toBeGreaterThanOrEqual(1);
     const lastCall = scrollCalls[scrollCalls.length - 1]!;
+    expect(lastCall.element).toBe(screen.getByTestId('chat-feed-end'));
     expect(lastCall.options).toEqual({ block: 'end' });
     expect(screen.queryByTestId('setpiece')).toBeNull();
   });
