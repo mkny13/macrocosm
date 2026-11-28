@@ -176,6 +176,7 @@ export function resolveOrder(
   optionId: string,
   delegate: Character,
   options?: OptionDef[],
+  byRuler = true,
 ): Resolution {
   const briefing = getBriefing(pending.briefingId);
   const opts = options ?? pending.options ?? briefing.options;
@@ -282,30 +283,34 @@ export function resolveOrder(
   const shift = reportedOutcome === 'success' ? 4 : reportedOutcome === 'partial' ? 0 : -5;
   delegate.perceived.competence = clamp(delegate.perceived.competence + shift, 0, 100);
 
-  // Passed-over holder of the same domain gains a grudge.
-  const primaryOffice = executed.delegates[0];
-  for (const other of state.characters) {
-    if (!other.alive || other.id === delegate.id || other.office !== primaryOffice) continue;
-    addMemory(
-      other,
-      createMemory(state, 'credit_taken', {
-        targetId: delegate.id,
-        targetName: delegate.name,
-        summary: `${delegate.name} took credit for my domain`,
-      }),
-    );
-  }
+  // Memories of the ruler's choices form only when the ruler gave the order. When an advisor acted
+  // alone, nobody was trusted or passed over. Gratitude follows the *reported* outcome, never the
+  // true one, so the dossier cannot reveal an unexposed lie.
+  if (byRuler) {
+    // Passed-over holder of the same domain gains a grudge.
+    const primaryOffice = executed.delegates[0];
+    for (const other of state.characters) {
+      if (!other.alive || other.id === delegate.id || other.office !== primaryOffice) continue;
+      addMemory(
+        other,
+        createMemory(state, 'credit_taken', {
+          targetId: delegate.id,
+          targetName: delegate.name,
+          summary: `${delegate.name} took credit for my domain`,
+        }),
+      );
+    }
 
-  // A successful delegation earns the delegate's gratitude.
-  if (outcome === 'success') {
-    const briefingTitle = briefing.title ? fill(briefing.title, state, delegate) : 'our mission';
-    addMemory(
-      delegate,
-      createMemory(state, 'praised', {
-        summary: `You trusted my counsel on "${briefingTitle}"`,
-        weight: 2,
-      }),
-    );
+    if (reportedOutcome === 'success') {
+      const briefingTitle = briefing.title ? fill(briefing.title, state, delegate) : 'our mission';
+      addMemory(
+        delegate,
+        createMemory(state, 'praised', {
+          summary: `You trusted my counsel on "${briefingTitle}"`,
+          weight: 2,
+        }),
+      );
+    }
   }
 
   return {

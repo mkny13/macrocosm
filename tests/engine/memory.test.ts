@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_QUIRKS, getQuirk, QUIRKS } from '../../src/content/index.ts';
+import { ALL_QUIRKS, getBriefing, getQuirk, QUIRKS } from '../../src/content/index.ts';
 import { addMemory, makeCharacter, newGame, reduce } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import type { Character } from '../../src/engine/types.ts';
@@ -224,6 +224,75 @@ describe('memory and quirk systems', () => {
 
     // Vengeful advisor holding a grudge against their rival generates higher false accusation whispers
     expect(vengefulWhisperCount).toBeGreaterThan(standardWhisperCount);
+  });
+
+  it('a grudge makes its target a whisper target even without a designated rival', () => {
+    let whispers = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      let s = newGame(seed);
+      const c = s.characters[0]!;
+      const target = s.characters[1]!;
+      c.rivalId = null;
+      c.quirks = ['vengeful'];
+      c.traits.ambition = 50;
+      c.memories = [
+        {
+          id: `grudge-${seed}`,
+          kind: 'credit_taken',
+          targetId: target.id,
+          turn: s.turn,
+          weight: 3,
+          summary: `${target.name} took credit for my domain`,
+        },
+      ];
+      s = reduce(s, { type: 'endSeason' });
+      if (
+        s.log.some(
+          (l) =>
+            l.kind === 'whisper' && l.characterId === c.id && l.targetCharacterId === target.id,
+        )
+      ) {
+        whispers++;
+      }
+    }
+    expect(whispers).toBeGreaterThan(0);
+  });
+
+  it('advisors acting alone, with no order from the ruler, form no trust or credit memories', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      let s = newGame(seed);
+      for (const c of s.characters) c.memories = [];
+      s = reduce(s, { type: 'endSeason' });
+      for (const c of s.characters) {
+        expect(c.memories.filter((m) => m.kind === 'credit_taken')).toEqual([]);
+        expect(c.memories.some((m) => m.summary.startsWith('You trusted my counsel'))).toBe(false);
+      }
+    }
+  });
+
+  it('gratitude for an order follows the reported outcome, so the dossier never exposes a lie', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      let s = newGame(seed);
+      for (const c of s.characters) c.memories = [];
+      const p = s.pending.find((x) => !x.candidates);
+      if (!p) continue;
+      const delegate = s.characters.find((c) => c.alive)!;
+      const optionId = (p.options ?? getBriefing(p.briefingId).options)[0]!.id;
+      s = reduce(s, {
+        type: 'order',
+        order: { instanceId: p.instanceId, optionId, delegateId: delegate.id },
+      });
+      s = reduce(s, { type: 'endSeason' });
+      const r = s.resolutions.find((x) => x.instanceId === p.instanceId);
+      if (!r) continue;
+      checked++;
+      const trusted = s.characters
+        .find((c) => c.id === r.delegateId)!
+        .memories.some((m) => m.summary.startsWith('You trusted my counsel'));
+      expect(trusted).toBe(r.reportedOutcome === 'success');
+    }
+    expect(checked).toBeGreaterThan(50);
   });
 
   it('quirk data table drives behavior rather than hardcoded if (quirk === ...) chains', () => {

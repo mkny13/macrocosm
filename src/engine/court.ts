@@ -129,12 +129,17 @@ export function court(state: GameState, rng: Rng): void {
     }
   }
   for (const c of council) {
-    const rival = c.rivalId ? byId(state, c.rivalId) : undefined;
+    // A grudge makes its target a rival in all but name, even without a designated rivalId.
+    const isRivalGrudge = (m: Memory) => m.kind === 'credit_taken' || m.kind === 'passed_over';
+    const designated = c.rivalId ? byId(state, c.rivalId) : undefined;
+    const grudgeTarget = c.memories
+      .filter((m) => m.targetId && isRivalGrudge(m) && byId(state, m.targetId)?.alive)
+      .sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))
+      .map((m) => byId(state, m.targetId!))[0];
+    const rival = designated?.alive ? designated : grudgeTarget;
     if (!rival?.alive || rival.plotting > 0) continue;
     const qMods = getQuirkModifiers(c.quirks);
-    const rivalGrudge = c.memories.find(
-      (m) => m.targetId === rival.id && (m.kind === 'credit_taken' || m.kind === 'passed_over'),
-    );
+    const rivalGrudge = c.memories.find((m) => m.targetId === rival.id && isRivalGrudge(m));
     if (c.traits.ambition < 60 && !rivalGrudge) continue;
     let chance = c.traits.ambition >= 60 ? 8 : 4;
     if (rivalGrudge) chance = Math.round((chance + 12) * qMods.falseAccusationMultiplier);
