@@ -11,9 +11,9 @@ import { LeaderPortrait, Portrait } from './Portrait.tsx';
 // performance; what they do goes through the engine and the order book via tools.
 
 type Line =
-  | { kind: 'you'; text: string; to?: string[] }
-  | { kind: 'them'; text: string; id?: string; failed?: boolean }
-  | { kind: 'event'; text: string };
+  | { kind: 'you'; text: string; to?: string[]; turn?: number }
+  | { kind: 'them'; text: string; id?: string; failed?: boolean; turn?: number }
+  | { kind: 'event'; text: string; turn?: number };
 
 const keyFor = (s: GameState) => `macrocosm.council.${s.seed}`;
 
@@ -134,11 +134,12 @@ export function Audience({
     setNote('');
     setBusy(true);
     const to = everyone ? [] : here.map((c) => c.id);
-    const before: Line[] = [...lines, { kind: 'you', text, to }];
+    const turn = stateRef.current.turn;
+    const before: Line[] = [...lines, { kind: 'you', text, to, turn }];
     let reply = '';
     const events: Line[] = [];
     const speeches = (t: string): Line[] =>
-      splitSpeech(t, here).map((x) => ({ kind: 'them' as const, id: x.id, text: x.text }));
+      splitSpeech(t, here).map((x) => ({ kind: 'them' as const, id: x.id, text: x.text, turn }));
     const show = () => {
       const said = speeches(reply);
       setLines([
@@ -156,7 +157,8 @@ export function Audience({
       if (last && last.role === role) last.content += `\n${content}`;
       else said.push({ role, content });
     };
-    for (const l of before) {
+    // Only this season's words go to the model; earlier seasons live on in the chronicle.
+    for (const l of before.filter((x) => x.turn === turn)) {
       if (l.kind === 'you') {
         const names = (l.to ?? []).map(nameOf).filter(Boolean);
         add('user', `(To ${names.length ? names.join(', ') : 'the whole council'}) ${l.text}`);
@@ -180,7 +182,7 @@ export function Audience({
           apply,
           (t) => {
             used.push(t);
-            events.push({ kind: 'event', text: t });
+            events.push({ kind: 'event', text: t, turn });
             show();
           },
           book,

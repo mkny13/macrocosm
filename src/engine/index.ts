@@ -22,6 +22,8 @@ export {
   ATTENTION_PER_SEASON,
   BACKSTORY_FLAGS,
   type BackstoryFlag,
+  CHRONICLE_KEEP,
+  CHRONICLE_PER_SEASON,
   createAppointmentPending,
   hashState,
   JUDGED_CAP,

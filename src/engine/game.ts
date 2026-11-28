@@ -428,6 +428,21 @@ export function reduce(prev: GameState, action: Action): GameState {
       state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
       break;
     }
+    case 'record': {
+      const text = String(action.text ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, CHRONICLE_TEXT);
+      if (!text) return prev;
+      const chronicle = state.chronicle ?? [];
+      if (chronicle.filter((e) => e.turn === state.turn).length >= CHRONICLE_PER_SEASON)
+        return prev;
+      if (chronicle.some((e) => e.text.toLowerCase() === text.toLowerCase())) return prev;
+      const about = (action.about ?? []).filter((id) => state.characters.some((c) => c.id === id));
+      chronicle.push({ turn: state.turn, text, ...(about.length ? { about } : {}) });
+      state.chronicle = chronicle.slice(-CHRONICLE_KEEP);
+      break;
+    }
     case 'appoint': {
       const p = state.pending.find((x) => x.instanceId === action.instanceId);
       if (!p?.candidates || !p.office) return prev;
@@ -502,6 +517,11 @@ export function reduce(prev: GameState, action: Action): GameState {
   state.rng = rng.state();
   return state;
 }
+
+/** Chronicle limits: facts per season, facts kept, characters per fact. */
+export const CHRONICLE_PER_SEASON = 8;
+export const CHRONICLE_KEEP = 60;
+export const CHRONICLE_TEXT = 200;
 
 /** Free-form orders judged per season, at most. */
 export const JUDGED_PER_SEASON = 3;

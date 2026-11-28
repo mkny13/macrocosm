@@ -283,8 +283,21 @@ export interface GameState {
   triumphs: Triumph[];
   activeTriumph: string | null;
   standing?: StandingOrder[];
+  /**
+   * The chronicle: short facts established in talk or by verdicts (promises, names, grudges,
+   * plans), carried into every later talk so the world remembers (D-043). Data only; the engine
+   * keeps it bounded but never reads meaning into it.
+   */
+  chronicle?: ChronicleEntry[];
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
+}
+
+export interface ChronicleEntry {
+  turn: number;
+  text: string;
+  /** Characters the fact concerns. */
+  about?: string[];
 }
 
 export interface SetPieceChoice {
@@ -329,6 +342,8 @@ export type Action =
   | { type: 'order'; order: Order }
   /** Withdraws the order given on a matter (the chief will settle it another way). */
   | { type: 'cancelOrder'; instanceId: string }
+  /** Records a short fact in the chronicle (D-043). */
+  | { type: 'record'; text: string; about?: string[] }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'acknowledgeTriumph' }

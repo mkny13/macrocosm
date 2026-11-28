@@ -561,9 +561,11 @@ facts survive and everything else drifts. Over-compliant GMs break the story. A 
 best shown in the world (consequences, another character's argument) rather than as a refusal.
 Drama-management research says: accommodate off-script moves and re-plan, intervene rarely and
 invisibly, and model the player's style. Proposed next steps, in order:
-1. **Chronicle**: Claude records short facts (promises, names, grudges, findings) through a tool
-   after talks and verdicts; briefs carry the chronicle instead of old transcripts (also cuts the
-   6k to 21k prompt growth).
+1. **Chronicle** [built on PR #57, D-043]: Claude records short facts (promises, names, grudges,
+   findings) through a `remember` tool in talk and a `remember` line per verdict; briefs carry the
+   chronicle, and a talk sends only this season's words (cuts the 6k to 21k prompt growth). The
+   judge may also bend the fortune roll, rarely and either way, when it serves the story or the
+   fun (Mike: a good DM knows when to ignore the plan or the dice), saying why in its record.
 2. **Ventures**: the chief can start something no content offered; it becomes engine data
    (holder, goal, stakes) judged each season until it succeeds, fails or is dropped. No-model
    fallback: the holder acts on their own.

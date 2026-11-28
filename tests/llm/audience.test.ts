@@ -15,7 +15,7 @@ import {
   type FreeOrder,
   splitSpeech,
 } from '../../src/llm/audience.ts';
-import { buildJudgePrompt, parseJudgement } from '../../src/llm/judge.ts';
+import { buildJudgePrompt, parseJudgement, parseRemembered } from '../../src/llm/judge.ts';
 import { voiceOf } from '../../src/llm/persona.ts';
 
 // Audiences (D-041): the model may only change the game through engine-checked tools.
@@ -400,5 +400,50 @@ describe('matters as situations', () => {
     expect(act).toMatchObject({ matterId: p.instanceId });
     const next = reduce(s, act!);
     expect(next.pending.some((x) => x.instanceId === p.instanceId)).toBe(false);
+  });
+});
+
+describe('the chronicle in talk', () => {
+  it('remember records a fact through the engine, and the next brief carries it', () => {
+    const h = councilHarness();
+    const c = h.council[0]!;
+    const remember = h.tool('remember');
+    expect(
+      remember.execute({ fact: 'The chief promised Ama the first boar.', about: [c.id] }, h.ctx),
+    ).toBe('Remembered.');
+    expect(h.get().chronicle?.[0]).toMatchObject({
+      text: 'The chief promised Ama the first boar.',
+    });
+    expect(() =>
+      remember.execute({ fact: 'The chief promised Ama the first boar.' }, h.ctx),
+    ).toThrow();
+    expect(buildBrief(h.get(), h.council)).toContain('The chief promised Ama the first boar.');
+  });
+
+  it('the judge may leave a lasting fact and may bend fortune, saying why', () => {
+    const s = newGame(7);
+    const o: FreeOrder = {
+      id: 'fo2',
+      turn: s.turn,
+      advisorId: s.characters[0]!.id,
+      instructions: 'Seek the river people',
+    };
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 10 }]);
+    expect(prompt).toContain('not a dice machine');
+    const facts = parseRemembered(
+      [
+        {
+          order_id: 'fo2',
+          outcome: 'success',
+          report: 'Ama: Found them.',
+          remember: 'The river people know our name now.',
+          bent: 'bold plan',
+        },
+      ],
+      [o],
+    );
+    expect(facts).toEqual([
+      { type: 'record', text: 'The river people know our name now.', about: [o.advisorId] },
+    ]);
   });
 });

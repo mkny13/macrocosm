@@ -509,3 +509,25 @@ whether they let the player go somewhere unplanned; research on how others run L
 masters informs the next design steps (written up from the Audiences thread); judge rules and
 content should cite the real practice they model. Recorded in VISION.md "The mind game" and
 DESIGN.md section 8. **By:** Mike.
+
+### D-043 · 2026-11-27 · The chronicle, and a judge that may bend fortune
+
+**Decision:** `GameState.chronicle` holds short facts established in talk or by verdicts
+(promises, names, plans begun, grudges, secrets let slip), each with its season and the
+characters it concerns. The only writer is a new `record` action: the engine trims and dedupes
+text (200 characters), allows 8 a season and keeps the newest 60. The engine never interprets
+it; it is data the language layer re-injects. In talk, Claude calls a `remember` tool; the judge
+may add one `remember` line per verdict. Every brief and the judge's prompt carry the whole
+chronicle, and a talk now sends the model only the current season's words (earlier seasons
+live on in the chronicle), so prompts stop growing over a game. The judge is also told it is "a
+good game master, not a dice machine": it may set the fortune roll aside, rarely and in either
+direction, when the story or the fun is better for it (a bold plan deserving to land, a fine
+moment, or a dramatic setback), never merely to spare the chief a loss, and it must say why in
+a `bent` field, kept in the playtest record. The engine's caps still apply. **Why:** research
+(DESIGN.md section 8): pinned facts survive and everything else drifts; re-inject state rather
+than hope the model remembers. Mike chose the chronicle first (2026-11-27) and added that "a
+good dm also knows when to ignore their plan or a dice roll when it serves the story or is just
+fun". **Alternatives:** summarising transcripts (lossy, unbounded), keeping full transcripts
+(cost grows 3x per season). **Open:** whether 60 facts is enough over a long dynasty; old
+promises may need pinning. **By:** Mike (direction), Claude (design).
+

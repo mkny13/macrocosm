@@ -5,6 +5,7 @@
 
 import { getBriefing } from '../content/index.ts';
 import {
+  type Action,
   type Character,
   type Effects,
   fill,
@@ -68,6 +69,9 @@ export function buildJudgePrompt(state: GameState, items: JudgeInput[]): string 
   const caps = JUDGED_CAP;
   return `You are the hidden judge of a strategy game set about 12,000 years ago among Levantine foragers (no metal, no farming, no writing, no horses). The chief gave orders in their own words this season. Decide what really happened with each, fairly and without favor, then write what the advisor reports.
 
+WHAT HAS PASSED (keep to these facts)
+${(state.chronicle ?? []).map((e) => `- ${e.text}`).join('\n') || '- Nothing yet.'}
+
 THE BAND NOW (true numbers)
 Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.cohesion}/100, knowledge ${r.knowledge}. The rival band's strength is ${state.rivalStrength}.
 
@@ -77,13 +81,15 @@ ${lines.join('\n')}
 HOW TO JUDGE
 - Ask whether the order is possible at all in this world and season. Impossible or absurd orders fail, and may cost something (food, cohesion, the advisor's goodwill).
 - Skill and the fortune roll decide most of it. A skilled advisor with a fair roll usually succeeds; a clumsy one with a bad roll usually fails. A disloyal or plotting advisor may do the work badly on purpose or bend it to their own ends.
+- You are a good game master, not a dice machine. You may set the fortune roll aside when the story or the fun is better for it: a bold or clever plan that deserves to land, a fine moment, a long setup paying off, or the other way, a dramatic setback that makes a better tale than easy luck. Bend it rarely, in either direction, and never merely to spare the chief a loss. When you do, say why in "bent" (a few words); otherwise leave "bent" out. The limits below always hold.
 - An objection matters. If the advisor's warning was sound, the order is more likely to go wrong, and if it does they feel proven right. If the warning was only self-serving, it may succeed anyway, and they lose face.
 - Nothing comes from nothing. Rationing, waiting or care cannot add food; only hunting, gathering, trade or luck can. Count costs before gains.
 - Effects are small and concrete. Most orders move one or two numbers. Orders that settle a matter their own way have the limits given with them; for all others, never more than: food ${caps.food}, people ${caps.population}, fighters ${caps.warriors}, cohesion ${caps.cohesion}, knowledge ${caps.knowledge}, rival ${caps.rivalStrength}, and the advisor's loyalty, favor and power ${caps.delegate} each, up or down. Costs are real: hunting parties eat, raids bleed, demands sour moods.
+- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
 - The report is what the advisor tells the chief, in the advisor's own voice, one to three sentences, starting with their name and a colon. An honest advisor reports the truth. A dishonest one inflates success or hides failure, and then reported_effects differ from true_effects. Truthful reports have reported_effects equal to the resource part of true_effects.
 
 Reply with only a JSON array, one object per order, in this shape:
-[{"order_id": "...", "outcome": "success" | "partial" | "failure", "true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ..."}]
+[{"order_id": "...", "outcome": "success" | "partial" | "failure", "true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ...", "remember": "...", "bent": "..."}]
 Leave out any number that does not change.`;
 }
 
@@ -105,6 +111,19 @@ function effects(raw: unknown, withDelegate: boolean): JudgedEffects {
     fx.delegate = { loyalty: num(o.loyalty), favor: num(o.favor), power: num(o.power) };
   }
   return fx;
+}
+
+/** The lasting facts the judge says its verdicts established, as chronicle entries. */
+export function parseRemembered(raw: unknown, orders: FreeOrder[]): Action[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Action[] = [];
+  for (const item of raw) {
+    const j = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const order = orders.find((o) => o.id === j.order_id);
+    const text = typeof j.remember === 'string' ? j.remember.trim() : '';
+    if (order && text) out.push({ type: 'record', text, about: [order.advisorId] });
+  }
+  return out;
 }
 
 /** Turns the judge's answer into engine actions. Anything malformed is dropped. */

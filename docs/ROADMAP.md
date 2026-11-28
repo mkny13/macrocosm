@@ -77,8 +77,11 @@ See DESIGN.md section 8.
 - [x] Guided intro before the first decisions (#99, built in #108); a voiced version is still open
 - [x] Matters as situations, not menus; a matter can be settled the chief's own way, judged within
       that matter's own limits (PR #57, D-041 amendment 2)
-- [ ] Research how people run LLMs as RPG game masters and map it onto the sim (D-042, north star:
-      the improvising "mind game")
+- [x] Research how people run LLMs as RPG game masters and map it onto the sim (D-042; DESIGN.md 8)
+- [x] Chronicle: lasting facts from talk and verdicts, re-injected each talk; judge may bend fortune (D-043)
+- [ ] Ventures: undertakings the chief invents, judged each season until done (DESIGN.md 8)
+- [ ] Pressures and moves: the world acts on its own; Claude brings trouble within engine limits
+- [ ] Quiet player model of the chief's habits
 - [ ] Hidden purpose: outcomes that reward real management, leadership, politics and IR practice
       (D-042, VISION.md), with sources noted per mechanic
 - [ ] Advisors who come uninvited; multi-turn scenes and negotiations; memory across seasons

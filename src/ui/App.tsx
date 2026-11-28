@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Action } from '../engine/index.ts';
-import { buildJudgePrompt, parseJudgement } from '../llm/judge.ts';
+import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.ts';
 import { saveTalk } from '../llm/log.ts';
 import { getSample, sampleErrorText } from '../llm/sample.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
@@ -109,6 +109,7 @@ export function App() {
       const raw = await sample.json(prompt, { modelTier: 'default', cache: false });
       const acts = parseJudgement(raw, orders);
       for (const a of acts) dispatch(a);
+      for (const a of parseRemembered(raw, orders)) dispatch(a);
       markJudged(
         state.seed,
         orders.map((o) => o.id),

@@ -63,3 +63,10 @@ the big steer: what he really wants is a simplified version of the adaptive mind
 *Ender's Game*, where he can take the game in unexpected directions and Claude improvises with
 him; and, longer term, a hidden purpose of working in real management, leadership, politics and
 international-relations practice (VISION.md "The mind game").
+
+**2026-11-27, on the research write-up.** Mike chose the chronicle as the first step toward the
+mind game. On "too agreeable" risk: "a good dm also knows when to ignore their plan or a dice roll
+when it serves the story or is just fun." Built as a judge allowed to bend fortune in either
+direction, rarely, with its reason kept in the record (D-043). When reviewing playtests, check
+`bent` in the `judged-*` records to see whether it fudges too often or only in his favour.
+
