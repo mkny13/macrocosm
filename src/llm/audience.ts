@@ -1,5 +1,5 @@
 // Audiences and council talk: free conversation with one or more advisors, voiced by a
-// language model (D-040).
+// language model (D-041).
 //
 // The engine is the director, the model is the actor. This file writes the director's brief
 // (who each advisor truly is, how they talk, what they know, what they hide) and the only levers

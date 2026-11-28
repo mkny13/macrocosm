@@ -358,6 +358,12 @@ Decided (Mike, 2026-11-26): **briefings stay the backbone, plus a few set pieces
 (the great hunt, a river crossing, a battle, a trade gathering, a council vote). Set pieces shrink
 with scale (tentative). The **great hunt** is the first set piece.
 
+Set piece engine mechanics (D-024, D-040):
+- **Multi-step decision scenes:** Set pieces are structured data (`SetPieceDef`) with an ordered array of steps (`SetPieceStepDef`), each presenting options (`SetPieceOptionDef`).
+- **The Great Hunt (`the-great-hunt`):** Triggers once per year in late summer or autumn. Evaluates 3 steps: (1) Quarry & ground, shaped by believed local place traits; (2) Plan & role, choosing tactical posture and whether the chief or an advisor takes personal risk; (3) Resolution, executing through the delegation pipeline.
+- **Shared currencies & delegation:** Outcomes land in food, casualties, cohesion, and advisor standings. A chief leading personally risks injury on failure but secures a major cohesion triumph on success. A dishonest hunter may exaggerate reported kill size over true harvest, liable to exposure in the winter census.
+- **Pure and deterministic:** Managed by `reduce` with `{ type: 'setPieceChoice', stepIndex, optionId, roleCharacterId }` actions; invalid choices leave state untouched. Ending the season without manual choice auto-resolves through the delegation pipeline, ensuring the hunt is never skipped without resolution.
+
 Rules that hold for every domain:
 
 - **No reflexes.** Every domain mechanic is a decision under uncertainty, never a skill test.

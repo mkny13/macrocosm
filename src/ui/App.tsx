@@ -96,7 +96,7 @@ export function App() {
     dispatch({ type: 'endSeason' });
   };
 
-  // Orders in the chief's own words are judged by Claude before the season turns (D-040).
+  // Orders in the chief's own words are judged by Claude before the season turns (D-041).
   const judgeThenEnd = async () => {
     const orders = unjudged(state.seed, state.turn);
     setJudging({});

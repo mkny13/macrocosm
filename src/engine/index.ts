@@ -69,6 +69,13 @@ export {
   resolveScoutReport,
   SCOUTS_BRIEFING_ID,
 } from './scouting.ts';
+export {
+  canTriggerSetPiece,
+  getSetPieceStep,
+  reduceSetPieceChoice,
+  resolveSetPiece,
+  triggerSetPiece,
+} from './setpiece.ts';
 export { resolveStanding } from './standing.ts';
 export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
 

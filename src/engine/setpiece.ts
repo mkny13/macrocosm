@@ -1,0 +1,388 @@
+import {
+  getMotivator,
+  getSetPiece,
+  type SetPieceDef,
+  type SetPieceOptionDef,
+  type SetPieceStepDef,
+} from '../content/index.ts';
+import { effectiveCompetence, living } from './characters.ts';
+import { matchesCondition, yearOf } from './game.ts';
+import { applyResources, downgrade, mergeEffects } from './resolve.ts';
+import { clamp, type Rng } from './rng.ts';
+import { fill } from './text.ts';
+import type {
+  Action,
+  ActiveSetPiece,
+  Effects,
+  GameState,
+  Office,
+  Outcome,
+  SetPieceResolution,
+} from './types.ts';
+
+export function canTriggerSetPiece(state: GameState, def: SetPieceDef): boolean {
+  if (state.setPiece) return false;
+  if (def.era !== state.era) return false;
+  if (state.world?.travel) return false;
+  const year = yearOf(state.turn);
+  const flag = `setpiece:${def.id}:${year}`;
+  if (state.flags.includes(flag)) return false;
+  return matchesCondition(state, def.when);
+}
+
+export function triggerSetPiece(state: GameState, _rng: Rng, defId = 'the-great-hunt'): void {
+  const year = yearOf(state.turn);
+  const flag = `setpiece:${defId}:${year}`;
+  if (!state.flags.includes(flag)) {
+    state.flags.push(flag);
+  }
+  state.setPiece = {
+    defId,
+    stepIndex: 0,
+    choices: {},
+  };
+  const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const hunterName = hunter?.name ?? 'The huntmaster';
+  state.log.push({
+    turn: state.turn,
+    kind: 'season',
+    text: `The Great Hunt begins: ${hunterName} calls the hunters together under the late summer sun.`,
+    characterId: hunter?.id,
+  });
+}
+
+export function getSetPieceStep(
+  state: GameState,
+  def: SetPieceDef,
+  stepIndex: number,
+): SetPieceStepDef | undefined {
+  const step = def.steps[stepIndex];
+  if (!step) return undefined;
+  const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const hunterName = hunter?.name ?? 'The huntmaster';
+
+  if (def.id === 'the-great-hunt' && step.id === 'quarry') {
+    const here = state.world?.here ? state.world.believed[state.world.here] : undefined;
+    const game = here?.traits.game ?? 50;
+    const honesty = hunter ? hunter.traits.honesty : 75;
+
+    let counsel: string;
+    if (honesty >= 45) {
+      if (game < 35) {
+        counsel = `${hunterName} shakes their head, reading the faint trails in the dust. "Game is scarce on these lands; the herds have moved on. We can only scour the thorns for small game or chase scattered gazelle."`;
+      } else if (game >= 65) {
+        counsel = `${hunterName} points eagerly to deep tracks churned in the earth. "The land is teeming with game! Massive quarry moves through the watercourses. A bold hunt will fill the winter caches to overflowing."`;
+      } else {
+        counsel = `${hunterName} kneels by the tracks in the dust. "A steady migration passes through. Good quarry is within reach if our hunters choose well."`;
+      }
+    } else {
+      // Dishonest hunter shades or exaggerates counsel
+      if (game < 35) {
+        counsel = `${hunterName} glibly brushes aside the dry earth with a confident grin. "No cause for worry, chief—the signs promise rich beasts just beyond the ridge. Trust my eye; great herds await us!"`;
+      } else if (game >= 65) {
+        counsel = `${hunterName} narrows their eyes with theatrical caution. "The beasts here are cunning and perilous beyond measure. Only under my skilled direction can we hope to take them."`;
+      } else {
+        counsel = `${hunterName} boasts readily. "The herds know to fear my hunters. Trust my word, and our larders will not want."`;
+      }
+    }
+
+    // Filter options based on believed game
+    let options = step.options;
+    if (game < 30) {
+      // Barren land: no massive aurochs; sparse small-game and agile quarry
+      options = step.options.filter((o) => o.id !== 'aurochs');
+    } else {
+      // Plentiful/moderate land: small-game is omitted in favor of good quarry
+      options = step.options.filter((o) => o.id !== 'small-game');
+    }
+
+    return {
+      ...step,
+      prompt: counsel,
+      options,
+    };
+  }
+
+  const prompt = fill(step.prompt, state).replace('{hunter}', hunterName);
+  return {
+    ...step,
+    prompt,
+  };
+}
+
+export function resolveSetPiece(
+  state: GameState,
+  rng: Rng,
+  def: SetPieceDef,
+  active: ActiveSetPiece,
+): SetPieceResolution {
+  // Generic option extraction across all steps
+  const chosenOptions: SetPieceOptionDef[] = [];
+  for (let i = 0; i < def.steps.length; i++) {
+    const step = getSetPieceStep(state, def, i) ?? def.steps[i];
+    if (!step) continue;
+    const choice = active.choices[i];
+    const opt = step.options.find((o) => o.id === choice?.optionId) ?? step.options[0];
+    if (opt) chosenOptions.push(opt);
+  }
+
+  if (chosenOptions.length === 0) {
+    throw new Error(`Incomplete set piece configuration for ${def.id}`);
+  }
+
+  const quarryOption = chosenOptions[0]!;
+  const planOption = chosenOptions[1] ?? quarryOption;
+
+  const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const roleId = Object.values(active.choices).find((c) => c.roleCharacterId)?.roleCharacterId;
+  const isChief = roleId === 'chief';
+  const specifiedDelegate =
+    !isChief && roleId ? living(state).find((c) => c.id === roleId) : undefined;
+  const delegate = isChief
+    ? undefined
+    : (specifiedDelegate ??
+      hunter ??
+      living(state).find((c) => c.office === 'warleader') ??
+      living(state)[0]);
+  const finalIsChief = isChief || !delegate;
+
+  const allowedDelegates = (
+    planOption.delegates.length > 0 ? planOption.delegates : quarryOption.delegates
+  ) as Office[];
+
+  // Pipeline: Gate 1 (Interpretation / Misunderstanding)
+  let misunderstood = false;
+  if (delegate) {
+    const comp = effectiveCompetence(delegate, allowedDelegates, !hunter);
+    const clarity = Math.round(
+      chosenOptions.reduce((acc, o) => acc + o.clarity, 0) / chosenOptions.length,
+    );
+    const understandOdds = clamp(Math.round(30 + clarity * 0.4 + comp * 0.4), 5, 98);
+    misunderstood = !rng.chance(understandOdds);
+  }
+
+  // Pipeline: Gate 2 (Motivator diversion)
+  let diverted = false;
+  if (delegate) {
+    const mDef = getMotivator(delegate.motivator);
+    const restless = delegate.traits.ambition - delegate.traits.loyalty;
+    const divertChance =
+      mDef.canDivert && restless > 20
+        ? clamp(Math.round(restless / 2 + delegate.power / 5 - delegate.fear / 4), 0, 60)
+        : 0;
+    diverted = rng.chance(divertChance);
+  }
+
+  // Pipeline: Gate 3 (Execution)
+  const difficulty = Math.round(
+    chosenOptions.reduce((acc, o) => acc + o.difficulty, 0) / chosenOptions.length,
+  );
+  const effectiveComp = finalIsChief
+    ? 75
+    : effectiveCompetence(delegate, allowedDelegates, !hunter);
+  const successOdds = clamp(50 + effectiveComp - difficulty, 10, 90);
+  const partialOdds = clamp(25, 0, 100 - successOdds);
+
+  const roll = rng.int(1, 100);
+  let outcome: Outcome;
+  if (roll <= successOdds) {
+    outcome = 'success';
+  } else if (roll <= successOdds + partialOdds) {
+    outcome = 'partial';
+  } else {
+    outcome = 'failure';
+  }
+
+  if (misunderstood && outcome === 'success') {
+    outcome = 'partial';
+  }
+  if (diverted) {
+    outcome = downgrade(outcome);
+  }
+
+  // Effects determination
+  let fx: Effects = chosenOptions.reduce((acc, o) => mergeEffects(acc, o[outcome]), {} as Effects);
+  if (diverted) {
+    fx = mergeEffects(fx, { delegate: { power: 5 } });
+  }
+
+  let chiefInjured = false;
+  const isRisky = chosenOptions.some((o) => o.riskyRole);
+
+  if (finalIsChief) {
+    if (outcome === 'success') {
+      fx = mergeEffects(fx, { resources: { cohesion: 12 } });
+    } else {
+      const injuryRisk = isRisky ? 45 : 20;
+      if (rng.chance(injuryRisk)) {
+        chiefInjured = true;
+        if (!state.flags.includes('chief-injured')) {
+          state.flags.push('chief-injured');
+        }
+        fx = mergeEffects(fx, { resources: { cohesion: -3 } });
+      }
+    }
+  } else if (delegate) {
+    if (outcome === 'success') {
+      fx = mergeEffects(fx, { delegate: { favor: 4, power: 1 } });
+    } else if (outcome === 'failure' || outcome === 'partial') {
+      if (isRisky && rng.chance(25)) {
+        fx = mergeEffects(fx, { resources: { warriors: -1 } });
+      }
+    }
+  }
+
+  // Pipeline: Gate 4 (Reporting and Hunter Lying)
+  // Per core game philosophy: advisors lie only about bad outcomes to claim success
+  let lied = false;
+  let reportedOutcome: Outcome = outcome;
+  let reportedFx: Effects = {
+    ...fx,
+    resources: fx.resources ? { ...fx.resources } : undefined,
+    delegate: fx.delegate ? { ...fx.delegate } : undefined,
+  };
+
+  if (hunter && outcome !== 'success') {
+    const lieOdds = clamp(
+      Math.round(
+        (100 - hunter.traits.honesty) * 0.7 + hunter.fear * 0.3 - hunter.traits.loyalty * 0.1,
+      ),
+      0,
+      90,
+    );
+    if (rng.chance(lieOdds)) {
+      lied = true;
+      reportedOutcome = 'success';
+      const trueFood = fx.resources?.food ?? 0;
+      const exaggeratedFood = trueFood + Math.max(30, Math.round(trueFood * 0.6) + 15);
+      reportedFx = {
+        ...reportedFx,
+        resources: {
+          ...(reportedFx.resources ?? {}),
+          food: exaggeratedFood,
+        },
+      };
+    }
+  }
+
+  // Apply true and reported effects
+  applyResources(state.resources, fx.resources);
+  applyResources(state.believed, reportedFx.resources);
+
+  if (delegate && fx.delegate) {
+    if (fx.delegate.power) delegate.power = clamp(delegate.power + fx.delegate.power, 0, 100);
+    if (fx.delegate.favor) delegate.favor = clamp(delegate.favor + fx.delegate.favor, -100, 100);
+    if (fx.delegate.ambition)
+      delegate.traits.ambition = clamp(delegate.traits.ambition + fx.delegate.ambition, 0, 100);
+  }
+
+  // Record into state.resolutions for census exposure if lied or diverted
+  if (delegate && (lied || diverted)) {
+    state.resolutions.push({
+      turn: state.turn,
+      instanceId: `setpiece:${def.id}:${state.turn}`,
+      briefingId: def.id,
+      orderedOptionId: quarryOption.id,
+      executedOptionId: planOption.id,
+      delegateId: delegate.id,
+      misunderstood: false,
+      diverted,
+      outcome,
+      reportedOutcome,
+      lied,
+      trueEffects: fx,
+      reportedEffects: reportedFx,
+      exposed: false,
+    });
+  }
+
+  // Logging
+  const leaderName = finalIsChief ? state.leaderName : (delegate?.name ?? 'The hunters');
+  let resultText: string;
+  if (def.id === 'the-great-hunt') {
+    const quarryName = quarryOption.id;
+    resultText =
+      reportedOutcome === 'success'
+        ? `${leaderName} led the hunt to a triumphant kill of ${quarryName}. Meat fills the camp.`
+        : reportedOutcome === 'partial'
+          ? `The hunt for ${quarryName} met hard resistance. Some meat was taken, but at great cost.`
+          : `The hunt for ${quarryName} failed to bring down the beasts.`;
+  } else {
+    resultText =
+      reportedOutcome === 'success'
+        ? `${leaderName} successfully completed ${def.title}.`
+        : reportedOutcome === 'partial'
+          ? `${leaderName} partially completed ${def.title}.`
+          : `${leaderName} failed in ${def.title}.`;
+  }
+
+  const injuryText = chiefInjured ? ' You suffered severe wounds from the thrashing quarry.' : '';
+  const boastText = lied
+    ? ` ${hunter?.name ?? 'The hunter'} boasts: "A magnificent kill! The winter stores overflow!"`
+    : '';
+
+  state.log.push({
+    turn: state.turn,
+    kind: 'report',
+    text: `${resultText}${injuryText}${boastText}`,
+    characterId: delegate?.id ?? hunter?.id,
+  });
+
+  return {
+    outcome,
+    reportedOutcome,
+    trueEffects: fx,
+    reportedEffects: reportedFx,
+    misunderstood,
+    diverted,
+    lied,
+    chiefInjured,
+  };
+}
+
+export function reduceSetPieceChoice(
+  state: GameState,
+  rng: Rng,
+  action: Extract<Action, { type: 'setPieceChoice' }>,
+): boolean {
+  if (!state.setPiece) return false;
+  if (action.stepIndex !== state.setPiece.stepIndex) return false;
+  const def = getSetPiece(state.setPiece.defId);
+  if (!def) return false;
+  const step = getSetPieceStep(state, def, action.stepIndex) ?? def.steps[action.stepIndex];
+  if (!step) return false;
+  const option = step.options.find((o) => o.id === action.optionId);
+  if (!option) return false;
+
+  // Validate roleCharacterId if specified
+  if (action.roleCharacterId !== undefined && action.roleCharacterId !== 'chief') {
+    const char = state.characters.find((c) => c.id === action.roleCharacterId && c.alive);
+    if (!char) return false;
+  }
+
+  state.setPiece.choices[action.stepIndex] = {
+    optionId: action.optionId,
+    roleCharacterId: action.roleCharacterId,
+  };
+
+  const isLastStep = action.stepIndex >= def.steps.length - 1;
+  const isPenultimateStep = action.stepIndex === def.steps.length - 2;
+
+  if (isPenultimateStep && def.steps[def.steps.length - 1]?.id === 'resolution') {
+    const resolution = resolveSetPiece(state, rng, def, state.setPiece);
+    state.setPiece.resolution = resolution;
+    state.setPiece.stepIndex = action.stepIndex + 1;
+    return true;
+  }
+
+  if (isLastStep) {
+    if (!state.setPiece.resolution) {
+      resolveSetPiece(state, rng, def, state.setPiece);
+    }
+    state.setPiece = undefined;
+    return true;
+  }
+
+  state.setPiece.stepIndex = action.stepIndex + 1;
+  return true;
+}

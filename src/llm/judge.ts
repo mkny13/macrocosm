@@ -1,5 +1,5 @@
 // The season's free-form orders, judged by a language model and applied by the engine within
-// hard caps (the `judged` action, D-040 amendment). The judge sees the truth: each advisor's
+// hard caps (the `judged` action, D-041 amendment). The judge sees the truth: each advisor's
 // real skill, honesty and aims, their objection if they had one, and a roll of fortune from
 // the page so that outcomes do not lean on the model's taste for happy endings.
 

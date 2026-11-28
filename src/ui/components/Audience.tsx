@@ -7,7 +7,7 @@ import { freeOrderBook, loadFreeOrders } from '../freeOrders.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 
 // Talk with the council: you speak to everyone or to chosen advisors, and they answer in
-// character, each in their own voice (D-040). Only inside claude.ai. What they say is
+// character, each in their own voice (D-041). Only inside claude.ai. What they say is
 // performance; what they do goes through the engine and the order book via tools.
 
 type Line =
