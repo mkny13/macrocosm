@@ -1,4 +1,4 @@
-import { BRIEFINGS, getSetPiece } from '../content/index.ts';
+import { BRIEFINGS, getSetPiece, getStandingDirective } from '../content/index.ts';
 import { reduce } from '../engine/game.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
@@ -127,26 +127,57 @@ function standingWanted(state: GameState, directiveId: string): boolean {
 }
 
 /** Issue up to 2 sensible standing orders; revoke when the need passes or the holder is overloaded. */
-function standingActions(state: GameState, council: GameState['characters']): Action[] {
+function standingActions(
+  state: GameState,
+  council: GameState['characters'],
+  assigned: Map<string, number>,
+): Action[] {
   const out: Action[] = [];
   const active = state.standing ?? [];
   let count = active.length;
+  const projected = new Map<string, number>(assigned);
+
   for (const o of active) {
     const holder = council.find((c) => c.id === o.holderId);
     const plan = STANDING_PLAN.find((p) => p.directiveId === o.directiveId);
-    if (!plan) continue;
-    if (!holder || holder.load >= holder.capacity || !standingWanted(state, o.directiveId)) {
+    if (!plan) {
+      if (holder) {
+        let cost = 1;
+        try {
+          cost = getStandingDirective(o.directiveId).loadCost;
+        } catch {}
+        projected.set(holder.id, (projected.get(holder.id) ?? 0) + cost);
+      }
+      continue;
+    }
+    let cost = 1;
+    try {
+      cost = getStandingDirective(o.directiveId).loadCost;
+    } catch {}
+    const current = (holder ? projected.get(holder.id) : undefined) ?? 0;
+    const projectedLoad = current + cost;
+    if (!holder || projectedLoad > holder.capacity || !standingWanted(state, o.directiveId)) {
       out.push({ type: 'revokeStanding', id: o.id });
       count--;
+    } else {
+      projected.set(holder.id, projectedLoad);
     }
   }
+
   for (const plan of STANDING_PLAN) {
     if (count >= 2) break;
     if (active.some((o) => o.directiveId === plan.directiveId)) continue;
     const holder = council.find((c) => c.office === plan.office);
-    if (!holder || holder.burnout || holder.load >= holder.capacity) continue;
+    if (!holder || holder.burnout) continue;
+    let cost = 1;
+    try {
+      cost = getStandingDirective(plan.directiveId).loadCost;
+    } catch {}
+    const current = projected.get(holder.id) ?? 0;
+    if (current + cost > holder.capacity) continue;
     if (!standingWanted(state, plan.directiveId)) continue;
     out.push({ type: 'issueStanding', directiveId: plan.directiveId, holderId: holder.id });
+    projected.set(holder.id, current + cost);
     count++;
   }
   return out;
@@ -256,7 +287,7 @@ export const sensibleBot: Bot = (state, rng) => {
       characterId: accused.id,
       treatment: accused.power > 45 ? 'rebuke' : 'banish',
     });
-  actions.push(...standingActions(state, council));
+  actions.push(...standingActions(state, council, assigned));
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
   if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
   return [...spActions, ...actions];
