@@ -573,3 +573,12 @@ orders by hand (nothing persists), content-authored quests (not the player's own
 **Why:** Mike (issue #53): "Every move spends at least one season on the road ... Keep the simulation balance within
 the D-008 bands. If it drifts out, adjust route days or road costs, not the bands." Previously a safe 1-season move
 left and arrived in the same end-season, so the road view never showed in normal play. **By:** Claude.
+
+### D-042 · 2026-11-28 · Golden determinism guard and max_parallel concurrency policy (issue #131)
+
+**Decision:**
+1. **Golden determinism guard (`tests/engine/golden.test.ts`):** Replays a fixed suite of 15 bot and seed combinations (3 bots × 5 seeds for 40 seasons) and asserts that the `hashState` sequence after each `endSeason` strictly equals the committed fixture `tests/engine/__fixtures__/golden-hashes.json`.
+2. **Fixture immutability contract:** The golden fixture may be regenerated (`UPDATE_GOLDEN=1`) only by a PR that explicitly intends to change gameplay or simulation balance, and the PR body must document why. All refactoring PRs under issue #117 (sub-issues #132–#135) must keep the fixture byte-identical.
+3. **`max_parallel = 1` concurrency constraint:** Retain `max_parallel = 1` in `~/.mahler/config.toml` until the monolithic `src/engine/game.ts` season pipeline (#132) and character lifecycle (#133) refactors are merged.
+4. **Target `max_parallel = 2`:** Once #132, #133, and #135 (theme-split for `tribal.ts`) land, raise `max_parallel` to 2. Decoupling the engine pipeline and content files removes the `game.ts` and `tribal.ts` merge bottlenecks, allowing independent engine and content issues to build in parallel without file overlap serialization.
+**Why:** Lock current simulation behavior prior to structural refactoring (#117); prevent worktree collisions across Mahler agents. **By:** Gemini.
