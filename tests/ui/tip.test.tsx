@@ -41,7 +41,7 @@ describe('Tip tooltips on HUD chips', () => {
     const state = newGame(42);
     const { container } = render(<StatusBar state={state} />);
 
-    const foodChip = getChipByLabel(container, String(state.believed.food));
+    const foodChip = getChipButton(container, String(state.believed.food));
     expect(foodChip).toBeDefined();
 
     fireEvent.focus(foodChip);
@@ -55,7 +55,7 @@ describe('Tip tooltips on HUD chips', () => {
     const state = newGame(42);
     const { container } = render(<StatusBar state={state} />);
 
-    const foodChip = getChipByLabel(container, String(state.believed.food));
+    const foodChip = getChipButton(container, String(state.believed.food));
     fireEvent.focus(foodChip);
     expect(screen.getByText(/Food/)).toBeDefined();
 
@@ -67,7 +67,7 @@ describe('Tip tooltips on HUD chips', () => {
     const state = newGame(42);
     const { container } = render(<StatusBar state={state} />);
 
-    const peopleChip = getChipByLabel(container, String(state.believed.population));
+    const peopleChip = getChipButton(container, String(state.believed.population));
     expect(peopleChip).toBeDefined();
 
     // First click opens
@@ -90,7 +90,7 @@ describe('Tip tooltips on HUD chips', () => {
     const attentionButton = attentionContainer.closest('button');
     expect(attentionButton).toBeDefined();
 
-    fireEvent.focus(attentionButton);
+    fireEvent.focus(attentionButton as HTMLElement);
     expect(screen.getByText(/Attention:/)).toBeDefined();
     expect(screen.getByText(/praise, reward, rebuke, banish/)).toBeDefined();
   });

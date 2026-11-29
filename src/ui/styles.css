@@ -504,6 +504,19 @@ button.link {
 }
 
 /* ---------- Tooltip (Tip) ---------- */
+.tip-trigger {
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: help;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
 .tip-popover {
   position: absolute;
   z-index: 50;
@@ -515,7 +528,7 @@ button.link {
   font-family: var(--sans);
   font-size: 0.85rem;
   line-height: 1.4;
-  max-width: 320px;
+  max-width: min(320px, calc(100vw - 16px));
   box-shadow: var(--shadow);
 }
 .chip.on-road {

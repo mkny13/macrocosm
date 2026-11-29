@@ -1,9 +1,7 @@
-import { useCallback, useId, useState } from 'react';
 import {
   flip,
   offset,
   shift,
-  size,
   useClick,
   useDismiss,
   useFloating,
@@ -11,6 +9,7 @@ import {
   useHover,
   useInteractions,
 } from '@floating-ui/react';
+import { useCallback, useId, useState } from 'react';
 
 /** A reusable tooltip: wraps a trigger in a button, shows a popover on hover/focus/tap.
  *
@@ -35,38 +34,41 @@ export function Tip({
     open,
     onOpenChange: setOpen,
     placement: 'top',
-    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 }), size({ width: 320 })],
+    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
   });
 
-  const hover = useHover(context);
+  const hover = useHover(context, { mouseOnly: true });
   const focus = useFocus(context);
   const click = useClick(context);
   const dismiss = useDismiss(context, {
-    escape: true,
-    outsidePress: 'pointer-down',
-    scroll: true,
+    outsidePress: true,
+    ancestorScroll: true,
   });
 
-  const { getReferenceProps: getInteractionReferenceProps, getFloatingProps: getInteractionFloatingProps } =
-    useInteractions([hover, focus, click, dismiss]);
+  const {
+    getReferenceProps: getInteractionReferenceProps,
+    getFloatingProps: getInteractionFloatingProps,
+  } = useInteractions([hover, focus, click, dismiss]);
 
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    },
-    [],
-  );
+  const onKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') setOpen(false);
+  }, []);
 
   const triggerProps = {
     ...getInteractionReferenceProps(),
     onKeyDown,
     'aria-describedby': describedById,
     type: 'button' as const,
+    className: 'tip-trigger',
     disabled,
   };
 
   if (!open) {
-    return <button ref={refs.setReference} {...triggerProps}>{children}</button>;
+    return (
+      <button ref={refs.setReference} {...triggerProps}>
+        {children}
+      </button>
+    );
   }
 
   return (

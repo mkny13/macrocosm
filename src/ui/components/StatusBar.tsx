@@ -48,18 +48,22 @@ export function StatusBar({
           </span>
         </Tip>
       )}
-      <Tip content={`${SEASONS[season]}, year ${yearOf(state.turn)}. The season governs what grows and what the band needs.${ATTRIBUTION}`}>
+      <Tip
+        content={`${SEASONS[season]}, year ${yearOf(state.turn)}. The season governs what grows and what the band needs.${ATTRIBUTION}`}
+      >
         <span className="chip season">
           <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} /> {SEASONS[season]}, year{' '}
           {yearOf(state.turn)}
         </span>
       </Tip>
       <Tip content={`People: everyone in the band. More hands, more mouths.${ATTRIBUTION}`}>
-        <span className="chip">
+        <span className="chip" data-chip="people">
           <Icon name="meeple" size={16} /> {b.population}
         </span>
       </Tip>
-      <Tip content={`Warriors: those who can hold a spear. They deter raids and win fights.${ATTRIBUTION}`}>
+      <Tip
+        content={`Warriors: those who can hold a spear. They deter raids and win fights.${ATTRIBUTION}`}
+      >
         <span className="chip">
           <Icon name="stone-spear" size={16} /> {b.warriors}
         </span>
@@ -69,7 +73,7 @@ export function StatusBar({
           foodWarn ? ' Stores are below the number of people; the band goes hungry.' : ''
         }${ATTRIBUTION}`}
       >
-        <span className={foodWarn ? 'chip warn' : 'chip'}>
+        <span data-chip="food" className={foodWarn ? 'chip warn' : 'chip'}>
           <Icon name="grain-bundle" size={16} /> {b.food}
         </span>
       </Tip>
