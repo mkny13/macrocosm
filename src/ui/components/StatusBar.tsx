@@ -2,8 +2,11 @@ import type { GameState } from '../../engine/index.ts';
 import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
+import { Tip } from './Tip.tsx';
 
 const SEASON_ICON: IconName[] = ['sprout', 'sun', 'falling-leaf', 'snowflake-1'];
+
+const ATTRIBUTION = ' As reported by your council, not the truth.';
 
 export function StatusBar({
   state,
@@ -25,43 +28,76 @@ export function StatusBar({
   const seasonsLeft = travel?.seasonsLeft ?? 0;
   const seasonsLabel = seasonsLeft === 1 ? '1 season left' : `${seasonsLeft} seasons left`;
 
+  const foodWarn = b.food < b.population;
+  const cohesionWarn = b.cohesion < 25;
+
   return (
     <div className={className ?? 'hud'}>
       {!isTravelling ? (
-        <span className="chip location" title="Current camp">
-          {!phone && <Icon name="campfire" size={16} />}
-          {hereName}
-        </span>
+        <Tip content={`Current camp: ${hereName}. The band's home fire.${ATTRIBUTION}`}>
+          <span className="chip location">
+            {!phone && <Icon name="campfire" size={16} />}
+            {hereName}
+          </span>
+        </Tip>
       ) : (
-        <span className="chip location on-road" title="On the road">
-          {!phone && <Icon name="meeple" size={16} />}
-          {phone ? destName : `On the road: ${destName} (${seasonsLabel})`}
-        </span>
+        <Tip content={`On the road to ${destName}. Traveling; ${seasonsLabel}.${ATTRIBUTION}`}>
+          <span className="chip location on-road">
+            {!phone && <Icon name="meeple" size={16} />}
+            {phone ? destName : `On the road: ${destName} (${seasonsLabel})`}
+          </span>
+        </Tip>
       )}
-      <span className="chip season">
-        <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} /> {SEASONS[season]}, year{' '}
-        {yearOf(state.turn)}
-      </span>
-      <span className="chip" title="People, as reported">
-        <Icon name="meeple" size={16} /> {b.population}
-      </span>
-      <span className="chip" title="Warriors, as reported">
-        <Icon name="stone-spear" size={16} /> {b.warriors}
-      </span>
-      <span className={b.food < b.population ? 'chip warn' : 'chip'} title="Food, as reported">
-        <Icon name="grain-bundle" size={16} /> {b.food}
-      </span>
-      <span className={b.cohesion < 25 ? 'chip warn' : 'chip'} title="Cohesion, as reported">
-        <Icon name="totem-head" size={16} /> {b.cohesion}
-      </span>
-      <span className="chip" title="Lore">
-        <Icon name="tied-scroll" size={16} /> {b.knowledge}
-      </span>
-      {phone && (
-        <span className="attention">
-          Attention left: {'●'.repeat(state.attention)}
-          {'○'.repeat(Math.max(0, 2 - state.attention))}
+      <Tip
+        content={`${SEASONS[season]}, year ${yearOf(state.turn)}. The season governs what grows and what the band needs.${ATTRIBUTION}`}
+      >
+        <span className="chip season">
+          <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} /> {SEASONS[season]}, year{' '}
+          {yearOf(state.turn)}
         </span>
+      </Tip>
+      <Tip content={`People: everyone in the band. More hands, more mouths.${ATTRIBUTION}`}>
+        <span className="chip" data-chip="people">
+          <Icon name="meeple" size={16} /> {b.population}
+        </span>
+      </Tip>
+      <Tip
+        content={`Warriors: those who can hold a spear. They deter raids and win fights.${ATTRIBUTION}`}
+      >
+        <span className="chip">
+          <Icon name="stone-spear" size={16} /> {b.warriors}
+        </span>
+      </Tip>
+      <Tip
+        content={`Food: stores on hand. Each season the band eats; below the number of people, they go hungry.${
+          foodWarn ? ' Stores are below the number of people; the band goes hungry.' : ''
+        }${ATTRIBUTION}`}
+      >
+        <span data-chip="food" className={foodWarn ? 'chip warn' : 'chip'}>
+          <Icon name="grain-bundle" size={16} /> {b.food}
+        </span>
+      </Tip>
+      <Tip
+        content={`Cohesion: how much the band holds together. Low cohesion invites splits and coups.${
+          cohesionWarn ? ' Cohesion is critically low.' : ''
+        }${ATTRIBUTION}`}
+      >
+        <span className={cohesionWarn ? 'chip warn' : 'chip'}>
+          <Icon name="totem-head" size={16} /> {b.cohesion}
+        </span>
+      </Tip>
+      <Tip content={`Lore: what the band knows. It unlocks discoveries.${ATTRIBUTION}`}>
+        <span className="chip">
+          <Icon name="tied-scroll" size={16} /> {b.knowledge}
+        </span>
+      </Tip>
+      {phone && (
+        <Tip content="Attention: how many advisors you can personally deal with this season (praise, reward, rebuke, banish). Refills each season.">
+          <span className="attention">
+            Attention left: {'●'.repeat(state.attention)}
+            {'○'.repeat(Math.max(0, 2 - state.attention))}
+          </span>
+        </Tip>
       )}
     </div>
   );
