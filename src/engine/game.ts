@@ -170,6 +170,19 @@ export function reduce(prev: GameState, action: Action): GameState {
       if (!ok) return prev;
       break;
     }
+    case 'setMatterText': {
+      const p = state.pending.find((x) => x.instanceId === action.instanceId);
+      if (!p) return prev;
+      const fields = [action.title, action.opening, action.situation];
+      if (fields.some((f) => typeof f !== 'string' || f.trim() === '' || f.length > 600))
+        return prev;
+      p.composedText = {
+        title: action.title,
+        opening: action.opening,
+        situation: action.situation,
+      };
+      break;
+    }
     case 'endSeason':
       endSeason(state, rng);
       break;

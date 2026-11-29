@@ -94,6 +94,25 @@ export const briefingSchema = z
   })
   .strict();
 
+export const factorSchema = z
+  .object({
+    id: z.string().min(1),
+    family: z.enum(['place', 'band', 'people', 'outsiders', 'history']),
+    /** One plain line: the offline fallback and the input to the model-written scene. */
+    text: z.string().min(1),
+    when: conditionSchema.default({}),
+    weight: z.number().int().min(1),
+    /** Binds a living advisor to the factor (grudge, debt, strain, plot, rival). */
+    subject: z.enum(['grudge', 'debt', 'fatigued', 'plotting', 'rival']).optional(),
+    /** Percent multiplier on the executed option's numeric effects. 100 = unchanged. */
+    scalePct: z.number().int().min(80).max(125).optional(),
+    /** If set, pairs only with these seed (briefing) ids. */
+    seeds: z.array(z.string().min(1)).optional(),
+  })
+  .strict();
+export type FactorDef = z.infer<typeof factorSchema>;
+export type FactorInput = z.input<typeof factorSchema>;
+
 export const techSchema = z
   .object({
     id: z.string().min(1),

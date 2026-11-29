@@ -11,6 +11,7 @@ import {
 } from '../content/index.ts';
 
 import { byId, effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
+import { composedScalePct, scaleEffects } from './compose.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';
 import type {
@@ -216,7 +217,8 @@ export function resolveOrder(
   let outcome: Outcome =
     roll <= pe.success ? 'success' : roll <= pe.success + pe.partial ? 'partial' : 'failure';
   if (diverted) outcome = downgrade(outcome);
-  let trueFx: Effects = executed[outcome];
+  const scale = composedScalePct(pending);
+  let trueFx: Effects = scaleEffects(executed[outcome], scale);
   if (diverted) trueFx = mergeEffects(trueFx, executed.divert ?? { delegate: { power: 5 } });
 
   // 4. Report. Misunderstanding is honest: they report what they believe you asked.
@@ -224,7 +226,9 @@ export function resolveOrder(
   const bad = outcome !== 'success';
   const lied = bad && rng.chance(p.lieIfBad);
   const reportedOutcome: Outcome = lied ? 'success' : outcome;
-  const reportedFx: Effects = { resources: executed[reportedOutcome].resources ?? {} };
+  const reportedFx: Effects = {
+    resources: scaleEffects(executed[reportedOutcome], scale).resources ?? {},
+  };
 
   applyTrueEffects(state, delegate, trueFx);
   applyResources(state.believed, reportedFx.resources);

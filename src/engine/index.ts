@@ -31,6 +31,15 @@ export {
   rollImpressions,
   rollQuirks,
 } from './characters.ts';
+export {
+  composedScalePct,
+  composeMatter,
+  cooledWeight,
+  lastSettledOf,
+  pickFactors,
+  SEED_COOLDOWN,
+  scaleEffects,
+} from './compose.ts';
 export { court } from './court.ts';
 export { describeMemories, describeQuirks, dossierOf } from './dossier.ts';
 export {

@@ -15,6 +15,11 @@ One turn is a season (spring, summer, autumn, winter). Each season:
    lore), threats (the rival clan), the winter census (winter only), the court (loyalty drift,
    plots, whispers, coups), and the win/loss check.
 
+A briefing is a _seed_. Each matter drawn is the seed plus one or two _factors_ read from the
+current state (season, hunger, a fresh grudge, a strong rival, how this was settled before). A seed
+settled in the last four seasons is held back, and when it returns it remembers how it was settled.
+Some factors scale the stakes (80–125%). See D-048 and `src/engine/compose.ts`.
+
 An unanswered briefing is decided by its presenter, who picks the option that suits their agenda and
 gains standing for it. Neglect empowers subordinates.
 
