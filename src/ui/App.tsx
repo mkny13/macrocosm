@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
+import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
 import { Intro } from './components/Intro.tsx';
 import { MapOfReports } from './components/MapOfReports.tsx';
@@ -14,6 +15,26 @@ import { useGame } from './store.ts';
 export function App() {
   const { state, dispatch, start, quit } = useGame();
   const [selected, setSelected] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    const onDown = (e: Event) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+    };
+  }, [menuOpen]);
   const [view, setView] = useState<'camp' | 'map'>('camp');
   const [dismissedTurn, setDismissedTurn] = useState<number>(() =>
     // On resume mid-game, the previous season's summary has not been seen yet.
@@ -161,9 +182,33 @@ export function App() {
               <span className="view-short">Map</span>
             </button>
           </div>
-          <button type="button" className="ghost small" onClick={quit}>
-            Abandon
-          </button>
+          <div className="menu-wrap" ref={menuRef}>
+            <button
+              type="button"
+              className="ghost small menu-button"
+              aria-label="Menu"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              ⋯
+            </button>
+            {menuOpen && (
+              <div className="menu-popup" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ghost small"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirmAbandon(true);
+                  }}
+                >
+                  Abandon this campaign
+                </button>
+              </div>
+            )}
+          </div>
         </header>
         {isPhone && <StatusBar state={state} phone className="status-bar" />}
       </div>
@@ -180,13 +225,29 @@ export function App() {
         )}
         <CouncilChat state={state} dispatch={safeDispatch} onSelect={setSelected} />
       </main>
+      {confirmAbandon && (
+        <ConfirmDialog
+          title="Abandon the campaign?"
+          body="Your people, your council and this save will be lost. This cannot be undone."
+          confirmLabel="Abandon"
+          cancelLabel="Keep ruling"
+          onConfirm={quit}
+          onCancel={() => setConfirmAbandon(false)}
+        />
+      )}
       {advisor && (
         <AdvisorSheet
           key={advisor.id}
           state={state}
           c={advisor}
           onClose={() => setSelected(null)}
-          onTreat={(t) => safeDispatch({ type: 'treat', characterId: advisor.id, treatment: t })}
+          onTreat={(t) =>
+            safeDispatch({
+              type: 'treat',
+              characterId: advisor.id,
+              treatment: t,
+            })
+          }
           dispatch={safeDispatch}
         />
       )}

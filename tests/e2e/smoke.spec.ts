@@ -113,7 +113,9 @@ test('skip the telling on Title skips intro directly and persists across reloads
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
 
   // Abandon to Title and check Title screen has persisted preference
-  await page.getByRole('button', { name: 'Abandon' }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('menuitem', { name: 'Abandon this campaign' }).click();
+  await page.getByRole('button', { name: 'Abandon', exact: true }).click();
   const reloadedCheckbox = page.getByRole('checkbox', { name: /skip the telling/i });
   await expect(reloadedCheckbox).toBeChecked();
 });
