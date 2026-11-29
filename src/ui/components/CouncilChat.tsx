@@ -17,6 +17,7 @@ import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
+import { Tip } from './Tip.tsx';
 
 // The council chamber as a conversation: past seasons scroll up, this season's matters wait
 // at the bottom with their choices inline. Built so free-text speech can slot in later.
@@ -58,10 +59,12 @@ export function CouncilChat({
     <section className="chat" aria-label="Council">
       <header className="chat-head">
         <h2>Council</h2>
-        <span className="muted small attention-meter">
-          Attention left: {'●'.repeat(state.attention)}
-          {'○'.repeat(Math.max(0, 2 - state.attention))}
-        </span>
+        <Tip content="Attention: how many advisors you can personally deal with this season (praise, reward, rebuke, banish). Refills each season.">
+          <span className="muted small attention-meter">
+            Attention left: {'●'.repeat(state.attention)}
+            {'○'.repeat(Math.max(0, 2 - state.attention))}
+          </span>
+        </Tip>
       </header>
       <div className="feed">
         {history.map(({ e, n }) => (

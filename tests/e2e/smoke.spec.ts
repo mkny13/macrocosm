@@ -522,7 +522,7 @@ test('food chip stays in viewport while scrolling council on Pixel 7 portrait', 
   await endSeason.scrollIntoViewIfNeeded();
   await expect(endSeason).toBeVisible();
 
-  const foodChip = page.locator('.top-sticky').getByTitle('Food, as reported');
+  const foodChip = page.locator('.top-sticky').locator('[data-chip="food"]').first();
   await expect(foodChip).toBeInViewport();
 });
 
@@ -537,7 +537,7 @@ test('food chip stays in viewport while scrolling council on Pixel 7 landscape',
   await endSeason.scrollIntoViewIfNeeded();
   await expect(endSeason).toBeVisible();
 
-  const foodChip = page.locator('.top-sticky').getByTitle('Food, as reported');
+  const foodChip = page.locator('.top-sticky').locator('[data-chip="food"]').first();
   await expect(foodChip).toBeInViewport();
 });
 
@@ -582,7 +582,7 @@ test('the great hunt set-piece flow plays through all 3 steps and returns to cou
   const roleBtn = setPiece.locator('.setpiece-role').first();
   await expect(roleBtn).toBeVisible();
   await roleBtn.click();
-  const foodChip = page.getByTitle('Food, as reported');
+  const foodChip = page.locator('[data-chip="food"]').first();
   await expect(foodChip).toBeVisible();
   const initialFoodText = (await foodChip.textContent())?.trim() ?? '';
   expect(initialFoodText).toMatch(/^\d+$/);
@@ -612,4 +612,11 @@ test('the great hunt set-piece flow plays through all 3 steps and returns to cou
       .getByText(/hunt|kill|prey|quarry|aurochs|gazelle|game|beasts/i)
       .first(),
   ).toBeVisible();
+});
+
+test('tapping the people chip shows its tooltip', async ({ page }) => {
+  await page.goto('/');
+  await beginGame(page);
+  await page.locator('[data-chip="people"]').first().click();
+  await expect(page.getByRole('tooltip')).toContainText('People');
 });
