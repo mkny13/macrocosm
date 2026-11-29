@@ -1,5 +1,6 @@
 import { BRIEFINGS, type BriefingDef, type ConditionDef } from '../content/index.ts';
 import { living } from './characters.ts';
+import { composeMatter, cooledWeight } from './compose.ts';
 import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
 import type { Rng } from './rng.ts';
@@ -55,13 +56,11 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     }
   }
   for (let i = nonAppointmentCount; i < BRIEFINGS_PER_SEASON; i++) {
-    const pool = BRIEFINGS.filter((b) => b.when.hazard === undefined && eligible(state, b)).map(
-      (b) => ({
-        item: b,
-        weight: b.weight,
-      }),
-    );
-    const pick = rng.weighted(pool);
+    const open = BRIEFINGS.filter((b) => b.when.hazard === undefined && eligible(state, b));
+    // Recently settled seeds are held back; if that empties the pool, fall back to all of it.
+    const pick =
+      rng.weighted(open.map((b) => ({ item: b, weight: cooledWeight(state, b) }))) ??
+      rng.weighted(open.map((b) => ({ item: b, weight: b.weight })));
     if (!pick) break;
     const item: Pending = {
       briefingId: pick.id,
@@ -74,6 +73,7 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     if (pick.scoutOptions) {
       item.options = generateScoutOptions(state);
     }
+    if (!pick.appointment) item.composed = composeMatter(state, pick, rng);
     state.pending.push(item);
     if (pick.once) state.flags.push(`seen:${pick.id}`);
   }

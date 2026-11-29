@@ -166,6 +166,17 @@ export interface Pending {
   options?: OptionDef[];
   candidates?: Candidate[];
   office?: Office;
+  /** Seed plus factors this matter was composed from. Absent on hazard and appointment matters. */
+  composed?: ComposedMatter;
+  /** Model-written scene text, set only through the `setMatterText` action. */
+  composedText?: { title: string; opening: string; situation: string };
+}
+
+export interface ComposedMatter {
+  seedId: string;
+  factors: { id: string; subjectId?: string }[];
+  /** How this seed was last settled, when it comes back. `how` is an option id or 'own-way'. */
+  lastSettled?: { turn: number; how: string; by: string };
 }
 
 export interface Order {
@@ -353,6 +364,7 @@ export type Action =
   | { type: 'cancelOrder'; instanceId: string }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
+  | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }
   | { type: 'issueStanding'; directiveId: string; holderId: string; target?: string }

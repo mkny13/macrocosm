@@ -103,6 +103,16 @@ export const pendingSchema = z.object({
   options: z.array(optionSchema).optional(),
   candidates: z.array(candidateSchema).optional(),
   office: officeSchema.optional(),
+  composed: z
+    .object({
+      seedId: z.string(),
+      factors: z.array(z.object({ id: z.string(), subjectId: z.string().optional() })),
+      lastSettled: z.object({ turn: z.number().int(), how: z.string(), by: z.string() }).optional(),
+    })
+    .optional(),
+  composedText: z
+    .object({ title: z.string(), opening: z.string(), situation: z.string() })
+    .optional(),
 });
 
 export const orderSchema = z.object({

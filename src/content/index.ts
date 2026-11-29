@@ -1,4 +1,5 @@
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
+import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
@@ -8,6 +9,8 @@ import {
   briefingSchema,
   type EnvironmentEventDef,
   environmentEventSchema,
+  type FactorDef,
+  factorSchema,
   type PlaceDef,
   placeDefSchema,
   type RouteDef,
@@ -30,6 +33,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
 ].map((b) => briefingSchema.parse(b));
+export const FACTORS: readonly FactorDef[] = RAW_FACTORS.map((f) => factorSchema.parse(f));
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));
@@ -61,6 +65,10 @@ export function getBriefing(id: string): BriefingDef {
   const b = briefingIndex.get(id);
   if (!b) throw new Error(`Unknown briefing ${id}`);
   return b;
+}
+
+export function getFactor(id: string): FactorDef | undefined {
+  return FACTORS.find((f) => f.id === id);
 }
 
 export function getTech(id: string): TechDef {
@@ -123,6 +131,8 @@ export type {
   EnvironmentEffectsDef,
   EnvironmentEventDef,
   EnvironmentEventInput,
+  FactorDef,
+  FactorInput,
   IntroBeatDef,
   IntroContentDef,
   IntroSlideBeat,
