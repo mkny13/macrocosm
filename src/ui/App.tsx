@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Action } from '../engine/index.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
@@ -8,6 +8,7 @@ import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
 import { SeasonSummary } from './components/SeasonSummary.tsx';
+import { StatusBar } from './components/StatusBar.tsx';
 import { useGame } from './store.ts';
 
 export function App() {
@@ -29,6 +30,20 @@ export function App() {
   // If state was already loaded from localStorage on mount, it is an existing save, not a new game.
   const [introPhase, setIntroPhase] = useState<'slides' | 'council' | 'coached' | 'done'>('done');
   const [coachedStep, setCoachedStep] = useState(0);
+  const PHONE_QUERY = '(max-width: 900px), (max-height: 500px)';
+  const [isPhone, setIsPhone] = useState<boolean>(() => matchPhone(PHONE_QUERY));
+  useEffect(() => {
+    const mq = window.matchMedia?.(PHONE_QUERY);
+    if (!mq) return;
+    const onChange = () => setIsPhone(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  function matchPhone(query: string): boolean {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia?.(query)?.matches ?? false;
+  }
 
   if (state && state.seed !== lastSeed) {
     setLastSeed(state.seed);
@@ -117,38 +132,41 @@ export function App() {
           dispatch={safeDispatch}
         />
       )}
-      <header className="topbar" inert={showSummary || undefined}>
-        <LeaderPortrait seed={state.leaderName} size={32} />
-        <div className="who">
-          <strong>{state.leaderName}</strong>
-          <span className="muted small"> of {state.tribeName}</span>
-        </div>
-        <div className="view-toggle" role="tablist" aria-label="View selection">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'camp'}
-            className={view === 'camp' ? 'active' : ''}
-            onClick={() => setView('camp')}
-          >
-            Camp
+      <div className="top-sticky">
+        <header className="topbar" inert={showSummary || undefined}>
+          <LeaderPortrait seed={state.leaderName} size={32} />
+          <div className="who">
+            <strong>{state.leaderName}</strong>
+            <span className="muted small"> of {state.tribeName}</span>
+          </div>
+          <div className="view-toggle" role="tablist" aria-label="View selection">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'camp'}
+              className={view === 'camp' ? 'active' : ''}
+              onClick={() => setView('camp')}
+            >
+              Camp
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'map'}
+              aria-label="Map of reports"
+              className={view === 'map' ? 'active' : ''}
+              onClick={() => setView('map')}
+            >
+              <span className="view-full">Map of reports</span>
+              <span className="view-short">Map</span>
+            </button>
+          </div>
+          <button type="button" className="ghost small" onClick={quit}>
+            Abandon
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'map'}
-            aria-label="Map of reports"
-            className={view === 'map' ? 'active' : ''}
-            onClick={() => setView('map')}
-          >
-            <span className="view-full">Map of reports</span>
-            <span className="view-short">Map</span>
-          </button>
-        </div>
-        <button type="button" className="ghost small" onClick={quit}>
-          Abandon
-        </button>
-      </header>
+        </header>
+        {isPhone && <StatusBar state={state} phone className="status-bar" />}
+      </div>
       <main className="stage" inert={showSummary || undefined}>
         {view === 'map' ? (
           <MapOfReports
@@ -158,7 +176,7 @@ export function App() {
             turn={state.turn}
           />
         ) : (
-          <Scene state={state} selectedId={selected} onSelect={setSelected} />
+          <Scene state={state} selectedId={selected} onSelect={setSelected} phone={isPhone} />
         )}
         <CouncilChat state={state} dispatch={safeDispatch} onSelect={setSelected} />
       </main>
