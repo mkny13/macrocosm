@@ -38,3 +38,10 @@ fun is your call.
     season and return as model-written matters), hybrid with the deck as backbone and offline game.
   - 2026-11-29 (Mike): advisor example lines (#165) may be borrowed from any media, fictional and
     historical; how that squares with keeping text original is in docs/WRITING.md "Spoken lines".
+  - 2026-11-29 (Mike's answers to the six directions): length varies by advisor and moment, not
+    matched to the chief (#165); drop the hard order cap, the limit is time and attention (#166);
+    build open threads iteratively (#170); situations composed from combinations of factors, not a
+    deck of single scenarios (#171); mid-season interruptions yes (#172); hybrid model-written
+    matters after threads. Open-thread limit starts at 3 and grows with advisors and societal
+    complexity. Ignored threads should cost. Mike plays online only. Still open: whether talks move
+    to one long-running conversation with heavy compression and a memory graph the model can query.

@@ -38,11 +38,12 @@ Not satire, not winking, not modern slang.
 
 ### Spoken lines (model-voiced advisors)
 
-- Short: one to three sentences unless the chief asks for counsel, a report or a story. Habits and
-  catchphrases are rare spice, not a signature on every line (#165).
+- Length varies by person and moment: each advisor is terse, plain or expansive by nature, and a
+  short question can still deserve a long answer. Nobody pads. Habits and catchphrases are rare
+  spice, not a signature on every line (#165).
 - Example lines that teach each manner can be drawn from any media, fictional or historical
-  (Mike, 2026-11-29). Quote word for word only short public-domain or historical lines. Modern fiction
-  is a model for rhythm and stance only: rewrite the line fresh, set it in the camp, and drop the
+  (Mike, 2026-11-29; transformative, non-commercial use, so no special case for copyrighted
+  sources). Rewrite every borrowed line so it is not recognisable, set it in the camp, and drop the
   source's names, places and catchphrases. Names, characters and in-game text stay original.
 
 ## Drama budget
