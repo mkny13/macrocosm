@@ -22,3 +22,28 @@ fun is your call.
 - 2026-11-28 (Mike): UI needs a deep pass: resource icons need tooltips; too much scrolling up to see
   important things; too much jumping between conversations and the main page. Audit and plan in
   docs/UI_PLAN.md; issues #156-#159.
+- 2026-11-28 (Mike, LLM playtest artifact, seasons 3-5): "Improving but still feels repetitive
+  structure and not truly wide open. I tried pushing for an out of the box solution and it didn't
+  really work. All decisions seem independent and quickly resolved. Advisors are a bit long winded
+  and stilted." Diagnosis from the talk logs (review: https://claude.ai/artifact/VjjVJXsHaausb4HdvYuYWu):
+  - One root cause: open talk on top of a one-shot deck. Every spoken order is judged once at
+    season end and closed; chronicle lines are passive (nothing acts on them); repeatable cards
+    return word for word and ignore how they were settled (the sacred grove, seasons 1 and 5).
+  - The failed plan: "everyone but Bukan scout a site". The 3-free-orders cap was used up (option
+    extras and "stay at the fire" counted), Vaaron voiced the cap as "the council is full", and a
+    successful scout only gave knowledge +2 because talk can't reach the engine's scouting. Fix: #166.
+  - Verbosity: Mike ~15 words a turn, advisors 54-69 words a speech, often 3 at once; catchphrases
+    in 60-100% of lines. Fix: #165.
+  - Proposed main bet, waiting for Mike: open threads with clocks (lasting objects that advance each
+    season and return as model-written matters), hybrid with the deck as backbone and offline game.
+  - 2026-11-29 (Mike): advisor example lines (#165) may be borrowed from any media, fictional and
+    historical; how that squares with keeping text original is in docs/WRITING.md "Spoken lines".
+  - 2026-11-29 (Mike's answers to the six directions): length varies by advisor and moment, not
+    matched to the chief (#165); drop the hard order cap, the limit is time and attention (#166);
+    build open threads iteratively (#170); situations composed from combinations of factors, not a
+    deck of single scenarios (#171); mid-season interruptions yes (#172); hybrid model-written
+    matters after threads. Open-thread limit starts at 3 and grows with advisors and societal
+    complexity. Ignored threads should cost. Mike plays online only. Still open: whether talks move
+    to one long-running conversation with heavy compression and a memory graph the model can query.
+  - 2026-11-29: Mike approved long-running advisor memory (#173): the current season word for word,
+    past seasons compressed into per-advisor summaries, and a memory graph behind a `recall` tool.
