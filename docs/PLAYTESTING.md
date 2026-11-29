@@ -45,3 +45,5 @@ fun is your call.
     matters after threads. Open-thread limit starts at 3 and grows with advisors and societal
     complexity. Ignored threads should cost. Mike plays online only. Still open: whether talks move
     to one long-running conversation with heavy compression and a memory graph the model can query.
+  - 2026-11-29: Mike approved long-running advisor memory (#173): the current season word for word,
+    past seasons compressed into per-advisor summaries, and a memory graph behind a `recall` tool.
