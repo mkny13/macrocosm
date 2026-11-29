@@ -36,6 +36,15 @@ Not satire, not winking, not modern slang.
 | Hunt Master | Practical, counts things, worries about winter |
 | Speaker to Strangers | Smooth, polite, reads people; never says exactly what they mean |
 
+### Spoken lines (model-voiced advisors)
+
+- Short: one to three sentences unless the chief asks for counsel, a report or a story. Habits and
+  catchphrases are rare spice, not a signature on every line (#165).
+- Example lines that teach each manner can be drawn from any media, fictional or historical
+  (Mike, 2026-11-29). Quote word for word only short public-domain or historical lines. Modern fiction
+  is a model for rhythm and stance only: rewrite the line fresh, set it in the camp, and drop the
+  source's names, places and catchphrases. Names, characters and in-game text stay original.
+
 ## Drama budget
 
 - Betrayal is the big beat. Coups, exposures and whispers get the strongest lines.

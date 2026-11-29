@@ -36,3 +36,5 @@ fun is your call.
     in 60-100% of lines. Fix: #165.
   - Proposed main bet, waiting for Mike: open threads with clocks (lasting objects that advance each
     season and return as model-written matters), hybrid with the deck as backbone and offline game.
+  - 2026-11-29 (Mike): advisor example lines (#165) may be borrowed from any media, fictional and
+    historical; how that squares with keeping text original is in docs/WRITING.md "Spoken lines".
