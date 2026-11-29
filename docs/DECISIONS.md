@@ -468,7 +468,7 @@ left and arrived in the same end-season, so the road view never showed in normal
 2. **Fixture immutability contract:** The golden fixture may be regenerated (`UPDATE_GOLDEN=1`) only by a PR that explicitly intends to change gameplay or simulation balance, and the PR body must document why. All refactoring PRs under issue #117 (sub-issues #132–#135) must keep the fixture byte-identical.
 3. **`max_parallel = 1` concurrency constraint:** Retain `max_parallel = 1` in `~/.mahler/config.toml` until the monolithic `src/engine/game.ts` season pipeline (#132) and character lifecycle (#133) refactors are merged.
 4. **Target `max_parallel = 2`:** Once #132, #133, and #135 (theme-split for `tribal.ts`) land, raise `max_parallel` to 2. Decoupling the engine pipeline and content files removes the `game.ts` and `tribal.ts` merge bottlenecks, allowing independent engine and content issues to build in parallel without file overlap serialization.
-**Why:** Lock current simulation behavior prior to structural refactoring (#117); prevent worktree collisions across Mahler agents. **By:** Gemini.
+**Why:** Lock current simulation behavior prior to structural refactoring (#117); prevent worktree collisions across Mahler agents. **By:** Claude.
 
 ### D-043 · 2026-11-28 · Explicit save-version contract and load schema validation (issue #134)
 
