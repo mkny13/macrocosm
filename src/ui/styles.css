@@ -1384,11 +1384,42 @@ button.link {
   width: 100%;
 }
 
+.status-bar {
+  display: none;
+}
+
 /* ---------- Phone: scene on top, council below ---------- */
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) {
+  .top-sticky {
+    position: sticky;
+    top: env(safe-area-inset-top, 0);
+    background: var(--paper);
+    z-index: 10;
+  }
+  .status-bar {
+    display: flex;
+    gap: 6px;
+    padding: 0.5rem 16px;
+    overflow-x: auto;
+  }
+  .status-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .status-bar .attention {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
   .game {
     height: auto;
     min-height: 100dvh;
+  }
+  .scene .hud {
+    display: none;
+  }
+  .chat-head .attention-meter {
+    display: none;
   }
   .stage {
     display: flex;

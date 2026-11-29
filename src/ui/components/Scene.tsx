@@ -1,15 +1,8 @@
 import { useMemo } from 'react';
-import {
-  type Character,
-  type GameState,
-  RIVAL_NAME,
-  SEASONS,
-  seasonOf,
-  yearOf,
-} from '../../engine/index.ts';
-import type { IconName } from '../icons.generated.ts';
-import { Icon, SceneIcon } from './Icon.tsx';
+import { type Character, type GameState, RIVAL_NAME, seasonOf } from '../../engine/index.ts';
+import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
+import { StatusBar } from './StatusBar.tsx';
 
 // The scene seen from above. Everything drawn comes from what the leader BELIEVES
 // (state.believed, state.world.believed), never truth: a lying Hunt Master shows you full stores.
@@ -20,7 +13,6 @@ const CX = 500;
 const CY = 370;
 
 const SEASON_CLASS = ['spring', 'summer', 'autumn', 'winter'] as const;
-const SEASON_ICON: IconName[] = ['sprout', 'sun', 'falling-leaf', 'snowflake-1'];
 
 /** Tiny deterministic hash for stable scenery placement (UI only, not game logic). */
 function scatter(seed: number, n: number): number[] {
@@ -50,10 +42,12 @@ export function Scene({
   state,
   onSelect,
   selectedId,
+  phone = false,
 }: {
   state: GameState;
   onSelect: (id: string) => void;
   selectedId: string | null;
+  phone?: boolean;
 }) {
   const b = state.believed;
   const season = seasonOf(state.turn);
@@ -288,36 +282,7 @@ export function Scene({
         )}
       </svg>
 
-      <div className="hud">
-        {!isTravelling ? (
-          <span className="chip location" title="Current camp">
-            <Icon name="campfire" size={16} /> {hereName}
-          </span>
-        ) : (
-          <span className="chip location on-road" title="On the road">
-            <Icon name="meeple" size={16} /> On the road: {destName} ({seasonsLabel})
-          </span>
-        )}
-        <span className="chip season">
-          <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} /> {SEASONS[season]}, year{' '}
-          {yearOf(state.turn)}
-        </span>
-        <span className="chip" title="People, as reported">
-          <Icon name="meeple" size={16} /> {b.population}
-        </span>
-        <span className="chip" title="Warriors, as reported">
-          <Icon name="stone-spear" size={16} /> {b.warriors}
-        </span>
-        <span className={b.food < b.population ? 'chip warn' : 'chip'} title="Food, as reported">
-          <Icon name="grain-bundle" size={16} /> {b.food}
-        </span>
-        <span className={b.cohesion < 25 ? 'chip warn' : 'chip'} title="Cohesion, as reported">
-          <Icon name="totem-head" size={16} /> {b.cohesion}
-        </span>
-        <span className="chip" title="Lore">
-          <Icon name="tied-scroll" size={16} /> {b.knowledge}
-        </span>
-      </div>
+      {!phone && <StatusBar state={state} />}
       <div className="hud-note">All numbers are what you've been told.</div>
     </div>
   );

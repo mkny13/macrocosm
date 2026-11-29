@@ -509,6 +509,36 @@ test('pwa webmanifest and icons meet installability criteria', async ({ page, re
   }
 });
 
+test('food chip stays in viewport while scrolling council on Pixel 7 portrait', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.goto('/');
+  await beginGame(page);
+
+  const endSeason = page.getByRole('button', { name: /End the season/ });
+  await endSeason.scrollIntoViewIfNeeded();
+  await expect(endSeason).toBeVisible();
+
+  const foodChip = page.locator('.top-sticky').getByTitle('Food, as reported');
+  await expect(foodChip).toBeInViewport();
+});
+
+test('food chip stays in viewport while scrolling council on Pixel 7 landscape', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 915, height: 412 });
+  await page.goto('/');
+  await beginGame(page);
+
+  const endSeason = page.getByRole('button', { name: /End the season/ });
+  await endSeason.scrollIntoViewIfNeeded();
+  await expect(endSeason).toBeVisible();
+
+  const foodChip = page.locator('.top-sticky').getByTitle('Food, as reported');
+  await expect(foodChip).toBeInViewport();
+});
+
 test('the great hunt set-piece flow plays through all 3 steps and returns to council view', async ({
   page,
 }) => {

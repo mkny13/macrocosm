@@ -58,7 +58,7 @@ export function CouncilChat({
     <section className="chat" aria-label="Council">
       <header className="chat-head">
         <h2>Council</h2>
-        <span className="muted small">
+        <span className="muted small attention-meter">
           Attention left: {'●'.repeat(state.attention)}
           {'○'.repeat(Math.max(0, 2 - state.attention))}
         </span>
