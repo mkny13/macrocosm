@@ -18,6 +18,7 @@ import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
 import { Tip } from './Tip.tsx';
+import './CouncilChat.css';
 
 // The council chamber as a conversation: past seasons scroll up, this season's matters wait
 // at the bottom with their choices inline. Built so free-text speech can slot in later.

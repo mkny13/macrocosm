@@ -3,6 +3,7 @@ import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { Tip } from './Tip.tsx';
+import './StatusBar.css';
 
 const SEASON_ICON: IconName[] = ['sprout', 'sun', 'falling-leaf', 'snowflake-1'];
 

@@ -14,6 +14,7 @@ import {
 } from '../../engine/index.ts';
 import { AdvisorSheet } from './AdvisorSheet.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
+import './Intro.css';
 
 export interface IntroProps {
   state: GameState;

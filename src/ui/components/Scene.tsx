@@ -3,6 +3,7 @@ import { type Character, type GameState, RIVAL_NAME, seasonOf } from '../../engi
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
 import { StatusBar } from './StatusBar.tsx';
+import './Scene.css';
 
 // The scene seen from above. Everything drawn comes from what the leader BELIEVES
 // (state.believed, state.world.believed), never truth: a lying Hunt Master shows you full stores.

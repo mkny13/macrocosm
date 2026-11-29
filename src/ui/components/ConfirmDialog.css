@@ -1,0 +1,9 @@
+.confirm-dialog h2 {
+  margin: 0 0 0.5rem;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}

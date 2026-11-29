@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { Character, Office } from '../../engine/index.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
+import './Portrait.css';
 
 // Ink portraits from DiceBear "Lorelei" (design CC0, code MIT), seeded per advisor so a person
 // keeps their face. Tinted sepia in CSS to sit on the parchment.

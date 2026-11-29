@@ -10,6 +10,7 @@ import {
   yearOf,
 } from '../../engine/index.ts';
 import { Portrait } from './Portrait.tsx';
+import './Screens.css';
 
 export function Title({
   onStart,

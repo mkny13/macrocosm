@@ -9,6 +9,7 @@ import {
 } from '../../engine/index.ts';
 import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
+import './SetPiece.css';
 
 export function SetPiece({
   state,
