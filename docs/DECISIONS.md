@@ -1,6 +1,6 @@
 # Decisions
 
-_Closed to new entries on 2026-11-29. New decisions live in `docs/decisions/`, one file each._
+_Closed to new entries on 2026-11-29 (D-048 was the last). New decisions live in `docs/decisions/`, one file each, with the file name as the ID and no D-number._
 
 _Append-only log. Newest at the bottom. Each entry: date, decision, why, alternatives, who decided.
 Reverse a decision with a new entry that references the old one._

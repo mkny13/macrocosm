@@ -89,7 +89,7 @@ describe('audience brief', () => {
 });
 
 describe('audience tools', () => {
-  it('exposes exactly give_order and treat', () => {
+  it('exposes exactly give_order, recall, remember and treat', () => {
     const h = harness();
     const s = h.get();
     const names = audienceTools(
@@ -98,7 +98,7 @@ describe('audience tools', () => {
       () => ({ ok: false }),
       () => {},
     ).map((t) => t.name);
-    expect(names.sort()).toEqual(['give_order', 'remember', 'treat']);
+    expect(names.sort()).toEqual(['give_order', 'recall', 'remember', 'treat']);
   });
 
   it('give_order records a valid order delegated to the advisor', () => {

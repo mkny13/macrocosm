@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Action, type GameState, newGame, reduce, upgradeSave } from '../engine/index.ts';
 import { composeMatters, needsText } from '../llm/composeMatter.ts';
 import { getSample } from '../llm/sample.ts';
+import { modelSummarizer, rememberTalks, seasonTalks, summarizeTalks } from '../llm/talkMemory.ts';
+import { clearTranscripts, loadTranscripts } from './talkLog.ts';
 
 // UI-side game store. The engine is pure; this hook owns the current state,
 // autosaves to localStorage (best effort) and exposes `dispatch`.
@@ -66,8 +68,35 @@ export function useGame() {
       live = false;
     };
   }, [turn, waiting]);
+  // At each new season, the talk of the one just ended is summarized per advisor and stored as
+  // talk memory (#205). Outside reduce: talkMemory is read only by the talk and the judge. Also
+  // catches up on load if the page closed before the summary landed.
+  const rememberedTurn = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the season changes
+  useEffect(() => {
+    if (!state || state.turn < 1 || rememberedTurn.current === state.turn) return;
+    rememberedTurn.current = state.turn;
+    const ended = state.turn - 1;
+    const transcripts = loadTranscripts(state.seed);
+    if (!seasonTalks(transcripts, ended).size) return;
+    const seed = state.seed;
+    void getSample().then(async (sample) => {
+      const entries = await summarizeTalks(
+        state,
+        ended,
+        transcripts,
+        sample ? modelSummarizer(sample) : undefined,
+      );
+      if (entries.length) setState((s) => (s && s.seed === seed ? rememberTalks(s, entries) : s));
+    });
+  }, [turn]);
   const dispatch = useCallback((a: Action) => setState((s) => (s ? reduce(s, a) : s)), []);
-  const start = useCallback((seed?: number) => setState(newGame(seed ?? randomSeed())), []);
+  const start = useCallback((seed?: number) => {
+    const s = newGame(seed ?? randomSeed());
+    // A reused seed must not inherit the last game's talk as memory (#205).
+    clearTranscripts(s.seed);
+    setState(s);
+  }, []);
   const quit = useCallback(() => setState(null), []);
   return { state, dispatch, start, quit };
 }
