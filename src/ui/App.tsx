@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.ts';
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
-import { AdvisorSheet } from './components/AdvisorSheet.tsx';
-import { Audience } from './components/Audience.tsx';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
-import { CouncilChat } from './components/CouncilChat.tsx';
+import { COUNCIL_TAB, CouncilPane, TALK_TAB } from './components/CouncilPane.tsx';
 import { Intro } from './components/Intro.tsx';
 import { MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
@@ -22,8 +20,33 @@ import { useGame } from './store.ts';
 
 export function App() {
   const { state, dispatch, start, quit } = useGame();
-  const [selected, setSelected] = useState<string | null>(null);
-  const [talkWith, setTalkWith] = useState<string[] | null>(null);
+  // Council-pane tabs live in UI state only. Opening an advisor focuses their tab (D-046).
+  const [tabs, setTabs] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<string>(COUNCIL_TAB);
+  const [councilRequest, setCouncilRequest] = useState(0);
+  const openAdvisor = (id: string) => {
+    setTabs((t) => (t.includes(id) ? t : [...t, id]));
+    setActiveTab(id);
+    setCouncilRequest((n) => n + 1);
+  };
+  const openTalk = (ids: string[]) => {
+    if (ids.length === 1 && ids[0]) return openAdvisor(ids[0]);
+    openAdvisor(TALK_TAB);
+  };
+  const closeTab = (key: string) => {
+    setTabs((t) => t.filter((k) => k !== key));
+    setActiveTab((a) => (a === key ? COUNCIL_TAB : a));
+  };
+  const selected = activeTab === COUNCIL_TAB || activeTab === TALK_TAB ? null : activeTab;
+  // Android back closes an open channel.
+  const channelOpen = activeTab !== COUNCIL_TAB;
+  useEffect(() => {
+    if (!channelOpen) return;
+    window.history.pushState({ channel: true }, '');
+    const onPop = () => setActiveTab(COUNCIL_TAB);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [channelOpen]);
   const [judging, setJudging] = useState<null | { note?: string }>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
@@ -175,7 +198,6 @@ export function App() {
     dispatch(action);
   };
 
-  const advisor = state.characters.find((c) => c.id === selected);
   const showSummary = state.turn > 0 && dismissedTurn < state.turn;
 
   const stage = stageOf(state.era);
@@ -269,7 +291,7 @@ export function App() {
                       selectedId={null}
                       onSelect={(id) => {
                         setLooking(false);
-                        setSelected(id);
+                        openAdvisor(id);
                       }}
                     />
                   ),
@@ -311,7 +333,7 @@ export function App() {
         phone={isPhone}
         view={view}
         inert={showSummary}
-        camp={<Scene state={state} selectedId={selected} onSelect={setSelected} />}
+        camp={<Scene state={state} selectedId={selected} onSelect={openAdvisor} />}
         map={
           <MapOfReports
             believed={state.world.believed}
@@ -320,12 +342,17 @@ export function App() {
             turn={state.turn}
           />
         }
+        councilRequest={councilRequest}
         council={
-          <CouncilChat
+          <CouncilPane
             state={state}
             dispatch={safeDispatch}
-            onSelect={setSelected}
-            onTalk={setTalkWith}
+            tabs={tabs}
+            active={activeTab}
+            onActivate={setActiveTab}
+            onCloseTab={closeTab}
+            onOpen={openAdvisor}
+            onTalk={openTalk}
           />
         }
       />
@@ -337,35 +364,6 @@ export function App() {
           cancelLabel="Keep ruling"
           onConfirm={quit}
           onCancel={() => setConfirmAbandon(false)}
-        />
-      )}
-      {advisor && (
-        <AdvisorSheet
-          key={advisor.id}
-          state={state}
-          c={advisor}
-          onClose={() => setSelected(null)}
-          onTreat={(t) =>
-            safeDispatch({
-              type: 'treat',
-              characterId: advisor.id,
-              treatment: t,
-            })
-          }
-          dispatch={safeDispatch}
-          onTalk={(id) => {
-            setSelected(null);
-            setTalkWith([id]);
-          }}
-        />
-      )}
-      {talkWith && !showSummary && (
-        <Audience
-          key={talkWith.join(',')}
-          state={state}
-          initial={talkWith}
-          dispatch={safeDispatch}
-          onClose={() => setTalkWith(null)}
         />
       )}
       {judging && (

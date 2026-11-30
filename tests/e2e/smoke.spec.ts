@@ -162,7 +162,11 @@ test('an advisor dossier opens from the camp and closes', async ({ page }) => {
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Praise' }).click();
   await expect(sheet.getByText(/You praise/)).toBeVisible();
-  await page.keyboard.press('Escape');
+  // the dossier is a council-pane tab: the camp stays on screen, and closing returns to Council
+  if (!(await page.getByRole('tablist', { name: 'Sections' }).isVisible())) {
+    await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+  }
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
 });
 
@@ -200,8 +204,8 @@ test('give an advisor a standing order, end the season, and see reported result 
     standingSection.getByTestId('standing-order-item').getByText(directiveLabel),
   ).toBeVisible();
 
-  // Close the sheet
-  await page.keyboard.press('Escape');
+  // Close the channel tab
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
 
   // Give a normal briefing order so season can end
@@ -289,7 +293,7 @@ test('banishing an advisor keeps sheet open with banishment record and allows re
   expect(overflow).toBe(false);
 
   // Close the sheet
-  await sheet.getByRole('button', { name: 'Close' }).click();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
 
   // In the council chat feed, click the banished advisor's avatar to reopen their dossier sheet
@@ -675,6 +679,9 @@ test('with a model present, an order given by talk shows in the council', async 
   await talk.getByRole('textbox', { name: 'Your words' }).fill('Handle it.');
   await talk.getByRole('button', { name: 'Speak', exact: true }).click();
   await expect(talk.getByText('It will be done, Chief.')).toBeVisible();
-  await talk.getByRole('button', { name: 'Close' }).first().click();
+  await page
+    .getByRole('button', { name: /^Close .* tab$/ })
+    .first()
+    .click();
   await expect(page.getByText(/will see to it/).first()).toBeVisible();
 });

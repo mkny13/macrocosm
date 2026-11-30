@@ -116,6 +116,8 @@ describe('Look control', () => {
     expect(face).not.toBeNull();
     fireEvent.click(face);
     expect(screen.queryByTestId('look-view')).toBeNull();
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    // the dossier opens as a council-pane tab, never a modal
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('advisor')).toBeTruthy();
   });
 });

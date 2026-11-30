@@ -23,8 +23,8 @@ describe('AdvisorSheet and CouncilChat with exiled advisors', () => {
 
     expect(screen.getByText(/Keeper of Lore|Master of the Hunt/i)).toBeDefined();
     expect(screen.queryByText(/In exile/i)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Praise' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Banish' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Praise/ })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Banish/ })).toBeDefined();
   });
 
   it('renders former office, exiled label, and hides treatment buttons for an exiled advisor', () => {
@@ -43,8 +43,8 @@ describe('AdvisorSheet and CouncilChat with exiled advisors', () => {
 
     expect(screen.getByText(/Former .* · Exiled/i)).toBeDefined();
     expect(screen.getByText('In exile.')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Praise' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Banish' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Praise/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Banish/ })).toBeNull();
     expect(screen.getByText(new RegExp(`You banish ${exiled.name}`))).toBeDefined();
   });
 
