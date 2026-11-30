@@ -17,6 +17,7 @@ import {
 } from '../../engine/index.ts';
 import { competenceWord } from './CouncilChat.tsx';
 import { Portrait } from './Portrait.tsx';
+import './AdvisorSheet.css';
 
 const DOSSIER_SECTIONS: {
   key: 'reports' | 'exposures' | 'treatments' | 'whispers';

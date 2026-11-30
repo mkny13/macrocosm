@@ -1,0 +1,51 @@
+/* ---------- Portraits ---------- */
+
+.portrait {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  background: #f3ead3;
+  border: 2px solid var(--paper-edge);
+}
+
+.portrait img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  filter: sepia(0.6);
+  display: block;
+}
+
+.portrait.mood-warm {
+  border-color: var(--ok);
+}
+
+.portrait.mood-cold {
+  border-color: var(--danger);
+}
+
+.portrait.mood-afraid {
+  border-color: var(--whisper);
+}
+
+.portrait.leader {
+  border-color: var(--accent);
+}
+
+.portrait .badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  color: var(--accent);
+}
+
+.portrait .badge svg {
+  fill: currentColor;
+}

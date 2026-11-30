@@ -10,6 +10,7 @@ import {
   useInteractions,
 } from '@floating-ui/react';
 import { useCallback, useId, useState } from 'react';
+import './Tip.css';
 
 /** A reusable tooltip: wraps a trigger in a button, shows a popover on hover/focus/tap.
  *

@@ -17,7 +17,7 @@ Before writing code:
    `docs/ROADMAP.md`, `docs/DECISIONS.md` and `docs/agents/BEST_PRACTICES.md`.
 2. Run `npm ci` and `npm run verify` to confirm a green baseline. If it is red, fixing that is the task.
 3. For library APIs or versions, check current docs or changelogs on the web. Don't rely on memory.
-   Prefer a maintained open-source package to custom code, and log the choice in `docs/DECISIONS.md`.
+   Prefer a maintained open-source package to custom code, and log the choice in a dated file in `docs/decisions/`.
 
 While working:
 
@@ -29,7 +29,7 @@ While working:
 
 When done:
 
-- `npm run verify` green. Update `docs/ROADMAP.md` and, if needed, `docs/DESIGN.md`/`DECISIONS.md`.
+- `npm run verify` green. Update `docs/ROADMAP.md` and, if needed, `docs/DESIGN.md` and add a dated file in `docs/decisions/`.
 - PR body: what changed for the player (in plain language), how it was verified, balance numbers if
   relevant, any existing test you changed and why, and what Mike should try in the next playtest.
 - If the session isn't a Mahler run, hand the PR to Mahler with `mahler ship macrocosm#N` or leave it

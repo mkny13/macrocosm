@@ -1,0 +1,300 @@
+/* ---------- Scene ---------- */
+
+.scene {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  --ground: #7f9a5b;
+  --clearing: #a6a06a;
+  --sky-top: #a9c4d6;
+  --sky-bottom: #c9d6b0;
+  --tree: #3e5a32;
+  background: var(--ground);
+}
+
+.scene.season-summer {
+  --ground: #a3a053;
+  --clearing: #c4b073;
+  --sky-top: #8fb8d8;
+  --sky-bottom: #d8d29a;
+  --tree: #4d6430;
+}
+
+.scene.season-autumn {
+  --ground: #9a7743;
+  --clearing: #b99560;
+  --sky-top: #b7a98f;
+  --sky-bottom: #c69a62;
+  --tree: #7a4a22;
+}
+
+.scene.season-winter {
+  --ground: #d8dcdc;
+  --clearing: #c4c2b8;
+  --sky-top: #8e9aa6;
+  --sky-bottom: #cfd5d8;
+  --tree: #4c5a55;
+}
+
+.scene > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scene .ground {
+  fill: var(--ground);
+}
+
+.scene .sky-top {
+  stop-color: var(--sky-top);
+}
+
+.scene .sky-fill {
+  fill: var(--sky-top);
+}
+
+.scene .sky-bottom {
+  stop-color: var(--ground);
+}
+
+.scene .ridge {
+  fill: #6b6a64;
+  opacity: 0.85;
+}
+
+.scene.season-winter .ridge {
+  fill: #7d8790;
+}
+
+.scene .river {
+  fill: none;
+  stroke: var(--river);
+  stroke-width: 22;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.scene.season-winter .river {
+  stroke: #b9cfe0;
+}
+
+.scene .tree {
+  fill: var(--tree);
+}
+
+.scene .animal {
+  fill: #5a3d22;
+  opacity: 0.7;
+}
+
+.scene .clearing {
+  fill: var(--clearing);
+  opacity: 0.85;
+}
+
+.scene .palisade {
+  fill: none;
+  stroke: #5a3d22;
+  stroke-width: 7;
+  stroke-dasharray: 3 7;
+}
+
+.scene .glow-in {
+  stop-color: #ffb347;
+  stop-opacity: 0.55;
+}
+
+.scene .glow-out {
+  stop-color: #ffb347;
+  stop-opacity: 0;
+}
+
+.scene .fire {
+  fill: #c2471b;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: flicker 1.6s ease-in-out infinite alternate;
+}
+
+.scene .fireglow {
+  animation: glow 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes flicker {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes glow {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene .fire,
+  .scene .fireglow {
+    animation: none;
+  }
+}
+
+.scene .tent {
+  fill: #6e4a2a;
+}
+
+.scene .store {
+  fill: #8a6a1c;
+}
+
+.scene .lore {
+  fill: #4a3a5e;
+}
+
+.scene .warrior {
+  fill: #3b2d1d;
+}
+
+.scene .rival {
+  fill: #2e2a26;
+}
+
+.scene .rival .rival-fog {
+  fill: #ffffff;
+  opacity: 0.35;
+}
+
+.scene .rival.recent {
+  fill: #8e1f12;
+}
+
+.scene .trail {
+  fill: none;
+  stroke: var(--clearing);
+  stroke-width: 38;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.scene .trail-inner {
+  fill: none;
+  stroke: #7a5a3a;
+  stroke-width: 6;
+  stroke-dasharray: 12 16;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+
+.scene .destination-mountains {
+  fill: #6b6a64;
+  opacity: 0.9;
+}
+
+.scene .destination-label {
+  font-size: 15px;
+  fill: #5a544c;
+}
+
+.scene .walking-band {
+  fill: #3b2d1d;
+  opacity: 0.85;
+}
+
+.scene .road-label,
+.scene .camp-name {
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--scene-ink);
+}
+
+.scene-label,
+.scene-name {
+  font-family: var(--sans);
+  font-size: 18px;
+  fill: var(--scene-ink);
+  paint-order: stroke;
+  stroke: rgba(255, 248, 232, 0.8);
+  stroke-width: 4px;
+}
+
+.scene-name {
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.scene .advisor {
+  cursor: pointer;
+}
+
+.scene .advisor .medallion {
+  fill: #f3ead3;
+  stroke: #6e4a2a;
+  stroke-width: 4;
+}
+
+.scene .advisor.mood-warm .medallion {
+  stroke: #3d6b35;
+}
+
+.scene .advisor.mood-cold .medallion {
+  stroke: #9b2c1f;
+}
+
+.scene .advisor.mood-afraid .medallion {
+  stroke: #5b3f78;
+}
+
+.scene .advisor.selected .medallion,
+.scene .advisor:hover .medallion {
+  stroke: #d99a2b;
+  stroke-width: 6;
+}
+
+.scene .face {
+  filter: sepia(0.6);
+}
+
+.hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud-note {
+  position: absolute;
+  bottom: 6px;
+  left: 10px;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  color: var(--scene-ink);
+  background: rgba(255, 248, 232, 0.7);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+@media (max-width: 900px), (max-height: 500px) {
+  .scene .hud {
+    display: none;
+  }
+  .scene {
+    height: 44vh;
+    min-height: 260px;
+    flex: none;
+  }
+  .scene svg {
+    height: 100%;
+  }
+}

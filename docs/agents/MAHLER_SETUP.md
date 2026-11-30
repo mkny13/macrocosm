@@ -50,4 +50,4 @@ contract in [`.mahler/project.toml`](../../.mahler/project.toml).
 - `npm run verify` must pass before STATUS: DONE.
 - Engine purity and balance-band tests are contracts. Changing an existing test needs a reason in
   the final summary (CI flags test edits).
-- Record architecture choices in docs/DECISIONS.md; tick finished items in docs/ROADMAP.md.
+- Record architecture choices in a dated file in `docs/decisions/`; tick finished items in docs/ROADMAP.md.

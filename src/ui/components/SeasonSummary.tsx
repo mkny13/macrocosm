@@ -16,6 +16,7 @@ import { generateScoutOptions } from '../../engine/scouting.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { Portrait } from './Portrait.tsx';
+import './SeasonSummary.css';
 
 const OUTCOME_WORDS: Record<Outcome, string> = {
   success: 'It went well',

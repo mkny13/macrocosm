@@ -4,6 +4,7 @@ import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import type { Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
+import './MapOfReports.css';
 
 const W = 1000;
 const H = 620;

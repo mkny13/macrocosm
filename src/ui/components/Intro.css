@@ -1,0 +1,243 @@
+/* ---------- Guided Intro & Coached Walkthrough ---------- */
+
+.intro-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.intro-container.intro-phase-slides,
+.intro-container.intro-phase-council {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg);
+  overflow-y: auto;
+}
+
+/* .title.intro-overlay beats .title (Screens.css) explicitly, as the old file order did */
+.title.intro-overlay,
+.intro-overlay {
+  min-height: 100dvh;
+  padding: 1.5rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.intro-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 680px;
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+.intro-header .who {
+  flex: 1;
+}
+
+.intro-header .skip-telling {
+  font-size: 0.85rem;
+}
+
+.intro-slide-paper {
+  max-width: 680px;
+  width: 100%;
+  padding: 2rem;
+  margin: 0 auto;
+}
+
+.intro-slide-paper h2 {
+  margin-top: 0;
+  font-size: 1.5rem;
+  color: var(--ink);
+}
+
+.intro-body {
+  font-size: 1.1rem;
+  line-height: 1.65;
+  margin: 1.5rem 0 2rem;
+  color: var(--ink);
+}
+
+.intro-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1.5rem;
+  gap: 1rem;
+}
+
+.intro-counter {
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.intro-council-paper {
+  max-width: 720px;
+  width: 100%;
+  padding: 2rem;
+  margin: 0 auto;
+}
+
+.intro-council-paper h2 {
+  margin-top: 0;
+  margin-bottom: 0.25rem;
+}
+
+.council-intro-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 1.5rem 0;
+}
+
+.council-advisor-card {
+  padding: 1.25rem;
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.advisor-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.advisor-card-meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.advisor-dialogue {
+  margin: 0.85rem 0 0;
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--accent);
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.voice-intro {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  background: rgba(91, 63, 120, 0.08);
+  border-left: 3px solid var(--whisper);
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+
+.voice-intro p {
+  margin: 0;
+}
+
+.coached-matter-card {
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin: 0.75rem 1rem;
+  box-shadow: var(--shadow);
+  z-index: 20;
+}
+
+.coached-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.coached-badge {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+}
+
+.coached-content h3 {
+  margin: 0.25rem 0;
+  font-size: 1.15rem;
+}
+
+.coached-content p {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.coached-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.75rem;
+  gap: 0.5rem;
+}
+
+.skip-intro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  margin: 0.6rem 0;
+}
+
+.skip-intro input[type="checkbox"] {
+  cursor: pointer;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+/* Focus highlights for coached steps */
+
+@keyframes coach-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 10px rgba(138, 90, 28, 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--accent),
+      0 0 16px rgba(138, 90, 28, 0.7);
+  }
+}
+
+.coach-active.coach-step-1 .briefing:first-of-type .choice,
+.coach-active.coach-step-1 [data-testid="briefing"]:first-of-type .choice {
+  animation: coach-glow 2.5s infinite;
+}
+
+.coach-active.coach-step-2 .briefing:first-of-type .delegate,
+.coach-active.coach-step-2 [data-testid="briefing"]:first-of-type .delegate {
+  animation: coach-glow 2.5s infinite;
+}
+
+.coach-active.coach-step-3 .chat-head .muted {
+  animation: coach-glow 2.5s infinite;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+}
+
+.coach-active.coach-step-4 .end-season,
+.coach-active.coach-step-4 .end-season button,
+.coach-active.coach-step-4 [data-testid="end-season"] {
+  animation: coach-glow 2.5s infinite;
+}
