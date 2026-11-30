@@ -51,6 +51,11 @@ describe('situation variety', () => {
     expect(new Set(seasons.flatMap((x) => x.pairs)).size).toBeGreaterThanOrEqual(40);
   });
 
+  it('the outsiders-strangers factor appears in at least one (seed, factor) pair', () => {
+    const pairs = seasons.flatMap((x) => x.pairs);
+    expect(pairs.some((p) => p.endsWith('|outsiders-strangers'))).toBe(true);
+  });
+
   it('the most frequent seed appears with at least 5 distinct factor sets', () => {
     const counts = new Map<string, number>();
     const sets = new Map<string, Set<string>>();
