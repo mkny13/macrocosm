@@ -83,6 +83,16 @@ export function buildJudgePrompt(
   const r = state.resources;
   const lines = items.map(({ order, fortune }) => {
     const c = state.characters.find((x) => x.id === order.advisorId);
+    // Time is the real limit (#166): an advisor given several tasks at once is stretched.
+    const others = items.filter(
+      (x) => x.order.advisorId === order.advisorId && x.order.id !== order.id,
+    ).length;
+    const scout = order.scoutPlaceId
+      ? `This is a scouting order toward ${state.world.places[order.scoutPlaceId]?.name ?? 'unexplored ground'}: unless it fails, the place goes on the chief's map as the scout reports it.\n  `
+      : '';
+    const load = others
+      ? `${c?.name ?? 'This advisor'} was given ${others} other task(s) this season as well: stretched thin, each is likelier to go badly.\n  `
+      : '';
     const context = order.ventureId
       ? `${ventureBlock(state, order)}\n  `
       : order.ownCourse
@@ -92,7 +102,7 @@ export function buildJudgePrompt(
           : '';
     return `- order_id "${order.id}"
   Given to: ${c ? advisorLine(state, c) : 'someone now gone'}
-  ${context}The chief's words: "${order.instructions}"${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
+  ${context}${scout}${load}The chief's words: "${order.instructions}"${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
   Fortune roll: ${fortune} of 100 (low is bad luck, high is good luck).`;
   });
   const caps = JUDGED_CAP;
@@ -217,6 +227,7 @@ export function parseJudgement(raw: unknown, orders: FreeOrder[]): JudgedAction[
       type: 'judged',
       characterId: order.advisorId,
       ...(order.ownCourse && order.matterId ? { matterId: order.matterId } : {}),
+      ...(order.scoutPlaceId ? { scoutPlaceId: order.scoutPlaceId } : {}),
       ...(order.ventureId
         ? {
             ventureId: order.ventureId,

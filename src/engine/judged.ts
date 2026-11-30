@@ -1,12 +1,15 @@
 // Free-form orders judged outside the engine (D-046). A language model in the page decides what
 // happened to an order the chief gave in their own words; the engine applies the verdict
-// within hard caps. No randomness here: the fortune roll comes from the page, not the engine.
+// within hard caps. The fortune roll comes from the page, not the engine; the engine rng is used
+// only to colour a spoken scouting report (#166).
 
 import { type BriefingDef, getBriefing } from '../content/index.ts';
 import { byId } from './characters.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
-import { clamp } from './rng.ts';
+import { clamp, type Rng } from './rng.ts';
+import { generateScoutOptions, resolveScoutReport } from './scouting.ts';
 import type {
+  Character,
   Effects,
   GameState,
   JudgedAction,
@@ -18,8 +21,12 @@ import type {
 } from './types.ts';
 import { steppable, stepVenture } from './ventures.ts';
 
-/** Free-form orders judged per season, at most. */
-export const JUDGED_PER_SEASON = 3;
+/**
+ * A safety ceiling on free-form orders judged per season, against runaway tool loops only (#166).
+ * It is never voiced in the world: the real limit is the advisors' time and the chief's attention,
+ * which the judge weighs.
+ */
+export const JUDGED_PER_SEASON = 12;
 
 type LimitKey = ResourceKey | 'rivalStrength' | 'delegate';
 
@@ -78,7 +85,7 @@ export function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Ef
 }
 
 /** Applies a verdict. Returns false (state untouched) when it must be refused. */
-export function applyJudged(state: GameState, a: JudgedAction): boolean {
+export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boolean {
   const c = byId(state, a.characterId);
   if (!c?.alive) return false;
   if (!['success', 'partial', 'failure'].includes(a.outcome)) return false;
@@ -129,5 +136,19 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     ...(venture ? { venture: venture.id } : {}),
   });
   if (venture) stepVenture(state, venture, a);
+  if (a.scoutPlaceId && rng) scoutBySpokenOrder(state, rng, c, a);
   return true;
+}
+
+/**
+ * A spoken order to scout a place reaches the engine's real scouting (#166): unless the judge
+ * says it failed, the place enters the chief's map as the scout reports it. A dishonest scout may
+ * colour the report. Only places a scouting party could reach now (the same list the scouts matter
+ * offers) can be scouted this way.
+ */
+function scoutBySpokenOrder(state: GameState, rng: Rng, c: Character, a: JudgedAction): void {
+  if (a.outcome === 'failure' || !a.scoutPlaceId) return;
+  if (!generateScoutOptions(state).some((o) => o.id === `scout:${a.scoutPlaceId}`)) return;
+  const lied = c.traits.honesty < 35 && rng.chance(50);
+  resolveScoutReport(state, rng, a.scoutPlaceId, c, a.outcome, lied);
 }

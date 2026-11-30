@@ -511,6 +511,8 @@ export interface JudgedAction {
   progress?: number;
   /** Venture only: the judge says it is finished one way or the other. */
   ventureEnd?: 'done' | 'failed';
+  /** A spoken order to scout this place (#166): unless it failed, it reaches the chief's map. */
+  scoutPlaceId?: string;
   order: string;
   outcome: Outcome;
   trueEffects: JudgedEffects;
