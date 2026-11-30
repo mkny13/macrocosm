@@ -213,6 +213,7 @@ export function parseJudgement(raw: unknown, orders: FreeOrder[]): JudgedAction[
     const outcome = OUTCOMES.includes(j.outcome as Outcome) ? (j.outcome as Outcome) : 'failure';
     const report = typeof j.report === 'string' ? j.report.trim() : '';
     if (!report) continue;
+    const bent = typeof j.bent === 'string' ? j.bent.trim() : '';
     out.push({
       type: 'judged',
       characterId: order.advisorId,
@@ -231,6 +232,7 @@ export function parseJudgement(raw: unknown, orders: FreeOrder[]): JudgedAction[
       trueEffects: effects(j.true_effects, true),
       reportedEffects: effects(j.reported_effects, false),
       report,
+      ...(bent ? { bent } : {}),
     });
   }
   return out;

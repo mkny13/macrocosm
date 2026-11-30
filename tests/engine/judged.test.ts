@@ -29,6 +29,18 @@ describe('judged free-form orders', () => {
     expect(last).toMatchObject({ kind: 'report', characterId: c.id, judged: true });
   });
 
+  it("keeps the judge's reason for bending fortune on the log entry, and omits it otherwise", () => {
+    const s = game();
+    const c = s.characters[0]!;
+    const why = 'The warleader steered the raid toward glory despite the ill omen';
+    const bent = reduce(s, judged(c.id, { bent: `  ${why}  ` })).log.at(-1)!;
+    expect(bent).toMatchObject({ judged: true, bent: why });
+    const plain = reduce(s, judged(c.id, { bent: '   ' })).log.at(-1)!;
+    expect(plain).not.toHaveProperty('bent');
+    const long = reduce(s, judged(c.id, { bent: 'x'.repeat(1000) })).log.at(-1)!;
+    expect(long.bent!.length).toBeLessThanOrEqual(200);
+  });
+
   it('caps every number, whatever the judge asks for', () => {
     const s = game();
     const c = s.characters[0]!;
