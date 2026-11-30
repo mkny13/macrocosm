@@ -7,7 +7,7 @@
 3. Key order is preserved, so `hashState()` and the golden hashes do not move.
 4. The action body moved to `applyAction(state, rng, action): boolean`; `false` means invalid and `reduce` returns the very same `prev`.
 
-**The rule this adds for engine code:** never edit a log entry after it is pushed, and never edit a nested object inside an old resolution (top-level fields such as `exposed` are fine). Edit by replacing the entry if that is ever needed. `tests/engine/reduce-sharing.test.ts` deep-freezes every `prev` across seeded sensible, random and favourite bot games (plus judged, record, setMatterText and cancelOrder actions), so a write through to shared history throws and fails CI.
+**The rule this adds for engine code:** never edit a log entry after it is pushed, and never edit a nested object inside an old resolution (top-level fields such as `exposed` are fine). Edit by replacing the entry if that is ever needed. Some new resolutions point straight at content objects (a standing directive's effects, a briefing's effects when not scaled), so such an edit would corrupt game content for every later game in the session, not just one state. `tests/engine/reduce-sharing.test.ts` deep-freezes every `prev` across seeded sensible, random and favourite bot games (plus judged, record, setMatterText and cancelOrder actions), so a write through to shared history throws and fails CI.
 
 **Measured** (`npx vitest run tests/engine/simulation.test.ts -t "standing orders" --reporter=verbose`, median of 3, 4-core cloud container): 10.3 s before, 1.7 s after (about 6x). The whole simulation file went from about 79 s to about 14 s. Its 30 s timeout is removed.
 
