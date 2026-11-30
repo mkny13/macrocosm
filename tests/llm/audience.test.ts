@@ -318,13 +318,7 @@ describe('free orders (#153)', () => {
         for (let i = orders.length - 1; i >= 0; i--) if (m(orders[i]!)) orders.splice(i, 1);
       },
     };
-    const tools = audienceTools(
-      h.c,
-      h.get,
-      h.apply,
-      (t) => h.events.push(t),
-      book,
-    );
+    const tools = audienceTools(h.c, h.get, h.apply, (t) => h.events.push(t), book);
     return { ...h, orders, give: tools.find((t) => t.name === 'give_order')! };
   }
   const ordinary = (s: GameState) =>

@@ -13,12 +13,6 @@ export {
   QUIRKS,
 } from '../content/index.ts';
 export {
-  JUDGED_CAP,
-  JUDGED_PER_SEASON,
-  matterLimits,
-  settledOnlyByOptions,
-} from './judged.ts';
-export {
   drawBriefings,
   eligible,
   matchesCondition,
@@ -70,6 +64,12 @@ export {
   WIN_POPULATION,
   yearOf,
 } from './game.ts';
+export {
+  JUDGED_CAP,
+  JUDGED_PER_SEASON,
+  matterLimits,
+  settledOnlyByOptions,
+} from './judged.ts';
 export {
   appointCandidate,
   createAppointmentPending,

@@ -518,6 +518,11 @@ engine-checked levers (`give_order`, `treat`), each run through `reduce` and ref
 refuses. Misunderstanding stays an engine mechanic, so a model's mistakes never silently become game
 outcomes. See docs/DECISIONS.md D-005, D-044 and D-045.
 
+**Orders in the chief's own words.** The chief may also give an order no option covers, or settle
+a matter "their own way". At season's end a separate model call judges the outcome, and the engine
+applies it as a `judged` action inside hard caps (`JUDGED_CAP`, and a matter's own reach for a
+settled matter), at most three a season. Bots never use it. See docs/decisions/2026-11-30-judged-orders.md.
+
 **Where it runs.** Inside a claude.ai artifact, Claude is reached through the `sample` capability on
 Mike's own plan (no API key). With a model, each matter leads with "Speak to <presenter>", the
 dossier leads with "Speak with <name>", and the council panel offers a talk with everyone; the

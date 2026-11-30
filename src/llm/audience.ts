@@ -193,8 +193,8 @@ function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
       const orderText = own
         ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.`
         : order
-        ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state)}", entrusted to ${name(order.delegateId)}.`
-        : ' No word from the chief yet.';
+          ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state)}", entrusted to ${name(order.delegateId)}.`
+          : ' No word from the chief yet.';
       return [
         `- matter_id "${p.instanceId}", raised by ${presenter?.name ?? 'the council'}: ${fill(brief.title, state)}. ${fill(brief.body, state, presenter)}${orderText}`,
         settledOnlyByOptions(brief) || p.candidates
@@ -236,7 +236,17 @@ Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.coh
 
 MATTERS BEFORE THE COUNCIL THIS SEASON
 ${matters.length ? matters.join('\n') : '- None.'}
-${freeOrders.filter((o) => o.turn === state.turn && !o.ownCourse && !o.judged).length ? `Orders in the chief's own words already taken on this season (judged at its end):\n${freeOrders.filter((o) => o.turn === state.turn && !o.ownCourse && !o.judged).map((o) => `- ${state.characters.find((x) => x.id === o.advisorId)?.name ?? 'someone'}: "${o.instructions}"${o.objection ? ` (they objected: ${o.objection})` : ''}`).join('\n')}\n` : ''}The chief has ${state.attention} attention left this season for honoring or rebuking anyone.
+${
+  freeOrders.filter((o) => o.turn === state.turn && !o.ownCourse && !o.judged).length
+    ? `Orders in the chief's own words already taken on this season (judged at its end):\n${freeOrders
+        .filter((o) => o.turn === state.turn && !o.ownCourse && !o.judged)
+        .map(
+          (o) =>
+            `- ${state.characters.find((x) => x.id === o.advisorId)?.name ?? 'someone'}: "${o.instructions}"${o.objection ? ` (they objected: ${o.objection})` : ''}`,
+        )
+        .join('\n')}\n`
+    : ''
+}The chief has ${state.attention} attention left this season for honoring or rebuking anyone.
 
 WHO IS PRESENT
 ${here.map((c) => characterSheet(state, c, said)).join('\n\n')}
@@ -509,7 +519,10 @@ export async function talk(o: {
     },
     o.book,
   );
-  const turns = buildTurns(buildBrief(o.getState(), o.present, o.said, o.book?.list() ?? []), o.said);
+  const turns = buildTurns(
+    buildBrief(o.getState(), o.present, o.said, o.book?.list() ?? []),
+    o.said,
+  );
   const res = await o.sample(turns, {
     cache: false,
     modelTier: o.deep ? 'default' : 'quick',

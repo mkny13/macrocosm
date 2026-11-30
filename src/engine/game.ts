@@ -9,6 +9,7 @@ import {
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import { applyJudged } from './judged.ts';
 import {
   appointCandidate,
   createAppointmentPending,
@@ -26,7 +27,6 @@ import {
   WIN_POPULATION,
   yearOf,
 } from './log.ts';
-import { applyJudged } from './judged.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
