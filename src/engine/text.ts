@@ -113,3 +113,36 @@ export function scoutExposureText(
   }
   return `Arrival at ${placeName} reveals ${who} lied about what they found. The land is far different from what was reported.`;
 }
+
+export type OpinionKind = 'honest' | 'agenda' | 'undercut';
+
+/** A second opinion in the speaker's voice. `option` is the one they back (or, for an undercut,
+ * the one they steer toward); `presenter` is who raised the matter. */
+export function opinionText(
+  kind: OpinionKind,
+  presenter: Character | undefined,
+  option: OptionDef,
+  pick: number,
+): string {
+  const label = option.label.replace(/[.!]+$/, '');
+  const who = presenter?.name ?? 'the one who brought this';
+  const lines: Record<OpinionKind, string[]> = {
+    honest: [
+      `"I would ${label.charAt(0).toLowerCase()}${label.slice(1)}. It serves the whole tribe, not one voice."`,
+      `"Weigh it as I have: ${label}. The tribe is better for it."`,
+      `"Hear me, chief. ${label}. I see no wiser road for us."`,
+    ],
+    agenda: [
+      `"${label}. Trust me on this, chief. I have my reasons, and they are good ones."`,
+      `"Do ${label.charAt(0).toLowerCase()}${label.slice(1)} and you will not regret it. Let me see it done."`,
+      `"Others dither. ${label}, and put it in my hands."`,
+    ],
+    undercut: [
+      `"${who} would have you walk the easy path. Choose better: ${label}."`,
+      `"Do not take ${who}'s counsel as the whole truth. ${label}."`,
+      `"${who} has misjudged this before. I say ${label}."`,
+    ],
+  };
+  const list = lines[kind];
+  return list[Math.abs(pick) % list.length] as string;
+}

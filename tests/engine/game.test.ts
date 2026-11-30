@@ -465,3 +465,78 @@ describe('property: any seed, any bot', () => {
     );
   });
 });
+
+describe('second opinions', () => {
+  const drawn = (seed: number) => {
+    const s = newGame(seed);
+    return s.pending.filter((p) => !p.candidates);
+  };
+  const all = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => {
+    const s = newGame(seed);
+    return s.pending.map((p) => ({ s, p }));
+  });
+
+  it('attaches 0-2 opinions to every drawn briefing', () => {
+    for (const p of drawn(1)) {
+      expect(Array.isArray(p.opinions)).toBe(true);
+      expect(p.opinions?.length).toBeLessThanOrEqual(2);
+    }
+    expect(all.some(({ p }) => (p.opinions?.length ?? 0) > 0)).toBe(true);
+  });
+
+  it('is deterministic per seed, across replays and saves', () => {
+    expect(JSON.stringify(newGame(7).pending)).toBe(JSON.stringify(newGame(7).pending));
+    expect(hashState(newGame(7))).toBe(hashState(newGame(7)));
+    const s = newGame(7);
+    expect(JSON.parse(JSON.stringify(s)).pending).toEqual(s.pending);
+  });
+
+  it('never lets the presenter comment, and only living, known advisors speak', () => {
+    for (const { s, p } of all) {
+      const b = getBriefing(p.briefingId);
+      const presenterId = s.characters.find((c) => c.alive && c.office === b.presenter)?.id;
+      for (const op of p.opinions ?? []) {
+        expect(op.advisorId).not.toBe(presenterId);
+        expect(s.characters.find((c) => c.id === op.advisorId)?.alive).toBe(true);
+        expect((p.options ?? b.options).some((o) => o.id === op.optionId)).toBe(true);
+        expect(op.text.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('agenda-driven advisors back options that tempt their motivator', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = newGame(seed);
+      for (const p of s.pending) {
+        const b = getBriefing(p.briefingId);
+        for (const op of p.opinions ?? []) {
+          const c = s.characters.find((x) => x.id === op.advisorId);
+          const opt = (p.options ?? b.options).find((o) => o.id === op.optionId);
+          if (c && c.traits.ambition >= 60 && c.rivalId !== null) continue;
+          if (c && opt?.tempts.includes(c.motivator) && c.traits.ambition >= 60) seen++;
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('rivals of the presenter argue against the presenter-natural best option', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 80; seed++) {
+      const s = newGame(seed);
+      for (const p of s.pending) {
+        const b = getBriefing(p.briefingId);
+        const presenter = s.characters.find((c) => c.alive && c.office === b.presenter);
+        for (const op of p.opinions ?? []) {
+          const c = s.characters.find((x) => x.id === op.advisorId);
+          if (c && presenter && c.rivalId === presenter.id) {
+            seen++;
+            expect(op.text).toContain(presenter.name);
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});
