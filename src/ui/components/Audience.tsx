@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Action, type GameState, OFFICE_TITLE, reduce } from '../../engine/index.ts';
-import { talk } from '../../llm/audience.ts';
+import { splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import './Audience.css';
