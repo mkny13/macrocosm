@@ -66,7 +66,11 @@ function ventureBlock(state: GameState, order: FreeOrder): string {
   Judge only THIS season's step. Set "progress" from -${VENTURE_STEP} (a setback) to ${VENTURE_STEP}; most ventures take three to six seasons, small ones fewer, grand ones more. A venture costs while it runs (food, hands, goodwill) and may bring gains along the way. Set "venture_end" to "done" only when the goal is truly met, or "failed" when it collapses or becomes impossible; otherwise leave it out.`;
 }
 
-export function buildJudgePrompt(state: GameState, items: JudgeInput[]): string {
+export function buildJudgePrompt(
+  state: GameState,
+  items: JudgeInput[],
+  opts: { recall?: boolean } = {},
+): string {
   const r = state.resources;
   const lines = items.map(({ order, fortune }) => {
     const c = state.characters.find((x) => x.id === order.advisorId);
@@ -101,7 +105,7 @@ HOW TO JUDGE
 - An objection matters. If the advisor's warning was sound, the order is more likely to go wrong, and if it does they feel proven right. If the warning was only self-serving, it may succeed anyway, and they lose face.
 - Nothing comes from nothing. Rationing, waiting or care cannot add food; only hunting, gathering, trade or luck can. Count costs before gains.
 - Effects are small and concrete. Most orders move one or two numbers. Orders that settle a matter their own way have the limits given with them; for all others, never more than: food ${caps.food}, people ${caps.population}, fighters ${caps.warriors}, cohesion ${caps.cohesion}, knowledge ${caps.knowledge}, rival ${caps.rivalStrength}, and the advisor's loyalty, favor and power ${caps.delegate} each, up or down. Costs are real: hunting parties eat, raids bleed, demands sour moods. The game enforces these limits whatever you write.
-- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
+${opts.recall ? '- If an order names a person, place, promise or past talk you cannot see here, look it up with the recall tool before judging. "nothing known" means the band knows nothing of it.\n' : ''}- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
 - The report is what the advisor tells the chief, in the advisor's own voice, one to three sentences, starting with their name and a colon. An honest advisor reports the truth. A dishonest one inflates success or hides failure, and then reported_effects differ from true_effects. Truthful reports have reported_effects equal to the resource part of true_effects.
 
 Reply with only a JSON array, one object per order, in this shape:

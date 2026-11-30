@@ -74,3 +74,14 @@
   gap: 0.4rem;
   align-items: flex-start;
 }
+
+/* Second opinions: secondary council replies, indented under the briefing. */
+.msg.opinion {
+  margin-left: 2.25rem;
+}
+.msg.opinion .bubble {
+  font-size: 0.92em;
+  background: transparent;
+  border-left: 2px solid currentColor;
+  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+}

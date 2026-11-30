@@ -330,7 +330,12 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 /** Stable hash of a state, for replay/determinism tests and desync detection. */
 export function hashState(state: GameState): string {
   // talkMemory is written by the optional talk layer, so it must not move replay hashes.
-  const s = JSON.stringify({ ...state, talkMemory: undefined });
+  // Second opinions are a pure function of seed and matter id, so they add nothing to a replay hash.
+  const s = JSON.stringify({
+    ...state,
+    talkMemory: undefined,
+    pending: state.pending.map((p) => ({ ...p, opinions: undefined })),
+  });
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

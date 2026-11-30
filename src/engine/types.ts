@@ -158,6 +158,13 @@ export interface Effects {
   delegate?: { power?: number; loyalty?: number; favor?: number; ambition?: number };
 }
 
+/** One advisor's unasked comment on a briefing, recommending an option (or arguing against one). */
+export interface Opinion {
+  advisorId: string;
+  optionId: string;
+  text: string;
+}
+
 export interface Pending {
   briefingId: string;
   /** Instance id unique per game, so the same briefing can recur. */
@@ -170,6 +177,8 @@ export interface Pending {
   composed?: ComposedMatter;
   /** Model-written scene text, set only through the `setMatterText` action. */
   composedText?: { title: string; opening: string; situation: string };
+  /** Second opinions from other advisors, fixed when the matter is drawn. Absent on old saves. */
+  opinions?: Opinion[];
 }
 
 export interface ComposedMatter {

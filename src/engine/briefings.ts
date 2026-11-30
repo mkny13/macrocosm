@@ -3,6 +3,7 @@ import { living } from './characters.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
 import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
+import { attachOpinions } from './opinions.ts';
 import type { Rng } from './rng.ts';
 import { generateScoutOptions } from './scouting.ts';
 import type { Character, GameState, Pending, Resources } from './types.ts';
@@ -47,11 +48,13 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     );
     const hazard = rng.weighted(hazards);
     if (hazard) {
-      state.pending.push({
+      const hazardItem: Pending = {
         briefingId: hazard.id,
         instanceId: `b${state.nextId++}`,
         turn: state.turn,
-      });
+      };
+      attachOpinions(state, hazardItem, presenterOf(state, hazard));
+      state.pending.push(hazardItem);
       nonAppointmentCount++;
     }
   }
@@ -74,6 +77,7 @@ export function drawBriefings(state: GameState, rng: Rng): void {
       item.options = generateScoutOptions(state);
     }
     if (!pick.appointment) item.composed = composeMatter(state, pick, rng);
+    attachOpinions(state, item, presenterOf(state, pick));
     state.pending.push(item);
     if (pick.once) state.flags.push(`seen:${pick.id}`);
   }

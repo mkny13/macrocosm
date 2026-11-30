@@ -102,6 +102,7 @@ describe('audience tools', () => {
     expect(names.sort()).toEqual([
       'drop_venture',
       'give_order',
+      'recall',
       'remember',
       'start_venture',
       'treat',
