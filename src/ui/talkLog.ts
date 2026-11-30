@@ -32,3 +32,16 @@ export function loadTranscripts(seed: number): TranscriptLine[][] {
   } catch {}
   return out;
 }
+
+/** Forgets every transcript of a seed, so a new game on a reused seed starts with no old talk. */
+export function clearTranscripts(seed: number): void {
+  try {
+    const mine = `${PREFIX}${seed}.`;
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(mine)) keys.push(k);
+    }
+    for (const k of keys) localStorage.removeItem(k);
+  } catch {}
+}

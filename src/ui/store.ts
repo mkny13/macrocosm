@@ -3,7 +3,7 @@ import { type Action, type GameState, newGame, reduce, upgradeSave } from '../en
 import { composeMatters, needsText } from '../llm/composeMatter.ts';
 import { getSample } from '../llm/sample.ts';
 import { modelSummarizer, rememberTalks, seasonTalks, summarizeTalks } from '../llm/talkMemory.ts';
-import { loadTranscripts } from './talkLog.ts';
+import { clearTranscripts, loadTranscripts } from './talkLog.ts';
 
 // UI-side game store. The engine is pure; this hook owns the current state,
 // autosaves to localStorage (best effort) and exposes `dispatch`.
@@ -91,7 +91,12 @@ export function useGame() {
     });
   }, [turn]);
   const dispatch = useCallback((a: Action) => setState((s) => (s ? reduce(s, a) : s)), []);
-  const start = useCallback((seed?: number) => setState(newGame(seed ?? randomSeed())), []);
+  const start = useCallback((seed?: number) => {
+    const s = newGame(seed ?? randomSeed());
+    // A reused seed must not inherit the last game's talk as memory (#205).
+    clearTranscripts(s.seed);
+    setState(s);
+  }, []);
   const quit = useCallback(() => setState(null), []);
   return { state, dispatch, start, quit };
 }
