@@ -8,7 +8,8 @@ import {
 import { matchesCondition } from './briefings.ts';
 import { living } from './characters.ts';
 import { Rng } from './rng.ts';
-import type { Character, ComposedMatter, Effects, GameState, Pending } from './types.ts';
+import { threadCloseness } from './threads.ts';
+import type { Character, ComposedMatter, Effects, GameState, Pending, Thread } from './types.ts';
 
 // Situations are composed: a briefing is a seed, and each matter is a seed plus 1-2 factors read
 // from the current state. A recently settled seed is held back; when it returns it carries how it
@@ -81,8 +82,17 @@ function bindSubject(
   return c ? { id: c.id, turn: state.turn } : undefined;
 }
 
+/** The open thread a thread factor binds: the oldest open one at that closeness. */
+function bindThread(state: GameState, f: FactorDef): Thread | undefined {
+  if (!f.requiresOpenThread) return undefined;
+  return (state.threads ?? []).find(
+    (t) => t.status === 'open' && threadCloseness(t) === f.requiresOpenThread,
+  );
+}
+
 /** Whether a factor's extra fact holds. The three history factors read the seed's last result. */
 function historyHolds(state: GameState, f: FactorDef, seedId: string): boolean {
+  if (f.requiresOpenThread) return Boolean(bindThread(state, f));
   if (f.family !== 'history') return true;
   if (!lastSettledOf(state, seedId)) return false;
   const last = [...state.resolutions]
@@ -97,7 +107,7 @@ export function pickFactors(
   state: GameState,
   seed: BriefingDef,
   rng: Rng,
-): { id: string; subjectId?: string }[] {
+): { id: string; subjectId?: string; threadId?: string }[] {
   const [a = 0, b = 0] = rng.state();
   const sub = Rng.fromSeed(Math.imul(a ^ 0x2545f491, 31) + b + state.nextId);
   const pool = FACTORS.filter(
@@ -106,7 +116,7 @@ export function pickFactors(
       matchesCondition(state, f.when) &&
       historyHolds(state, f, seed.id),
   );
-  type Cand = { f: FactorDef; subjectId?: string; weight: number };
+  type Cand = { f: FactorDef; subjectId?: string; threadId?: string; weight: number };
   const cands: Cand[] = [];
   for (const f of pool) {
     let subjectId: string | undefined;
@@ -122,7 +132,9 @@ export function pickFactors(
         weight *= 3;
     }
     if (f.family === 'band' && hungry(state)) weight *= 3;
-    cands.push({ f, subjectId, weight });
+    const thread = bindThread(state, f);
+    if (thread && f.requiresOpenThread === 'close') weight *= 2;
+    cands.push({ f, subjectId, ...(thread ? { threadId: thread.id } : {}), weight });
   }
   const count = cands.length >= 2 && sub.chance(50) ? 2 : 1;
   const chosen: Cand[] = [];
@@ -133,7 +145,11 @@ export function pickFactors(
     chosen.push(pick);
     rest = rest.filter((c) => c.f.family !== pick.f.family);
   }
-  return chosen.map((c) => (c.subjectId ? { id: c.f.id, subjectId: c.subjectId } : { id: c.f.id }));
+  return chosen.map((c) => ({
+    id: c.f.id,
+    ...(c.subjectId ? { subjectId: c.subjectId } : {}),
+    ...(c.threadId ? { threadId: c.threadId } : {}),
+  }));
 }
 
 export function composeMatter(state: GameState, seed: BriefingDef, rng: Rng): ComposedMatter {

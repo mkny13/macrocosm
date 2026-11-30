@@ -11,7 +11,7 @@ import {
 } from '../../src/engine/compose.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import type { GameState, Memory } from '../../src/engine/types.ts';
+import type { GameState, Memory, Thread } from '../../src/engine/types.ts';
 
 /** New game where the first non-once matter has been ordered and the season ended. */
 function settleOne(seed: number) {
@@ -153,9 +153,73 @@ describe('composed matters', () => {
     expect(factorSchema.safeParse({ ...f, scalePct: 125 }).success).toBe(true);
   });
 
-  it('ships 15 factors, 3 per family', () => {
-    expect(FACTORS).toHaveLength(15);
-    for (const fam of ['place', 'band', 'people', 'outsiders', 'history'])
+  it('ships 17 factors: 3 per family, plus 2 history factors for open threads (#184)', () => {
+    expect(FACTORS).toHaveLength(17);
+    for (const fam of ['place', 'band', 'people', 'outsiders'])
       expect(FACTORS.filter((f) => f.family === fam)).toHaveLength(3);
+    const history = FACTORS.filter((f) => f.family === 'history');
+    expect(history.filter((f) => !f.requiresOpenThread)).toHaveLength(3);
+    expect(history.filter((f) => f.requiresOpenThread).map((f) => f.requiresOpenThread)).toEqual([
+      'stirring',
+      'close',
+    ]);
+  });
+});
+
+describe('thread factors (#184)', () => {
+  const thread = (s: GameState, status: Thread['status'], filled: number): Thread => ({
+    id: 't-x',
+    title: 'The bride in the Ash camp',
+    stakes: 'An insult if neglected.',
+    about: [],
+    opened: 0,
+    clock: { filled, size: 6 },
+    status,
+    penalty: {},
+    escalations: 0,
+  });
+  const draws = (s: GameState, n = 100) => {
+    const seed = BRIEFINGS.find(
+      (b) => b.era === s.era && !b.appointment && !b.routeOptions && !b.scoutOptions,
+    )!;
+    return Array.from({ length: n }, (_, i) => pickFactors(s, seed, Rng.fromSeed(1000 + i)));
+  };
+
+  it('(a) with no threads the draws are exactly as before', () => {
+    const s = newGame(7);
+    const withEmpty = { ...s, threads: [] };
+    expect(draws(withEmpty)).toEqual(draws(s));
+    expect(
+      draws(s)
+        .flat()
+        .some((f) => f.threadId),
+    ).toBe(false);
+  });
+
+  it('(b) a close open thread is drawn, bound by its id', () => {
+    const s = newGame(7);
+    const t = { ...s, threads: [thread(s, 'open', 5)] };
+    const hits = draws(t)
+      .flat()
+      .filter((f) => f.id === 'history-thread-close');
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(h.threadId).toBe('t-x');
+    expect(
+      draws(t)
+        .flat()
+        .some((f) => f.id === 'history-thread-stirring'),
+    ).toBe(false);
+  });
+
+  it('(c) a faded or resolved thread is never drawn', () => {
+    const s = newGame(7);
+    for (const status of ['faded', 'resolved', 'fired'] as const) {
+      const t = { ...s, threads: [thread(s, status, 5)] };
+      expect(
+        draws(t)
+          .flat()
+          .some((f) => f.threadId),
+      ).toBe(false);
+    }
   });
 });
