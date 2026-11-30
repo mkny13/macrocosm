@@ -168,17 +168,21 @@ export function Audience({
     try {
       const to = everyone ? [] : here.map((c) => c.id);
       const turn = stateRef.current.turn;
-      const first = await exchange([...lines, { kind: 'you', text, to, turn }]);
       // Now and then a thread near its end breaks into the talk (#172): the event goes in the
-      // talk, its matter joins the season's, and those at the fire react to it.
-      const due = first.ok ? interruptionDue(stateRef.current) : undefined;
-      if (due) {
-        const next = reduce(stateRef.current, { type: 'interrupt' });
-        if (next !== stateRef.current) {
-          stateRef.current = next;
-          dispatch({ type: 'interrupt' });
-          await exchange([...first.lines, { kind: 'event', text: due, turn }]);
+      // talk, its matter joins the season's, and those at the fire react to it. An order given in
+      // the exchange may already have let it break in; it is shown all the same.
+      const due = interruptionDue(stateRef.current);
+      const first = await exchange([...lines, { kind: 'you', text, to, turn }]);
+      if (due && first.ok) {
+        if (interruptionDue(stateRef.current)) {
+          const next = reduce(stateRef.current, { type: 'interrupt' });
+          if (next !== stateRef.current) {
+            stateRef.current = next;
+            dispatch({ type: 'interrupt' });
+          }
         }
+        if (stateRef.current.lastInterruption === turn)
+          await exchange([...first.lines, { kind: 'event', text: due, turn }]);
       }
     } finally {
       setBusy(false);

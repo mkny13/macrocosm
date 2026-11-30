@@ -150,6 +150,16 @@ describe('interruptions (#172)', () => {
     expect(next.lastInterruption).toBeUndefined();
   });
 
+  it('a title with $ patterns is placed as written', () => {
+    const keep = () => [{ ...thread('t-a', 3), title: "The $& and $' debt" }];
+    const { planned } = run(11, 30, keep);
+    expect(planned.length).toBeGreaterThan(0);
+    for (const p of planned) {
+      expect(p.text).toContain("The $& and $' debt");
+      expect(p.text).not.toContain('{thread}');
+    }
+  });
+
   it('old saves load, and saves with an interruption round-trip', () => {
     let g: GameState = { ...newGame(3) };
     for (let i = 0; i < 60 && !g.interruption; i++)

@@ -41,7 +41,7 @@ export function planInterruption(state: GameState, rng: Rng): void {
   state.interruption = {
     turn: state.turn,
     threadId: t.id,
-    text: line.replace('{thread}', t.title),
+    text: line.replace('{thread}', () => t.title),
   };
 }
 
