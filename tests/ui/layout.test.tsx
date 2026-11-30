@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newGame } from '../../src/engine/index.ts';
 import { App } from '../../src/ui/App.tsx';
@@ -62,5 +62,60 @@ describe('phone layout', () => {
     fireEvent.click(within(card).getAllByRole('button', { pressed: false })[0]!);
     fireEvent.click(within(card).getByRole('button', { name: /give the order/i }));
     expect(badge().textContent).toBe(String(waiting - 1));
+  });
+});
+
+describe('Look control', () => {
+  function setup(phone: boolean) {
+    mockMatchMedia(phone);
+    localStorage.setItem('macrocosm.save.v3', JSON.stringify(newGame(42)));
+    render(<App />);
+  }
+
+  for (const phone of [false, true]) {
+    it(`opens the scene full screen under the status bar, closes on Escape (${phone ? 'phone' : 'desktop'})`, () => {
+      setup(phone);
+      expect(screen.queryByTestId('look-view')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /look/i }));
+      const look = screen.getByTestId('look-view');
+      expect(look.querySelector('.scene')).not.toBeNull();
+      // the status bar is still visible, outside the overlay
+      expect(document.querySelector('.status-bar')).not.toBeNull();
+      expect(look.contains(document.querySelector('.status-bar'))).toBe(false);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('look-view')).toBeNull();
+    });
+  }
+
+  it('the Map switch shows the map; Close closes', () => {
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: /look/i }));
+    const look = screen.getByTestId('look-view');
+    fireEvent.click(within(look).getByRole('tab', { name: /map/i }));
+    expect(look.querySelector('.map-of-reports')).not.toBeNull();
+    expect(look.querySelector('.scene')).toBeNull();
+    fireEvent.click(within(look).getByRole('button', { name: /close/i }));
+    expect(screen.queryByTestId('look-view')).toBeNull();
+  });
+
+  it('browser back (Android back) closes Look', () => {
+    setup(true);
+    fireEvent.click(screen.getByRole('button', { name: /look/i }));
+    expect(screen.getByTestId('look-view')).toBeTruthy();
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    expect(screen.queryByTestId('look-view')).toBeNull();
+  });
+
+  it('tapping an advisor face closes Look and opens that advisor', () => {
+    setup(false);
+    fireEvent.click(screen.getByRole('button', { name: /look/i }));
+    const look = screen.getByTestId('look-view');
+    const face = look.querySelector('.scene [role="button"]') as Element;
+    expect(face).not.toBeNull();
+    fireEvent.click(face);
+    expect(screen.queryByTestId('look-view')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });

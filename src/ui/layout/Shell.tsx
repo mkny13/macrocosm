@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import './Shell.css';
 
 /**
@@ -9,20 +9,29 @@ export function Shell({
   className,
   topBar,
   statusBar,
+  look,
   children,
 }: {
   className?: string;
   topBar: ReactNode;
   statusBar: ReactNode;
+  /** When set, a full-screen look overlay is shown under the bars. */
+  look?: ReactNode | ((top: number) => ReactNode);
   children: ReactNode;
 }) {
+  const barsRef = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    if (look) setTop(barsRef.current?.offsetHeight ?? 0);
+  }, [look]);
   return (
     <div className={`game shell ${className ?? ''}`}>
-      <div className="top-sticky">
+      <div className="top-sticky" ref={barsRef}>
         {topBar}
         {statusBar}
       </div>
       {children}
+      {typeof look === 'function' ? look(top) : look}
     </div>
   );
 }
