@@ -187,7 +187,7 @@ export interface Pending {
 
 export interface ComposedMatter {
   seedId: string;
-  factors: { id: string; subjectId?: string }[];
+  factors: { id: string; subjectId?: string; threadId?: string }[];
   /** How this seed was last settled, when it comes back. `how` is an option id or 'own-way'. */
   lastSettled?: { turn: number; how: string; by: string };
 }

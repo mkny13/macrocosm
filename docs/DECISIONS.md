@@ -584,4 +584,6 @@ pinning old layouts (option 3 of 3, 2026-11-28). Details and audit: docs/UI_PLAN
 5. **`setMatterText` action** and optional `composedText` on `Pending` let the next sub-issue attach model-written scene text. Empty or over-600-character fields, or an unknown instance, leave the state unchanged. `SAVE_VERSION` stays 3 because both fields are optional.
 6. **Golden hashes regenerated** (`UPDATE_GOLDEN=1`, per D-042) because pending shape and seed weights changed. `simulation.test.ts` bands were not touched and still pass.
 
+7. **2026-11-30, thread factors (#184):** two `history` factors carry `requiresOpenThread: 'stirring' | 'close'` and are eligible only while an open thread is that close (`threadCloseness`). The factor binds the oldest such thread (`threadId` on the factor tag) and `{thread}` in its text becomes the thread's title; a close thread weighs ×2. With no matching thread the candidate pool is unchanged, so games without threads draw exactly as before.
+
 **Why:** Mike, 2026-11-29: "instead of a deck of singular scenarios, think about combinations of factors that can create far more possible situations." The sacred grove returned in season 5 with its season-1 text after he had settled it. **By:** Claude.
