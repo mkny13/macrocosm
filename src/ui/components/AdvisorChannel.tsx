@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { getBriefing } from '../../content/index.ts';
 import {
   type Action,
   type Character,
   type GameState,
   OFFICE_TITLE,
-  presenterOf,
   type Treatment,
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
+import { matterPresenter } from '../matterView.ts';
 import { AdvisorDossier } from './AdvisorSheet.tsx';
 import { Audience } from './Audience.tsx';
 import { MatterCard } from './MatterCard.tsx';
@@ -21,7 +20,7 @@ export function pendingMattersOf(state: GameState, id: string): string[] {
     .filter((p) => {
       if (p.candidates?.length) return false;
       if (state.orders.some((o) => o.instanceId === p.instanceId)) return false;
-      return presenterOf(state, getBriefing(p.briefingId))?.id === id;
+      return matterPresenter(state, p)?.id === id;
     })
     .map((p) => p.instanceId);
 }

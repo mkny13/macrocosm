@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -7,10 +8,24 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 //  - default: installable PWA (Mac + Android) with offline service worker.
 //  - `--mode single`: one self-contained index.html for quick playtest sharing
 //    (e.g. published as a private claude.ai Artifact). No service worker.
+// Build identifier shown on the title screen and attached to feedback notes: git short SHA plus
+// build time (UTC, to the minute). "dev" when git is unavailable.
+function buildId(): string {
+  try {
+    const sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+    return `${sha} ${new Date().toISOString().slice(0, 16)}Z`;
+  } catch {
+    return 'dev';
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const single = mode === 'single';
   return {
     base: './',
+    define: { __BUILD__: JSON.stringify(buildId()) },
     plugins: [
       react(),
       single

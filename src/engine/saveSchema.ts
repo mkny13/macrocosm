@@ -165,6 +165,7 @@ export const logEntrySchema = z.object({
   revealedTraits: placeTraitsSchema.optional(),
   judged: z.literal(true).optional(),
   matter: z.literal(true).optional(),
+  bent: z.string().optional(),
   venture: z.string().optional(),
   standing: z.boolean().optional(),
 });

@@ -32,7 +32,7 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
-import { endThread, openThread, tickThread } from './threads.ts';
+import { endThread, openThread, setThreadText, tickThread } from './threads.ts';
 import type { Action, Character, GameState, Office, Resources, Treatment } from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
 
@@ -230,6 +230,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'endThread':
       if (!endThread(state, action.id, action.outcome)) return false;
+      break;
+    case 'setThreadText':
+      if (!setThreadText(state, action)) return prev;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);

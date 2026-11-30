@@ -131,6 +131,8 @@ export {
   DEFAULT_THREAD_PENALTY,
   openThreadLimit,
   THREAD_BRIEFING,
+  THREAD_SIZE_MAX,
+  THREAD_SIZE_MIN,
   THREAD_TICK_PCT,
   threadCloseness,
 } from './threads.ts';

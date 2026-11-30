@@ -86,6 +86,9 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     .trim()
     .slice(0, 600);
   if (!report) return false;
+  const bent = String(a.bent ?? '')
+    .trim()
+    .slice(0, 200);
   let lim: JudgedLimits = JUDGED_CAP;
   let venture: Venture | undefined;
   if (a.ventureId) {
@@ -126,6 +129,7 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     characterId: c.id,
     judged: true,
     ...(a.matterId ? { matter: true as const } : {}),
+    ...(bent ? { bent } : {}),
     ...(venture ? { venture: venture.id } : {}),
   });
   if (venture) stepVenture(state, venture, a);

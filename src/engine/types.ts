@@ -255,6 +255,8 @@ export interface LogEntry {
   judged?: true;
   /** Set when that judged order settled a whole matter in the chief's own way. */
   matter?: true;
+  /** On a judged report: why the judge set the fortune roll aside, when it did (audit only). */
+  bent?: string;
   /** The venture a judged report belongs to (#155). */
   venture?: string;
   /** Standing order report flag. */
@@ -429,6 +431,14 @@ export type Action =
     }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
+  /** Model-written text for a thread come back as a matter (#179). */
+  | {
+      type: 'setThreadText';
+      instanceId: string;
+      presenterId?: string;
+      situation: string;
+      ways: string[];
+    }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
@@ -508,4 +518,6 @@ export interface JudgedAction {
   trueEffects: JudgedEffects;
   reportedEffects: JudgedEffects;
   report: string;
+  /** Why the judge set the fortune roll aside, when it did. Kept for audit; never shown in play. */
+  bent?: string;
 }

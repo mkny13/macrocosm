@@ -102,6 +102,7 @@ describe('audience tools', () => {
     expect(names.sort()).toEqual([
       'drop_venture',
       'give_order',
+      'open_thread',
       'recall',
       'remember',
       'start_venture',
@@ -401,6 +402,18 @@ describe('judge', () => {
     expect(acts[0]!.trueEffects.resources?.food).toBe(5);
     expect(parseJudgement('nope', [order])).toEqual([]);
   });
+  it('keeps the bent reason when the judge set fortune aside', () => {
+    const base = { order_id: 'fo1', outcome: 'success', report: 'Name: done.' };
+    const [bent, plain, junk] = [
+      parseJudgement([{ ...base, bent: ' a bold plan deserved to land ' }], [order]),
+      parseJudgement([base], [order]),
+      parseJudgement([{ ...base, bent: 7 }], [order]),
+    ];
+    expect(bent[0]!.bent).toBe('a bold plan deserved to land');
+    expect(plain[0]).not.toHaveProperty('bent');
+    expect(junk[0]).not.toHaveProperty('bent');
+    expect(buildJudgePrompt(newGame(7), [])).toContain('"bent"');
+  });
   it('the prompt carries true traits, the objection and the fortune roll', () => {
     const s = newGame(7);
     const o = { ...order, advisorId: s.characters[0]!.id };
@@ -512,5 +525,83 @@ describe('ventures in talk (#155)', () => {
     expect(() => h.tool('drop_venture').execute({ venture_id: 'nope' }, h.ctx)).toThrow();
     h.tool('drop_venture').execute({ venture_id: h.get().ventures![0]!.id }, h.ctx);
     expect(h.get().ventures![0]!.status).toBe('dropped');
+  });
+});
+
+describe('threads in talk (#179)', () => {
+  it('the brief lists open threads by title and closeness word, with no clock numbers or traits', () => {
+    const h = harness();
+    for (const title of ['The feast promised', 'A watch on the ridge'])
+      h.tool('open_thread').execute(
+        { title, stakes: `If ${title} is neglected, trouble.`, size: 5 },
+        h.ctx,
+      );
+    const s = h.get();
+    const brief = buildBrief(s, h.c);
+    const block = brief.slice(brief.indexOf('OPEN THREADS'), brief.indexOf('WHAT HAS PASSED'));
+    expect(block).toContain('The feast promised');
+    expect(block).toContain('A watch on the ridge');
+    expect(block).toContain('(quiet)');
+    expect(block).not.toMatch(/\b[0-9]\b/);
+    for (const w of ['competence', 'loyalty', 'honesty', 'ambition'])
+      expect(block).not.toContain(w);
+  });
+
+  it('open_thread past the limit leaves the state unchanged', () => {
+    const h = harness();
+    for (let i = 0; i < 10; i++) {
+      try {
+        h.tool('open_thread').execute({ title: `Lead ${i}`, stakes: 'Trouble.' }, h.ctx);
+      } catch {}
+    }
+    const before = h.get();
+    expect(() =>
+      h.tool('open_thread').execute({ title: 'One more', stakes: 'Trouble.' }, h.ctx),
+    ).toThrow();
+    expect(h.get()).toBe(before);
+  });
+
+  it('give_order settles a thread matter its own way and refuses an option id', () => {
+    let s = reduce(newGame(7), {
+      type: 'openThread',
+      title: 'The bride',
+      stakes: 'Insult.',
+      size: 4,
+      about: [],
+    });
+    s = { ...s, threads: [{ ...s.threads![0]!, clock: { filled: 4, size: 4 } }] };
+    s = reduce(s, { type: 'endSeason' });
+    const p = s.pending.find((x) => x.threadId)!;
+    const orders: FreeOrder[] = [];
+    const book: FreeOrderBook = {
+      list: () => orders,
+      add: (o) => orders.push(o),
+      replace: () => {},
+    };
+    const tools = audienceTools(
+      s.characters[0]!,
+      () => s,
+      () => ({ ok: false }),
+      () => {},
+      book,
+    );
+    const give = tools.find((t) => t.name === 'give_order')!;
+    const ctx = { signal: new AbortController().signal };
+    expect(() =>
+      give.execute(
+        { advisor_id: s.characters[0]!.id, matter_id: p.instanceId, option_id: 'x' },
+        ctx,
+      ),
+    ).toThrow();
+    give.execute(
+      {
+        advisor_id: s.characters[0]!.id,
+        matter_id: p.instanceId,
+        instructions: 'Fetch her with gifts.',
+      },
+      ctx,
+    );
+    expect(orders[0]).toMatchObject({ matterId: p.instanceId, ownCourse: true });
+    expect(buildBrief(s, s.characters[0]!, [], orders)).toContain('an old lead has come back');
   });
 });
