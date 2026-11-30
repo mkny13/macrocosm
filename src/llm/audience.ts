@@ -21,7 +21,7 @@ import {
   seasonOf,
   yearOf,
 } from '../engine/index.ts';
-import { voiceOf } from './persona.ts';
+import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
 import type { Sample, SampleMessage, SampleTool } from './sample.ts';
 
 const level = (v: number, words: [string, string, string, string]) =>
@@ -75,8 +75,59 @@ function secrets(state: GameState, c: Character): string[] {
   return out;
 }
 
+/** Lines this advisor has already spoken in the transcript, oldest first. */
+export function linesOf(said: SampleMessage[], id: string): string[] {
+  const out: string[] = [];
+  const re = /\[\[\s*([A-Za-z0-9_-]+)\s*\]\]/g;
+  for (const m of said) {
+    if (m.role !== 'assistant') continue;
+    let cur: string | null = null;
+    let last = 0;
+    for (let x = re.exec(m.content); x; x = re.exec(m.content)) {
+      if (cur === id) out.push(m.content.slice(last, x.index).trim());
+      cur = x[1] ?? null;
+      last = x.index + x[0].length;
+    }
+    if (cur === id) out.push(m.content.slice(last).trim());
+    re.lastIndex = 0;
+  }
+  return out.filter(Boolean);
+}
+
+const SKIP = new Set(
+  'the and but for with that this you your are was were have has not they them from there their what when will would could into than then just only more some such been very about'.split(
+    ' ',
+  ),
+);
+
+/** Phrases and images this advisor has leaned on in their last few lines: their habit phrases
+ * if used, and any pair of words that turns up in two or more of those lines. */
+export function avoidList(state: GameState, c: Character, said: SampleMessage[]): string[] {
+  const recent = linesOf(said, c.id).slice(-4);
+  if (!recent.length) return [];
+  const out: string[] = [];
+  for (const ph of habitPhrases(state, c))
+    if (recent.some((l) => l.toLowerCase().includes(ph.toLowerCase()))) out.push(ph);
+  const seen = new Map<string, number>();
+  for (const l of recent) {
+    const w = l.toLowerCase().match(/[a-z']+/g) ?? [];
+    const here = new Set<string>();
+    for (let i = 0; i + 1 < w.length; i++) {
+      const a = w[i]!;
+      const b = w[i + 1]!;
+      if (SKIP.has(a) || SKIP.has(b) || a.length < 3 || b.length < 3) continue;
+      here.add(`${a} ${b}`);
+    }
+    for (const g of here) seen.set(g, (seen.get(g) ?? 0) + 1);
+  }
+  for (const [g, n] of seen) if (n >= 2 && !out.some((o) => o.toLowerCase() === g)) out.push(g);
+  return out.slice(0, 8);
+}
+
 /** One advisor's private sheet: who they are, how they talk, what they hide. */
-function characterSheet(state: GameState, c: Character): string {
+function characterSheet(state: GameState, c: Character, said: SampleMessage[] = []): string {
+  const avoid = avoidList(state, c, said);
+  const habit = habitAllowed(state, c, linesOf(said, c.id).length);
   const m = getMotivator(c.motivator);
   const rival = state.characters.find((o) => o.id === c.rivalId && o.alive);
   const t = c.traits;
@@ -88,7 +139,7 @@ function characterSheet(state: GameState, c: Character): string {
   const hidden = secrets(state, c);
   return `### ${c.name}, the ${OFFICE_TITLE[c.office]} (advisor_id "${c.id}")
 - On the council since year ${yearOf(c.since)}.
-- VOICE (keep it in every line they speak): ${voiceOf(state, c)}
+- VOICE (keep it in every line they speak): ${voiceOf(state, c, { habit })}${avoid.length ? `\n- Avoid these overused phrases and images this turn (you used them in your last lines): ${avoid.map((x) => `"${x}"`).join(', ')}.` : ''}
 - What drives them (hidden; let it show through what they care about, never name it): ${m.name}. ${m.description}. Others see them as someone who ${m.hint}.
 - Skill: ${level(t.competence, ['clumsy at their work', 'ordinary at their work', 'capable', 'gifted'])}. Loyalty to the chief: ${level(t.loyalty, ['none to speak of', 'thin', 'real', 'deep'])}. Ambition: ${level(t.ambition, ['content', 'modest', 'ambitious', 'hungry for more'])}.
 - Feeling toward the chief: ${c.favor > 20 ? 'warm' : c.favor < -20 ? 'resentful' : 'wary but civil'}${c.fear > 60 ? ', and afraid' : c.fear > 35 ? ', and somewhat afraid' : ''}. Standing in the band: ${level(c.power, ['minor', 'respected', 'powerful', 'dominant'])}. ${c.burnout ? 'Worn to the bone from too many tasks.' : c.fatigue > 50 ? 'Tired and stretched thin.' : c.load === 0 ? 'Has nothing to do and feels passed over.' : 'Carries their share.'}
@@ -122,7 +173,11 @@ function mattersText(state: GameState): string[] {
 }
 
 /** The director's brief for a talk with the advisors in `present` (one, several, or all). */
-export function buildBrief(state: GameState, present: Character | Character[]): string {
+export function buildBrief(
+  state: GameState,
+  present: Character | Character[],
+  said: SampleMessage[] = [],
+): string {
   const here = Array.isArray(present) ? present : [present];
   const absent = state.characters.filter((o) => o.alive && !here.some((p) => p.id === o.id));
   const r = state.resources;
@@ -147,7 +202,7 @@ ${matters.length ? matters.join('\n') : '- None.'}
 The chief has ${state.attention} attention left this season for honoring or rebuking anyone.
 
 WHO IS PRESENT
-${here.map((c) => characterSheet(state, c)).join('\n\n')}
+${here.map((c) => characterSheet(state, c, said)).join('\n\n')}
 ${absent.length ? `\nNot present (may be spoken of, never speak): ${absent.map((o) => `${o.name} (${OFFICE_TITLE[o.office]})`).join(', ')}.` : ''}
 
 HOW TO PLAY IT
@@ -155,12 +210,15 @@ HOW TO PLAY IT
 - Write ONLY spoken words. Begin each speaker's words with their marker on its own line, exactly: [[advisor_id]]. Example:
 [[${here[0]?.id ?? 'c1'}]]
 Words spoken aloud.
-- ${one ? 'Only this advisor speaks.' : 'Whoever the chief addressed answers first. Others present may cut in when they have a stake, a grudge, or something to gain, in keeping with who they are; usually one to three voices per turn, not everyone every time. They may argue with each other.'}
-- Each advisor keeps their own VOICE: word choice and rhythm. Habits and pet stories show now and then, never in every speech; two advisors must never share a habit or sound alike.
+- ${one ? 'Only this advisor speaks.' : 'Whoever the chief addressed answers, and only they, unless one other has a real stake, a grudge, or something to gain; at most one may cut in, and not every turn. If the chief addressed no one in particular, one or two voices answer, not everyone. They may argue with each other.'}
+- Each advisor keeps their own VOICE: word choice and rhythm; two advisors must never sound alike. Use a habit or catchphrase only where the VOICE line allows it this turn. Never repeat a phrase or image from an advisor's avoid list.
+- A direct question gets a direct answer first, whatever the manner. A probing advisor may ask back only after saying what they think.
+- Length follows each advisor's Talkativeness and the moment: a short question usually gets a short answer, and it stretches only when the matter truly needs it (counsel, a report, a story, high stakes). No one pads: say the thing, then stop.
+- Say only what the advisor would know from this brief. It is fine for them to say they are unsure.
 - The chief's own wishes about how to be addressed, or what not to say, override any VOICE, for the rest of the talk.
 - Never state anyone's skill, loyalty, honesty or ambition as a plain verdict ("I am clumsy at my work"). Show it through deeds, excuses, boasts and what others say.
 - No stage directions, no actions in asterisks or italics, no narration, no thoughts. Hidden thoughts and secrets shape what is said and left out; they are never written down. Let words carry gestures ("Look at my hands, Chief.").
-- Speak to the chief as "you". Two to five sentences per speaker, usually. Dramatic and grounded, never modern: no modern words, no game words like "loyalty points", "stats", "attention" or "option".
+- Speak to the chief as "you". Dramatic and grounded, never modern: no modern words, no game words like "loyalty points", "stats", "attention" or "option".
 - Invent texture freely (smells, memories, opinions, gossip about feelings). Never invent events, places, people, resources or outcomes not in this brief, and never promise results. Whether things work out is not yours to decide.
 - Nothing happens by saying it. The only ways anything changes are the tools:
 - Matters are situations, not menus. Whoever raised one lays out what is happening and what is at stake, and argues for what they would do, in their own voice; never list the ways the band knows as choices, never ask the chief to pick one.
@@ -315,7 +373,7 @@ export async function talk(o: {
     events.push(t);
     o.onUpdate?.({ reply, events });
   });
-  const turns = buildTurns(buildBrief(o.getState(), o.present), o.said);
+  const turns = buildTurns(buildBrief(o.getState(), o.present, o.said), o.said);
   const res = await o.sample(turns, {
     cache: false,
     modelTier: o.deep ? 'default' : 'quick',

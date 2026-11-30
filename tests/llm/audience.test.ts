@@ -3,12 +3,13 @@ import { getBriefing } from '../../src/content/index.ts';
 import { type Action, type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import {
   audienceTools,
+  avoidList,
   buildBrief,
   buildTurns,
   splitSpeech,
   talk,
 } from '../../src/llm/audience.ts';
-import { voiceOf } from '../../src/llm/persona.ts';
+import { habitAllowed, habitPhrases, MANNERS, mannerOf, voiceOf } from '../../src/llm/persona.ts';
 import type { Sample, SampleOptions } from '../../src/llm/sample.ts';
 
 // Audiences (D-044): the model may only change the game through engine-checked tools.
@@ -194,5 +195,102 @@ describe('talk round-trip', () => {
     expect(h.get().orders).toHaveLength(1);
     expect(seen[0]).toContain('matter_id');
     expect(JSON.stringify(h.get())).not.toContain('It will be done');
+  });
+});
+
+describe('talk style (#165)', () => {
+  const lines = (id: string, texts: string[]) =>
+    texts.map((t) => ({ role: 'assistant' as const, content: `[[${id}]]\n${t}` }));
+
+  it('a one-advisor brief says only that advisor speaks and carries the style rules', () => {
+    const s = newGame(7);
+    const brief = buildBrief(s, s.characters[0]!);
+    expect(brief).toContain('Only this advisor speaks.');
+    expect(brief).toContain('direct answer first');
+    expect(brief).toContain('Say only what the advisor would know');
+    expect(brief).not.toContain('Two to five sentences');
+  });
+
+  it('a council brief limits cut-ins', () => {
+    const s = newGame(11);
+    const brief = buildBrief(
+      s,
+      s.characters.filter((c) => c.alive),
+    );
+    expect(brief).toContain('at most one may cut in');
+    expect(brief).toContain('one or two voices');
+  });
+
+  it('shows the habit only when the ration allows, about one turn in five', () => {
+    const s = newGame(7);
+    const c = s.characters[0]!;
+    let allowed = 0;
+    let withHabit = 0;
+    const N = 100;
+    for (let n = 0; n < N; n++) {
+      const said = lines(
+        c.id,
+        Array.from({ length: n }, (_, i) => `line ${i}`),
+      );
+      const brief = buildBrief(s, c, said);
+      const on = brief.includes('You may use your habit this turn');
+      if (habitAllowed(s, c, n)) allowed++;
+      if (on) withHabit++;
+      if (!habitAllowed(s, c, n)) expect(on).toBe(false);
+      expect(brief).toContain(on ? 'You may use your habit' : 'No habit or catchphrase this turn');
+    }
+    expect(allowed).toBeGreaterThan(5);
+    expect(allowed).toBeLessThan(40);
+    expect(withHabit).toBeLessThanOrEqual(allowed);
+  });
+
+  it('gives each advisor a talkativeness, and two in one council can differ', () => {
+    const s = newGame(11);
+    const council = s.characters.filter((c) => c.alive);
+    const tags = council.map((c) => /Talkativeness: (\w+)/.exec(voiceOf(s, c))?.[1]);
+    expect(tags.every(Boolean)).toBe(true);
+    expect(new Set(tags).size).toBeGreaterThan(1);
+    const brief = buildBrief(s, council);
+    expect(brief.match(/Talkativeness:/g)?.length).toBe(council.length);
+  });
+
+  it('every manner has at least one example exchange of one to three sentences', () => {
+    expect(MANNERS.length).toBeGreaterThan(0);
+    for (const m of MANNERS) {
+      expect(m.inspiration.length).toBeGreaterThan(0);
+      expect(m.examples.length).toBeGreaterThanOrEqual(1);
+      expect(m.examples.length).toBeLessThanOrEqual(2);
+      for (const e of m.examples) {
+        const n = e.reply.split(/[.!?]+\s/).length;
+        expect(n).toBeLessThanOrEqual(3);
+      }
+    }
+    const s = newGame(7);
+    const c = s.characters[0]!;
+    expect(voiceOf(s, c)).toContain(mannerOf(s, c).examples[0]!.reply);
+  });
+
+  it('lists a phrase the advisor used in their last lines as one to avoid', () => {
+    const s = newGame(7);
+    const c = s.characters[0]!;
+    const said = lines(c.id, [
+      'The stores are low. The heron watches the pool tonight.',
+      'The heron watches the pool, and so must we.',
+    ]);
+    const avoid = avoidList(s, c, said);
+    expect(avoid).toContain('heron watches');
+    expect(buildBrief(s, c, said)).toContain('Avoid these overused phrases');
+    expect(buildBrief(s, c, said)).toContain('"heron watches"');
+    expect(buildBrief(s, c)).not.toContain('Avoid these overused phrases');
+  });
+
+  it("lists the advisor's own habit phrase when used, and no one else's", () => {
+    const s = newGame(7);
+    const [a, b] = s.characters;
+    const phrases = habitPhrases(s, a!);
+    if (!phrases.length) return;
+    const said = lines(a!.id, [`${phrases[0]}, Chief.`]);
+    expect(avoidList(s, a!, said)).toContain(phrases[0]);
+    expect(avoidList(s, b!, said)).toEqual([]);
   });
 });
