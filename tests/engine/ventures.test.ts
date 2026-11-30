@@ -61,6 +61,18 @@ describe('ventures', () => {
     expect(after.ventures![0]!.progress).toBe(VENTURE_STEP);
     expect(after.resources.food).toBe(t.resources.food - 3);
     expect(reduce(after, step(after))).toBe(after);
+    const back = { ...after, turn: after.turn + 1 } as GameState;
+    expect(reduce(back, step(back, { progress: -999 })).ventures![0]!.progress).toBe(0);
+  });
+
+  it('an active venture is never evicted by later ones that ended', () => {
+    let t = start(newGame(7), 'Keep me');
+    for (let i = 0; i < 14; i++) {
+      t = start(t, `Short ${i}`);
+      t = reduce(t, { type: 'dropVenture', id: t.ventures!.at(-1)!.id });
+    }
+    expect(t.ventures!.some((v) => v.title === 'Keep me' && v.status === 'active')).toBe(true);
+    expect(t.ventures!.length).toBeLessThanOrEqual(12);
   });
 
   it('ends as done at 100 or when the judge says so, and as failed when the judge says so', () => {

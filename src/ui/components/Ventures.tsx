@@ -18,7 +18,7 @@ export function Ventures({
 }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const list = (state.ventures ?? []).filter(
-    (v) => v.status === 'active' || v.ended === state.turn - 1,
+    (v) => v.status === 'active' || (v.ended !== undefined && v.ended >= state.turn - 1),
   );
   if (!list.length) return null;
   const lastWord = (id: string) =>

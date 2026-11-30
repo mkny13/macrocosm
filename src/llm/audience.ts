@@ -183,7 +183,9 @@ export const FREE_ORDERS_PER_SEASON = 3;
 /** One judging item per active venture, so each takes its season's step at season's end. */
 export function ventureOrders(state: GameState): FreeOrder[] {
   return (state.ventures ?? [])
-    .filter((v) => v.status === 'active')
+    .filter(
+      (v) => v.status === 'active' && state.characters.some((c) => c.id === v.holderId && c.alive),
+    )
     .map((v) => ({
       id: `vs-${v.id}-${state.turn}`,
       turn: state.turn,

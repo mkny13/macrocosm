@@ -41,10 +41,17 @@ export function startVenture(
     progress: 0,
     status: 'active',
   };
-  state.ventures = [...(state.ventures ?? []), v].slice(-VENTURES_KEPT);
+  state.ventures = keep([...(state.ventures ?? []), v]);
   holder.load++;
   log(state, 'court', `${holder.name} takes up a venture of your own: ${title}.`, holder.id);
   return true;
+}
+
+/** Keeps every active venture and only the newest ended ones, up to VENTURES_KEPT in all. */
+function keep(list: Venture[]): Venture[] {
+  const room = Math.max(0, VENTURES_KEPT - list.filter((v) => v.status === 'active').length);
+  const ended = list.filter((v) => v.status !== 'active').slice(-room);
+  return list.filter((v) => v.status === 'active' || (room > 0 && ended.includes(v)));
 }
 
 /** Calls off an active venture. Returns false when there is none by that id. */
