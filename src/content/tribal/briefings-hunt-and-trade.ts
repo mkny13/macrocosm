@@ -91,9 +91,9 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
         tempts: ['wealth', 'craft'],
         success: {
           resources: { food: -20, knowledge: 15 },
-          flags: ['met-traders'],
+          flags: ['met-traders', 'stranger-contact'],
         },
-        partial: { resources: { food: -20, knowledge: 6 } },
+        partial: { resources: { food: -20, knowledge: 6 }, flags: ['stranger-contact'] },
         failure: { resources: { food: -25 }, rivalStrength: 3 },
         divert: { resources: { food: -15 }, delegate: { power: 5 } },
         done: 'traded with the strangers',
