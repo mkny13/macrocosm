@@ -11,6 +11,9 @@ import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
 import { SeasonSummary } from './components/SeasonSummary.tsx';
 import { StatusBar } from './components/StatusBar.tsx';
+import { FireLayout } from './layout/FireLayout.tsx';
+import { Shell } from './layout/Shell.tsx';
+import { stageOf } from './layout/stage.ts';
 import { useGame } from './store.ts';
 
 export function App() {
@@ -131,11 +134,75 @@ export function App() {
   const advisor = state.characters.find((c) => c.id === selected);
   const showSummary = state.turn > 0 && dismissedTurn < state.turn;
 
+  const stage = stageOf(state.era);
+  const topBar = (
+    <header className="topbar" inert={showSummary || undefined}>
+      <LeaderPortrait seed={state.leaderName} size={32} />
+      <div className="who">
+        <strong>{state.leaderName}</strong>
+        <span className="muted small"> of {state.tribeName}</span>
+      </div>
+      {!isPhone && (
+        <div className="view-toggle" role="tablist" aria-label="View selection">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'camp'}
+            className={view === 'camp' ? 'active' : ''}
+            onClick={() => setView('camp')}
+          >
+            Camp
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'map'}
+            aria-label="Map of reports"
+            className={view === 'map' ? 'active' : ''}
+            onClick={() => setView('map')}
+          >
+            <span className="view-full">Map of reports</span>
+            <span className="view-short">Map</span>
+          </button>
+        </div>
+      )}
+      <div className="menu-wrap" ref={menuRef}>
+        <button
+          type="button"
+          className="ghost small menu-button"
+          aria-label="Menu"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          ⋯
+        </button>
+        {menuOpen && (
+          <div className="menu-popup" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              className="ghost small"
+              onClick={() => {
+                setMenuOpen(false);
+                setConfirmAbandon(true);
+              }}
+            >
+              Abandon this campaign
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+
   return (
-    <div
-      className={`game ${
+    <Shell
+      className={`stage-${stage} ${
         introPhase !== 'done' ? `intro-active coach-active coach-step-${coachedStep + 1}` : ''
       }`}
+      topBar={topBar}
+      statusBar={<StatusBar state={state} phone={isPhone} className="status-bar" />}
     >
       {introPhase !== 'done' && (
         <Intro
@@ -155,83 +222,29 @@ export function App() {
           dispatch={safeDispatch}
         />
       )}
-      <div className="top-sticky">
-        <header className="topbar" inert={showSummary || undefined}>
-          <LeaderPortrait seed={state.leaderName} size={32} />
-          <div className="who">
-            <strong>{state.leaderName}</strong>
-            <span className="muted small"> of {state.tribeName}</span>
-          </div>
-          <div className="view-toggle" role="tablist" aria-label="View selection">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'camp'}
-              className={view === 'camp' ? 'active' : ''}
-              onClick={() => setView('camp')}
-            >
-              Camp
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'map'}
-              aria-label="Map of reports"
-              className={view === 'map' ? 'active' : ''}
-              onClick={() => setView('map')}
-            >
-              <span className="view-full">Map of reports</span>
-              <span className="view-short">Map</span>
-            </button>
-          </div>
-          <div className="menu-wrap" ref={menuRef}>
-            <button
-              type="button"
-              className="ghost small menu-button"
-              aria-label="Menu"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((o) => !o)}
-            >
-              ⋯
-            </button>
-            {menuOpen && (
-              <div className="menu-popup" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ghost small"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setConfirmAbandon(true);
-                  }}
-                >
-                  Abandon this campaign
-                </button>
-              </div>
-            )}
-          </div>
-        </header>
-        {isPhone && <StatusBar state={state} phone className="status-bar" />}
-      </div>
-      <main className="stage" inert={showSummary || undefined}>
-        {view === 'map' ? (
+      <FireLayout
+        state={state}
+        phone={isPhone}
+        view={view}
+        inert={showSummary}
+        camp={<Scene state={state} selectedId={selected} onSelect={setSelected} />}
+        map={
           <MapOfReports
             believed={state.world.believed}
             here={state.world.here}
             characters={state.characters}
             turn={state.turn}
           />
-        ) : (
-          <Scene state={state} selectedId={selected} onSelect={setSelected} phone={isPhone} />
-        )}
-        <CouncilChat
-          state={state}
-          dispatch={safeDispatch}
-          onSelect={setSelected}
-          onTalk={setTalkWith}
-        />
-      </main>
+        }
+        council={
+          <CouncilChat
+            state={state}
+            dispatch={safeDispatch}
+            onSelect={setSelected}
+            onTalk={setTalkWith}
+          />
+        }
+      />
       {confirmAbandon && (
         <ConfirmDialog
           title="Abandon the campaign?"
@@ -274,6 +287,6 @@ export function App() {
       {showSummary && (
         <SeasonSummary state={state} onDismiss={() => setDismissedTurn(state.turn)} />
       )}
-    </div>
+    </Shell>
   );
 }

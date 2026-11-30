@@ -37,23 +37,21 @@
 }
 
 .status-bar {
+  display: flex;
+  gap: 6px;
+  padding: 0.5rem 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--paper-edge);
+}
+
+.status-bar::-webkit-scrollbar {
   display: none;
 }
 
-@media (max-width: 900px), (max-height: 500px) {
-  .status-bar {
-    display: flex;
-    gap: 6px;
-    padding: 0.5rem 16px;
-    overflow-x: auto;
-  }
-  .status-bar::-webkit-scrollbar {
-    display: none;
-  }
-  .status-bar .attention {
-    font-family: var(--sans);
-    font-size: 0.8rem;
-    color: var(--muted);
-    white-space: nowrap;
-  }
+.status-bar .attention {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  align-self: center;
 }

@@ -19,6 +19,18 @@ async function beginGame(page: import('@playwright/test').Page, skipIntro = true
   await page.getByRole('button', { name: 'Begin' }).click();
 }
 
+/** Phones open on the Council tab while matters wait; go to the Camp pane when a test needs it. */
+async function showCamp(page: import('@playwright/test').Page) {
+  const camp = page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name: 'Camp' });
+  if (await camp.isVisible()) await camp.click();
+}
+
+/** Back to the Council pane on phones. */
+async function showCouncil(page: import('@playwright/test').Page) {
+  const tab = page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name: /Council/ });
+  if (await tab.isVisible()) await tab.click();
+}
+
 test('start a game with guided intro, give an order, end a season', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Begin' }).click();
@@ -54,8 +66,10 @@ test('start a game with guided intro, give an order, end a season', async ({ pag
   const coachedMatter = page.getByTestId('coached-matter');
   await expect(coachedMatter).toBeVisible();
 
+  await showCamp(page);
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
   await expect(page.getByText(/the cane spring/i).first()).toBeVisible();
+  await showCouncil(page);
   const briefing = page.getByTestId('briefing').first();
   await expect(briefing).toBeVisible();
   const choiceBtn = briefing.locator('.choice').first();
@@ -110,6 +124,7 @@ test('skip the telling on Title skips intro directly and persists across reloads
 
   await page.getByRole('button', { name: 'Begin' }).click();
   await expect(page.getByTestId('intro-container')).toBeHidden();
+  await showCamp(page);
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
 
   // Abandon to Title and check Title screen has persisted preference
@@ -138,6 +153,7 @@ test('a reload before dismissing keeps the season summary up', async ({ page }) 
 test('an advisor dossier opens from the camp and closes', async ({ page }) => {
   await page.goto('/');
   await beginGame(page);
+  await showCamp(page);
   await page
     .getByRole('button', { name: /open dossier/ })
     .first()
@@ -155,6 +171,7 @@ test('give an advisor a standing order, end the season, and see reported result 
 }) => {
   await page.goto('/');
   await beginGame(page);
+  await showCamp(page);
 
   // Open the first advisor's dossier from camp
   await page
@@ -188,6 +205,7 @@ test('give an advisor a standing order, end the season, and see reported result 
   await expect(sheet).toBeHidden();
 
   // Give a normal briefing order so season can end
+  await showCouncil(page);
   const briefing = page.getByTestId('briefing').first();
   await briefing.locator('.choice').first().click();
   await briefing.getByRole('button', { name: 'Give the order' }).click();
@@ -212,6 +230,7 @@ test('advisor dossier renders grouped history sections and fits phone width with
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
   await beginGame(page);
+  await showCamp(page);
   await page
     .getByRole('button', { name: /open dossier/ })
     .first()
@@ -238,6 +257,7 @@ test('banishing an advisor keeps sheet open with banishment record and allows re
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
   await beginGame(page);
+  await showCamp(page);
 
   // Open an advisor's dossier from camp
   await page
@@ -273,6 +293,7 @@ test('banishing an advisor keeps sheet open with banishment record and allows re
   await expect(sheet).toBeHidden();
 
   // In the council chat feed, click the banished advisor's avatar to reopen their dossier sheet
+  await showCouncil(page);
   const avatarBtn = page.getByRole('button', { name: `Open ${advisorName}` }).first();
   await expect(avatarBtn).toBeVisible();
   await avatarBtn.click();
@@ -295,6 +316,7 @@ test('the game survives a reload (autosave)', async ({ page }) => {
 test('map of reports opens, inspects a place report, and returns to camp', async ({ page }) => {
   await page.goto('/');
   await beginGame(page);
+  await showCamp(page);
 
   // Initially in camp view
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();

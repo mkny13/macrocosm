@@ -93,23 +93,6 @@
   color: var(--danger);
 }
 
-@media (max-width: 900px), (max-height: 500px) {
-  .top-sticky {
-    position: sticky;
-    top: env(safe-area-inset-top, 0);
-    background: var(--paper);
-    z-index: 10;
-  }
-  .game {
-    height: auto;
-    min-height: 100dvh;
-  }
-  .stage {
-    display: flex;
-    flex-direction: column;
-  }
-}
-
 @media (max-width: 480px) {
   .topbar {
     padding: 0.35rem 8px;
