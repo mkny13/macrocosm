@@ -383,3 +383,39 @@ describe('council agenda and folded history (#163)', () => {
     expect(screen.getByText('Old order one.')).toBeDefined();
   });
 });
+
+describe('model-written composed scenes (#183)', () => {
+  function composed() {
+    const state = newGame(7);
+    const p = state.pending.find((x) => !x.candidates && !x.office)!;
+    p.composed = { seedId: p.briefingId, factors: [{ id: 'place-hard-winter' }] };
+    return { state, p };
+  }
+
+  it('shows the written title, opening and situation, with the option buttons intact', () => {
+    const { state, p } = composed();
+    p.composedText = {
+      title: 'Smoke Over the Grove',
+      opening: 'Chief, the hunters came back empty.',
+      situation: 'The drying racks stand bare.',
+    };
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.getByText('Smoke Over the Grove')).toBeDefined();
+    expect(screen.getByTestId('matter-opening').textContent).toContain('hunters came back empty');
+    expect(screen.getByText('The drying racks stand bare.')).toBeDefined();
+    expect(document.querySelector(`[data-matter="${p.instanceId}"] h3`)?.textContent).toBe(
+      'Smoke Over the Grove',
+    );
+    const options = getBriefing(p.briefingId).options;
+    expect(document.querySelectorAll('.choice').length).toBeGreaterThanOrEqual(options.length);
+  });
+
+  it('without composedText shows the card as before, option buttons present', () => {
+    const { state, p } = composed();
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.queryByTestId('matter-opening')).toBeNull();
+    expect(screen.getAllByText(getBriefing(p.briefingId).title).length).toBeGreaterThan(0);
+    const options = getBriefing(p.briefingId).options;
+    expect(document.querySelectorAll('.choice').length).toBeGreaterThanOrEqual(options.length);
+  });
+});

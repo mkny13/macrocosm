@@ -529,3 +529,13 @@ the plain multiple-choice game, fully playable.
 advisor has a fixed manner of speech (`src/llm/persona.ts`), and hidden traits bend the voice. A
 briefing already ordered in talk shows that order in the council. Transcripts live in the browser,
 never in `GameState`. Free-text orders, a judge, the chronicle and ventures come in later parts.
+
+**Composed scenes.** Each season's matters are a seed plus one or two factors, with a note of how
+the seed was last settled (D-048). When a model is available, one call at season start writes every
+composed matter's title, the presenter's opening and the situation, in the presenter's voice, from
+those tags: it must name every factor, open from the last settlement when there is one ("Last
+spring you spared the grove. Now the hunters have nothing to dry the meat."), and invent no
+options, numbers or outcomes. The model phrases, the engine decides: the words arrive through the
+`setMatterText` action, the options, numbers and outcomes stay the engine's, and the council never
+waits for the call. If the call fails or there is no model, the seed card's plain text shows
+(`src/llm/composeMatter.ts`, issue #183).
