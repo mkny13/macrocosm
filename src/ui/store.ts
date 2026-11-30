@@ -3,6 +3,7 @@ import { type Action, type GameState, newGame, reduce, upgradeSave } from '../en
 import { composeMatters, needsText } from '../llm/composeMatter.ts';
 import { getSample } from '../llm/sample.ts';
 import { modelSummarizer, rememberTalks, seasonTalks, summarizeTalks } from '../llm/talkMemory.ts';
+import { needsThreadText, writeThreadMatters } from '../llm/threadMatter.ts';
 import { clearTranscripts, loadTranscripts } from './talkLog.ts';
 
 // UI-side game store. The engine is pure; this hook owns the current state,
@@ -52,7 +53,7 @@ export function useGame() {
   // is never blocked: matters show the card's plain text until the words arrive (issue #183).
   const composedTurn = useRef<number | null>(null);
   const turn = state?.turn;
-  const waiting = state ? needsText(state).length > 0 : false;
+  const waiting = state ? needsText(state).length > 0 || needsThreadText(state).length > 0 : false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the season changes or matters appear
   useEffect(() => {
     if (!state || !waiting || composedTurn.current === state.turn) return;
@@ -60,7 +61,12 @@ export function useGame() {
     let live = true;
     void getSample().then(async (sample) => {
       if (!sample || !live) return;
-      const actions = await composeMatters(state, sample);
+      // Composed scenes and come-back threads (#179) are written side by side.
+      const [scenes, threads] = await Promise.all([
+        composeMatters(state, sample),
+        writeThreadMatters(state, sample),
+      ]);
+      const actions = [...scenes, ...threads];
       if (!live) return;
       for (const a of actions) setState((s) => (s ? reduce(s, a) : s));
     });

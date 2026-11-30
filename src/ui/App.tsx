@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
 import { ventureOrders } from '../llm/audience.ts';
-import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.ts';
+import {
+  buildJudgePrompt,
+  parseJudgement,
+  parseRemembered,
+  parseThreadActions,
+} from '../llm/judge.ts';
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
 import { recallTool } from '../llm/talkMemory.ts';
+import { ignoredThreads, judgeIgnored } from '../llm/threadMatter.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { COUNCIL_TAB, CouncilPane, TALK_TAB } from './components/CouncilPane.tsx';
 import { Intro } from './components/Intro.tsx';
@@ -163,12 +169,30 @@ export function App() {
     // Each active venture takes one judged step a season (#155).
     ...ventureOrders(state),
   ];
+  // Thread matters left unanswered bite at season's end; the model says if any grows worse (#179).
+  const ignoredNow = () =>
+    ignoredThreads(state, (id) => pendingFree().some((o) => o.ownCourse && o.matterId === id));
   const judgeThenEnd = async () => {
     const orders = pendingFree();
     setJudging({});
     try {
       const sample = await getSample();
+      // With only ignored threads to ask about, no model just means they end quietly.
+      if (!sample && !orders.length) {
+        setJudging(null);
+        dispatch({ type: 'endSeason' });
+        return;
+      }
       if (!sample) throw new Error('no model');
+      // Asked alongside the judge, so the season's end waits for one round trip, not two.
+      const worsening = judgeIgnored(state, ignoredNow(), sample);
+      if (!orders.length) {
+        const worse = await worsening;
+        setJudging(null);
+        dispatch({ type: 'endSeason' });
+        for (const a of worse) dispatch(a);
+        return;
+      }
       const items = orders.map((order) => ({
         order,
         fortune: 1 + Math.floor(Math.random() * 100),
@@ -185,12 +209,15 @@ export function App() {
       });
       for (const a of parseJudgement(raw, orders)) dispatch(a);
       for (const a of parseRemembered(raw, orders)) dispatch(a);
+      for (const a of parseThreadActions(raw, orders, state)) dispatch(a);
+      const worse = await worsening;
       markJudged(
         state.seed,
         unjudged(state.seed, state.turn).map((o) => o.id),
       );
       setJudging(null);
       dispatch({ type: 'endSeason' });
+      for (const a of worse) dispatch(a);
     } catch (e) {
       setJudging({ note: sampleErrorText(e) || 'No word came back.' });
     }
@@ -201,7 +228,7 @@ export function App() {
     if (state.setPiece && action.type === 'endSeason') return;
     if (action.type === 'endSeason') {
       setIntroPhase('done');
-      if (hasModel() && pendingFree().length) {
+      if (hasModel() && (pendingFree().length || ignoredNow().length)) {
         void judgeThenEnd();
         return;
       }

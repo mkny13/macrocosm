@@ -548,6 +548,15 @@ failed. Without a model the holder works on alone, slowly, and never finishes. T
 shows each venture's holder, since when and the last word back, never the true progress. See
 docs/decisions/2026-11-30-ventures.md.
 
+**Threads.** Some things said or ordered come back on their own: a spy sent, a feast promised, a
+plot hatched. The model proposes them (the judge's `open_thread`, the talk's `open_thread` tool) and
+may hasten or slow one a verdict touches (`thread_ticks`, at most ±2); the engine limits how many
+are open, ticks their clocks and fires them (docs/decisions/2026-11-30-open-threads.md). A thread
+come back is a matter with no known ways: the model writes its scene and a few ideas in an
+advisor's voice from believed numbers only, and the chief settles it in their own words. Left
+unanswered it bites, and the model may say it grows worse and will come back again. Advisors and
+the judge see open threads by title, stakes and a word for how near they are, never the clock.
+
 **Composed scenes.** Each season's matters are a seed plus one or two factors, with a note of how
 the seed was last settled (D-048). When a model is available, one call at season start writes every
 composed matter's title, the presenter's opening and the situation, in the presenter's voice, from

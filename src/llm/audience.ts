@@ -20,6 +20,8 @@ import {
   SEASONS,
   seasonOf,
   settledOnlyByOptions,
+  THREAD_SIZE_MAX,
+  THREAD_SIZE_MIN,
   VENTURES_ACTIVE,
   yearOf,
 } from '../engine/index.ts';
@@ -27,6 +29,7 @@ import { memoryBriefSection } from '../engine/memory.ts';
 import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
 import type { Sample, SampleMessage, SampleTool } from './sample.ts';
 import { type RecallUse, recallTool } from './talkMemory.ts';
+import { threadsText } from './threadMatter.ts';
 
 const level = (v: number, words: [string, string, string, string]) =>
   v < 30 ? words[0] : v < 50 ? words[1] : v < 70 ? words[2] : words[3];
@@ -220,14 +223,22 @@ export const countsAgainstCap = (o: FreeOrder) => !o.ownCourse;
 
 /** The matters the chief can still settle by order. Appointments are made in the council panel. */
 function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
+  const name = (id: string) => state.characters.find((x) => x.id === id)?.name ?? 'someone';
   return state.pending
     .filter((p) => !p.candidates)
     .map((p) => {
+      if (p.threadId) {
+        // A lead come back (#178): no known ways, settled only in the chief's own words.
+        const t = state.threads?.find((x) => x.id === p.threadId);
+        const own = freeOrders.find((o) => o.matterId === p.instanceId && o.ownCourse && !o.judged);
+        const by = p.threadText?.presenterId ? ` raised by ${name(p.threadText.presenterId)}` : '';
+        return `- matter_id "${p.instanceId}"${by}: an old lead has come back: ${t?.title ?? 'an old matter'}. ${p.threadText?.situation ?? `At stake: ${t?.stakes ?? 'unknown'}`}${p.threadText?.ways.length ? ` Ideas floated: ${p.threadText.ways.join('; ')}.` : ''}${own ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.` : ' No word from the chief yet; left unanswered this season, it will cost the band.'}
+  It has no known ways: settle it only by give_order with matter_id and instructions, no option_id.`;
+      }
       const brief = getBriefing(p.briefingId);
       const options = p.options ?? brief.options;
       const order = state.orders.find((o) => o.instanceId === p.instanceId);
       const presenter = presenterOf(state, brief);
-      const name = (id: string) => state.characters.find((x) => x.id === id)?.name ?? 'someone';
       const own = freeOrders.find((o) => o.matterId === p.instanceId && o.ownCourse && !o.judged);
       const orderText = own
         ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.`
@@ -296,6 +307,9 @@ ${
 VENTURES (undertakings the chief began in their own words; the holder knows how they truly go)
 ${venturesText(state)}
 
+OPEN THREADS (leads the chief started that will come back; how near, in words only)
+${threadsText(state)}
+
 WHAT HAS PASSED (the chronicle: facts already established; keep to them, never contradict them. Some may be unknown to the chief; who knows what follows from the facts themselves)
 ${chronicleText(state)}
 
@@ -323,6 +337,7 @@ Words spoken aloud.
   - give_order: when the chief plainly commands an advisor to do something. On a matter, first ask whether the chief's words truly amount to one of the ways the band knows. If they do, pass matter_id and that option_id, plus instructions only for what the chief adds beyond it (never restate the option). If they do not, pass matter_id and instructions with NO option_id: the matter is then settled the chief's own way, and how it goes is judged at season's end. Never force the chief's words onto the nearest way when they mean something else (to punish is not to forgive; to wait is not to act). Matters that "can only be settled one of these ways" need an option_id; if the chief wants something else there, the advisor says why it cannot be done that way. One advisor per matter. Anything else the chief commands (not one of the matters): pass instructions alone. Advisors may argue first, as their nature dictates; if one thinks the order is foolish or impossible they say so and why. If the chief insists, call the tool anyway and put their objection in objection. Then the advisor accepts, grudgingly or not; how it really turns out is decided at the season's end, not by you.
   - start_venture: when the chief wants an undertaking that will take more than a season and no matter covers it (to seek out a people, open a new hunting ground, make a custom, build something lasting, win over a rival's kin). Give it a short title and the goal in the chief's own terms, held by one advisor present. Advisors may argue first, as with any order; pass their objection if the chief insists. At most ${VENTURES_ACTIVE} at once. Each season's step is judged at season's end.
   - drop_venture: only when the chief plainly calls a venture off.
+  - open_thread: when something said here will come back in a later season on its own: a promise made by or to the chief, a plot hatched, a debt taken on, a watch set. Title it in a few words; stakes is what happens if it is neglected. The game limits how many can be open and refuses more; if refused, the advisor lets it go.
   - remember: when something is said or agreed that should still be true in later seasons and the game would not otherwise know: a promise by or to the chief, a name given, a plan begun, a grudge or alliance formed, a secret let slip, a custom set. One short plain sentence per fact, naming who. Not for orders or praise, which the game already records, and not for passing talk.
   - treat: only when the chief plainly praises an advisor, gives them a gift of food and furs, or rebukes them to their face. Not for passing kind words.
 - recall changes nothing: it only looks up what is known. Use it when the chief refers to a person, place, promise or past talk you cannot see in this brief, before answering. If it says "nothing known", the advisor does not remember either; they never make it up.
@@ -433,14 +448,17 @@ export function audienceTools(
           ? s.pending.find((x) => x.instanceId === instanceId && !x.candidates)
           : undefined;
         if (instanceId && !p) throw new Error('No such matter is before the council.');
-        const brief = p ? getBriefing(p.briefingId) : undefined;
-        const title = brief ? fill(brief.title, s) : '';
+        const brief = p && !p.threadId ? getBriefing(p.briefingId) : undefined;
+        const thread = p?.threadId ? s.threads?.find((t) => t.id === p.threadId) : undefined;
+        const title = brief ? fill(brief.title, s) : (thread?.title ?? '');
+        if (p?.threadId && optionId)
+          throw new Error('This old lead has no known ways; say how it is to be settled.');
         const newId = () => `fo${s.turn}-${++seq}-${c.id}`;
 
         // The chief's own way of settling a matter, in place of its options.
-        if (p && brief && !optionId) {
+        if (p && !optionId) {
           if (!instructions) throw new Error('Say how the matter is to be settled.');
-          if (settledOnlyByOptions(brief))
+          if (brief && settledOnlyByOptions(brief))
             throw new Error(
               'This matter can only be settled one of the known ways; the advisor should say why.',
             );
@@ -556,6 +574,48 @@ export function audienceTools(
         if (!res.ok) throw new Error('No such venture is under way.');
         onEvent(`Venture dropped: ${v?.title ?? id}.`);
         return 'Dropped.';
+      },
+    },
+    {
+      name: 'open_thread',
+      description:
+        'Open a lead that will come back in a later season (a promise, a plot, a debt, a watch set). Returns a confirmation or an error.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'A few words.' },
+          stakes: { type: 'string', description: 'What happens if it is neglected, one sentence.' },
+          size: {
+            type: 'number',
+            description: `How long until it comes back, ${THREAD_SIZE_MIN} (soon) to ${THREAD_SIZE_MAX} (later).`,
+          },
+          about: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'advisor_ids it concerns.',
+          },
+        },
+        required: ['title', 'stakes'],
+      },
+      execute: (input) => {
+        const about = Array.isArray(input.about)
+          ? input.about.map(String)
+          : here.length === 1 && here[0]
+            ? [here[0].id]
+            : [];
+        const res = apply({
+          type: 'openThread',
+          title: String(input.title ?? ''),
+          stakes: String(input.stakes ?? ''),
+          size: Number(input.size) || THREAD_SIZE_MIN,
+          about,
+        });
+        if (!res.ok)
+          throw new Error(
+            'Not opened: too many leads are already open, the same one is open, or an unknown advisor was named.',
+          );
+        onEvent(`A thread is open: ${String(input.title ?? '').trim()}.`);
+        return 'Opened.';
       },
     },
     {
