@@ -419,3 +419,37 @@ describe('model-written composed scenes (#183)', () => {
     expect(document.querySelectorAll('.choice').length).toBeGreaterThanOrEqual(options.length);
   });
 });
+
+describe('EndSeason set-piece cross-link', () => {
+  it('links the locked End Season note to the active Great Hunt', () => {
+    const calls: HTMLElement[] = [];
+    window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      calls.push(this);
+    };
+    const state = newGame(42);
+    state.turn = 1;
+    triggerSetPiece(state, Rng.fromSeed(42));
+    expect(state.setPiece).toBeDefined();
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    const endButton = screen.getByRole('button', { name: 'End the season' }) as HTMLButtonElement;
+    expect(endButton.disabled).toBe(true);
+    expect(screen.getByText(/The Great Hunt requires your command/i)).toBeDefined();
+
+    const link = screen.getByTestId('end-season-setpiece-link');
+    expect(link.textContent).toBe('Resolve the hunt');
+    expect(link.closest('p.warn')).not.toBeNull();
+
+    calls.length = 0;
+    fireEvent.click(link);
+    expect(calls.length).toBe(1);
+    expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
+    // Same target as the agenda's set-piece chip.
+    calls.length = 0;
+    fireEvent.click(screen.getByTestId('agenda-setpiece'));
+    expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});

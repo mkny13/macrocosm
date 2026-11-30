@@ -147,7 +147,7 @@ export function CouncilChat({
         ))}
         <div ref={end} data-testid="chat-feed-end" />
       </div>
-      <EndSeason state={state} onEnd={() => dispatch({ type: 'endSeason' })} />
+      <EndSeason state={state} onEnd={() => dispatch({ type: 'endSeason' })} onJump={jump} />
     </section>
   );
 }
@@ -316,7 +316,15 @@ function techName(id: string) {
   }
 }
 
-function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
+function EndSeason({
+  state,
+  onEnd,
+  onJump,
+}: {
+  state: GameState;
+  onEnd: () => void;
+  onJump: (target: string) => void;
+}) {
   const [confirm, setConfirm] = useState(false);
   const unansweredMatters = state.pending.filter(
     (p) => !p.candidates && !state.orders.some((o) => o.instanceId === p.instanceId),
@@ -353,7 +361,19 @@ function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
   return (
     <footer className="chat-foot">
       {(isSetPieceActive || (needsConfirm && confirm)) && (
-        <p className="warn">{warnParts.join(' ')}</p>
+        <p className="warn">
+          {warnParts.join(' ')}
+          {isSetPieceActive && (
+            <button
+              type="button"
+              className="link"
+              data-testid="end-season-setpiece-link"
+              onClick={() => onJump('setpiece')}
+            >
+              Resolve the hunt
+            </button>
+          )}
+        </p>
       )}
       <button
         type="button"
