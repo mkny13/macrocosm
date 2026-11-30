@@ -17,10 +17,14 @@ import {
   matterLimits,
   OFFICE_TITLE,
   type Outcome,
+  openThreadLimit,
+  THREAD_SIZE_MAX,
+  THREAD_SIZE_MIN,
   VENTURE_STEP,
 } from '../engine/index.ts';
 import type { FreeOrder } from './audience.ts';
 import { voiceOf } from './persona.ts';
+import { threadsText } from './threadMatter.ts';
 
 export interface JudgeInput {
   order: FreeOrder;
@@ -48,6 +52,11 @@ function fxText(fx: Effects | undefined): string {
 function matterBlock(state: GameState, order: FreeOrder): string {
   const p = state.pending.find((x) => x.instanceId === order.matterId);
   if (!p) return '';
+  if (p.threadId) {
+    const t = state.threads?.find((x) => x.id === p.threadId);
+    return `The chief answered, THEIR OWN WAY, a lead that has come back: ${t?.title ?? 'an old matter'}. At stake: ${t?.stakes ?? 'unknown'}. ${p.threadText?.situation ?? ''}
+  Judge the whole outcome as the chief ordered it. Answered well, the trouble ends; answered badly, it may cost more than the neglect would have. The usual limits hold.`;
+  }
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;
   const lim = matterLimits(options);
@@ -95,6 +104,9 @@ ${(state.chronicle ?? []).map((e) => `- ${e.text}`).join('\n') || '- Nothing yet
 THE BAND NOW (true numbers)
 Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.cohesion}/100, knowledge ${r.knowledge}. The rival band's strength is ${state.rivalStrength}.
 
+OPEN THREADS (leads still running; each comes back as a matter when its time is up)
+${threadsText(state)}
+
 ORDERS
 ${lines.join('\n')}
 
@@ -108,6 +120,8 @@ HOW TO JUDGE
 ${opts.recall ? '- If an order names a person, place, promise or past talk you cannot see here, look it up with the recall tool before judging. "nothing known" means the band knows nothing of it.\n' : ''}- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
 - The report is what the advisor tells the chief, in the advisor's own voice, one to three sentences, starting with their name and a colon. An honest advisor reports the truth. A dishonest one inflates success or hides failure, and then reported_effects differ from true_effects. Truthful reports have reported_effects equal to the resource part of true_effects.
 
+- open_thread (optional): when an order starts something with a long tail that will come back later (a spy sent, a feast promised, a watch set, a debt taken on), open a thread: {"title": "a few words", "stakes": "one sentence: what happens if it is neglected", "size": ${THREAD_SIZE_MIN}-${THREAD_SIZE_MAX} (seasons-ish until it returns; bigger is later), "about": [advisor_ids it concerns] (optional), "penalty": {"food": 0, "cohesion": 0, "rival": 0, ...} (optional: what neglect costs, sized to the stakes, within the same limits; a small loss if left out)}. Most orders open none. At most ${openThreadLimit(state)} threads can be open; the game refuses more.
+- thread_ticks (optional): [{"id": "<thread_id>", "by": -2 to 2}] only when this verdict truly touches an open thread: negative slows it (the trouble eased), positive hastens it. At most one entry per thread across all your answers.
 Reply with only a JSON array, one object per order, in this shape:
 [{"order_id": "...", "outcome": "success" | "partial" | "failure", "true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ...", "remember": "...", "bent": "..."}]
 Leave out any number that does not change. Ventures also take "progress" (a number) and may take "venture_end"; leave both out for every other order.`;
@@ -131,6 +145,47 @@ function effects(raw: unknown, withDelegate: boolean): JudgedEffects {
     fx.delegate = { loyalty: num(o.loyalty), favor: num(o.favor), power: num(o.power) };
   }
   return fx;
+}
+
+/** Threads the judge opens or moves, as engine actions. Unknown ids and malformed entries are
+ * dropped, and each thread is ticked at most once; `reduce` enforces the limit and clamps. */
+export function parseThreadActions(raw: unknown, orders: FreeOrder[], state: GameState): Action[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Action[] = [];
+  const open = new Set((state.threads ?? []).filter((t) => t.status === 'open').map((t) => t.id));
+  const ticked = new Set<string>();
+  for (const item of raw) {
+    const j = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const order = orders.find((o) => o.id === j.order_id);
+    if (!order) continue;
+    const ot = (
+      j.open_thread && typeof j.open_thread === 'object' ? j.open_thread : null
+    ) as Record<string, unknown> | null;
+    if (ot && typeof ot.title === 'string' && typeof ot.stakes === 'string') {
+      // Unknown or dead ids are dropped rather than refusing the whole thread.
+      const alive = (id: string) => state.characters.some((c) => c.id === id && c.alive);
+      const named = Array.isArray(ot.about) ? ot.about.map(String).filter(alive) : [];
+      const about = named.length ? named : [order.advisorId];
+      out.push({
+        type: 'openThread',
+        title: ot.title,
+        stakes: ot.stakes,
+        size: num(ot.size) || THREAD_SIZE_MIN,
+        about,
+        ...(ot.penalty && typeof ot.penalty === 'object'
+          ? { penalty: effects(ot.penalty, true) }
+          : {}),
+      });
+    }
+    for (const tk of Array.isArray(j.thread_ticks) ? j.thread_ticks : []) {
+      const t = (tk && typeof tk === 'object' ? tk : {}) as Record<string, unknown>;
+      const id = String(t.id ?? '');
+      if (!open.has(id) || ticked.has(id) || !num(t.by)) continue;
+      ticked.add(id);
+      out.push({ type: 'tickThread', id, by: num(t.by) });
+    }
+  }
+  return out;
 }
 
 /** The lasting facts the judge says its verdicts established, as chronicle entries. */

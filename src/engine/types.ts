@@ -429,6 +429,14 @@ export type Action =
     }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
+  /** Model-written text for a thread come back as a matter (#179). */
+  | {
+      type: 'setThreadText';
+      instanceId: string;
+      presenterId?: string;
+      situation: string;
+      ways: string[];
+    }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }

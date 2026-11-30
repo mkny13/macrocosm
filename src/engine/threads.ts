@@ -147,6 +147,28 @@ function scale(fx: JudgedEffects, num: number, den: number): JudgedEffects {
   };
 }
 
+/** Stores model-written text on a thread's come-back matter. Refuses bad or empty text. */
+export function setThreadText(
+  state: GameState,
+  a: { instanceId: string; presenterId?: string; situation: string; ways: string[] },
+): boolean {
+  const p = state.pending.find((x) => x.instanceId === a.instanceId && x.threadId);
+  if (!p) return false;
+  const situation = clip(a.situation, 600);
+  if (!situation) return false;
+  const ways = (Array.isArray(a.ways) ? a.ways : [])
+    .map((w) => clip(w, 160))
+    .filter(Boolean)
+    .slice(0, 3);
+  const presenter = a.presenterId ? byId(state, a.presenterId) : undefined;
+  p.threadText = {
+    ...(presenter?.alive ? { presenterId: presenter.id } : {}),
+    situation,
+    ways,
+  };
+  return true;
+}
+
 /** Each open thread's clock moves one step with THREAD_TICK_PCT chance. */
 export function tickThreads(state: GameState, rng: Rng): void {
   for (const t of open(state))
