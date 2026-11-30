@@ -620,3 +620,39 @@ test('tapping the people chip shows its tooltip', async ({ page }) => {
   await page.locator('[data-chip="people"]').first().click();
   await expect(page.getByRole('tooltip')).toContainText('People');
 });
+
+test('with a model present, an order given by talk shows in the council', async ({ page }) => {
+  await page.addInitScript(() => {
+    const sample = async (
+      input: { content: string }[],
+      opts: {
+        tools: { name: string; execute: (i: object, c: object) => unknown }[];
+      },
+    ) => {
+      const brief = input[0]?.content ?? '';
+      const adv = /advisor_id "([^"]+)"/.exec(brief)?.[1];
+      const matter = /matter_id "([^"]+)"/.exec(brief)?.[1];
+      const option = /option_id "([^"]+)"/.exec(brief)?.[1];
+      const give = opts.tools.find((t) => t.name === 'give_order');
+      await give?.execute(
+        { advisor_id: adv, matter_id: matter, option_id: option },
+        { signal: new AbortController().signal },
+      );
+      return { text: `[[${adv}]]\nIt will be done, Chief.`, truncated: false };
+    };
+    sample.limits = async () => ({ maxPromptBytes: 1_000_000 });
+    (window as unknown as { claude: unknown }).claude = { use: async () => sample };
+  });
+  await page.goto('/');
+  await beginGame(page);
+  await page
+    .getByRole('button', { name: /^Speak to / })
+    .first()
+    .click();
+  const talk = page.getByTestId('audience');
+  await talk.getByRole('textbox', { name: 'Your words' }).fill('Handle it.');
+  await talk.getByRole('button', { name: 'Speak', exact: true }).click();
+  await expect(talk.getByText('It will be done, Chief.')).toBeVisible();
+  await talk.getByRole('button', { name: 'Close' }).first().click();
+  await expect(page.getByText(/will see to it/).first()).toBeVisible();
+});
