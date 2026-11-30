@@ -12,6 +12,7 @@ import {
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
 import type { IconName } from '../icons.generated.ts';
+import { Agenda } from './Agenda.tsx';
 import { AttentionMeter } from './AttentionMeter.tsx';
 import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
@@ -48,6 +49,26 @@ export function CouncilChat({
   const setPieceRef = useRef<HTMLDivElement>(null);
   const byId = (id?: string) => state.characters.find((c) => c.id === id);
   const history = state.log.map((e, n) => ({ e, n })).slice(-80);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const [flash, setFlash] = useState<string | null>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
+  // The current and previous season stay expanded; older ones fold to a line.
+  const groups: { turn: number; items: typeof history }[] = [];
+  for (const h of history) {
+    const last = groups[groups.length - 1];
+    if (last && last.turn === h.e.turn) last.items.push(h);
+    else groups.push({ turn: h.e.turn, items: [h] });
+  }
+  const jump = (target: string) => {
+    const el = feedRef.current?.querySelector<HTMLElement>(
+      target === 'setpiece' ? '[data-setpiece-wrap]' : `[data-matter="${target}"]`,
+    );
+    if (!el) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    el.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    setFlash(target);
+    setTimeout(() => setFlash(null), 1500);
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the season, log, or set piece changes
   useEffect(() => {
     if (state.setPiece) {
@@ -68,33 +89,85 @@ export function CouncilChat({
         )}
         <AttentionMeter attention={state.attention} />
       </header>
-      <div className="feed">
-        {history.map(({ e, n }) => (
-          <LogMessage key={n} e={e} who={byId(e.characterId)} state={state} onSelect={onSelect} />
-        ))}
+      <Agenda state={state} onJump={jump} />
+      <div className="feed" ref={feedRef}>
+        {groups.map((g) => {
+          const folded = g.turn < state.turn - 1 && !open.has(g.turn);
+          if (folded) {
+            return (
+              <button
+                type="button"
+                key={`fold-${g.turn}`}
+                className="ghost small season-fold"
+                data-testid={`season-fold-${g.turn}`}
+                onClick={() => setOpen(new Set(open).add(g.turn))}
+              >
+                {foldLine(
+                  g.turn,
+                  g.items.map((h) => h.e),
+                )}
+              </button>
+            );
+          }
+          return g.items.map(({ e, n }) => (
+            <LogMessage key={n} e={e} who={byId(e.characterId)} state={state} onSelect={onSelect} />
+          ));
+        })}
         <div className="divider now">
           <span>
             Now: {SEASONS[seasonOf(state.turn)]}, year {yearOf(state.turn)}
           </span>
         </div>
         {state.setPiece && (
-          <SetPiece ref={setPieceRef} state={state} dispatch={dispatch} onSelect={onSelect} />
+          <div
+            data-setpiece-wrap
+            className={flash === 'setpiece' ? 'setpiece-wrap flash' : 'setpiece-wrap'}
+          >
+            <SetPiece ref={setPieceRef} state={state} dispatch={dispatch} onSelect={onSelect} />
+          </div>
         )}
         {state.pending.map((p) => (
-          <MatterCard
+          <div
             key={p.instanceId}
-            state={state}
-            instanceId={p.instanceId}
-            dispatch={dispatch}
-            onSelect={onSelect}
-            onTalk={onTalk}
-          />
+            data-matter={p.instanceId}
+            className={flash === p.instanceId ? 'matter-wrap flash' : 'matter-wrap'}
+          >
+            <MatterCard
+              state={state}
+              instanceId={p.instanceId}
+              dispatch={dispatch}
+              onSelect={onSelect}
+              onTalk={onTalk}
+            />
+          </div>
         ))}
         <div ref={end} data-testid="chat-feed-end" />
       </div>
       <EndSeason state={state} onEnd={() => dispatch({ type: 'endSeason' })} />
     </section>
   );
+}
+
+const FOLD_WORDS: Partial<Record<LogEntry['kind'], [string, string]>> = {
+  report: ['order', 'orders'],
+  threat: ['raid', 'raids'],
+  whisper: ['whisper', 'whispers'],
+  court: ['court change', 'court changes'],
+  tech: ['discovery', 'discoveries'],
+  coup: ['coup', 'coups'],
+};
+
+function foldLine(turn: number, entries: LogEntry[]) {
+  const counts = new Map<string, number>();
+  for (const e of entries) {
+    const w = FOLD_WORDS[e.kind];
+    if (w) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+  }
+  const parts = [...counts].map(([k, n]) => {
+    const w = FOLD_WORDS[k as LogEntry['kind']] as [string, string];
+    return `${n} ${n === 1 ? w[0] : w[1]}`;
+  });
+  return `${SEASONS[seasonOf(turn)]}, year ${yearOf(turn)}: ${parts.join(', ') || 'quiet'}`;
 }
 
 function LogMessage({
