@@ -326,6 +326,12 @@ export interface GameState {
    * record. Data only; the engine keeps it bounded and never reads meaning into it.
    */
   chronicle?: ChronicleEntry[];
+  /**
+   * Compressed memory of past talks, one entry per advisor per season (plus one rolled-up history
+   * entry per advisor). Excluded from `hashState`; written only by the season-end compression step
+   * in the talk layer (src/engine/memory.ts), never by `reduce`.
+   */
+  talkMemory?: TalkSeasonSummary[];
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
 }
@@ -374,6 +380,15 @@ export interface ChronicleEntry {
   text: string;
   /** Characters the fact concerns. */
   about?: string[];
+}
+
+export interface TalkSeasonSummary {
+  advisorId: string;
+  /** Season of the talk; for a history entry, the newest season it covers. */
+  turn: number;
+  text: string;
+  /** 'history' is the rolled-up paragraph of everything older than the detailed seasons. */
+  kind?: 'season' | 'history';
 }
 
 export type Action =

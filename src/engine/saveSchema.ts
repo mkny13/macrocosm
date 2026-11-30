@@ -234,6 +234,13 @@ export const chronicleEntrySchema = z.object({
   about: z.array(z.string()).optional(),
 });
 
+export const talkSeasonSummarySchema = z.object({
+  advisorId: z.string(),
+  turn: z.number().int(),
+  text: z.string(),
+  kind: z.enum(['season', 'history']).optional(),
+});
+
 export const gameStateSchema = z.object({
   version: z.literal(3),
   seed: z.number().int(),
@@ -260,5 +267,6 @@ export const gameStateSchema = z.object({
   activeTriumph: z.string().nullable(),
   standing: z.array(standingOrderSchema).optional(),
   chronicle: z.array(chronicleEntrySchema).optional(),
+  talkMemory: z.array(talkSeasonSummarySchema).optional(),
   setPiece: activeSetPieceSchema.optional(),
 });
