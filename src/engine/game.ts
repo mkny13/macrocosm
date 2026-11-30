@@ -232,7 +232,7 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       if (!endThread(state, action.id, action.outcome)) return false;
       break;
     case 'setThreadText':
-      if (!setThreadText(state, action)) return prev;
+      if (!setThreadText(state, action)) return false;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);
