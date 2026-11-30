@@ -100,7 +100,10 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     if (p.threadId) {
       // A thread come back (#178): no options to bound it, so the usual caps; it closes the thread.
       const t = state.threads?.find((x) => x.id === p.threadId);
-      if (t?.status === 'fired') t.status = 'resolved';
+      if (t?.status === 'fired') {
+        t.status = 'resolved';
+        t.ended = state.turn;
+      }
     } else {
       const b = getBriefing(p.briefingId);
       if (settledOnlyByOptions(b)) return false;

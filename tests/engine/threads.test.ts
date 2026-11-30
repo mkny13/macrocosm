@@ -141,7 +141,7 @@ describe('open threads', () => {
   it('a fired matter left unsettled for a season bites, within caps, and resolves', () => {
     const s = setThread(open(newGame(7)), {
       clock: { filled: 4, size: 4 },
-      penalty: { resources: { cohesion: -6 } },
+      penalty: { resources: { cohesion: -99 } },
     });
     const fired = reduce(s, { type: 'endSeason' });
     const id = fired.threads![0]!.id;
@@ -157,6 +157,7 @@ describe('open threads', () => {
     expect(after.threads![0]!.status).toBe('resolved');
     expect(after.pending.some((p) => p.threadId === id)).toBe(false);
     expect(control.resources.cohesion - after.resources.cohesion).toBeGreaterThan(0);
+    // Stored at -99 (set directly, past openThread's cap), it still bites by at most the cap.
     expect(control.resources.cohesion - after.resources.cohesion).toBeLessThanOrEqual(
       JUDGED_CAP.cohesion,
     );
@@ -179,6 +180,49 @@ describe('open threads', () => {
     });
     expect(after.pending.some((x) => x.threadId)).toBe(false);
     expect(after.threads![0]!.status).toBe('resolved');
+    // The outcome may still make it grow worse, but not end it twice.
+    const id = after.threads![0]!.id;
+    const worse = reduce(after, {
+      type: 'endThread',
+      id,
+      outcome: { escalate: { stakes: 'She ran back.', size: 4 } },
+    });
+    expect(worse.threads![0]).toMatchObject({ status: 'open', escalations: 1 });
+    expect(reduce(after, { type: 'endThread', id, outcome: 'faded' })).toBe(after);
+  });
+
+  it('an ignored thread may escalate the season after, and only then', () => {
+    let s = setThread(open(newGame(7)), { clock: { filled: 4, size: 4 } });
+    s = reduce(reduce(s, { type: 'endSeason' }), { type: 'endSeason' });
+    const id = s.threads![0]!.id;
+    expect(s.threads![0]!.status).toBe('resolved');
+    const esc = {
+      type: 'endThread',
+      id,
+      outcome: { escalate: { stakes: 'Worse.', size: 5 } },
+    } as const;
+    expect(reduce(s, esc).threads![0]!.status).toBe('open');
+    const later = reduce(s, { type: 'endSeason' });
+    if (later.status.kind === 'playing') expect(reduce(later, esc)).toBe(later);
+  });
+
+  it('an ignored penalty with no living advisor still moves the rival, capped', () => {
+    const base = open(newGame(7), 'x', {
+      about: [],
+      penalty: { rivalStrength: 99 },
+    } as Partial<Action>);
+    const s = setThread(base, { status: 'fired' });
+    const withPending: GameState = {
+      ...s,
+      pending: [
+        ...s.pending,
+        { briefingId: 'thread', instanceId: 'bt', turn: s.turn, threadId: s.threads![0]!.id },
+      ],
+    };
+    const without: GameState = { ...s, threads: [{ ...s.threads![0]!, status: 'resolved' }] };
+    const a = reduce(withPending, { type: 'endSeason' });
+    const b = reduce(without, { type: 'endSeason' });
+    expect(a.rivalStrength - b.rivalStrength).toBe(JUDGED_CAP.rivalStrength);
   });
 
   it('endThread escalate re-opens with a fresh clock and a bigger, capped penalty', () => {

@@ -457,6 +457,8 @@ export interface Thread {
   status: ThreadStatus;
   penalty: JudgedEffects;
   escalations: number;
+  /** Season its come-back matter was answered or ignored. It may still escalate just after. */
+  ended?: number;
 }
 
 export type VentureStatus = 'active' | 'done' | 'failed' | 'dropped';

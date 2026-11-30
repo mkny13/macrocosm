@@ -283,6 +283,7 @@ export const threadSchema = z.object({
   status: z.enum(['open', 'fired', 'resolved', 'faded']),
   penalty: judgedEffectsSchema,
   escalations: z.number().int(),
+  ended: z.number().int().optional(),
 });
 
 export const gameStateSchema = z.object({

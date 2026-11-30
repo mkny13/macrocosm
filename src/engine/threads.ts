@@ -103,12 +103,17 @@ export function tickThread(state: GameState, id: string, by: number): boolean {
 }
 
 export function endThread(state: GameState, id: string, outcome: ThreadEnd): boolean {
-  const t = state.threads?.find(
-    (x) => x.id === id && (x.status === 'open' || x.status === 'fired'),
-  );
+  const t = state.threads?.find((x) => x.id === id);
   if (!t) return false;
-  if (outcome === 'resolved' || outcome === 'faded') t.status = outcome;
-  else if (outcome && typeof outcome === 'object' && 'escalate' in outcome) {
+  const live = t.status === 'open' || t.status === 'fired';
+  // A come-back matter just answered (this season) or ignored (last season's end) has resolved
+  // the thread, but the outcome may still make it grow worse: it can escalate, not end again.
+  const justEnded = t.status === 'resolved' && t.ended !== undefined && t.ended >= state.turn - 1;
+  if (outcome === 'resolved' || outcome === 'faded') {
+    if (!live) return false;
+    t.status = outcome;
+  } else if (outcome && typeof outcome === 'object' && 'escalate' in outcome) {
+    if (!live && !justEnded) return false;
     const stakes = clip(outcome.escalate.stakes, 300);
     if (!stakes) return false;
     // Escalation re-opens the same thread, so it never counts against the limit.
@@ -117,6 +122,7 @@ export function endThread(state: GameState, id: string, outcome: ThreadEnd): boo
     t.clock = { filled: 0, size: size(outcome.escalate.size) };
     t.escalations++;
     t.penalty = capPenalty(scale(t.penalty, 3, 2));
+    delete t.ended;
   } else return false;
   state.pending = state.pending.filter((p) => p.threadId !== t.id);
   return true;
@@ -169,11 +175,15 @@ export function ignoreFiredThreads(state: GameState): void {
     const fx = capJudged(t.penalty, JUDGED_CAP);
     const who = t.about.map((id) => byId(state, id)).find((c) => c?.alive);
     if (who) applyTrueEffects(state, who, fx);
-    else applyResources(state.resources, fx.resources);
+    else {
+      applyResources(state.resources, fx.resources);
+      state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
+    }
     // The chief hears of the loss: it happens in plain sight.
     applyResources(state.believed, fx.resources);
     state.pending = state.pending.filter((p) => p.threadId !== t.id);
     t.status = 'resolved';
+    t.ended = state.turn;
     log(state, 'court', `Left unanswered, it came to cost you: ${t.title}.`, who?.id);
   }
 }
