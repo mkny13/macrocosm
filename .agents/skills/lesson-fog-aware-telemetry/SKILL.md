@@ -2,9 +2,9 @@
 name: lesson-fog-aware-telemetry
 description: When classifying simulation metrics or loss hazards in games with fog of war or advisor deception, evaluate ground truth outcomes or unrepelled attacks rather than player-facing report text that may be shaded or lied about.
 metadata:
-  mahler-id: 1
+  mahler-id: "bf33529f0414b76b"
   created: "2026-11-26"
-  updated: "2026-11-26"
+  updated: "2026-11-30"
   source: "issue #16"
 ---
 
