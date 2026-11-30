@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
+import { Audience } from './components/Audience.tsx';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { CouncilChat } from './components/CouncilChat.tsx';
 import { Intro } from './components/Intro.tsx';
@@ -15,6 +16,7 @@ import { useGame } from './store.ts';
 export function App() {
   const { state, dispatch, start, quit } = useGame();
   const [selected, setSelected] = useState<string | null>(null);
+  const [talkWith, setTalkWith] = useState<string[] | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -223,7 +225,12 @@ export function App() {
         ) : (
           <Scene state={state} selectedId={selected} onSelect={setSelected} phone={isPhone} />
         )}
-        <CouncilChat state={state} dispatch={safeDispatch} onSelect={setSelected} />
+        <CouncilChat
+          state={state}
+          dispatch={safeDispatch}
+          onSelect={setSelected}
+          onTalk={setTalkWith}
+        />
       </main>
       {confirmAbandon && (
         <ConfirmDialog
@@ -249,6 +256,19 @@ export function App() {
             })
           }
           dispatch={safeDispatch}
+          onTalk={(id) => {
+            setSelected(null);
+            setTalkWith([id]);
+          }}
+        />
+      )}
+      {talkWith && !showSummary && (
+        <Audience
+          key={talkWith.join(',')}
+          state={state}
+          initial={talkWith}
+          dispatch={safeDispatch}
+          onClose={() => setTalkWith(null)}
         />
       )}
       {showSummary && (

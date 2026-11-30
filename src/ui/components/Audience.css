@@ -1,0 +1,78 @@
+.sheet.audience {
+  display: flex;
+  flex-direction: column;
+  height: min(720px, 90dvh);
+  overflow: hidden;
+}
+.audience-feed {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem 0.1rem;
+  margin-top: 0.6rem;
+  border-top: 1px solid var(--paper-edge);
+}
+.audience-words {
+  white-space: pre-wrap;
+}
+.audience-say {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-top: 1px solid var(--paper-edge);
+  padding-top: 0.6rem;
+}
+.audience-say textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+}
+.audience-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (max-width: 900px) {
+  .sheet.audience {
+    height: 92dvh;
+  }
+}
+.present {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border: 0;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.present legend {
+  width: 100%;
+  margin-bottom: 0.25rem;
+}
+.present .chip {
+  cursor: pointer;
+  min-height: 32px;
+}
+.present .chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.audience-words .speaker {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 0.15rem;
+}

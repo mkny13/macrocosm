@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getBriefing } from '../../src/content/index.ts';
 import { newGame, reduce, triggerSetPiece } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import type { Action } from '../../src/engine/types.ts';
+import { AdvisorSheet } from '../../src/ui/components/AdvisorSheet.tsx';
 import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
 
 afterEach(() => {
@@ -232,5 +234,74 @@ describe('CouncilChat scrolling behavior', () => {
     expect(lastCall.element).toBe(screen.getByTestId('chat-feed-end'));
     expect(lastCall.options).toEqual({ block: 'end' });
     expect(screen.queryByTestId('setpiece')).toBeNull();
+  });
+});
+
+describe('conversation as the default when a model is present (D-044)', () => {
+  const claudeStub = { use: async () => null };
+  const withClaude = () => {
+    (window as unknown as { claude?: unknown }).claude = claudeStub;
+  };
+  afterEach(() => {
+    delete (window as unknown as { claude?: unknown }).claude;
+  });
+  const firstMatter = (state: ReturnType<typeof newGame>) =>
+    state.pending.find((p) => !p.candidates)!;
+
+  it('with window.claude, a matter leads with Speak to, and options sit behind a plain order', () => {
+    withClaude();
+    const state = newGame(42);
+    const onTalk = vi.fn();
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} onTalk={onTalk} />);
+    const speak = screen.getAllByRole('button', { name: /^Speak to /i });
+    expect(speak.length).toBeGreaterThan(0);
+    expect(screen.queryByText('Your decision')).toBeNull();
+    fireEvent.click(speak[0]!);
+    expect(onTalk).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getAllByRole('button', { name: /Give a plain order instead/i })[0]!);
+    expect(screen.getAllByText('Your decision').length).toBeGreaterThan(0);
+  });
+
+  it('without window.claude, no talk control and options render as before', () => {
+    const state = newGame(42);
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.queryByRole('button', { name: /^Speak to /i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /plain order instead/i })).toBeNull();
+    expect(screen.getAllByText('Your decision').length).toBeGreaterThan(0);
+  });
+
+  it('a matter already ordered (e.g. in an audience) shows the order, not a decision', () => {
+    withClaude();
+    let state = newGame(42);
+    const p = firstMatter(state);
+    const { rerender } = render(
+      <CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />,
+    );
+    const opt = (p.options ?? getBriefing(p.briefingId).options)[0]!;
+    const delegate = state.characters.find((c) => c.alive)!;
+    state = reduce(state, {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },
+    });
+    rerender(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.getAllByText(new RegExp(`${delegate.name} will see to it`)).length).toBe(1);
+  });
+
+  it('the dossier leads with Speak with when a model is present, and not otherwise', () => {
+    const state = newGame(1);
+    const c = state.characters[0]!;
+    const { unmount } = render(
+      <AdvisorSheet state={state} c={c} onClose={() => {}} onTreat={() => {}} onTalk={() => {}} />,
+    );
+    expect(screen.queryByRole('button', { name: /^Speak with /i })).toBeNull();
+    unmount();
+    withClaude();
+    const onTalk = vi.fn();
+    render(
+      <AdvisorSheet state={state} c={c} onClose={() => {}} onTreat={() => {}} onTalk={onTalk} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Speak with /i }));
+    expect(onTalk).toHaveBeenCalledWith(c.id);
+    expect(screen.getByRole('button', { name: 'Banish' })).toBeDefined();
   });
 });

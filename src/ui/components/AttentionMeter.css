@@ -1,0 +1,7 @@
+/* ---------- Attention meter (council header) ---------- */
+
+@media (max-width: 900px), (max-height: 500px) {
+  .chat-head .attention-meter {
+    display: none;
+  }
+}
