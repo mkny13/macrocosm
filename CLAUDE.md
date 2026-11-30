@@ -6,7 +6,7 @@ You rule through advisors who may misunderstand, fail, scheme, or lie. Web app /
 Owner: Mike. He directs and plays; he does not review code. Report outcomes in plain language.
 Read first: [docs/VISION.md](docs/VISION.md) (why), [docs/DESIGN.md](docs/DESIGN.md) (rules),
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (code map), [docs/ROADMAP.md](docs/ROADMAP.md) (what's next),
-[docs/DECISIONS.md](docs/DECISIONS.md) (why things are the way they are), [docs/WRITING.md](docs/WRITING.md) (content voice; tone is dramatic), [docs/UI_PLAN.md](docs/UI_PLAN.md) (UI audit and layout plan; read before touching src/ui),
+[docs/DECISIONS.md](docs/DECISIONS.md) and `docs/decisions/` (why things are the way they are; new decisions are one dated file each in the folder), [docs/WRITING.md](docs/WRITING.md) (content voice; tone is dramatic), [docs/UI_PLAN.md](docs/UI_PLAN.md) (UI audit and layout plan; read before touching src/ui),
 [docs/agents/BEST_PRACTICES.md](docs/agents/BEST_PRACTICES.md) (how agents work here).
 
 ## Commands
@@ -34,10 +34,10 @@ No browser installed? `SKIP_E2E=1 npm run verify`, or set `PW_CHROMIUM_PATH` to 
 - **The player sees `believed` and `perceived`, never `resources` truth or `traits`.** Hiding truth
   is the game. Truth appears only on the game-over screen and via the winter census.
 - **Balance bands are a contract.** `tests/engine/simulation.test.ts` asserts bot win/coup rates. If a
-  change moves them, either fix the change or update the band and log why in `docs/DECISIONS.md`.
+  change moves them, either fix the change or update the band and log why in a dated file in `docs/decisions/`.
 - **Never edit an existing test to make it pass** without saying why in the PR body. CI flags it.
 - **Future LLM advisors phrase, they never decide.** See DESIGN.md "Natural language".
-- Architecture-level choices get a dated entry in `docs/DECISIONS.md` before the code.
+- Architecture-level choices get a dated file in `docs/decisions/` before the code.
 
 ## Workflow
 

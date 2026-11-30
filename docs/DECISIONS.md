@@ -1,5 +1,7 @@
 # Decisions
 
+_Closed to new entries on 2026-11-29, except D-044 and D-045, which are reserved for issue #152. New decisions live in `docs/decisions/`, one file each._
+
 _Append-only log. Newest at the bottom. Each entry: date, decision, why, alternatives, who decided.
 Reverse a decision with a new entry that references the old one._
 

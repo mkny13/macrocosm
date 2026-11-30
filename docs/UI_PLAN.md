@@ -3,7 +3,9 @@
 Status: **decided 2026-11-28: the layout grows with the polity (D-046).** Stage 1 (the fire) is being
 built; see Sequencing. This file is the source of
 truth for the UI pass; builders read it before touching `src/ui`. When Mike picks a direction, record it
-here and as a dated entry in `docs/DECISIONS.md`, then file the structural issues.
+here and as a dated file in `docs/decisions/`, then file the structural issues.
+
+**Styles rule:** A component's styles live next to it in `<Component>.css`. Shared tokens and primitives live in `src/ui/styles/base.css`; change that file only for genuinely shared look.
 
 ## Why now
 

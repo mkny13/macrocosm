@@ -35,7 +35,7 @@ Every CI run also attaches that file as the `macrocosm-playtest` artifact.
 
 - [CLAUDE.md](CLAUDE.md): commands and rules for humans and agents
 - [docs/VISION.md](docs/VISION.md) · [docs/DESIGN.md](docs/DESIGN.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [docs/DECISIONS.md](docs/DECISIONS.md) · [docs/RESEARCH.md](docs/RESEARCH.md) · [docs/PLAYTESTING.md](docs/PLAYTESTING.md)
+- [docs/DECISIONS.md](docs/DECISIONS.md) · [docs/decisions/](docs/decisions/) · [docs/RESEARCH.md](docs/RESEARCH.md) · [docs/PLAYTESTING.md](docs/PLAYTESTING.md)
 - [docs/agents/](docs/agents/): Claude Code kickoff prompt, Mahler setup, agent best practices
 
 `npm run verify` is the single gate, locally and in CI.

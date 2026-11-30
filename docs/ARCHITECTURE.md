@@ -45,6 +45,8 @@ src/
   ui/           React 19 views + store.ts (useGame: state, dispatch, autosave to localStorage)
     App.tsx                 Layout: top bar, scene on the left, council chat docked right
     store.ts                UI state store: useGame hook, loadSave, localStorage persistence
+    styles/base.css         Tokens, reset, shared primitives; styles/layout.css: page frame, top bar, menu
+    components/*.css        One stylesheet per component, imported by its own .tsx
     components/Scene.tsx    SVG camp seen from above, drawn only from `believed` and rumor
     components/CouncilChat.tsx  Briefings as chat messages; choose, delegate, end the season
     components/AdvisorSheet.tsx Dossier: impressions, treatments, memory of their reports
@@ -63,6 +65,8 @@ tests/
   e2e/          Playwright smoke on desktop Chrome and a Pixel 7 profile
 scripts/        verify.sh (the one gate), simulate.ts (balance report), check-test-edits.sh
 ```
+
+**Styles rule:** A component's styles live next to it in `<Component>.css`. Shared tokens and primitives live in `src/ui/styles/base.css`; change that file only for genuinely shared look.
 
 ## Data Flow
 
