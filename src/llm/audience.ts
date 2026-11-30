@@ -22,6 +22,7 @@ import {
   settledOnlyByOptions,
   yearOf,
 } from '../engine/index.ts';
+import { memoryBriefSection } from '../engine/memory.ts';
 import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
 import type { Sample, SampleMessage, SampleTool } from './sample.ts';
 
@@ -257,7 +258,7 @@ ${
 WHAT HAS PASSED (the chronicle: facts already established; keep to them, never contradict them. Some may be unknown to the chief; who knows what follows from the facts themselves)
 ${chronicleText(state)}
 
-WHO IS PRESENT
+${here.length === 1 && (state.talkMemory ?? []).length ? `WHAT ${here[0]!.name.toUpperCase()} REMEMBERS OF PAST TALKS WITH THE CHIEF\n${memoryBriefSection(state, here[0]!.id)}\n\n` : ''}WHO IS PRESENT
 ${here.map((c) => characterSheet(state, c, said)).join('\n\n')}
 ${absent.length ? `\nNot present (may be spoken of, never speak): ${absent.map((o) => `${o.name} (${OFFICE_TITLE[o.office]})`).join(', ')}.` : ''}
 

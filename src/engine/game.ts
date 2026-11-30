@@ -322,7 +322,8 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 
 /** Stable hash of a state, for replay/determinism tests and desync detection. */
 export function hashState(state: GameState): string {
-  const s = JSON.stringify(state);
+  // talkMemory is written by the optional talk layer, so it must not move replay hashes.
+  const s = JSON.stringify({ ...state, talkMemory: undefined });
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
