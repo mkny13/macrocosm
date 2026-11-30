@@ -101,6 +101,29 @@ export function MatterCard({
         </div>
       </div>
 
+      {(p.opinions ?? []).map((op) => {
+        const adv = state.characters.find((c) => c.id === op.advisorId);
+        if (!adv) return null;
+        return (
+          <div className="msg from-advisor opinion" data-testid="opinion" key={op.advisorId}>
+            <button
+              type="button"
+              className="avatar-btn"
+              onClick={() => onSelect(adv.id)}
+              aria-label={`Open ${adv.name}`}
+            >
+              <Portrait c={adv} size={28} />
+            </button>
+            <div className="bubble">
+              <div className="speaker">
+                {adv.name} <span className="muted">· {OFFICE_TITLE[adv.office]}</span>
+              </div>
+              <p>{op.text}</p>
+            </div>
+          </div>
+        );
+      })}
+
       {p.candidates && p.candidates.length > 0 ? (
         <div className="reply" data-testid="appointment-choices">
           <div className="reply-label">Choose a candidate</div>
