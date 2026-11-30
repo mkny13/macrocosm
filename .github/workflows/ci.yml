@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-latest (26.04) `playwright install --with-deps` fails on
+    # missing font packages. Return to latest after a Playwright upgrade (#213).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
