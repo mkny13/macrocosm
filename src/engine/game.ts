@@ -9,6 +9,7 @@ import {
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
 import {
   appointCandidate,
@@ -181,6 +182,8 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       if (!availableOptions.some((o) => o.id === order.optionId)) return false;
       state.orders = state.orders.filter((o) => o.instanceId !== order.instanceId);
       state.orders.push({ ...order });
+      // The first order of a season lets a planned interruption break in (#172).
+      interrupt(state);
       break;
     }
     case 'appoint': {
@@ -230,6 +233,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'endThread':
       if (!endThread(state, action.id, action.outcome)) return false;
+      break;
+    case 'interrupt':
+      if (!interrupt(state)) return false;
       break;
     case 'setThreadText':
       if (!setThreadText(state, action)) return false;

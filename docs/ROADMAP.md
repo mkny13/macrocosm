@@ -73,6 +73,9 @@ Clans and culture:
 - [x] Open threads with clocks, slice 1 (#170): leads the chief starts come back as matters when
       their clock fills, and ignoring them costs. Engine (#178), the Threads list with fired
       matters in the council (#180), and the model opening, ticking and writing them (#179).
+- [x] Mid-season interruptions, slice 1 (#172): now and then a thread near its end breaks into
+      the talk (or into the first order) and comes back early as a matter to answer that season.
+      Rare: 35% in a season with a stirring or close thread, never within 3 seasons of the last.
 
 ## M6+ · Scale
 

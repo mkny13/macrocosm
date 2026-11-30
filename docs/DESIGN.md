@@ -556,6 +556,9 @@ come back is a matter with no known ways: the model writes its scene and a few i
 advisor's voice from believed numbers only, and the chief settles it in their own words. Left
 unanswered it bites, and the model may say it grows worse and will come back again. Advisors and
 the judge see open threads by title, stakes and a word for how near they are, never the clock.
+Now and then a thread near its end will not wait: it breaks into the talk mid-season (or with the
+first order), comes back early as a matter to answer that season, and those at the fire react. The
+engine plans it and picks the thread; it is rare (docs/decisions/2026-11-30-interruptions.md).
 
 **Composed scenes.** Each season's matters are a seed plus one or two factors, with a note of how
 the seed was last settled (D-048). When a model is available, one call at season start writes every

@@ -67,6 +67,12 @@ export {
   yearOf,
 } from './game.ts';
 export {
+  INTERRUPTION_MIN_GAP,
+  INTERRUPTION_PCT,
+  interruptionDue,
+  interruptionSource,
+} from './interruption.ts';
+export {
   JUDGED_CAP,
   JUDGED_PER_SEASON,
   matterLimits,

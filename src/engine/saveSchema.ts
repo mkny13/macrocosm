@@ -127,6 +127,7 @@ export const pendingSchema = z.object({
       ways: z.array(z.string()),
     })
     .optional(),
+  interrupted: z.boolean().optional(),
 });
 
 export const orderSchema = z.object({
@@ -322,5 +323,9 @@ export const gameStateSchema = z.object({
   talkMemory: z.array(talkSeasonSummarySchema).optional(),
   ventures: z.array(ventureSchema).optional(),
   threads: z.array(threadSchema).optional(),
+  interruption: z
+    .object({ turn: z.number().int(), threadId: z.string(), text: z.string() })
+    .optional(),
+  lastInterruption: z.number().int().optional(),
   setPiece: activeSetPieceSchema.optional(),
 });

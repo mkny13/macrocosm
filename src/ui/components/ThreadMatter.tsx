@@ -38,7 +38,8 @@ export function ThreadMatter({
         )}
         <div className="bubble">
           <div className="speaker">
-            {presenter?.name ?? 'The council'} <span className="muted">· it comes back</span>
+            {presenter?.name ?? 'The council'}{' '}
+            <span className="muted">· {p.interrupted ? 'it breaks in' : 'it comes back'}</span>
           </div>
           <h3>{matterTitle(state, p)}</h3>
           <p data-testid="matter-situation">{situation}</p>

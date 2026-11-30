@@ -51,29 +51,34 @@ export function useGame() {
   useEffect(() => writeSave(state), [state]);
   // Once per season, with a model present, it writes the scene of each composed matter. The council
   // is never blocked: matters show the card's plain text until the words arrive (issue #183).
-  const composedTurn = useRef<number | null>(null);
+  // Each matter is asked for once, so a matter that breaks in mid-season (#172) gets its own words
+  // without redoing, or cancelling, the ones already being written; a failure is not retried.
   const turn = state?.turn;
-  const waiting = state ? needsText(state).length > 0 || needsThreadText(state).length > 0 : false;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the season changes or matters appear
+  const asked = useRef(new Set<string>());
+  const waiting = state
+    ? [...needsText(state), ...needsThreadText(state)].map((p) => p.instanceId).join(',')
+    : '';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the matters waiting for words change
   useEffect(() => {
-    if (!state || !waiting || composedTurn.current === state.turn) return;
-    composedTurn.current = state.turn;
-    let live = true;
+    if (!state || !waiting) return;
+    const tag = (id: string) => `${state.seed}:${id}`;
+    const fresh = state.pending.filter((p) => !asked.current.has(tag(p.instanceId)));
+    const ids = new Set(fresh.map((p) => p.instanceId));
+    const only = { ...state, pending: state.pending.filter((p) => ids.has(p.instanceId)) };
+    if (!needsText(only).length && !needsThreadText(only).length) return;
+    for (const id of ids) asked.current.add(tag(id));
+    const seed = state.seed;
     void getSample().then(async (sample) => {
-      if (!sample || !live) return;
+      if (!sample) return;
       // Composed scenes and come-back threads (#179) are written side by side.
       const [scenes, threads] = await Promise.all([
-        composeMatters(state, sample),
-        writeThreadMatters(state, sample),
+        composeMatters(only, sample),
+        writeThreadMatters(only, sample),
       ]);
-      const actions = [...scenes, ...threads];
-      if (!live) return;
-      for (const a of actions) setState((s) => (s ? reduce(s, a) : s));
+      for (const a of [...scenes, ...threads])
+        setState((s) => (s && s.seed === seed ? reduce(s, a) : s));
     });
-    return () => {
-      live = false;
-    };
-  }, [turn, waiting]);
+  }, [waiting]);
   // At each new season, the talk of the one just ended is summarized per advisor and stored as
   // talk memory (#205). Outside reduce: talkMemory is read only by the talk and the judge. Also
   // catches up on load if the page closed before the summary landed.

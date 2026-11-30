@@ -103,3 +103,13 @@ describe('A thread come back as a matter', () => {
     expect(document.body.textContent).toContain('Left unanswered, it will cost you.');
   });
 });
+
+describe('A thread that broke in (#172)', () => {
+  it('says it breaks in rather than comes back', () => {
+    const s = fired();
+    show({ ...s, pending: [{ ...s.pending[0]!, interrupted: true }] });
+    const card = screen.getByTestId('briefing');
+    expect(card.textContent).toContain('it breaks in');
+    expect(card.textContent).not.toContain('it comes back');
+  });
+});

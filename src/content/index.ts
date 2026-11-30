@@ -1,6 +1,7 @@
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
+import { RAW_INTERRUPTIONS } from './interruptions.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type ArrivalDef,
@@ -11,6 +12,7 @@ import {
   environmentEventSchema,
   type FactorDef,
   factorSchema,
+  interruptionLineSchema,
   type PlaceDef,
   placeDefSchema,
   type RouteDef,
@@ -34,6 +36,9 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...HAZARD_BRIEFINGS,
 ].map((b) => briefingSchema.parse(b));
 export const FACTORS: readonly FactorDef[] = RAW_FACTORS.map((f) => factorSchema.parse(f));
+export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
+  interruptionLineSchema.parse(l),
+);
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));

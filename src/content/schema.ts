@@ -94,6 +94,13 @@ export const briefingSchema = z
   })
   .strict();
 
+/** An interruption line (#172): one sentence that names the thread breaking in. */
+export const interruptionLineSchema = z
+  .string()
+  .min(20)
+  .max(200)
+  .refine((s) => s.split('{thread}').length === 2, 'names {thread} exactly once');
+
 export const factorSchema = z
   .object({
     id: z.string().min(1),

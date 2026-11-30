@@ -3,6 +3,7 @@ import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
 import { court } from './court.ts';
 import { resolveEnvironment } from './environment.ts';
+import { planInterruption } from './interruption.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
@@ -55,7 +56,10 @@ export function endSeason(state: GameState, rng: Rng): void {
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
   checkSetPieces(state, rng);
   drawBriefings(state, rng);
-  if (state.threads?.length) fireThreads(state);
+  if (state.threads?.length) {
+    fireThreads(state);
+    planInterruption(state, rng);
+  }
 }
 
 function checkSetPieces(state: GameState, rng: Rng): void {

@@ -236,7 +236,7 @@ function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
         const t = state.threads?.find((x) => x.id === p.threadId);
         const own = freeOrders.find((o) => o.matterId === p.instanceId && o.ownCourse && !o.judged);
         const by = p.threadText?.presenterId ? ` raised by ${name(p.threadText.presenterId)}` : '';
-        return `- matter_id "${p.instanceId}"${by}: an old lead has come back: ${t?.title ?? 'an old matter'}. ${p.threadText?.situation ?? `At stake: ${t?.stakes ?? 'unknown'}`}${p.threadText?.ways.length ? ` Ideas floated: ${p.threadText.ways.join('; ')}.` : ''}${own ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.` : ' No word from the chief yet; left unanswered this season, it will cost the band.'}
+        return `- matter_id "${p.instanceId}"${by}: ${p.interrupted ? 'an old lead has just broken into the talk, before its time' : 'an old lead has come back'}: ${t?.title ?? 'an old matter'}. ${p.threadText?.situation ?? `At stake: ${t?.stakes ?? 'unknown'}`}${p.threadText?.ways.length ? ` Ideas floated: ${p.threadText.ways.join('; ')}.` : ''}${own ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.` : ' No word from the chief yet; left unanswered this season, it will cost the band.'}
   It has no known ways: settle it only by give_order with matter_id and instructions, no option_id.`;
       }
       const brief = getBriefing(p.briefingId);
