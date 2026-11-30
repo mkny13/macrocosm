@@ -51,13 +51,19 @@ export function useGame() {
   useEffect(() => writeSave(state), [state]);
   // Once per season, with a model present, it writes the scene of each composed matter. The council
   // is never blocked: matters show the card's plain text until the words arrive (issue #183).
-  const composedTurn = useRef<number | null>(null);
+  // Keyed by the matters waiting for words, so a matter that breaks in mid-season (#172) gets its
+  // own once, and a failed attempt is not retried in a loop.
   const turn = state?.turn;
-  const waiting = state ? needsText(state).length > 0 || needsThreadText(state).length > 0 : false;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the season changes or matters appear
+  const composedKey = useRef<string | null>(null);
+  const waiting = state
+    ? [...needsText(state), ...needsThreadText(state)].map((p) => p.instanceId).join(',')
+    : '';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the matters waiting for words change
   useEffect(() => {
-    if (!state || !waiting || composedTurn.current === state.turn) return;
-    composedTurn.current = state.turn;
+    if (!state || !waiting) return;
+    const key = `${state.seed}:${state.turn}:${waiting}`;
+    if (composedKey.current === key) return;
+    composedKey.current = key;
     let live = true;
     void getSample().then(async (sample) => {
       if (!sample || !live) return;
@@ -73,7 +79,7 @@ export function useGame() {
     return () => {
       live = false;
     };
-  }, [turn, waiting]);
+  }, [waiting]);
   // At each new season, the talk of the one just ended is summarized per advisor and stored as
   // talk memory (#205). Outside reduce: talkMemory is read only by the talk and the judge. Also
   // catches up on load if the page closed before the summary landed.

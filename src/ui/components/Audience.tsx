@@ -1,5 +1,11 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type Action, type GameState, OFFICE_TITLE, reduce } from '../../engine/index.ts';
+import {
+  type Action,
+  type GameState,
+  interruptionDue,
+  OFFICE_TITLE,
+  reduce,
+} from '../../engine/index.ts';
 import { splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
 import type { TranscriptLine } from '../../llm/talkMemory.ts';
@@ -74,20 +80,16 @@ export function Audience({
     );
   const everyone = present.length === council.length;
 
-  const send = async () => {
-    const text = draft.trim();
+  /** Runs one exchange of the talk on the lines so far; returns false when it failed. */
+  const exchange = async (before: Line[]): Promise<{ ok: boolean; lines: Line[] }> => {
     const sample = sampleRef.current;
-    if (!text || busy || !sample || !here.length) return;
-    setDraft('');
-    setNote('');
-    setBusy(true);
-    const to = everyone ? [] : here.map((c) => c.id);
+    if (!sample) return { ok: false, lines: before };
     const turn = stateRef.current.turn;
-    const before: Line[] = [...lines, { kind: 'you', text, to, turn }];
     const toLines = (speeches: { id: string; text: string }[]): Line[] =>
       speeches.map((x) => ({ kind: 'them' as const, id: x.id, text: x.text, turn }));
     const eventLines = (events: string[]): Line[] =>
       events.map((t) => ({ kind: 'event' as const, text: t, turn }));
+    const splitFor = (reply: string) => splitSpeechFor(reply, here);
     const show = (reply: string, events: string[]) => {
       const said = toLines(splitFor(reply));
       setLines([
@@ -96,7 +98,6 @@ export function Audience({
         ...(said.length ? said : [{ kind: 'them' as const, text: '…' }]),
       ]);
     };
-    const splitFor = (reply: string) => splitSpeechFor(reply, here);
     show('', []);
 
     // The conversation so far, as the model sees it. Only this season's words go to the model.
@@ -139,19 +140,48 @@ export function Audience({
           show(u.reply, u.events);
         },
       });
-      setLines([...before, ...eventLines(res.events), ...toLines(res.speeches)]);
+      const done = [...before, ...eventLines(res.events), ...toLines(res.speeches)];
+      setLines(done);
       if (res.truncated) setNote('They trail off. Ask for less at a time.');
+      return { ok: true, lines: done };
     } catch (e) {
       const partial = (e as { text?: string }).text ?? '';
-      setLines([
+      const failed = [
         ...before,
         ...eventLines(events),
         ...toLines(splitFor(partial)).map((l) => ({ ...l, failed: true })),
-      ]);
+      ];
+      setLines(failed);
       setNote(sampleErrorText(e));
+      return { ok: false, lines: failed };
+    } finally {
+      ctl.current = null;
+    }
+  };
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || busy || !sampleRef.current || !here.length) return;
+    setDraft('');
+    setNote('');
+    setBusy(true);
+    try {
+      const to = everyone ? [] : here.map((c) => c.id);
+      const turn = stateRef.current.turn;
+      const first = await exchange([...lines, { kind: 'you', text, to, turn }]);
+      // Now and then a thread near its end breaks into the talk (#172): the event goes in the
+      // talk, its matter joins the season's, and those at the fire react to it.
+      const due = first.ok ? interruptionDue(stateRef.current) : undefined;
+      if (due) {
+        const next = reduce(stateRef.current, { type: 'interrupt' });
+        if (next !== stateRef.current) {
+          stateRef.current = next;
+          dispatch({ type: 'interrupt' });
+          await exchange([...first.lines, { kind: 'event', text: due, turn }]);
+        }
+      }
     } finally {
       setBusy(false);
-      ctl.current = null;
     }
   };
 

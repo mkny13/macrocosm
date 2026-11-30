@@ -183,6 +183,16 @@ export interface Pending {
   threadId?: string;
   /** Model-written text for a thread matter (#179). */
   threadText?: { presenterId?: string; situation: string; ways: string[] };
+  /** True when the thread broke into the season's talk early, as an interruption (#172). */
+  interrupted?: boolean;
+}
+
+/** An interruption planned for this season: a thread that will break into the talk (#172). */
+export interface Interruption {
+  turn: number;
+  threadId: string;
+  /** The event line, as everyone at the fire sees it. */
+  text: string;
 }
 
 export interface ComposedMatter {
@@ -353,6 +363,10 @@ export interface GameState {
   ventures?: Venture[];
   /** Open leads with clocks; a full clock comes back as a matter (#178). */
   threads?: Thread[];
+  /** This season's interruption, waiting to break in (#172). */
+  interruption?: Interruption;
+  /** The season the last interruption broke in. */
+  lastInterruption?: number;
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
 }
@@ -431,6 +445,8 @@ export type Action =
     }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
+  /** The season's planned interruption breaks into the talk (#172). */
+  | { type: 'interrupt' }
   /** Model-written text for a thread come back as a matter (#179). */
   | {
       type: 'setThreadText';
