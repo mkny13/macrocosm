@@ -14,7 +14,9 @@ import type {
   OptionDef,
   ResourceDelta,
   ResourceKey,
+  Venture,
 } from './types.ts';
+import { steppable, stepVenture } from './ventures.ts';
 
 /** Free-form orders judged per season, at most. */
 export const JUDGED_PER_SEASON = 3;
@@ -55,7 +57,7 @@ export function settledOnlyByOptions(b: BriefingDef): boolean {
   return b.routeOptions || b.scoutOptions || b.appointment;
 }
 
-function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Effects {
+export function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Effects {
   const cap = (v: unknown, n: number) =>
     typeof v === 'number' && Number.isFinite(v) ? clamp(Math.trunc(v), -n, n) : 0;
   const resources: ResourceDelta = {};
@@ -85,18 +87,34 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     .slice(0, 600);
   if (!report) return false;
   let lim: JudgedLimits = JUDGED_CAP;
-  if (a.matterId) {
+  let venture: Venture | undefined;
+  if (a.ventureId) {
+    // One season's step of a venture: once per venture per season, outside the free orders.
+    venture = steppable(state, a);
+    if (!venture) return false;
+  } else if (a.matterId) {
     // Settling a matter the chief's own way: it replaces the matter's options, so it is
     // bounded by them, and does not use up the season's free orders.
     const p = state.pending.find((x) => x.instanceId === a.matterId);
     if (!p || p.candidates) return false;
-    const b = getBriefing(p.briefingId);
-    if (settledOnlyByOptions(b)) return false;
-    lim = matterLimits(p.options ?? b.options);
+    if (p.threadId) {
+      // A thread come back (#178): no options to bound it, so the usual caps; it closes the thread.
+      const t = state.threads?.find((x) => x.id === p.threadId);
+      if (t?.status === 'fired') {
+        t.status = 'resolved';
+        t.ended = state.turn;
+      }
+    } else {
+      const b = getBriefing(p.briefingId);
+      if (settledOnlyByOptions(b)) return false;
+      lim = matterLimits(p.options ?? b.options);
+    }
     state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
     state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
   } else {
-    const used = state.log.filter((e) => e.turn === state.turn && e.judged && !e.matter).length;
+    const used = state.log.filter(
+      (e) => e.turn === state.turn && e.judged && !e.matter && !e.venture,
+    ).length;
     if (used >= JUDGED_PER_SEASON) return false;
   }
   applyTrueEffects(state, c, capJudged(a.trueEffects ?? {}, lim));
@@ -108,6 +126,8 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     characterId: c.id,
     judged: true,
     ...(a.matterId ? { matter: true as const } : {}),
+    ...(venture ? { venture: venture.id } : {}),
   });
+  if (venture) stepVenture(state, venture, a);
   return true;
 }

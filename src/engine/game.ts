@@ -32,7 +32,9 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
+import { endThread, openThread, tickThread } from './threads.ts';
 import type { Action, Character, GameState, Office, Resources, Treatment } from './types.ts';
+import { dropVenture, startVenture } from './ventures.ts';
 
 export {
   ATTENTION_PER_SEASON,
@@ -163,7 +165,8 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
     case 'order': {
       const { order } = action;
       const p = state.pending.find((x) => x.instanceId === order.instanceId);
-      if (!p) return false;
+      // A thread come back has no options: it is settled only the chief's own way (#178).
+      if (!p || p.threadId) return false;
       if (p.candidates && p.office) {
         const cand = p.candidates.find((c) => c.id === order.optionId);
         if (cand) {
@@ -212,6 +215,21 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
     }
     case 'judged':
       if (!applyJudged(state, action)) return false;
+      break;
+    case 'startVenture':
+      if (!startVenture(state, action)) return false;
+      break;
+    case 'dropVenture':
+      if (!dropVenture(state, action.id)) return false;
+      break;
+    case 'openThread':
+      if (!openThread(state, action)) return false;
+      break;
+    case 'tickThread':
+      if (!tickThread(state, action.id, action.by)) return false;
+      break;
+    case 'endThread':
+      if (!endThread(state, action.id, action.outcome)) return false;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);

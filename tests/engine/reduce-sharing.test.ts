@@ -33,6 +33,30 @@ function extras(s: GameState, rng: Rng): Action[] {
     });
   }
   if (rng.chance(30)) out.push({ type: 'record', text: `Season ${s.turn} remembered` });
+  if (c && rng.chance(20)) {
+    out.push({
+      type: 'startVenture',
+      title: 'A stone wall',
+      goal: 'Wall the camp',
+      holderId: c.id,
+    });
+  }
+  const v = s.ventures?.[0];
+  if (v && rng.chance(10)) out.push({ type: 'dropVenture', id: v.id });
+  if (rng.chance(20)) {
+    out.push({
+      type: 'openThread',
+      title: 'Smoke to the north',
+      stakes: 'Strangers may come',
+      size: 4,
+      about: c ? [c.id] : [],
+    });
+  }
+  const t = s.threads?.find((x) => x.status === 'open');
+  if (t) {
+    if (rng.chance(40)) out.push({ type: 'tickThread', id: t.id, by: 1 });
+    else if (rng.chance(20)) out.push({ type: 'endThread', id: t.id, outcome: 'resolved' });
+  }
   const p = s.pending[0];
   if (p && rng.chance(30)) {
     out.push({

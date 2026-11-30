@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
+import { ventureOrders } from '../llm/audience.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.ts';
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
 import { recallTool } from '../llm/talkMemory.ts';
@@ -154,11 +155,14 @@ export function App() {
 
   // Orders in the chief's own words are judged by Claude before the season turns (D-046). The
   // engine caps every number the verdict names; the fortune roll comes from here, not the engine.
-  const pendingFree = () =>
-    unjudged(state.seed, state.turn).filter(
+  const pendingFree = () => [
+    ...unjudged(state.seed, state.turn).filter(
       // An own-way order is void if a known way was ordered on that matter since.
       (o) => !(o.ownCourse && state.orders.some((x) => x.instanceId === o.matterId)),
-    );
+    ),
+    // Each active venture takes one judged step a season (#155).
+    ...ventureOrders(state),
+  ];
   const judgeThenEnd = async () => {
     const orders = pendingFree();
     setJudging({});

@@ -18,6 +18,7 @@ import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
 import { Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
+import { Ventures } from './Ventures.tsx';
 import './CouncilChat.css';
 
 // The council chamber as a conversation: past seasons scroll up, this season's matters wait
@@ -90,6 +91,7 @@ export function CouncilChat({
         <AttentionMeter attention={state.attention} />
       </header>
       <Agenda state={state} onJump={jump} />
+      <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
       <div className="feed" ref={feedRef}>
         {groups.map((g) => {
           const folded = g.turn < state.turn - 1 && !open.has(g.turn);
