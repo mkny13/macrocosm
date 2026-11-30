@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.ts';
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
+import { recallTool } from '../llm/talkMemory.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { COUNCIL_TAB, CouncilPane, TALK_TAB } from './components/CouncilPane.tsx';
 import { Intro } from './components/Intro.tsx';
@@ -168,9 +169,15 @@ export function App() {
         order,
         fortune: 1 + Math.floor(Math.random() * 100),
       }));
-      const raw = await sample.json(buildJudgePrompt(state, items), {
+      // The judge may look things up in talk memory when the tools run here (#205).
+      const lim = await Promise.resolve()
+        .then(() => sample.limits())
+        .catch(() => null);
+      const canTool = Boolean(lim?.tools);
+      const raw = await sample.json(buildJudgePrompt(state, items, { recall: canTool }), {
         modelTier: 'default',
         cache: false,
+        ...(canTool ? { tools: [recallTool(() => state)] } : {}),
       });
       for (const a of parseJudgement(raw, orders)) dispatch(a);
       for (const a of parseRemembered(raw, orders)) dispatch(a);
