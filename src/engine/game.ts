@@ -159,6 +159,24 @@ export function reduce(prev: GameState, action: Action): GameState {
       if (!state.orders.some((o) => o.instanceId === action.instanceId)) return prev;
       state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
       break;
+    case 'record': {
+      const text = String(action.text ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, CHRONICLE_TEXT);
+      if (!text) return prev;
+      const about = action.about ?? [];
+      if (about.some((id) => !state.characters.some((c) => c.id === id))) return prev;
+      const chronicle = state.chronicle ?? [];
+      if (chronicle.filter((e) => e.turn === state.turn).length >= CHRONICLE_PER_SEASON)
+        return prev;
+      if (chronicle.some((e) => e.text.toLowerCase() === text.toLowerCase())) return prev;
+      state.chronicle = [
+        ...chronicle,
+        { turn: state.turn, text, ...(about.length ? { about: [...about] } : {}) },
+      ].slice(-CHRONICLE_KEEP);
+      break;
+    }
     case 'judged':
       if (!applyJudged(state, action)) return prev;
       break;
@@ -312,3 +330,8 @@ export function hashState(state: GameState): string {
   }
   return (h >>> 0).toString(16).padStart(8, '0');
 }
+
+/** Chronicle limits: facts per season, facts kept, characters per text. */
+export const CHRONICLE_PER_SEASON = 8;
+export const CHRONICLE_KEEP = 60;
+export const CHRONICLE_TEXT = 200;

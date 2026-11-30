@@ -533,7 +533,11 @@ the plain multiple-choice game, fully playable.
 **Council talk.** One conversation at the chief's fire; address everyone or chosen advisors. Each
 advisor has a fixed manner of speech (`src/llm/persona.ts`), and hidden traits bend the voice. A
 briefing already ordered in talk shows that order in the council. Transcripts live in the browser,
-never in `GameState`. Free-text orders, a judge, the chronicle and ventures come in later parts.
+never in `GameState`. Only the current season's words go to the model; earlier seasons live on in the
+**chronicle**: short facts (promises, names, plans, grudges, secrets) that talk records with the
+`remember` tool and the judge may add, kept in `GameState.chronicle` (8 a season, newest 60) and
+re-sent in every brief and judgement. The judge may rarely bend the fortune roll, saying why, inside
+the same caps. See docs/decisions/2026-11-30-chronicle.md. Ventures come in a later part.
 
 **Composed scenes.** Each season's matters are a seed plus one or two factors, with a note of how
 the seed was last settled (D-048). When a model is available, one call at season start writes every

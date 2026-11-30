@@ -320,6 +320,12 @@ export interface GameState {
   triumphs: Triumph[];
   activeTriumph: string | null;
   standing?: StandingOrder[];
+  /**
+   * The chronicle: short facts established in talk or by verdicts (promises, names, grudges,
+   * plans), carried into later talk and judgement so the world remembers. Absent until the first
+   * record. Data only; the engine keeps it bounded and never reads meaning into it.
+   */
+  chronicle?: ChronicleEntry[];
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
 }
@@ -363,9 +369,18 @@ export interface AdvisorDossier {
   memories?: Memory[];
 }
 
+export interface ChronicleEntry {
+  turn: number;
+  text: string;
+  /** Characters the fact concerns. */
+  about?: string[];
+}
+
 export type Action =
   | { type: 'order'; order: Order }
   | { type: 'cancelOrder'; instanceId: string }
+  /** Records a short fact in the chronicle. */
+  | { type: 'record'; text: string; about?: string[] }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
