@@ -86,8 +86,18 @@ export function MatterCard({
             {presenter?.name ?? 'The council'}{' '}
             <span className="muted">· {presenter ? OFFICE_TITLE[presenter.office] : ''}</span>
           </div>
-          <h3>{fill(b.title, state)}</h3>
-          <p>{fill(b.body, state, presenter)}</p>
+          {p.composedText ? (
+            <>
+              <h3>{p.composedText.title}</h3>
+              <p data-testid="matter-opening">{p.composedText.opening}</p>
+              <p data-testid="matter-situation">{p.composedText.situation}</p>
+            </>
+          ) : (
+            <>
+              <h3>{fill(b.title, state)}</h3>
+              <p>{fill(b.body, state, presenter)}</p>
+            </>
+          )}
         </div>
       </div>
 
