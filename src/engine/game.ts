@@ -181,7 +181,7 @@ export function reduce(prev: GameState, action: Action): GameState {
       break;
     }
     case 'judged':
-      if (!applyJudged(state, action)) return prev;
+      if (!applyJudged(state, action, rng)) return prev;
       break;
     case 'startVenture':
       if (!startVenture(state, action)) return prev;
