@@ -52,7 +52,11 @@ export function Agenda({
             >
               {presenter && <Portrait c={presenter} size={20} badge={false} />}
               <span className="agenda-title">{fill(b.title, state)}</span>
-              {done && <span aria-label="answered">✓</span>}
+              {done && (
+                <span role="img" aria-label="answered">
+                  ✓
+                </span>
+              )}
             </button>
           );
         })}

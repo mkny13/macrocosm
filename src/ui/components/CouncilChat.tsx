@@ -100,10 +100,12 @@ export function CouncilChat({
                 key={`fold-${g.turn}`}
                 className="ghost small season-fold"
                 data-testid={`season-fold-${g.turn}`}
-                aria-expanded={false}
                 onClick={() => setOpen(new Set(open).add(g.turn))}
               >
-                {foldLine(g.turn, g.items.map((h) => h.e))}
+                {foldLine(
+                  g.turn,
+                  g.items.map((h) => h.e),
+                )}
               </button>
             );
           }
