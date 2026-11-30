@@ -799,6 +799,49 @@ test('backtick opens a note that is saved to the artifact database with a snapsh
   expect(String(write?.data.screen)).toContain('council');
 });
 
+// Issue #116: on the PWA (no artifact database) a note is kept in IndexedDB, survives a reload,
+// and can be filed on GitHub or downloaded from the title screen.
+test('on the PWA a note is kept on the device and handed over from the title', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Note' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Leave a note' });
+  await sheet.getByRole('textbox', { name: 'Your note' }).fill('The title is too plain.');
+  await sheet.getByRole('button', { name: 'Send' }).click();
+  const toast = page.getByRole('status').filter({ hasText: 'Kept on this device' });
+  await expect(toast).toBeVisible();
+  await expect(toast.getByRole('link', { name: 'File on GitHub' })).toBeVisible();
+  await expect(toast.getByRole('button', { name: 'Download' })).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Notes kept on this device (1)' })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Notes kept on this device (1)' }).click();
+  const list = page.getByRole('dialog', { name: 'Notes kept on this device' });
+  await expect(list.getByText('The title is too plain.')).toBeVisible();
+  const href = await list.getByRole('link', { name: 'File on GitHub' }).getAttribute('href');
+  const url = new URL(href ?? '');
+  expect(url.pathname).toBe('/mkny13/macrocosm/issues/new');
+  expect(url.searchParams.get('template')).toBe('playtest-feedback.yml');
+  expect(url.searchParams.get('what')).toContain('The title is too plain.');
+  expect((href ?? '').length).toBeLessThanOrEqual(6000);
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    list.getByRole('button', { name: 'Download all' }).click(),
+  ]);
+  const file = JSON.parse(
+    await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c).toString()),
+  );
+  expect(file.kind).toBe('macrocosm-feedback');
+  expect(file.notes[0].text).toBe('The title is too plain.');
+  expect(file.notes[0].surface).toBe('pwa');
+
+  await list.getByRole('button', { name: 'Delete' }).click();
+  await list.getByRole('button', { name: 'Delete for good' }).click();
+  await expect(list).toBeHidden();
+  await expect(page.getByRole('button', { name: /Notes kept on this device/ })).toBeHidden();
+});
+
 test('a note can be left during the telling and leaves it where it was', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Begin' }).click();

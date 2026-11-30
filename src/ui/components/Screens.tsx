@@ -9,6 +9,7 @@ import {
   WIN_POPULATION,
   yearOf,
 } from '../../engine/index.ts';
+import { LocalNotes } from './LocalNotes.tsx';
 import { Portrait } from './Portrait.tsx';
 import './Screens.css';
 
@@ -81,6 +82,7 @@ export function Title({
           />
         </label>
       </div>
+      <LocalNotes />
       <p className="build-id muted small">build {__BUILD__}</p>
     </div>
   );

@@ -171,6 +171,78 @@ body:has(.shell:not(.intro-active) .topbar:not([inert]) .note-button) .fb-button
   box-shadow: var(--shadow);
 }
 
+/* Notes kept on the device (issue #116): a toast with hand-over actions and the title list. */
+.fb-toast.fb-kept-toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 0.6rem;
+  border-radius: 14px;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 32px));
+}
+
+.fb-kept-toast .fb-toast-text {
+  flex: 1 1 100%;
+  text-align: center;
+}
+
+.fb-kept-toast button,
+.fb-kept-toast .button-link {
+  color: var(--paper);
+  border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+}
+
+a.button-link {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  min-height: 36px;
+  padding: 0.3rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--paper-edge);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+a.button-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fb-kept {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.fb-kept-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.fb-kept-text {
+  overflow-wrap: anywhere;
+}
+
+.fb-message.fb-info {
+  color: var(--ink);
+}
+
+.title .kept-notes {
+  margin-top: 0.5rem;
+}
+
 @media (max-width: 600px) {
   .fb-backdrop {
     place-items: end stretch;
