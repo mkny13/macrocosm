@@ -18,7 +18,7 @@ import {
   splitSpeech,
   talk,
 } from '../../src/llm/audience.ts';
-import { buildJudgePrompt, parseJudgement } from '../../src/llm/judge.ts';
+import { buildJudgePrompt, parseJudgement, parseRemembered } from '../../src/llm/judge.ts';
 import { habitAllowed, habitPhrases, MANNERS, mannerOf, voiceOf } from '../../src/llm/persona.ts';
 import type { Sample, SampleOptions } from '../../src/llm/sample.ts';
 
@@ -98,7 +98,7 @@ describe('audience tools', () => {
       () => ({ ok: false }),
       () => {},
     ).map((t) => t.name);
-    expect(names.sort()).toEqual(['give_order', 'treat']);
+    expect(names.sort()).toEqual(['give_order', 'remember', 'treat']);
   });
 
   it('give_order records a valid order delegated to the advisor', () => {
@@ -400,5 +400,42 @@ describe('judge', () => {
     expect(prompt).toContain('honesty');
     expect(prompt).toContain('Foolish.');
     expect(prompt).toContain('Fortune roll: 42');
+  });
+});
+
+describe('the chronicle in talk', () => {
+  it('remember records a fact through the engine, and the next brief carries it', () => {
+    const h = harness();
+    const remember = h.tool('remember');
+    expect(
+      remember.execute({ fact: 'The chief promised Ama the first boar.', about: [h.c.id] }, h.ctx),
+    ).toBe('Remembered.');
+    expect(h.get().chronicle?.[0]).toMatchObject({
+      text: 'The chief promised Ama the first boar.',
+    });
+    expect(() =>
+      remember.execute({ fact: 'The chief promised Ama the first boar.' }, h.ctx),
+    ).toThrow();
+    expect(buildBrief(h.get(), h.c)).toContain('The chief promised Ama the first boar.');
+  });
+
+  it('the judge prompt carries the chronicle and the bend rule; verdicts may leave a fact', () => {
+    let s = newGame(7);
+    s = reduce(s, { type: 'record', text: 'A debt is owed to the river people.' });
+    const o: FreeOrder = {
+      id: 'fo2',
+      turn: s.turn,
+      advisorId: s.characters[0]!.id,
+      instructions: 'Seek the river people',
+    };
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 10 }]);
+    expect(prompt).toContain('A debt is owed to the river people.');
+    expect(prompt).toContain('not a dice machine');
+    expect(prompt).toContain('"bent"');
+    const facts = parseRemembered(
+      [{ order_id: 'fo2', outcome: 'success', remember: 'They know our name.', bent: 'bold plan' }],
+      [o],
+    );
+    expect(facts).toEqual([{ type: 'record', text: 'They know our name.', about: [o.advisorId] }]);
   });
 });

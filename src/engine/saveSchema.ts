@@ -228,6 +228,12 @@ export const activeSetPieceSchema = z.object({
   resolution: setPieceResolutionSchema.optional(),
 });
 
+export const chronicleEntrySchema = z.object({
+  turn: z.number().int(),
+  text: z.string(),
+  about: z.array(z.string()).optional(),
+});
+
 export const gameStateSchema = z.object({
   version: z.literal(3),
   seed: z.number().int(),
@@ -253,5 +259,6 @@ export const gameStateSchema = z.object({
   triumphs: z.array(triumphSchema),
   activeTriumph: z.string().nullable(),
   standing: z.array(standingOrderSchema).optional(),
+  chronicle: z.array(chronicleEntrySchema).optional(),
   setPiece: activeSetPieceSchema.optional(),
 });
