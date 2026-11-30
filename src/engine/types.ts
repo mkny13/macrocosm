@@ -242,6 +242,8 @@ export interface LogEntry {
   judged?: true;
   /** Set when that judged order settled a whole matter in the chief's own way. */
   matter?: true;
+  /** On a judged report: why the judge set the fortune roll aside, when it did (audit only). */
+  bent?: string;
   /** Standing order report flag. */
   standing?: boolean;
 }
@@ -428,4 +430,6 @@ export interface JudgedAction {
   trueEffects: JudgedEffects;
   reportedEffects: JudgedEffects;
   report: string;
+  /** Why the judge set the fortune roll aside, when it did. Kept for audit; never shown in play. */
+  bent?: string;
 }

@@ -393,6 +393,18 @@ describe('judge', () => {
     expect(acts[0]!.trueEffects.resources?.food).toBe(5);
     expect(parseJudgement('nope', [order])).toEqual([]);
   });
+  it('keeps the bent reason when the judge set fortune aside', () => {
+    const base = { order_id: 'fo1', outcome: 'success', report: 'Name: done.' };
+    const [bent, plain, junk] = [
+      parseJudgement([{ ...base, bent: ' a bold plan deserved to land ' }], [order]),
+      parseJudgement([base], [order]),
+      parseJudgement([{ ...base, bent: 7 }], [order]),
+    ];
+    expect(bent[0]!.bent).toBe('a bold plan deserved to land');
+    expect(plain[0]).not.toHaveProperty('bent');
+    expect(junk[0]).not.toHaveProperty('bent');
+    expect(buildJudgePrompt(newGame(7), [])).toContain('"bent"');
+  });
   it('the prompt carries true traits, the objection and the fortune roll', () => {
     const s = newGame(7);
     const o = { ...order, advisorId: s.characters[0]!.id };

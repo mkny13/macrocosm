@@ -84,6 +84,9 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     .trim()
     .slice(0, 600);
   if (!report) return false;
+  const bent = String(a.bent ?? '')
+    .trim()
+    .slice(0, 200);
   let lim: JudgedLimits = JUDGED_CAP;
   if (a.matterId) {
     // Settling a matter the chief's own way: it replaces the matter's options, so it is
@@ -108,6 +111,7 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     characterId: c.id,
     judged: true,
     ...(a.matterId ? { matter: true as const } : {}),
+    ...(bent ? { bent } : {}),
   });
   return true;
 }
