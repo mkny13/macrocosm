@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { type Character, type GameState, RIVAL_NAME, seasonOf } from '../../engine/index.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
-import { StatusBar } from './StatusBar.tsx';
 import './Scene.css';
 
 // The scene seen from above. Everything drawn comes from what the leader BELIEVES
@@ -43,12 +42,10 @@ export function Scene({
   state,
   onSelect,
   selectedId,
-  phone = false,
 }: {
   state: GameState;
   onSelect: (id: string) => void;
   selectedId: string | null;
-  phone?: boolean;
 }) {
   const b = state.believed;
   const season = seasonOf(state.turn);
@@ -283,7 +280,6 @@ export function Scene({
         )}
       </svg>
 
-      {!phone && <StatusBar state={state} />}
       <div className="hud-note">All numbers are what you've been told.</div>
     </div>
   );
