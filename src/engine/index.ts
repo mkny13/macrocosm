@@ -126,5 +126,5 @@ export {
 } from './setpiece.ts';
 export { resolveStanding } from './standing.ts';
 export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
-
 export type * from './types.ts';
+export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';
