@@ -143,11 +143,7 @@ export function FeedbackButton({
           <span className="fb-toast-text">{kept.text}</span>
           <FileOnGitHub
             note={kept.note}
-            onCopied={(ok) =>
-              setKept((k) =>
-                k && ok ? { ...k, text: 'Screenshot copied. Paste it into the issue.' } : k,
-              )
-            }
+            onStatus={(text) => setKept((k) => (k ? { ...k, text } : k))}
           />
           <button
             type="button"

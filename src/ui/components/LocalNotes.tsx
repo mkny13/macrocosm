@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { copyPicture, downloadNotes, issueUrl } from '../feedback/handover.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { copyPicture, cut, downloadNotes, safeIssueUrl } from '../feedback/handover.ts';
 import {
   deviceStore,
   keptNotes,
@@ -9,25 +9,49 @@ import {
 } from '../feedback/localStore.ts';
 import './Feedback.css';
 
-/** "File on GitHub": a real link (never popup-blocked) that copies the first picture as it opens. */
+export const COPIED = 'Screenshot copied. Paste it into the issue.';
+export const NOT_COPIED =
+  "The screenshot couldn't be copied here. Attach it from a downloaded note instead.";
+export const OPEN_AGAIN = 'Tap File on GitHub again to open the issue.';
+
+/**
+ * "File on GitHub". With a picture, the first tap copies it and only then opens the issue: copying
+ * needs the page focused, which it no longer is once GitHub opens. Without one, or once copied,
+ * it is a plain link.
+ */
 export function FileOnGitHub({
   note,
-  onCopied,
+  onStatus,
   className = 'ghost small',
 }: {
   note: LocalNote;
-  onCopied?: (copied: boolean) => void;
+  /** Says what happened to the screenshot, or that the issue needs another tap. */
+  onStatus?: (text: string) => void;
   className?: string;
 }) {
+  const [copyTried, setCopyTried] = useState(false);
+  const href = safeIssueUrl(note.record, note.pictures.length);
   const first = note.pictures[0];
   return (
     <a
       className={`button-link ${className}`}
-      href={issueUrl(note.record, note.pictures.length)}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => {
-        if (first) void copyPicture(first.blob).then((ok) => onCopied?.(ok));
+      onClick={(e) => {
+        if (!first || copyTried) return;
+        e.preventDefault();
+        setCopyTried(true);
+        void copyPicture(first.blob).then((ok) => {
+          let win: Window | null = null;
+          try {
+            win = window.open(href, '_blank');
+            if (win) win.opener = null;
+          } catch {}
+          onStatus?.(
+            win ? (ok ? COPIED : NOT_COPIED) : `${ok ? COPIED : NOT_COPIED} ${OPEN_AGAIN}`,
+          );
+        });
       }}
     >
       File on GitHub
@@ -38,7 +62,7 @@ export function FileOnGitHub({
 function preview(note: LocalNote): string {
   const t = note.record.text.trim();
   if (!t) return note.pictures.length ? '(pictures only)' : '(empty)';
-  return t.length > 90 ? `${t.slice(0, 89)}…` : t;
+  return Array.from(t).length > 90 ? `${cut(t, 89)}…` : t;
 }
 
 /**
@@ -51,8 +75,13 @@ export function LocalNotes({ store = deviceStore() }: { store?: NoteStore | null
   const [confirming, setConfirming] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  // Counts can finish out of order; only the latest one is shown.
+  const latest = useRef(0);
   const refresh = useCallback(() => {
-    void keptNotes(store).then(setNotes);
+    const ask = ++latest.current;
+    void keptNotes(store).then((n) => {
+      if (ask === latest.current) setNotes(n);
+    });
   }, [store]);
 
   useEffect(() => {
@@ -120,12 +149,7 @@ export function LocalNotes({ store = deviceStore() }: { store?: NoteStore | null
                   </span>
                   <span className="fb-kept-text">{preview(n)}</span>
                   <span className="fb-actions">
-                    <FileOnGitHub
-                      note={n}
-                      onCopied={(ok) =>
-                        setMessage(ok ? 'Screenshot copied. Paste it into the issue.' : null)
-                      }
-                    />
+                    <FileOnGitHub note={n} onStatus={setMessage} />
                     <span className="fb-spacer" />
                     {confirming === n.id ? (
                       <>

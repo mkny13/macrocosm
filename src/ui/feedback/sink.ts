@@ -175,7 +175,13 @@ export async function uploadKept(deps: {
   for (const note of await keptNotes(local)) {
     try {
       await write(db, assets, note.record, note.pictures, note.record.save);
-      await local.put({ ...note, sent: true });
+      // Marked sent, and lightened: the database now holds the pictures and the save.
+      await local.put({
+        ...note,
+        pictures: [],
+        record: { ...note.record, save: null },
+        sent: true,
+      });
       sent++;
     } catch {
       // Left for the next load.

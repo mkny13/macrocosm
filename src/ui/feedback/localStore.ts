@@ -57,7 +57,19 @@ export function indexedDbStore(
         if (!r.result.objectStoreNames.contains(STORE))
           r.result.createObjectStore(STORE, { keyPath: 'id' });
       };
-      r.onsuccess = () => resolve(r.result);
+      r.onsuccess = () => {
+        const db = r.result;
+        // A connection the browser drops (Safari after backgrounding, cleared site data) is
+        // reopened on the next call instead of failing until a reload.
+        db.onclose = () => {
+          opened = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          opened = null;
+        };
+        resolve(db);
+      };
       r.onerror = () => reject(r.error);
       r.onblocked = () => reject(new Error('blocked'));
     }).catch((e: unknown) => {
@@ -66,8 +78,14 @@ export function indexedDbStore(
     });
     return opened;
   };
-  const tx = async (mode: IDBTransactionMode) =>
-    (await open()).transaction(STORE, mode).objectStore(STORE);
+  const tx = async (mode: IDBTransactionMode) => {
+    try {
+      return (await open()).transaction(STORE, mode).objectStore(STORE);
+    } catch {
+      opened = null;
+      return (await open()).transaction(STORE, mode).objectStore(STORE);
+    }
+  };
   const done = (t: IDBTransaction) =>
     new Promise<void>((resolve, reject) => {
       t.oncomplete = () => resolve();

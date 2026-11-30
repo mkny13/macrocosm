@@ -10,13 +10,21 @@ export const ISSUE_TEMPLATE = 'playtest-feedback.yml';
 export const URL_CAP = 6000;
 const TITLE_WORDS = 60;
 
+const SCREEN_CAP = 300;
+
+/** The first n characters, never splitting an emoji (a lone surrogate breaks encodeURIComponent). */
+export function cut(text: string, n: number): string {
+  const chars = Array.from(text);
+  return chars.length <= n ? text : chars.slice(0, n).join('');
+}
+
 function firstLine(text: string): string {
   const line =
     text
       .split('\n')
       .find((l) => l.trim())
       ?.trim() ?? '';
-  return line.length > TITLE_WORDS ? `${line.slice(0, TITLE_WORDS - 1)}…` : line;
+  return Array.from(line).length > TITLE_WORDS ? `${cut(line, TITLE_WORDS - 1)}…` : line;
 }
 
 function contextLines(r: FeedbackRecord, pictures: number): string {
@@ -24,7 +32,7 @@ function contextLines(r: FeedbackRecord, pictures: number): string {
     r.seed !== null ? `Seed: ${r.seed}` : 'Seed: no game in progress',
     r.season ? `Season: ${r.season} (turn ${r.turn})` : null,
     r.status ? `Status: ${r.status}` : null,
-    `Screen: ${r.screen}`,
+    `Screen: ${cut(r.screen, SCREEN_CAP)}`,
     `Build: ${r.build}`,
     `Local time: ${r.localTime}`,
     `Device: ${r.surface}, ${r.viewport.width}×${r.viewport.height}`,
@@ -32,8 +40,8 @@ function contextLines(r: FeedbackRecord, pictures: number): string {
   if (pictures > 0)
     lines.push(
       pictures === 1
-        ? 'Screenshot: paste it here (it was copied to the clipboard).'
-        : `Screenshots: ${pictures} kept on the device; the first was copied to the clipboard.`,
+        ? 'Screenshot: paste it here if it was copied; it is also in the downloaded note.'
+        : `Screenshots: ${pictures} kept on the device; paste the first here if it was copied.`,
     );
   return lines.map((l) => `- ${l}`).join('\n');
 }
@@ -58,15 +66,27 @@ function build(r: FeedbackRecord, text: string, pictures: number): string {
 export function issueUrl(r: FeedbackRecord, pictures = 0): string {
   const full = build(r, r.text, pictures);
   if (full.length <= URL_CAP) return full;
-  // Encoded length grows with the words but not evenly (multi-byte characters), so search.
+  // Encoded length grows with the words but not evenly (multi-byte characters), so search over
+  // whole characters.
+  const chars = Array.from(r.text);
+  const trimmed = (n: number) => build(r, `${chars.slice(0, n).join('')}…`, pictures);
   let lo = 0;
-  let hi = r.text.length;
+  let hi = chars.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (build(r, `${r.text.slice(0, mid)}…`, pictures).length <= URL_CAP) lo = mid;
+    if (trimmed(mid).length <= URL_CAP) lo = mid;
     else hi = mid - 1;
   }
-  return build(r, `${r.text.slice(0, lo)}…`, pictures);
+  return trimmed(lo);
+}
+
+/** The issue link, or the bare form if the note cannot be encoded for any reason. */
+export function safeIssueUrl(r: FeedbackRecord, pictures = 0): string {
+  try {
+    return issueUrl(r, pictures);
+  } catch {
+    return `${ISSUE_FORM}?template=${ISSUE_TEMPLATE}`;
+  }
 }
 
 async function dataUrl(blob: Blob): Promise<string> {

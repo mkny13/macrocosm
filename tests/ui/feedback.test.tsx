@@ -445,6 +445,9 @@ describe('notes kept on the device', () => {
     expect(await keptNotes(store)).toEqual([]);
     const [all] = await store.all();
     expect(all?.sent).toBe(true);
+    // The database holds the pictures and the save now, so the device lets them go.
+    expect(all?.pictures).toEqual([]);
+    expect(all?.record.save).toBeNull();
     // A second load sends nothing again.
     expect(await uploadKept({ db, assets, local: store })).toBe(0);
     expect(writes).toHaveLength(1);
@@ -493,6 +496,15 @@ describe('notes kept on the device', () => {
     expect(what).toMatch(/^Long\./);
     expect(what).toContain('…');
     expect(what).toContain(`Build: ${env.build}`);
+  });
+
+  it('never splits an emoji when trimming the title or the words', async () => {
+    const titled = await keepOne(memoryStore(), `${'a'.repeat(58)}😀 and more words`);
+    expect(() => issueUrl(titled.record, 1)).not.toThrow();
+    const long = await keepOne(memoryStore(), '😀🔥'.repeat(3000));
+    const link = issueUrl(long.record, 1);
+    expect(link.length).toBeLessThanOrEqual(URL_CAP);
+    expect(new URL(link).searchParams.get('what')).toMatch(/^(😀🔥)+😀?…/u);
   });
 
   it('downloads valid JSON with the record and pictures as data URLs', async () => {
@@ -555,11 +567,16 @@ describe('notes kept on the device', () => {
     const gh = screen.getByRole('link', { name: 'File on GitHub' }) as HTMLAnchorElement;
     expect(gh.href).toBe(issueUrl(kept.record, 1));
     expect(gh.target).toBe('_blank');
+    const opened = vi.fn(() => ({ opener: window }) as unknown as Window);
+    vi.stubGlobal('open', opened);
+    // Copies first, then opens the issue: copying needs the page focused.
     await act(async () => fireEvent.click(gh));
     expect(write).toHaveBeenCalledOnce();
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toMatch(/Screenshot copied/),
     );
+    expect(opened).toHaveBeenCalledWith(gh.href, '_blank');
+    expect(write.mock.invocationCallOrder[0]).toBeLessThan(opened.mock.invocationCallOrder[0] ?? 0);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Download' })));
     expect(created).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
