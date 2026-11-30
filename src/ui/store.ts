@@ -9,7 +9,7 @@ import { clearTranscripts, loadTranscripts } from './talkLog.ts';
 // UI-side game store. The engine is pure; this hook owns the current state,
 // autosaves to localStorage (best effort) and exposes `dispatch`.
 
-const SAVE_KEY = 'macrocosm.save.v3';
+export const SAVE_KEY = 'macrocosm.save.v3';
 const V2_SAVE_KEY = 'macrocosm.save.v2';
 const V1_SAVE_KEY = 'macrocosm.save.v1';
 

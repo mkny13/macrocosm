@@ -685,3 +685,128 @@ test('with a model present, an order given by talk shows in the council', async 
     .click();
   await expect(page.getByText(/will see to it/).first()).toBeVisible();
 });
+
+// In-game feedback (issue #115). The Note button is on every screen, never covers the council's
+// controls, and saves a note to the artifact database without touching the game.
+async function noteDoesNotCover(page: import('@playwright/test').Page) {
+  const note = await page.getByRole('button', { name: 'Note' }).boundingBox();
+  expect(note).not.toBeNull();
+  const targets = page.locator(
+    '[data-testid="end-season"], .shell textarea, .shell input, .shell button.primary',
+  );
+  for (let i = 0; i < (await targets.count()); i++) {
+    const t = targets.nth(i);
+    if (!(await t.isVisible())) continue;
+    const b = await t.boundingBox();
+    if (!b || !note) continue;
+    const overlap =
+      note.x < b.x + b.width &&
+      b.x < note.x + note.width &&
+      note.y < b.y + b.height &&
+      b.y < note.y + note.height;
+    expect(overlap, `Note button covers ${await t.evaluate((e) => e.outerHTML.slice(0, 80))}`).toBe(
+      false,
+    );
+  }
+}
+
+test('the Note button is on the title, council and season summary, and covers nothing', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Note' })).toBeVisible();
+  await expect(page.getByText(/^build /)).toBeVisible();
+  await beginGame(page);
+  await showCouncil(page);
+  await expect(page.getByRole('button', { name: 'Note' })).toBeVisible();
+  await noteDoesNotCover(page);
+  // With matters unanswered, ending the season asks once to confirm.
+  await page.getByRole('button', { name: 'End the season' }).click();
+  await noteDoesNotCover(page);
+  await page.getByTestId('end-season').click();
+  await expect(page.getByTestId('season-summary')).toBeVisible();
+  await page.getByRole('button', { name: 'Note' }).click();
+  await expect(page.getByRole('dialog', { name: 'Leave a note' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog', { name: 'Leave a note' })).toBeHidden();
+  await expect(page.getByTestId('season-summary')).toBeVisible();
+});
+
+test('backtick opens a note that is saved to the artifact database with a snapshot', async ({
+  page,
+  isMobile,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __writes: unknown[]; __uploads: string[]; claude: unknown };
+    w.__writes = [];
+    w.__uploads = [];
+    const db = {
+      doc: (path: string) => ({
+        set: async (data: unknown) => {
+          w.__writes.push({ path, data });
+        },
+      }),
+    };
+    const assets = {
+      upload: async (blob: Blob) => {
+        w.__uploads.push(blob.type);
+        return { id: `a${w.__uploads.length}`, url: `/_blob/a${w.__uploads.length}` };
+      },
+    };
+    w.claude = {
+      use: async (name: string) => (name === 'db' ? db : name === 'assets' ? assets : null),
+    };
+  });
+  await page.goto('/');
+  await beginGame(page);
+  await showCouncil(page);
+  const before = await page.evaluate(() => localStorage.getItem('macrocosm.save.v3'));
+  if (isMobile) await page.getByRole('button', { name: 'Note' }).click();
+  else {
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('`');
+  }
+  const sheet = page.getByRole('dialog', { name: 'Leave a note' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByAltText('Snapshot of the screen')).toBeVisible({ timeout: 10_000 });
+  await sheet.getByRole('textbox', { name: 'Your note' }).fill('The hunt master talks too much.');
+  await sheet.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Noted. Thank you.' })).toBeVisible();
+  await expect(sheet).toBeHidden();
+  const { writes, uploads, after } = await page.evaluate(() => {
+    const w = window as unknown as { __writes: unknown[]; __uploads: string[] };
+    return {
+      writes: w.__writes,
+      uploads: w.__uploads,
+      after: localStorage.getItem('macrocosm.save.v3'),
+    };
+  });
+  expect(after).toBe(before);
+  expect(uploads).toHaveLength(1);
+  expect(writes).toHaveLength(1);
+  const [write] = writes as { path: string; data: Record<string, unknown> }[];
+  const seed = JSON.parse(before ?? '{}').seed;
+  expect(write?.path).toMatch(new RegExp(`^feedback/\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z-${seed}$`));
+  expect(write?.data).toMatchObject({
+    text: 'The hunt master talks too much.',
+    seed,
+    turn: 0,
+    surface: 'artifact',
+    save: before,
+    triaged: false,
+    images: [{ id: 'a1', source: 'screen' }],
+  });
+  expect(String(write?.data.screen)).toContain('council');
+});
+
+test('a note can be left during the telling and leaves it where it was', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByTestId('intro-slide')).toBeVisible();
+  await page.getByRole('button', { name: 'Note' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Leave a note' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('intro-slide')).toBeVisible();
+});

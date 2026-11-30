@@ -81,6 +81,7 @@ export function Title({
           />
         </label>
       </div>
+      <p className="build-id muted small">build {__BUILD__}</p>
     </div>
   );
 }
