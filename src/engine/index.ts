@@ -51,6 +51,8 @@ export {
   BACKSTORY_FLAGS,
   type BackstoryFlag,
   BRIEFINGS_PER_SEASON,
+  CHRONICLE_KEEP,
+  CHRONICLE_PER_SEASON,
   hashState,
   log,
   MAX_TURNS,
