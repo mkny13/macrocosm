@@ -238,6 +238,10 @@ export interface LogEntry {
   priorBelief?: PlaceTraits;
   /** Traits revealed upon arrival, recorded to preserve arrival snapshot. */
   revealedTraits?: PlaceTraits;
+  /** Set on the report of a free-form order judged outside the engine (D-046). */
+  judged?: true;
+  /** Set when that judged order settled a whole matter in the chief's own way. */
+  matter?: true;
   /** Standing order report flag. */
   standing?: boolean;
 }
@@ -369,4 +373,29 @@ export type Action =
   | { type: 'appoint'; instanceId: string; candidateId: string }
   | { type: 'issueStanding'; directiveId: string; holderId: string; target?: string }
   | { type: 'revokeStanding'; id: string }
-  | { type: 'setPieceChoice'; stepIndex: number; optionId: string; roleCharacterId?: string };
+  | { type: 'setPieceChoice'; stepIndex: number; optionId: string; roleCharacterId?: string }
+  | JudgedAction;
+
+/** Effects a judge may set on a free-form order. The engine caps every number. */
+export interface JudgedEffects {
+  resources?: ResourceDelta;
+  rivalStrength?: number;
+  delegate?: { power?: number; loyalty?: number; favor?: number };
+}
+
+/**
+ * The outcome of a free-form order, decided outside the engine (by a language model, D-046) and
+ * applied within hard limits. `trueEffects` change the world; `reportedEffects` change what the
+ * chief believes; `report` is what the advisor says.
+ */
+export interface JudgedAction {
+  type: 'judged';
+  characterId: string;
+  /** A pending matter this order settles in the chief's own way, in place of its options. */
+  matterId?: string;
+  order: string;
+  outcome: Outcome;
+  trueEffects: JudgedEffects;
+  reportedEffects: JudgedEffects;
+  report: string;
+}

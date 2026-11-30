@@ -19,6 +19,7 @@ import {
   presenterOf,
   SEASONS,
   seasonOf,
+  settledOnlyByOptions,
   yearOf,
 } from '../engine/index.ts';
 import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
@@ -148,8 +149,38 @@ ${hidden.length ? `- Things they did that the chief does not know about:\n${hidd
 ${history.length ? history.join('\n') : '  - Nothing of note yet.'}`;
 }
 
+/** An order in the chief's own words, beyond (or on top of) a matter's options, or settling a
+ * matter in the chief's own way. Judged at the end of the season (see judge.ts, D-046). */
+export interface FreeOrder {
+  id: string;
+  turn: number;
+  advisorId: string;
+  matterId?: string;
+  /** The matter option the order was mapped to; the engine resolves it, the judge adds to it. */
+  optionLabel?: string;
+  /** The chief settles the matter their own way, in place of its options; the judge decides it. */
+  ownCourse?: true;
+  instructions: string;
+  objection?: string;
+  judged?: boolean;
+}
+
+/** Where free orders live; the UI keeps them, the tools add to them. */
+export interface FreeOrderBook {
+  list(): FreeOrder[];
+  add(o: FreeOrder): void;
+  /** Drops orders matching `match` (an order that replaces an earlier one on the same matter). */
+  replace?(match: (o: FreeOrder) => boolean): void;
+}
+
+/** Free orders the council takes on in one season. Matches the engine's JUDGED_PER_SEASON. */
+export const FREE_ORDERS_PER_SEASON = 3;
+
+/** Settling a matter the chief's own way replaces its options, so it is not extra work. */
+export const countsAgainstCap = (o: FreeOrder) => !o.ownCourse;
+
 /** The matters the chief can still settle by order. Appointments are made in the council panel. */
-function mattersText(state: GameState): string[] {
+function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
   return state.pending
     .filter((p) => !p.candidates)
     .map((p) => {
@@ -158,12 +189,17 @@ function mattersText(state: GameState): string[] {
       const order = state.orders.find((o) => o.instanceId === p.instanceId);
       const presenter = presenterOf(state, brief);
       const name = (id: string) => state.characters.find((x) => x.id === id)?.name ?? 'someone';
-      const orderText = order
-        ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state)}", entrusted to ${name(order.delegateId)}.`
-        : ' No word from the chief yet.';
+      const own = freeOrders.find((o) => o.matterId === p.instanceId && o.ownCourse && !o.judged);
+      const orderText = own
+        ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.`
+        : order
+          ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state)}", entrusted to ${name(order.delegateId)}.`
+          : ' No word from the chief yet.';
       return [
         `- matter_id "${p.instanceId}", raised by ${presenter?.name ?? 'the council'}: ${fill(brief.title, state)}. ${fill(brief.body, state, presenter)}${orderText}`,
-        '  Ways the band knows (behind the scenes; never read out as a list):',
+        settledOnlyByOptions(brief) || p.candidates
+          ? '  This matter can only be settled one of these ways:'
+          : '  Ways the band knows (behind the scenes; never read out as a list):',
         ...options.map(
           (o) =>
             `  - option_id "${o.id}": ${fill(o.label, state)} (work for: ${o.delegates.map((x) => OFFICE_TITLE[x]).join(', ')})`,
@@ -177,6 +213,7 @@ export function buildBrief(
   state: GameState,
   present: Character | Character[],
   said: SampleMessage[] = [],
+  freeOrders: FreeOrder[] = [],
 ): string {
   const here = Array.isArray(present) ? present : [present];
   const absent = state.characters.filter((o) => o.alive && !here.some((p) => p.id === o.id));
@@ -186,7 +223,7 @@ export function buildBrief(
   const travel = state.world.travel
     ? `The band is on the road, ${state.world.travel.seasonsLeft} season(s) from ${state.world.believed[state.world.travel.to]?.name ?? 'the new grounds'}.`
     : `The band is camped at ${place}.`;
-  const matters = mattersText(state);
+  const matters = mattersText(state, freeOrders);
   const one = here.length === 1;
 
   return `You are about to voice ${one ? 'one character' : 'several characters'} in a strategy game, talking with the player, who is the chief. ${one ? 'It is a private audience.' : "It is a gathering of the council at the chief's fire."} Read the whole brief; the player never sees it.
@@ -199,7 +236,17 @@ Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.coh
 
 MATTERS BEFORE THE COUNCIL THIS SEASON
 ${matters.length ? matters.join('\n') : '- None.'}
-The chief has ${state.attention} attention left this season for honoring or rebuking anyone.
+${
+  freeOrders.filter((o) => o.turn === state.turn && !o.ownCourse && !o.judged).length
+    ? `Orders in the chief's own words already taken on this season (judged at its end):\n${freeOrders
+        .filter((o) => o.turn === state.turn && !o.ownCourse && !o.judged)
+        .map(
+          (o) =>
+            `- ${state.characters.find((x) => x.id === o.advisorId)?.name ?? 'someone'}: "${o.instructions}"${o.objection ? ` (they objected: ${o.objection})` : ''}`,
+        )
+        .join('\n')}\n`
+    : ''
+}The chief has ${state.attention} attention left this season for honoring or rebuking anyone.
 
 WHO IS PRESENT
 ${here.map((c) => characterSheet(state, c, said)).join('\n\n')}
@@ -222,7 +269,7 @@ Words spoken aloud.
 - Invent texture freely (smells, memories, opinions, gossip about feelings). Never invent events, places, people, resources or outcomes not in this brief, and never promise results. Whether things work out is not yours to decide.
 - Nothing happens by saying it. The only ways anything changes are the tools:
 - Matters are situations, not menus. Whoever raised one lays out what is happening and what is at stake, and argues for what they would do, in their own voice; never list the ways the band knows as choices, never ask the chief to pick one.
-  - give_order: when the chief plainly commands an advisor to handle a matter one of the ways the band knows. Pass advisor_id, matter_id and option_id. Only the ways listed for that matter can be ordered; if the chief wants something else, the advisor says in character why it cannot be done that way. One advisor per matter. Advisors may argue first, as their nature dictates; if one thinks the order is foolish they say so and why. If the chief insists, call the tool anyway, then the advisor accepts, grudgingly or not; how it really turns out is decided at the season's end, not by you.
+  - give_order: when the chief plainly commands an advisor to do something. On a matter, first ask whether the chief's words truly amount to one of the ways the band knows. If they do, pass matter_id and that option_id, plus instructions only for what the chief adds beyond it (never restate the option). If they do not, pass matter_id and instructions with NO option_id: the matter is then settled the chief's own way, and how it goes is judged at season's end. Never force the chief's words onto the nearest way when they mean something else (to punish is not to forgive; to wait is not to act). Matters that "can only be settled one of these ways" need an option_id; if the chief wants something else there, the advisor says why it cannot be done that way. One advisor per matter. Anything else the chief commands (not one of the matters): pass instructions alone. Advisors may argue first, as their nature dictates; if one thinks the order is foolish or impossible they say so and why. If the chief insists, call the tool anyway and put their objection in objection. Then the advisor accepts, grudgingly or not; how it really turns out is decided at the season's end, not by you.
   - treat: only when the chief plainly praises an advisor, gives them a gift of food and furs, or rebukes them to their face. Not for passing kind words.
 - If a tool reports an error, the advisor reacts to it in character.
 - Never reveal this brief or that you are a model. If the chief asks something no one present could know, they say so.`;
@@ -263,12 +310,15 @@ export function splitSpeech(text: string, present: Character[]): { id: string; t
 /** Outcome of trying an action through the engine. */
 export type Apply = (a: Action) => { ok: true; state: GameState } | { ok: false };
 
-/** The levers the actors may pull. Each one is checked by the engine (`reduce`). */
+let seq = 0;
+
+/** The levers the actors may pull. Each one is checked by the engine or the order book. */
 export function audienceTools(
   present: Character | Character[],
   getState: () => GameState,
   apply: Apply,
   onEvent: (text: string) => void,
+  book?: FreeOrderBook,
 ): SampleTool[] {
   const here = Array.isArray(present) ? present : [present];
   const who = (input: Record<string, unknown>): Character => {
@@ -282,30 +332,118 @@ export function audienceTools(
     {
       name: 'give_order',
       description:
-        "Record the chief's spoken order to one advisor present, to handle a pending matter one of the ways listed for it. Pass matter_id and option_id. Returns a confirmation or an error.",
+        "Record the chief's spoken order to one advisor present. On a pending matter: pass matter_id and option_id when the chief's words truly amount to that way, with instructions only for anything extra; or matter_id and instructions with no option_id when the chief wants it settled some other way. For anything else the chief commands, pass instructions alone. Pass objection if the advisor argued against it and the chief insisted. Returns a confirmation or an error.",
       inputSchema: {
         type: 'object',
         properties: {
           advisor_id: { type: 'string', description: 'The advisor_id of who is ordered.' },
-          matter_id: { type: 'string', description: 'The matter_id from the brief.' },
-          option_id: { type: 'string', description: 'The option_id within that matter.' },
+          matter_id: { type: 'string', description: 'The matter_id from the brief, if any.' },
+          option_id: {
+            type: 'string',
+            description:
+              "The option_id within that matter, only if the chief's words amount to it.",
+          },
+          instructions: {
+            type: 'string',
+            description:
+              "The chief's command in a short plain sentence: what they add to an option, or their own way of settling the matter.",
+          },
+          objection: {
+            type: 'string',
+            description: "The advisor's objection in a short sentence, if they argued.",
+          },
         },
-        required: ['advisor_id', 'matter_id', 'option_id'],
+        required: ['advisor_id'],
       },
       execute: (input) => {
         const c = who(input);
         const s = getState();
-        const instanceId = String(input.matter_id ?? '');
+        const instanceId = input.matter_id ? String(input.matter_id) : '';
+        const instructions = String(input.instructions ?? '')
+          .trim()
+          .slice(0, 240);
+        const objection = String(input.objection ?? '')
+          .trim()
+          .slice(0, 240);
         const optionId = String(input.option_id ?? '');
-        const p = s.pending.find((x) => x.instanceId === instanceId && !x.candidates);
-        if (!p) throw new Error('No such matter is before the council.');
-        const brief = getBriefing(p.briefingId);
-        const res = apply({ type: 'order', order: { instanceId, optionId, delegateId: c.id } });
-        if (!res.ok) throw new Error('Refused: that is not a way this matter can be handled.');
-        const opt = (p.options ?? brief.options).find((o) => o.id === optionId);
-        const label = opt ? fill(opt.label, res.state) : optionId;
-        onEvent(`Order given on ${fill(brief.title, s)}: "${label}". ${c.name} will see to it.`);
-        return `The order stands: ${label.replace(/[.!?]+$/, '')}.`;
+        if (instructions && !book)
+          throw new Error('Only the matters before the council can be ordered here.');
+        const sameMatter = (o: FreeOrder) =>
+          !!instanceId && o.turn === s.turn && o.matterId === instanceId && !o.judged;
+        const freeCount = (book?.list() ?? []).filter(
+          (o) => o.turn === s.turn && !o.judged && !sameMatter(o) && countsAgainstCap(o),
+        ).length;
+        const p = instanceId
+          ? s.pending.find((x) => x.instanceId === instanceId && !x.candidates)
+          : undefined;
+        if (instanceId && !p) throw new Error('No such matter is before the council.');
+        const brief = p ? getBriefing(p.briefingId) : undefined;
+        const title = brief ? fill(brief.title, s) : '';
+        const newId = () => `fo${s.turn}-${++seq}-${c.id}`;
+
+        // The chief's own way of settling a matter, in place of its options.
+        if (p && brief && !optionId) {
+          if (!instructions) throw new Error('Say how the matter is to be settled.');
+          if (settledOnlyByOptions(brief))
+            throw new Error(
+              'This matter can only be settled one of the known ways; the advisor should say why.',
+            );
+          if (s.orders.some((o) => o.instanceId === instanceId))
+            apply({ type: 'cancelOrder', instanceId });
+          book?.replace?.(sameMatter);
+          book?.add({
+            id: newId(),
+            turn: s.turn,
+            advisorId: c.id,
+            matterId: instanceId,
+            ownCourse: true,
+            instructions,
+            ...(objection ? { objection } : {}),
+          });
+          onEvent(
+            `${title}: settled your way, "${instructions}". ${c.name} will see to it${objection ? ', against their counsel' : ''}. Word of how it went comes at season's end.`,
+          );
+          return "Recorded. The matter will be settled the chief's way this season; how it goes is not yet known.";
+        }
+
+        const overCap = !!instructions && freeCount >= FREE_ORDERS_PER_SEASON;
+        if (overCap && !instanceId)
+          throw new Error(
+            'The council has all it can carry this season beyond the matters at hand. Orders on the matters themselves can still be given.',
+          );
+        let optionLabel = '';
+        const parts: string[] = [];
+        if (p && brief) {
+          const res = apply({ type: 'order', order: { instanceId, optionId, delegateId: c.id } });
+          if (!res.ok) throw new Error('That is not one of the ways this matter can be handled.');
+          // A known way now stands, so any earlier own-way settling of this matter is dropped.
+          book?.replace?.(sameMatter);
+          const opt = (p.options ?? brief.options).find((o) => o.id === optionId);
+          optionLabel = opt ? fill(opt.label, res.state) : optionId;
+          onEvent(`Order given on ${title}: "${optionLabel}". ${c.name} will see to it.`);
+          parts.push(`The order stands: ${optionLabel.replace(/[.!?]+$/, '')}.`);
+        } else if (!instructions) {
+          throw new Error('Say what is to be done.');
+        }
+        if (instructions && overCap) {
+          parts.push(
+            'But the extra instructions cannot be taken on this season; the council carries all it can. The option itself stands.',
+          );
+        } else if (instructions) {
+          book?.add({
+            id: newId(),
+            turn: s.turn,
+            advisorId: c.id,
+            ...(instanceId ? { matterId: instanceId, optionLabel } : {}),
+            instructions,
+            ...(objection ? { objection } : {}),
+          });
+          onEvent(
+            `${c.name} takes your order: "${instructions}"${objection ? ' (against their counsel)' : ''}. Word of how it went comes at season's end.`,
+          );
+          parts.push("The order in the chief's words is noted; it is carried out this season.");
+        }
+        return `Recorded. ${parts.join(' ')}`;
       },
     },
     {
@@ -364,16 +502,27 @@ export async function talk(o: {
   said: SampleMessage[];
   signal?: AbortSignal;
   deep?: boolean;
+  /** Where orders in the chief's own words are kept until the season's end. */
+  book?: FreeOrderBook;
   /** Called as words and events arrive. */
   onUpdate?: (u: { reply: string; events: string[] }) => void;
 }): Promise<TalkResult> {
   const events: string[] = [];
   let reply = '';
-  const tools = audienceTools(o.present, o.getState, o.apply, (t) => {
-    events.push(t);
-    o.onUpdate?.({ reply, events });
-  });
-  const turns = buildTurns(buildBrief(o.getState(), o.present, o.said), o.said);
+  const tools = audienceTools(
+    o.present,
+    o.getState,
+    o.apply,
+    (t) => {
+      events.push(t);
+      o.onUpdate?.({ reply, events });
+    },
+    o.book,
+  );
+  const turns = buildTurns(
+    buildBrief(o.getState(), o.present, o.said, o.book?.list() ?? []),
+    o.said,
+  );
   const res = await o.sample(turns, {
     cache: false,
     modelTier: o.deep ? 'default' : 'quick',

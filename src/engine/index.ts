@@ -65,6 +65,12 @@ export {
   yearOf,
 } from './game.ts';
 export {
+  JUDGED_CAP,
+  JUDGED_PER_SEASON,
+  matterLimits,
+  settledOnlyByOptions,
+} from './judged.ts';
+export {
   appointCandidate,
   createAppointmentPending,
   reassignDeadBackers,
