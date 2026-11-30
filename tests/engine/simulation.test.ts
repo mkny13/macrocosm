@@ -57,9 +57,7 @@ describe('balance bands (bots, 80-season horizon)', () => {
     }
     expect(issued).toBeGreaterThan(0);
     expect(revoked).toBeGreaterThan(0);
-    // 50 full 80-season games; reduce() clones the whole state per action, which grew with
-    // advisor memories (#150). ~10s locally, over 15s on CI runners. Speed-up tracked separately.
-  }, 30_000);
+  });
 
   it('correctly classifies fatal unrepelled raids as raid losses even when dishonestly reported', () => {
     const state = newGame(1);

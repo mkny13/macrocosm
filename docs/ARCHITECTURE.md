@@ -89,7 +89,10 @@ UI event ──► Action ──► reduce(state, action) ──► new GameStat
                               └─ Rng.fromState(state.rng) … rng.state() written back
 ```
 
-`reduce` deep-clones its input (`structuredClone`), so the previous state is untouched. That makes
+`reduce` never changes its input. It deep-copies the state except the append-only `log` and
+`resolutions`, whose entries are shared with the previous state, so engine code must not edit an old
+log entry or a nested object inside an old resolution (see `docs/decisions/2026-11-30-reduce-sharing.md`;
+`tests/engine/reduce-sharing.test.ts` freezes every input to catch it). That makes
 undo, replays and saves trivial: a save is `JSON.stringify(state)`, a replay is `seed + actions[]`,
 and `hashState` checks that two runs agree.
 
