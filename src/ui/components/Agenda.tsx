@@ -1,5 +1,5 @@
-import { getBriefing } from '../../content/index.ts';
-import { fill, type GameState, presenterOf } from '../../engine/index.ts';
+import type { GameState } from '../../engine/index.ts';
+import { matterPresenter, matterTitle } from '../matterView.ts';
 import { Icon } from './Icon.tsx';
 import { Portrait } from './Portrait.tsx';
 import './Agenda.css';
@@ -38,8 +38,7 @@ export function Agenda({
           </button>
         )}
         {state.pending.map((p) => {
-          const b = getBriefing(p.briefingId);
-          const presenter = presenterOf(state, b);
+          const presenter = matterPresenter(state, p);
           const done = answered(p.instanceId);
           return (
             <button
@@ -51,7 +50,7 @@ export function Agenda({
               onClick={() => onJump(p.instanceId)}
             >
               {presenter && <Portrait c={presenter} size={20} badge={false} />}
-              <span className="agenda-title">{fill(b.title, state)}</span>
+              <span className="agenda-title">{matterTitle(state, p)}</span>
               {done && (
                 <span role="img" aria-label="answered">
                   ✓

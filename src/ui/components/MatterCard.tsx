@@ -10,6 +10,7 @@ import {
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
+import { ThreadMatter } from './ThreadMatter.tsx';
 import './MatterCard.css';
 
 export const competenceWord = (v: number) =>
@@ -50,6 +51,7 @@ export function MatterCard({
     }
   }, [orderKey]);
   if (!p) return null;
+  if (p.threadId) return <ThreadMatter state={state} p={p} onSelect={onSelect} onTalk={onTalk} />;
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;
   const presenter = presenterOf(state, b);

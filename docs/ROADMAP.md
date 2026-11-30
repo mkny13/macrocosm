@@ -70,6 +70,9 @@ Clans and culture:
 - [x] Advisor conversation as the default (#151): free-text and own-way orders with a season-end
       judge (#153), the chronicle (#154), ventures the chief invents and an advisor carries across
       seasons (#155), and talk memory (#173). The game still works fully offline with no model.
+- [ ] Open threads with clocks, slice 1 (#170): leads the chief starts come back as matters when
+      their clock fills, and ignoring them costs. Engine (#178) and the Threads list with fired
+      matters in the council (#180) are in; the model opening, ticking and writing them (#179) is next.
 
 ## M6+ · Scale
 

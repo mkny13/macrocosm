@@ -18,6 +18,7 @@ import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
 import { Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
+import { ThreadList } from './ThreadList.tsx';
 import { Ventures } from './Ventures.tsx';
 import './CouncilChat.css';
 
@@ -92,6 +93,7 @@ export function CouncilChat({
       </header>
       <Agenda state={state} onJump={jump} />
       <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
+      <ThreadList state={state} />
       <div className="feed" ref={feedRef}>
         {groups.map((g) => {
           const folded = g.turn < state.turn - 1 && !open.has(g.turn);
@@ -329,9 +331,16 @@ function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {
       'The Great Hunt requires your command. Resolve the hunt before the season can end.',
     );
   } else {
-    if (unansweredMatters.length > 0) {
+    const plain = unansweredMatters.filter((p) => !p.threadId);
+    const leads = unansweredMatters.length - plain.length;
+    if (plain.length > 0) {
       warnParts.push(
-        `${unansweredMatters.length} matter${unansweredMatters.length > 1 ? 's' : ''} still await your word. Your advisors will act on their own, and gain standing for it.`,
+        `${plain.length} matter${plain.length > 1 ? 's' : ''} still await your word. Your advisors will act on their own, and gain standing for it.`,
+      );
+    }
+    if (leads > 0) {
+      warnParts.push(
+        `${leads === 1 ? 'An old lead has' : `${leads} old leads have`} come back. Left unanswered, ${leads === 1 ? 'it' : 'they'} will cost you.`,
       );
     }
     if (pendingAppointments.length > 0) {
