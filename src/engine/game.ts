@@ -214,7 +214,7 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     }
     case 'judged':
-      if (!applyJudged(state, action)) return false;
+      if (!applyJudged(state, action, rng)) return false;
       break;
     case 'startVenture':
       if (!startVenture(state, action)) return false;

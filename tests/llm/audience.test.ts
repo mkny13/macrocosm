@@ -3,6 +3,7 @@ import { getBriefing } from '../../src/content/index.ts';
 import {
   type Action,
   type GameState,
+  generateScoutOptions,
   newGame,
   reduce,
   settledOnlyByOptions,
@@ -603,5 +604,115 @@ describe('threads in talk (#179)', () => {
     );
     expect(orders[0]).toMatchObject({ matterId: p.instanceId, ownCourse: true });
     expect(buildBrief(s, s.characters[0]!, [], orders)).toContain('an old lead has come back');
+  });
+});
+
+describe('big spoken plans (#166)', () => {
+  function council(seed = 7) {
+    let state: GameState = newGame(seed);
+    const apply = (a: Action) => {
+      const next = reduce(state, a);
+      if (next === state) return { ok: false as const };
+      state = next;
+      return { ok: true as const, state: next };
+    };
+    const orders: FreeOrder[] = [];
+    const book: FreeOrderBook = {
+      list: () => orders,
+      add: (o) => orders.push(o),
+      replace: () => {},
+    };
+    const here = state.characters.filter((c) => c.alive);
+    const tools = audienceTools(
+      here,
+      () => state,
+      apply,
+      () => {},
+      book,
+    );
+    const give = (input: Record<string, unknown>) =>
+      tools
+        .find((t) => t.name === 'give_order')!
+        .execute(input, { signal: new AbortController().signal });
+    return { get: () => state, here, orders, give };
+  }
+  const places = (s: GameState) =>
+    generateScoutOptions(s)
+      .filter((o) => o.id.startsWith('scout:'))
+      .map((o) => o.id.slice(6));
+
+  it('replays the 2026-11-28 plan: every order is taken, and nothing speaks of a full council', () => {
+    const h = council();
+    const s = h.get();
+    const p = s.pending.find(
+      (x) => !x.candidates && !settledOnlyByOptions(getBriefing(x.briefingId)),
+    )!;
+    const opt = (p.options ?? getBriefing(p.briefingId).options)[0]!.id;
+    // Four orders spread over whoever sits at the fire (a new band may have only two or three).
+    const [a, b, c, d] = [0, 1, 2, 3].map((i) => h.here[i % h.here.length]!);
+    const reach = places(s);
+    const results = [
+      h.give({
+        advisor_id: a!.id,
+        matter_id: p.instanceId,
+        option_id: opt,
+        instructions: 'Take the young ones too.',
+      }),
+      h.give({ advisor_id: b!.id, instructions: 'Stay at the fire and keep watch.' }),
+      h.give({
+        advisor_id: c!.id,
+        instructions: 'Scout a site for winter.',
+        scout_place_id: reach[0],
+      }),
+      h.give({
+        advisor_id: (d ?? a)!.id,
+        instructions: 'Scout another site.',
+        scout_place_id: reach[1] ?? reach[0],
+      }),
+    ].map(String);
+    expect(h.orders.length).toBe(4);
+    for (const r of results) expect(r).not.toMatch(/council|carry|full/i);
+  });
+
+  it('an advisor already bound to a task is warned of the cost in the world, not refused by a count', () => {
+    const h = council();
+    const a = h.here[0]!;
+    h.give({ advisor_id: a.id, instructions: 'Mend the nets.' });
+    const second = String(h.give({ advisor_id: a.id, instructions: 'Then guard the ford.' }));
+    expect(second).toContain('already bound to other work');
+    expect(second).not.toMatch(/council|carry|full/i);
+    expect(h.orders).toHaveLength(2);
+  });
+
+  it('a spoken scout order for a reachable place puts it on the map after season end', () => {
+    const h = council();
+    const s = h.get();
+    const target = places(s)[0]!;
+    expect(s.world.believed[target]).toBeUndefined();
+    const scout = h.here.find((c) => c.traits.honesty >= 35) ?? h.here[0]!;
+    h.give({ advisor_id: scout.id, instructions: 'Scout the far valley.', scout_place_id: target });
+    const order = h.orders[0]!;
+    expect(order.scoutPlaceId).toBe(target);
+    expect(buildJudgePrompt(s, [{ order, fortune: 50 }])).toContain('scouting order');
+    const [act] = parseJudgement(
+      [{ order_id: order.id, outcome: 'success', report: 'Found it.' }],
+      [order],
+    );
+    expect(act).toMatchObject({ scoutPlaceId: target });
+    const after = reduce(reduce(s, act!), { type: 'endSeason' });
+    expect(after.world.believed[target]).toBeDefined();
+    const failed = reduce(s, { ...act!, outcome: 'failure' });
+    expect(failed.world.believed[target]).toBeUndefined();
+    expect(() =>
+      h.give({ advisor_id: scout.id, instructions: 'x', scout_place_id: 'nowhere' }),
+    ).toThrow(/reach/);
+  });
+
+  it('the brief lists places to scout and tells advisors never to voice a limit', () => {
+    const s = newGame(7);
+    const brief = buildBrief(s, s.characters[0]!);
+    expect(brief).toContain('PLACES TO SCOUT');
+    for (const id of places(s)) expect(brief).toContain(`place_id "${id}"`);
+    expect(brief).toContain('Never speak of the council being full');
   });
 });
