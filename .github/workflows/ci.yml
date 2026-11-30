@@ -14,7 +14,12 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pinned to 24.04: on ubuntu-latest (26.04), `playwright install --with-deps
+    # chromium` fails because font apt packages it asks for no longer exist there.
+    # Follow-up (mkny13/macrocosm#213): once a Playwright release supports
+    # `install --with-deps` on Ubuntu 26.04, bump @playwright/test and return to
+    # ubuntu-latest (or move the pin to 26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
