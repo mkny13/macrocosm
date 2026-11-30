@@ -26,6 +26,7 @@ import {
   WIN_POPULATION,
   yearOf,
 } from './log.ts';
+import { applyJudged } from './judged.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
@@ -155,7 +156,11 @@ export function reduce(prev: GameState, action: Action): GameState {
       break;
     }
     case 'cancelOrder':
+      if (!state.orders.some((o) => o.instanceId === action.instanceId)) return prev;
       state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
+      break;
+    case 'judged':
+      if (!applyJudged(state, action)) return prev;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);

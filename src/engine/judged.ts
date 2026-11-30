@@ -1,0 +1,113 @@
+// Free-form orders judged outside the engine (D-046). A language model in the page decides what
+// happened to an order the chief gave in their own words; the engine applies the verdict
+// within hard caps. No randomness here: the fortune roll comes from the page, not the engine.
+
+import { type BriefingDef, getBriefing } from '../content/index.ts';
+import { byId } from './characters.ts';
+import { applyResources, applyTrueEffects } from './resolve.ts';
+import { clamp } from './rng.ts';
+import type {
+  Effects,
+  GameState,
+  JudgedAction,
+  JudgedEffects,
+  OptionDef,
+  ResourceDelta,
+  ResourceKey,
+} from './types.ts';
+
+/** Free-form orders judged per season, at most. */
+export const JUDGED_PER_SEASON = 3;
+
+type LimitKey = ResourceKey | 'rivalStrength' | 'delegate';
+
+/** Largest change one judged order may make, per number. */
+export const JUDGED_CAP: Readonly<Record<LimitKey, number>> = {
+  food: 20,
+  population: 4,
+  warriors: 3,
+  cohesion: 8,
+  knowledge: 4,
+  rivalStrength: 4,
+  delegate: 10,
+};
+
+export type JudgedLimits = Readonly<Record<LimitKey, number>>;
+
+const RESOURCE_KEYS = ['food', 'population', 'warriors', 'cohesion', 'knowledge'] as const;
+
+/** Free orders that settle a matter may reach as far as that matter's own options do. */
+export function matterLimits(options: readonly OptionDef[]): JudgedLimits {
+  const lim = { ...JUDGED_CAP };
+  for (const o of options)
+    for (const fx of [o.success, o.partial, o.failure, o.divert]) {
+      if (!fx) continue;
+      for (const k of RESOURCE_KEYS) lim[k] = Math.max(lim[k], Math.abs(fx.resources?.[k] ?? 0));
+      lim.rivalStrength = Math.max(lim.rivalStrength, Math.abs(fx.rivalStrength ?? 0));
+      for (const v of Object.values(fx.delegate ?? {}))
+        lim.delegate = Math.max(lim.delegate, Math.abs(v ?? 0));
+    }
+  return lim;
+}
+
+/** Matters whose options drive the engine's own machinery (moving camp, scouting, offices). */
+export function settledOnlyByOptions(b: BriefingDef): boolean {
+  return b.routeOptions || b.scoutOptions || b.appointment;
+}
+
+function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Effects {
+  const cap = (v: unknown, n: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? clamp(Math.trunc(v), -n, n) : 0;
+  const resources: ResourceDelta = {};
+  for (const k of RESOURCE_KEYS) {
+    const v = cap(fx.resources?.[k], lim[k]);
+    if (v) resources[k] = v;
+  }
+  const d = fx.delegate ?? {};
+  return {
+    resources,
+    rivalStrength: cap(fx.rivalStrength, lim.rivalStrength),
+    delegate: {
+      power: cap(d.power, lim.delegate),
+      loyalty: cap(d.loyalty, lim.delegate),
+      favor: cap(d.favor, lim.delegate),
+    },
+  };
+}
+
+/** Applies a verdict. Returns false (state untouched) when it must be refused. */
+export function applyJudged(state: GameState, a: JudgedAction): boolean {
+  const c = byId(state, a.characterId);
+  if (!c?.alive) return false;
+  if (!['success', 'partial', 'failure'].includes(a.outcome)) return false;
+  const report = String(a.report ?? '')
+    .trim()
+    .slice(0, 600);
+  if (!report) return false;
+  let lim: JudgedLimits = JUDGED_CAP;
+  if (a.matterId) {
+    // Settling a matter the chief's own way: it replaces the matter's options, so it is
+    // bounded by them, and does not use up the season's free orders.
+    const p = state.pending.find((x) => x.instanceId === a.matterId);
+    if (!p || p.candidates) return false;
+    const b = getBriefing(p.briefingId);
+    if (settledOnlyByOptions(b)) return false;
+    lim = matterLimits(p.options ?? b.options);
+    state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
+    state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
+  } else {
+    const used = state.log.filter((e) => e.turn === state.turn && e.judged && !e.matter).length;
+    if (used >= JUDGED_PER_SEASON) return false;
+  }
+  applyTrueEffects(state, c, capJudged(a.trueEffects ?? {}, lim));
+  applyResources(state.believed, capJudged(a.reportedEffects ?? {}, lim).resources);
+  state.log.push({
+    turn: state.turn,
+    kind: 'report',
+    text: report,
+    characterId: c.id,
+    judged: true,
+    ...(a.matterId ? { matter: true as const } : {}),
+  });
+  return true;
+}
