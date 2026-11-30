@@ -1,30 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { getBriefing, getTech } from '../../content/index.ts';
+import { getTech } from '../../content/index.ts';
 import {
   type Action,
   type Character,
-  describeLevel,
-  fill,
   type GameState,
   type LogEntry,
   OFFICE_TITLE,
-  presenterOf,
   SEASONS,
   seasonOf,
   yearOf,
 } from '../../engine/index.ts';
+import { hasModel } from '../../llm/sample.ts';
 import type { IconName } from '../icons.generated.ts';
+import { AttentionMeter } from './AttentionMeter.tsx';
 import { Icon } from './Icon.tsx';
-import { LeaderPortrait, Portrait } from './Portrait.tsx';
+import { MatterCard } from './MatterCard.tsx';
+import { Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
-import { Tip } from './Tip.tsx';
 import './CouncilChat.css';
 
 // The council chamber as a conversation: past seasons scroll up, this season's matters wait
 // at the bottom with their choices inline. Built so free-text speech can slot in later.
 
-export const competenceWord = (v: number) =>
-  describeLevel(v, ['seems inept', 'seems unremarkable', 'seems capable', 'seems gifted']);
+export { competenceWord } from './MatterCard.tsx';
 
 const SYSTEM_ICON: Partial<Record<LogEntry['kind'], IconName>> = {
   census: 'tied-scroll',
@@ -38,10 +36,13 @@ export function CouncilChat({
   state,
   dispatch,
   onSelect,
+  onTalk,
 }: {
   state: GameState;
   dispatch: (a: Action) => void;
   onSelect: (id: string) => void;
+  /** Opens an audience; an empty list means the whole council. Offered only with a model. */
+  onTalk?: (advisorIds: string[]) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
   const setPieceRef = useRef<HTMLDivElement>(null);
@@ -60,12 +61,12 @@ export function CouncilChat({
     <section className="chat" aria-label="Council">
       <header className="chat-head">
         <h2>Council</h2>
-        <Tip content="Attention: how many advisors you can personally deal with this season (praise, reward, rebuke, banish). Refills each season.">
-          <span className="muted small attention-meter">
-            Attention left: {'●'.repeat(state.attention)}
-            {'○'.repeat(Math.max(0, 2 - state.attention))}
-          </span>
-        </Tip>
+        {hasModel() && (
+          <button type="button" className="ghost small" onClick={() => onTalk?.([])}>
+            Talk to the council
+          </button>
+        )}
+        <AttentionMeter attention={state.attention} />
       </header>
       <div className="feed">
         {history.map(({ e, n }) => (
@@ -80,12 +81,13 @@ export function CouncilChat({
           <SetPiece ref={setPieceRef} state={state} dispatch={dispatch} onSelect={onSelect} />
         )}
         {state.pending.map((p) => (
-          <BriefingThread
+          <MatterCard
             key={p.instanceId}
             state={state}
             instanceId={p.instanceId}
             dispatch={dispatch}
             onSelect={onSelect}
+            onTalk={onTalk}
           />
         ))}
         <div ref={end} data-testid="chat-feed-end" />
@@ -235,182 +237,6 @@ function techName(id: string) {
   } catch {
     return id;
   }
-}
-
-function BriefingThread({
-  state,
-  instanceId,
-  dispatch,
-  onSelect,
-}: {
-  state: GameState;
-  instanceId: string;
-  dispatch: (a: Action) => void;
-  onSelect: (id: string) => void;
-}) {
-  const p = state.pending.find((x) => x.instanceId === instanceId);
-  const order = state.orders.find((o) => o.instanceId === instanceId);
-  const [optionId, setOptionId] = useState<string | null>(order?.optionId ?? null);
-  const [delegateId, setDelegateId] = useState<string | null>(order?.delegateId ?? null);
-  const [editing, setEditing] = useState(!order);
-  if (!p) return null;
-  const b = getBriefing(p.briefingId);
-  const options = p.options ?? b.options;
-  const presenter = presenterOf(state, b);
-  const council = state.characters.filter((c) => c.alive);
-  const opt = options.find((o) => o.id === optionId);
-  const delegate = council.find((c) => c.id === (order?.delegateId ?? delegateId));
-  const ordered = options.find((o) => o.id === order?.optionId);
-
-  const choose = (id: string) => {
-    setOptionId(id);
-    const o = options.find((x) => x.id === id);
-    const natural =
-      council.find((c) => c.office === o?.delegates[0]) ??
-      council.find((c) => o?.delegates.includes(c.office)) ??
-      council[0];
-    setDelegateId(natural?.id ?? null);
-  };
-
-  return (
-    <div className="briefing-thread" data-testid="briefing">
-      <div className="msg from-advisor briefing">
-        {presenter && (
-          <button
-            type="button"
-            className="avatar-btn"
-            onClick={() => onSelect(presenter.id)}
-            aria-label={`Open ${presenter.name}`}
-          >
-            <Portrait c={presenter} size={36} />
-          </button>
-        )}
-        <div className="bubble">
-          <div className="speaker">
-            {presenter?.name ?? 'The council'}{' '}
-            <span className="muted">· {presenter ? OFFICE_TITLE[presenter.office] : ''}</span>
-          </div>
-          <h3>{fill(b.title, state)}</h3>
-          <p>{fill(b.body, state, presenter)}</p>
-        </div>
-      </div>
-
-      {p.candidates && p.candidates.length > 0 ? (
-        <div className="reply" data-testid="appointment-choices">
-          <div className="reply-label">Choose a candidate</div>
-          <div className="choices">
-            {p.candidates.map((cand) => (
-              <button
-                type="button"
-                aria-pressed={optionId === cand.id}
-                key={cand.id}
-                className={
-                  optionId === cand.id
-                    ? 'choice chosen candidate-choice'
-                    : 'choice candidate-choice'
-                }
-                onClick={() => setOptionId(cand.id)}
-              >
-                <div>
-                  <strong>{cand.name}</strong>
-                  <span className="muted" style={{ display: 'block', fontSize: '0.85em' }}>
-                    Backed by {cand.backer.name} · {cand.impressions.join(', ')}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="primary"
-            disabled={!optionId}
-            onClick={() => {
-              if (!optionId) return;
-              dispatch({ type: 'appoint', instanceId, candidateId: optionId });
-            }}
-          >
-            Appoint to office
-          </button>
-        </div>
-      ) : order && !editing && ordered && delegate ? (
-        <div className="msg from-you">
-          <div className="bubble you">
-            <div className="speaker">You</div>"{fill(ordered.label, state)}" {delegate.name} will
-            see to it.
-            <button type="button" className="link" onClick={() => setEditing(true)}>
-              Change
-            </button>
-          </div>
-          <LeaderPortrait seed={state.leaderName} size={36} />
-        </div>
-      ) : (
-        <div className="reply">
-          <div className="reply-label">Your decision</div>
-          <div className="choices">
-            {options.map((o) => (
-              <button
-                type="button"
-                aria-pressed={optionId === o.id}
-                key={o.id}
-                className={optionId === o.id ? 'choice chosen' : 'choice'}
-                onClick={() => choose(o.id)}
-              >
-                {fill(o.label, state)}
-              </button>
-            ))}
-          </div>
-          {opt && (
-            <>
-              <div className="reply-label">Entrust it to</div>
-              <div className="delegates">
-                {council.map((c) => {
-                  const isPrimaryVacant = !council.some((adv) => adv.office === opt.delegates[0]);
-                  const fit =
-                    opt.delegates[0] === c.office
-                      ? 'natural fit'
-                      : isPrimaryVacant
-                        ? 'out of their depth'
-                        : opt.delegates.includes(c.office)
-                          ? 'can do it'
-                          : 'out of their depth';
-                  return (
-                    <button
-                      type="button"
-                      aria-pressed={delegateId === c.id}
-                      key={c.id}
-                      className={delegateId === c.id ? 'delegate chosen' : 'delegate'}
-                      onClick={() => setDelegateId(c.id)}
-                    >
-                      <Portrait c={c} size={32} badge={false} />
-                      <span>
-                        <strong>{c.name}</strong>
-                        <span className="muted">
-                          {fit}, {competenceWord(c.perceived.competence)} · carrying {c.load} matter
-                          {c.load === 1 ? '' : 's'}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-          <button
-            type="button"
-            className="primary"
-            disabled={!optionId || !delegateId}
-            onClick={() => {
-              if (!optionId || !delegateId) return;
-              dispatch({ type: 'order', order: { instanceId, optionId, delegateId } });
-              setEditing(false);
-            }}
-          >
-            Give the order
-          </button>
-        </div>
-      )}
-    </div>
-  );
 }
 
 function EndSeason({ state, onEnd }: { state: GameState; onEnd: () => void }) {

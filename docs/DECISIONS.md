@@ -1,6 +1,6 @@
 # Decisions
 
-_Closed to new entries on 2026-11-29, except D-044 and D-045, which are reserved for issue #152. New decisions live in `docs/decisions/`, one file each._
+_Closed to new entries on 2026-11-29. New decisions live in `docs/decisions/`, one file each._
 
 _Append-only log. Newest at the bottom. Each entry: date, decision, why, alternatives, who decided.
 Reverse a decision with a new entry that references the old one._
@@ -480,9 +480,55 @@ left and arrived in the same end-season, so the road view never showed in normal
 3. **Compatibility rule:** A new optional field needs a default in a migration step; a breaking shape change bumps `SAVE_VERSION` and adds a step.
 **Why:** Prevent corrupted or hand-edited `localStorage` saves from reaching `reduce` with invalid shapes while ensuring every game-produced save loads to an identical `hashState`. **By:** Gemini.
 
-### D-046 · 2026-11-28 · The layout grows with the polity; a "look" control instead of layout overrides
+### D-044 · 2026-11-28 · Audiences: conversation is the default when a model is available (issue #152, part of #151)
 
-(D-044 and D-045 are reserved by issue #152.)
+**Decision:** Free-text conversation with advisors ("audiences"), voiced by Claude through the
+claude.ai artifact `sample` capability, so calls run on Mike's own Claude plan with no API key.
+**When a model is present (`window.claude`), talking is the default way to deal with advisors**
+(owner decision 2026-11-28): each matter leads with "Speak to <presenter>", the advisor dossier leads
+with "Speak with <name>", and the council panel offers "Talk to the council"; the old option buttons
+stay one tap away as "Give a plain order instead", and Banish stays a button. With no model (the
+offline PWA at macrocosm.pages.dev) there is no talk UI at all and the game plays exactly as before.
+D-005 and D-011 still hold: the LLM phrases and acts only through `reduce`; the engine decides. The
+engine writes a private brief per talk (true traits in words, hidden motivator and talents,
+plotting, unexposed lies, true vs. believed stores, pending matters with ids); the model improvises
+talk, opinion and texture but changes the game only through two page tools, `give_order` (a matter
+id and one of its option ids) and `treat` (spends attention). Each builds an engine `Action` and runs
+it through `reduce`; a refused action is reported back to the model as refused. One call voices every
+advisor present (speeches marked `[[advisor_id]]`), each with a fixed manner of speech
+(`src/llm/persona.ts`, no two alike). Code: `src/llm/sample.ts`, `persona.ts`, `audience.ts`,
+`src/ui/components/Audience.tsx`. Transcripts live in `localStorage` only and are not part of
+`GameState`, so saves, replays and balance are untouched. A briefing that already has an order (given
+in an audience) shows that order in the council instead of asking again.
+**Why:** Mike found the question/answer/repeat loop formulaic and wants personas and real
+conversation, with non-determinism as a feature "so long as it has some rails". No API credits; the
+artifact route costs nothing extra. Supersedes the core of PR #57. **Not here:** free instructions and
+own-way orders, the judge, the chronicle (`remember`) and ventures land in their own entries later.
+**Open:** rate limits during long audiences on the Android app are unverified. **By:** Mike
+(direction), Claude (design).
+
+### D-045 · 2026-11-27 · North star: an improvising "mind game", with a hidden purpose
+
+**Decision:** The LLM layer aims at a simplified (no 3D, no open world) version of the adaptive mind
+game in *Ender's Game*: the player can take the game in directions no content planned, and Claude
+improvises with them, while the engine keeps the rails (D-044: the engine directs, the model acts, and
+every change goes through `reduce`). Longer term the game carries a hidden purpose: what works in the
+game should be what works in real management, leadership, politics and international relations,
+worked in through outcomes and character reactions, never as lessons. **Why:** Mike, 2026-11-27, after
+playing the council talk: "what I'm really hoping for" is that game; and "similar to how the Ender's
+Game game had an ulterior purpose ... subtly, invisibly, work in actual best practices".
+**Consequences:** new LLM features are judged by whether they let the player go somewhere unplanned;
+judge rules and content should cite the real practice they model. Recorded in VISION.md "The mind
+game". **By:** Mike.
+
+**Amendment 2026-11-27 (no single right answer).** Mike: the hidden-purpose principles must not be one
+framework per area; these are contested fields, and one framework would make the game easy to game,
+predictable and one-track. Real practice enters as competing theories: held by advisors and rivals as
+worldviews, made true or false per game by hidden conditions, weighed by several lenses with a hidden
+per-game lean, with real tensions left unresolved. What the game rewards is reading the situation.
+**By:** Mike.
+
+### D-046 · 2026-11-28 · The layout grows with the polity; a "look" control instead of layout overrides
 
 **Decision:**
 1. **Layout presets by stage, derived from the era.** The UI is one app shell with layout presets: the

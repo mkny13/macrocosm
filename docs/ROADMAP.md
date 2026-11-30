@@ -65,10 +65,11 @@ Clans and culture:
 
 ## M5 · Conversations
 
-- [ ] Audiences: summon anyone, ask or order outside the inbox (scripted first; possibly inkjs)
-- [ ] LLM prototype behind a flag (D-011): free-text orders mapped to engine actions with
-      clarification; advisor voice generated from engine facts. Free first (WebLLM) behind
-      `src/llm/provider.ts`; the game must still work fully offline with no model.
+- [x] Audiences: talk to anyone, or the whole council, and give orders on matters by talking (D-044; `src/llm/audience.ts`)
+- [ ] LLM conversation, default when a model is available (D-011, D-044): advisor voice generated
+      from engine facts; orders by talk limited to a matter's own options so far. Free-text and
+      own-way orders, judge, chronicle and ventures are the next parts (#151). The game must still
+      work fully offline with no model.
 
 ## M6+ · Scale
 

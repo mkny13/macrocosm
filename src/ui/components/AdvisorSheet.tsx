@@ -15,6 +15,7 @@ import {
   type Treatment,
   yearOf,
 } from '../../engine/index.ts';
+import { hasModel } from '../../llm/sample.ts';
 import { competenceWord } from './CouncilChat.tsx';
 import { Portrait } from './Portrait.tsx';
 import './AdvisorSheet.css';
@@ -50,6 +51,7 @@ export function AdvisorSheet({
   dispatch,
   onIssueStanding,
   onRevokeStanding,
+  onTalk,
 }: {
   state: GameState;
   c: Character;
@@ -58,6 +60,8 @@ export function AdvisorSheet({
   dispatch?: (action: Action) => void;
   onIssueStanding?: (directiveId: string, target?: string) => void;
   onRevokeStanding?: (id: string) => void;
+  /** Opens an audience with this advisor. Offered only when a model is present. */
+  onTalk?: (advisorId: string) => void;
 }) {
   const [armed, setArmed] = useState(false);
   const [pendingDirectiveId, setPendingDirectiveId] = useState<string>('');
@@ -97,6 +101,7 @@ export function AdvisorSheet({
   ];
   const dossier = dossierOf(state, c.id);
   const canAct = state.attention > 0;
+  const talkFirst = hasModel() && c.alive;
 
   const handleIssue = (directiveId: string, target?: string) => {
     if (onIssueStanding) {
@@ -188,6 +193,13 @@ export function AdvisorSheet({
             </li>
           ))}
         </ul>
+        {talkFirst && (
+          <div className="speak-with">
+            <button type="button" className="primary" onClick={() => onTalk?.(c.id)}>
+              Speak with {c.name}
+            </button>
+          </div>
+        )}
         <div className="treat">
           {c.alive ? (
             <>

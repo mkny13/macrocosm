@@ -29,7 +29,7 @@ New games open with a dramatic preamble and guided walkthrough before handing of
 
 1. **Narration slides:** 3–5 slides establishing the leader's inheritance, the state of the band, the geography of the Levant (`{here}`), and the threat of the rival Ash Clan (`{rival}`). Previous/Continue controls allow paging back and forth.
 2. **Council introduction:** The initial council (Keeper of Lore and Hunt Master) greet the new leader with in-character dialogue. Players can inspect each advisor's dossier (`AdvisorSheet`) directly from the greeting cards.
-3. **Voice detection:** When running inside `claude.ai` with active voices (`window.claude`), the council introduction explains the Talk/Summon button for direct oral council; when outside or voices are inactive, this is cleanly omitted.
+3. **Voice detection:** When running inside `claude.ai` with active voices (`window.claude`), the council introduction explains that talking to advisors is the default way to deal with them (D-044); when outside or voices are inactive, this is cleanly omitted and the game is the plain multiple-choice game.
 4. **Coached matter:** In season 0, a docked walkthrough card explains executive orders, delegation clarity/difficulty, court attention points, and doubtful reports, providing glowing focus highlights on the real UI controls (options, delegates, attention, and end-season button).
 5. **Skip preference:** A "Skip the telling" toggle on the Title screen immediately enters unguided seasonal play; this preference persists across browser reloads in `localStorage` under `macrocosm.skipIntro`.
 
@@ -508,11 +508,24 @@ more rope than you meant to give). This applies everywhere, including war (7.7):
   for choices (Mike, 2026-11-26): what you build, whom you raise up, and what you promise keep
   mattering for generations.
 
-## 8. Natural language [planned]
+## 8. Natural language [built, default when available]
 
-Long-term, players talk to advisors in free text. The rule: **the LLM is the actor, the engine is
-the director.** The engine decides every outcome deterministically; the model only (a) maps the
-player's words onto structured engine actions (validated by schema, with clarification when
-ambiguous) and (b) voices advisors using the facts the engine hands it, including the lies the
-engine decided they tell. Misunderstanding stays an engine mechanic, so a model's parsing mistakes
-never silently become game outcomes. See docs/DECISIONS.md D-005.
+Long-term, players talk to advisors in free text, and **when a model is available that is the
+default** (D-044, owner decision 2026-11-28). The rule: **the LLM is the actor, the engine is
+the director.** The engine decides every outcome deterministically; the model only voices advisors
+using the facts the engine hands it, including the lies the engine decided they tell, and pulls two
+engine-checked levers (`give_order`, `treat`), each run through `reduce` and refused if the engine
+refuses. Misunderstanding stays an engine mechanic, so a model's mistakes never silently become game
+outcomes. See docs/DECISIONS.md D-005, D-044 and D-045.
+
+**Where it runs.** Inside a claude.ai artifact, Claude is reached through the `sample` capability on
+Mike's own plan (no API key). With a model, each matter leads with "Speak to <presenter>", the
+dossier leads with "Speak with <name>", and the council panel offers a talk with everyone; the
+plain option buttons stay behind "Give a plain order instead" and Banish stays a button. **Offline
+fallback:** anywhere without `window.claude` (the pages.dev PWA) there is no talk UI and the game is
+the plain multiple-choice game, fully playable.
+
+**Council talk.** One conversation at the chief's fire; address everyone or chosen advisors. Each
+advisor has a fixed manner of speech (`src/llm/persona.ts`), and hidden traits bend the voice. A
+briefing already ordered in talk shows that order in the council. Transcripts live in the browser,
+never in `GameState`. Free-text orders, a judge, the chronicle and ventures come in later parts.

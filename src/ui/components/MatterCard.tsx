@@ -1,0 +1,223 @@
+import { useEffect, useState } from 'react';
+import { getBriefing } from '../../content/index.ts';
+import {
+  type Action,
+  describeLevel,
+  fill,
+  type GameState,
+  OFFICE_TITLE,
+  presenterOf,
+} from '../../engine/index.ts';
+import { hasModel } from '../../llm/sample.ts';
+import { LeaderPortrait, Portrait } from './Portrait.tsx';
+import './MatterCard.css';
+
+export const competenceWord = (v: number) =>
+  describeLevel(v, ['seems inept', 'seems unremarkable', 'seems capable', 'seems gifted']);
+
+/** One pending matter in the council: what is raised, and how the chief answers. With a model
+ * present the chief answers by talking; the plain options wait behind a button (D-044). */
+export function MatterCard({
+  state,
+  instanceId,
+  dispatch,
+  onSelect,
+  onTalk,
+}: {
+  state: GameState;
+  instanceId: string;
+  dispatch: (a: Action) => void;
+  onSelect: (id: string) => void;
+  /** Opens an audience with these advisors. */
+  onTalk?: (advisorIds: string[]) => void;
+}) {
+  const p = state.pending.find((x) => x.instanceId === instanceId);
+  const order = state.orders.find((o) => o.instanceId === instanceId);
+  const [optionId, setOptionId] = useState<string | null>(order?.optionId ?? null);
+  const [delegateId, setDelegateId] = useState<string | null>(order?.delegateId ?? null);
+  // `changing` is only true after the chief chooses to change an order that already stands, so an
+  // order given elsewhere (an audience) shows as an order, not as a decision still to make.
+  const [changing, setChanging] = useState(false);
+  const talkFirst = hasModel() && !p?.candidates?.length;
+  const [plain, setPlain] = useState(false);
+  const orderKey = order ? `${order.optionId}:${order.delegateId}` : '';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new order (from anywhere) resets the editing mode
+  useEffect(() => {
+    setChanging(false);
+    if (orderKey) {
+      setOptionId(order?.optionId ?? null);
+      setDelegateId(order?.delegateId ?? null);
+    }
+  }, [orderKey]);
+  if (!p) return null;
+  const b = getBriefing(p.briefingId);
+  const options = p.options ?? b.options;
+  const presenter = presenterOf(state, b);
+  const council = state.characters.filter((c) => c.alive);
+  const opt = options.find((o) => o.id === optionId);
+  const delegate = council.find((c) => c.id === (order?.delegateId ?? delegateId));
+  const ordered = options.find((o) => o.id === order?.optionId);
+
+  const choose = (id: string) => {
+    setOptionId(id);
+    const o = options.find((x) => x.id === id);
+    const natural =
+      council.find((c) => c.office === o?.delegates[0]) ??
+      council.find((c) => o?.delegates.includes(c.office)) ??
+      council[0];
+    setDelegateId(natural?.id ?? null);
+  };
+
+  return (
+    <div className="briefing-thread" data-testid="briefing">
+      <div className="msg from-advisor briefing">
+        {presenter && (
+          <button
+            type="button"
+            className="avatar-btn"
+            onClick={() => onSelect(presenter.id)}
+            aria-label={`Open ${presenter.name}`}
+          >
+            <Portrait c={presenter} size={36} />
+          </button>
+        )}
+        <div className="bubble">
+          <div className="speaker">
+            {presenter?.name ?? 'The council'}{' '}
+            <span className="muted">· {presenter ? OFFICE_TITLE[presenter.office] : ''}</span>
+          </div>
+          <h3>{fill(b.title, state)}</h3>
+          <p>{fill(b.body, state, presenter)}</p>
+        </div>
+      </div>
+
+      {p.candidates && p.candidates.length > 0 ? (
+        <div className="reply" data-testid="appointment-choices">
+          <div className="reply-label">Choose a candidate</div>
+          <div className="choices">
+            {p.candidates.map((cand) => (
+              <button
+                type="button"
+                aria-pressed={optionId === cand.id}
+                key={cand.id}
+                className={
+                  optionId === cand.id
+                    ? 'choice chosen candidate-choice'
+                    : 'choice candidate-choice'
+                }
+                onClick={() => setOptionId(cand.id)}
+              >
+                <div>
+                  <strong>{cand.name}</strong>
+                  <span className="muted" style={{ display: 'block', fontSize: '0.85em' }}>
+                    Backed by {cand.backer.name} · {cand.impressions.join(', ')}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="primary"
+            disabled={!optionId}
+            onClick={() => {
+              if (!optionId) return;
+              dispatch({ type: 'appoint', instanceId, candidateId: optionId });
+            }}
+          >
+            Appoint to office
+          </button>
+        </div>
+      ) : order && !changing && ordered && delegate ? (
+        <div className="msg from-you">
+          <div className="bubble you">
+            <div className="speaker">You</div>"{fill(ordered.label, state)}" {delegate.name} will
+            see to it.
+            <button type="button" className="link" onClick={() => setChanging(true)}>
+              Change
+            </button>
+          </div>
+          <LeaderPortrait seed={state.leaderName} size={36} />
+        </div>
+      ) : talkFirst && !plain ? (
+        <div className="reply matter-talk">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => onTalk?.(presenter ? [presenter.id] : [])}
+          >
+            Speak to {presenter?.name ?? 'the council'}
+          </button>
+          <button type="button" className="link" onClick={() => setPlain(true)}>
+            Give a plain order instead
+          </button>
+        </div>
+      ) : (
+        <div className="reply">
+          <div className="reply-label">Your decision</div>
+          <div className="choices">
+            {options.map((o) => (
+              <button
+                type="button"
+                aria-pressed={optionId === o.id}
+                key={o.id}
+                className={optionId === o.id ? 'choice chosen' : 'choice'}
+                onClick={() => choose(o.id)}
+              >
+                {fill(o.label, state)}
+              </button>
+            ))}
+          </div>
+          {opt && (
+            <>
+              <div className="reply-label">Entrust it to</div>
+              <div className="delegates">
+                {council.map((c) => {
+                  const isPrimaryVacant = !council.some((adv) => adv.office === opt.delegates[0]);
+                  const fit =
+                    opt.delegates[0] === c.office
+                      ? 'natural fit'
+                      : isPrimaryVacant
+                        ? 'out of their depth'
+                        : opt.delegates.includes(c.office)
+                          ? 'can do it'
+                          : 'out of their depth';
+                  return (
+                    <button
+                      type="button"
+                      aria-pressed={delegateId === c.id}
+                      key={c.id}
+                      className={delegateId === c.id ? 'delegate chosen' : 'delegate'}
+                      onClick={() => setDelegateId(c.id)}
+                    >
+                      <Portrait c={c} size={32} badge={false} />
+                      <span>
+                        <strong>{c.name}</strong>
+                        <span className="muted">
+                          {fit}, {competenceWord(c.perceived.competence)} · carrying {c.load} matter
+                          {c.load === 1 ? '' : 's'}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            className="primary"
+            disabled={!optionId || !delegateId}
+            onClick={() => {
+              if (!optionId || !delegateId) return;
+              dispatch({ type: 'order', order: { instanceId, optionId, delegateId } });
+              setChanging(false);
+            }}
+          >
+            Give the order
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
