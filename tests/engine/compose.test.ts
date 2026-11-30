@@ -167,7 +167,7 @@ describe('composed matters', () => {
 });
 
 describe('thread factors (#184)', () => {
-  const thread = (s: GameState, status: Thread['status'], filled: number): Thread => ({
+  const thread = (_s: GameState, status: Thread['status'], filled: number): Thread => ({
     id: 't-x',
     title: 'The bride in the Ash camp',
     stakes: 'An insult if neglected.',
@@ -221,5 +221,15 @@ describe('thread factors (#184)', () => {
           .some((f) => f.threadId),
       ).toBe(false);
     }
+  });
+
+  it('(d) a full clock is never drawn: it comes back as its own matter this season', () => {
+    const s = newGame(7);
+    const t = { ...s, threads: [thread(s, 'open', 6)] };
+    expect(
+      draws(t)
+        .flat()
+        .some((f) => f.threadId),
+    ).toBe(false);
   });
 });

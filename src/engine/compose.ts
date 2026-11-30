@@ -82,11 +82,17 @@ function bindSubject(
   return c ? { id: c.id, turn: state.turn } : undefined;
 }
 
-/** The open thread a thread factor binds: the oldest open one at that closeness. */
+/**
+ * The open thread a thread factor binds: the oldest open one at that closeness. A full clock is
+ * skipped: that thread comes back as its own matter this season, so no other matter foreshadows it.
+ */
 function bindThread(state: GameState, f: FactorDef): Thread | undefined {
   if (!f.requiresOpenThread) return undefined;
   return (state.threads ?? []).find(
-    (t) => t.status === 'open' && threadCloseness(t) === f.requiresOpenThread,
+    (t) =>
+      t.status === 'open' &&
+      t.clock.filled < t.clock.size &&
+      threadCloseness(t) === f.requiresOpenThread,
   );
 }
 
