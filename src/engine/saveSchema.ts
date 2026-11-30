@@ -106,7 +106,13 @@ export const pendingSchema = z.object({
   composed: z
     .object({
       seedId: z.string(),
-      factors: z.array(z.object({ id: z.string(), subjectId: z.string().optional() })),
+      factors: z.array(
+        z.object({
+          id: z.string(),
+          subjectId: z.string().optional(),
+          threadId: z.string().optional(),
+        }),
+      ),
       lastSettled: z.object({ turn: z.number().int(), how: z.string(), by: z.string() }).optional(),
     })
     .optional(),

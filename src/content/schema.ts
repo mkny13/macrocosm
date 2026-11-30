@@ -108,6 +108,11 @@ export const factorSchema = z
     scalePct: z.number().int().min(80).max(125).optional(),
     /** If set, pairs only with these seed (briefing) ids. */
     seeds: z.array(z.string().min(1)).optional(),
+    /**
+     * Thread factors (#184): eligible only while an open thread is this close to coming back.
+     * The factor binds that thread; `{thread}` in its text is the thread's title.
+     */
+    requiresOpenThread: z.enum(['stirring', 'close']).optional(),
   })
   .strict();
 export type FactorDef = z.infer<typeof factorSchema>;

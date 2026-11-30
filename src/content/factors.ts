@@ -3,7 +3,8 @@ import type { FactorInput } from './schema.ts';
 // Factors: one plain line each, drawn from the state of the tribe. A matter is a seed (a briefing)
 // plus 1-2 of these. The text is the offline fallback and the input to the model-written scene.
 // People and history factors also need a fact the engine checks (see engine/compose.ts):
-// `subject` binds an advisor; the three history ids read the seed's last settlement.
+// `subject` binds an advisor; the three history ids read the seed's last settlement, and the two
+// thread factors bind an open thread (`{thread}` is its title).
 
 export const RAW_FACTORS: FactorInput[] = [
   // place: the season and the ground under the band
@@ -130,5 +131,23 @@ export const RAW_FACTORS: FactorInput[] = [
     when: {},
     weight: 3,
     scalePct: 95,
+  },
+  // history: a lead the chief opened, still running (#184). Eligible only with a matching thread.
+  {
+    id: 'history-thread-stirring',
+    family: 'history',
+    text: 'Talk keeps returning to {thread}: it has not gone away.',
+    when: {},
+    weight: 2,
+    requiresOpenThread: 'stirring',
+  },
+  {
+    id: 'history-thread-close',
+    family: 'history',
+    text: '{thread} is close to coming to a head, and everyone can feel it.',
+    when: {},
+    weight: 2,
+    requiresOpenThread: 'close',
+    scalePct: 105,
   },
 ];

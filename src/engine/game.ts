@@ -122,18 +122,51 @@ export function newGame(seed: number): GameState {
 
 // ---------------------------------------------------------------- actions
 
+/** Deep copy of plain JSON data (objects, arrays, primitives); much faster than structuredClone here. */
+function cloneData<T>(v: T): T {
+  if (typeof v !== 'object' || v === null) return v;
+  if (Array.isArray(v)) return v.map(cloneData) as T;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(v)) out[k] = cloneData((v as Record<string, unknown>)[k]);
+  return out as T;
+}
+
+/**
+ * The working copy one action mutates. `log` and `resolutions` are append-only histories and
+ * most of the state's size, so their entries are shared with `prev` instead of deep-copied:
+ * log entries are never edited after they are written, and a resolution is copied one level
+ * deep because only its top-level flags (`exposed`) change later. Everything else is deep-copied.
+ * Key order is kept so hashState() is unchanged. See docs/decisions/2026-11-30-reduce-sharing.md.
+ */
+function workingCopy(prev: GameState): GameState {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(prev)) {
+    if (k === 'log') out[k] = prev.log.slice();
+    else if (k === 'resolutions') out[k] = prev.resolutions.map((r) => ({ ...r }));
+    else out[k] = cloneData(v);
+  }
+  return out as unknown as GameState;
+}
+
 /** Apply a player action. Pure: returns a new state; invalid actions return the input unchanged. */
 export function reduce(prev: GameState, action: Action): GameState {
   if (prev.status.kind !== 'playing') return prev;
   if (action.type === 'acknowledgeTriumph' && !prev.activeTriumph) return prev;
-  const state = structuredClone(prev);
+  const state = workingCopy(prev);
   const rng = Rng.fromState(state.rng);
+  if (!applyAction(state, rng, action)) return prev;
+  state.rng = rng.state();
+  return state;
+}
+
+/** Mutate `state` (a working copy) for one action. Returns false if the action is invalid. */
+function applyAction(state: GameState, rng: Rng, action: Action): boolean {
   switch (action.type) {
     case 'order': {
       const { order } = action;
       const p = state.pending.find((x) => x.instanceId === order.instanceId);
       // A thread come back has no options: it is settled only the chief's own way (#178).
-      if (!p || p.threadId) return prev;
+      if (!p || p.threadId) return false;
       if (p.candidates && p.office) {
         const cand = p.candidates.find((c) => c.id === order.optionId);
         if (cand) {
@@ -142,24 +175,24 @@ export function reduce(prev: GameState, action: Action): GameState {
         }
       }
       const c = byId(state, order.delegateId);
-      if (!c?.alive) return prev;
+      if (!c?.alive) return false;
       const b = getBriefing(p.briefingId);
       const availableOptions = p.options ?? b.options;
-      if (!availableOptions.some((o) => o.id === order.optionId)) return prev;
+      if (!availableOptions.some((o) => o.id === order.optionId)) return false;
       state.orders = state.orders.filter((o) => o.instanceId !== order.instanceId);
       state.orders.push({ ...order });
       break;
     }
     case 'appoint': {
       const p = state.pending.find((x) => x.instanceId === action.instanceId);
-      if (!p?.candidates || !p.office) return prev;
+      if (!p?.candidates || !p.office) return false;
       const cand = p.candidates.find((c) => c.id === action.candidateId);
-      if (!cand) return prev;
+      if (!cand) return false;
       appointCandidate(state, rng, p, cand);
       break;
     }
     case 'cancelOrder':
-      if (!state.orders.some((o) => o.instanceId === action.instanceId)) return prev;
+      if (!state.orders.some((o) => o.instanceId === action.instanceId)) return false;
       state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
       break;
     case 'record': {
@@ -167,13 +200,13 @@ export function reduce(prev: GameState, action: Action): GameState {
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, CHRONICLE_TEXT);
-      if (!text) return prev;
+      if (!text) return false;
       const about = action.about ?? [];
-      if (about.some((id) => !state.characters.some((c) => c.id === id))) return prev;
+      if (about.some((id) => !state.characters.some((c) => c.id === id))) return false;
       const chronicle = state.chronicle ?? [];
       if (chronicle.filter((e) => e.turn === state.turn).length >= CHRONICLE_PER_SEASON)
-        return prev;
-      if (chronicle.some((e) => e.text.toLowerCase() === text.toLowerCase())) return prev;
+        return false;
+      if (chronicle.some((e) => e.text.toLowerCase() === text.toLowerCase())) return false;
       state.chronicle = [
         ...chronicle,
         { turn: state.turn, text, ...(about.length ? { about: [...about] } : {}) },
@@ -181,45 +214,45 @@ export function reduce(prev: GameState, action: Action): GameState {
       break;
     }
     case 'judged':
-      if (!applyJudged(state, action, rng)) return prev;
+      if (!applyJudged(state, action, rng)) return false;
       break;
     case 'startVenture':
-      if (!startVenture(state, action)) return prev;
+      if (!startVenture(state, action)) return false;
       break;
     case 'dropVenture':
-      if (!dropVenture(state, action.id)) return prev;
+      if (!dropVenture(state, action.id)) return false;
       break;
     case 'openThread':
-      if (!openThread(state, action)) return prev;
+      if (!openThread(state, action)) return false;
       break;
     case 'tickThread':
-      if (!tickThread(state, action.id, action.by)) return prev;
+      if (!tickThread(state, action.id, action.by)) return false;
       break;
     case 'endThread':
-      if (!endThread(state, action.id, action.outcome)) return prev;
+      if (!endThread(state, action.id, action.outcome)) return false;
       break;
     case 'setThreadText':
-      if (!setThreadText(state, action)) return prev;
+      if (!setThreadText(state, action)) return false;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);
-      if (!c?.alive || state.attention <= 0) return prev;
-      if (action.treatment === 'reward' && state.believed.food < 10) return prev;
+      if (!c?.alive || state.attention <= 0) return false;
+      if (action.treatment === 'reward' && state.believed.food < 10) return false;
       state.attention--;
       treat(state, rng, c, action.treatment);
       break;
     }
     case 'setPieceChoice': {
       const ok = reduceSetPieceChoice(state, rng, action);
-      if (!ok) return prev;
+      if (!ok) return false;
       break;
     }
     case 'setMatterText': {
       const p = state.pending.find((x) => x.instanceId === action.instanceId);
-      if (!p) return prev;
+      if (!p) return false;
       const fields = [action.title, action.opening, action.situation];
       if (fields.some((f) => typeof f !== 'string' || f.trim() === '' || f.length > 600))
-        return prev;
+        return false;
       p.composedText = {
         title: action.title,
         opening: action.opening,
@@ -238,25 +271,25 @@ export function reduce(prev: GameState, action: Action): GameState {
       try {
         directive = getStandingDirective(action.directiveId);
       } catch {
-        return prev;
+        return false;
       }
       const holder = byId(state, action.holderId);
-      if (!holder?.alive) return prev;
-      if (!directive.offices.includes(holder.office)) return prev;
+      if (!holder?.alive) return false;
+      if (!directive.offices.includes(holder.office)) return false;
 
       let targetId: string | undefined;
       if (directive.target === 'character') {
-        if (!action.target) return prev;
+        if (!action.target) return false;
         const target = byId(state, action.target);
-        if (!target?.alive || target.id === holder.id) return prev;
+        if (!target?.alive || target.id === holder.id) return false;
         targetId = target.id;
       } else {
         targetId = action.target;
       }
 
       const holderOrders = (state.standing ?? []).filter((o) => o.holderId === holder.id);
-      if (holderOrders.some((o) => o.directiveId === directive.id)) return prev;
-      if (holderOrders.length >= 2) return prev;
+      if (holderOrders.some((o) => o.directiveId === directive.id)) return false;
+      if (holderOrders.length >= 2) return false;
 
       if (!state.standing) state.standing = [];
       state.standing.push({
@@ -269,13 +302,12 @@ export function reduce(prev: GameState, action: Action): GameState {
       break;
     }
     case 'revokeStanding': {
-      if (!state.standing?.some((o) => o.id === action.id)) return prev;
+      if (!state.standing?.some((o) => o.id === action.id)) return false;
       state.standing = state.standing.filter((o) => o.id !== action.id);
       break;
     }
   }
-  state.rng = rng.state();
-  return state;
+  return true;
 }
 
 function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
