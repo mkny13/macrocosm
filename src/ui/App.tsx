@@ -15,6 +15,7 @@ import { SeasonSummary } from './components/SeasonSummary.tsx';
 import { StatusBar } from './components/StatusBar.tsx';
 import { markJudged, unjudged } from './freeOrders.ts';
 import { FireLayout } from './layout/FireLayout.tsx';
+import { EyeIcon, LookView } from './layout/LookView.tsx';
 import { Shell } from './layout/Shell.tsx';
 import { stageOf } from './layout/stage.ts';
 import { useGame } from './store.ts';
@@ -45,6 +46,7 @@ export function App() {
     };
   }, [menuOpen]);
   const [view, setView] = useState<'camp' | 'map'>('camp');
+  const [looking, setLooking] = useState(false);
   const [dismissedTurn, setDismissedTurn] = useState<number>(() =>
     // On resume mid-game, the previous season's summary has not been seen yet.
     state && state.turn > 0 ? state.turn - 1 : (state?.turn ?? 0),
@@ -208,6 +210,15 @@ export function App() {
           </button>
         </div>
       )}
+      <button
+        type="button"
+        className="ghost small look-button"
+        title="Look: see the camp or map full screen"
+        onClick={() => setLooking(true)}
+      >
+        <EyeIcon />
+        <span>Look</span>
+      </button>
       <div className="menu-wrap" ref={menuRef}>
         <button
           type="button"
@@ -244,6 +255,37 @@ export function App() {
         introPhase !== 'done' ? `intro-active coach-active coach-step-${coachedStep + 1}` : ''
       }`}
       topBar={topBar}
+      look={
+        looking
+          ? (top: number) => (
+              <LookView
+                stage={stage}
+                top={top}
+                onClose={() => setLooking(false)}
+                scenes={{
+                  fire: (
+                    <Scene
+                      state={state}
+                      selectedId={null}
+                      onSelect={(id) => {
+                        setLooking(false);
+                        setSelected(id);
+                      }}
+                    />
+                  ),
+                }}
+                map={
+                  <MapOfReports
+                    believed={state.world.believed}
+                    here={state.world.here}
+                    characters={state.characters}
+                    turn={state.turn}
+                  />
+                }
+              />
+            )
+          : undefined
+      }
       statusBar={<StatusBar state={state} phone={isPhone} className="status-bar" />}
     >
       {introPhase !== 'done' && (

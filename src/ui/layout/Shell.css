@@ -106,3 +106,58 @@
   line-height: 1.4;
   text-align: center;
 }
+
+/* ---------- Look: scene or map full screen under the bars ---------- */
+
+.shell {
+  position: relative;
+}
+
+.look-view {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.look-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--paper-edge);
+}
+
+.look-close {
+  min-height: 40px;
+  min-width: 64px;
+}
+
+.look-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.look-body > .scene,
+.look-body > .map-of-reports {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.topbar .look-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
