@@ -1,6 +1,6 @@
 # Roadmap
 
-_Updated 2026-11-26. Each milestone ends with something Mike can play. Items become GitHub issues;
+_Updated 2026-11-30. Each milestone ends with something Mike can play. Items become GitHub issues;
 Mahler works them. Mark items done here when they merge._
 
 ## M0 · Bootstrap ✅
@@ -11,7 +11,7 @@ Mahler works them. Mark items done here when they merge._
 - [x] PWA + single-file playtest build, autosave
 - [x] Tests: unit, property, replay, balance bands, purity; Playwright smoke; CI = `npm run verify`
 
-## M1 · The road: survival on the move (next)
+## M1 · The road: survival on the move ✅
 
 The opening Mike described (DESIGN.md 7.4): an inherited chief leading a nomadic band, Oregon Trail
 meets Civ's first turns. Each item is a separate issue and leaves the game playable.
@@ -19,12 +19,12 @@ meets Civ's first turns. Each item is a separate issue and leaves the game playa
 - [x] Stable play URL on Cloudflare Pages (#7)
 - [x] Endless play: no turn limit; the Gathering of Clans becomes a triumph you can play past (D-013, #10)
 - [x] Council of two: start with elder and hunter; war leader and speaker join when first needed; inherited-chief backstory (D-015, #11)
-- [ ] Places and the believed map: places/routes as content data, true vs. believed, drawn as a map of reports (D-016, engine #12, map #13)
+- [x] Places and the believed map: places/routes as content data, true vs. believed, drawn as a map of reports (D-016, engine #12, map #13)
 - [x] Scouts: send someone to look; their report fills the map, honestly or not (#14)
-- [ ] Migration: decide when to move and where; route hazards; arriving reveals the truth of a place (#15)
-- [ ] The land changes: herds move, weather turns, sickness, fire; events depend on season and place (#16)
+- [x] Migration: decide when to move and where; route hazards; arriving reveals the truth of a place (#15)
+- [x] The land changes: herds move, weather turns, sickness, fire; events depend on season and place (#16)
 - [x] Season summary: what you ordered vs. what you were told (#3)
-- [ ] The great hunt: the first set piece (#25)
+- [x] The great hunt: the first set piece (#25)
 
 ## M2 · People and clans
 
@@ -32,20 +32,32 @@ People first (DESIGN.md 7.14, D-025), the part Mike called one of the keys to th
 
 - [x] Motivators instead of only dark agendas, plus hidden talents (#38)
 - [x] Load, burnout and growth: stars get stretched, the passed-over notice, people grow into trust (#39)
-- [ ] Debts and grudges: advisors remember what you did, and quirks colour how they act (#40)
-- [ ] Appointing is political: candidates with backers when an office opens (#41)
+- [x] Debts and grudges: advisors remember what you did, and quirks colour how they act (#40)
+- [x] Appointing is political: candidates with backers when an office opens (#41)
 - [ ] Motives that change through events (advisor arcs)
 
-Clans and culture:
+Clans and culture: moved to **M2b · Neighbours** below.
 
-
-- [ ] Other clans as neighbours: shared grounds, trade, marriage alliances, a clan asking to join, feuds
-- [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for
 - [ ] Discoveries as pitches you back or bury, plus organic growth from what the band does (D-020)
 - [x] Standing orders (per-advisor form of the "Standing agenda" line, DESIGN.md 7.5): advisors pursue a standing directive on their own; the sensible bot issues and revokes them, bands unchanged
 - [x] Advisor dossier (#4)
-- [ ] Second opinions (#6)
+- [x] Second opinions (#6)
 - [x] Grow tribal content toward 30+ briefings, rewritten for life on the move (#5)
+
+## M2b · Neighbours (next)
+
+Chosen by Mike 2026-11-30 as the next phase, before settling (docs/decisions/2026-11-30-neighbouring-clans.md,
+DESIGN.md 7.16, goal #231). Each step leaves the game playable.
+
+- [ ] Clans as real things: three neighbours plus the Ash Clan, true and believed, moving with the seasons, with remembered standing (#232)
+- [ ] Clans on the map of reports, and what you've been told about each (#235)
+- [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for (#233)
+- [ ] First contact and the speaker as your biased channel to each clan (#234)
+- [ ] Clan situations (shared grounds, feuds, courtships, debts) as factors and open threads (#236)
+- [ ] The trading meet: a set piece with offer and counter-offer (#237)
+- [ ] Parley: talk face to face with another clan's chief at meets (model voices them; multiple choice offline) (#238)
+- [ ] A clan asks to join: their chief takes a council seat (#239)
+- [ ] The Gathering of Clans earned through these relationships (#240)
 
 ## M3 · Blood and succession
 
@@ -54,6 +66,12 @@ Clans and culture:
 - [ ] War by objective, commander and leash; in this era the chief can lead in person (D-018)
 
 ## M4 · Settling down: the first transition
+
+_Parked 2026-11-30 behind Neighbours. Open questions to settle with Mike when we get here (Claude's
+picks in brackets): is settling one-way [yes, but a settlement can be abandoned at a steep price];
+what is a year turn [one turn per year, seasons as flavour]; can the chief force the vote over the
+council [yes, raising split and coup odds]; how to test it [a "Begin at the settling" new-game start];
+should the coup crisis (M3) land first [yes, the settling vote is the most coup-prone moment]._
 
 - [ ] Settling is your decision once conditions allow; the council fights over it (D-020)
 - [ ] The hall layout preset, with era-change narration and a one-time tour of what moved (D-046)
