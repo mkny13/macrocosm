@@ -235,7 +235,7 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       if (!endThread(state, action.id, action.outcome)) return false;
       break;
     case 'interrupt':
-      if (!interrupt(state)) return prev;
+      if (!interrupt(state)) return false;
       break;
     case 'setThreadText':
       if (!setThreadText(state, action)) return false;
