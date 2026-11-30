@@ -2,16 +2,16 @@
 // asset store. Outside claude.ai there is no database and the sheet says so (PWA fallback is a
 // separate issue).
 
-import { type Assets, type Db, getCapability, inArtifact } from '../runtime.ts';
+import { type Assets, type Db, getCapability, inArtifact, type UploadedAsset } from '../runtime.ts';
 import {
   buildRecord,
   describeScreen,
   type Environment,
+  type FeedbackRecord,
   type ImageRef,
   readRawSave,
   readTalks,
   recordId,
-  SAVE_INLINE_MAX,
 } from './capture.ts';
 import { recentErrors } from './errors.ts';
 
@@ -33,6 +33,41 @@ export interface SinkDeps {
 }
 
 export const NO_DB_MESSAGE = "Feedback can't be saved here. Your words stay in the box.";
+/** Byte budget for one note; db documents cap at 256 KiB serialized. */
+export const DOC_BUDGET = 240_000;
+
+const bytes = (r: FeedbackRecord) => new TextEncoder().encode(JSON.stringify(r)).length;
+
+// A retry after a failed write reuses what already went up instead of uploading it again.
+const uploaded = new WeakMap<Blob, UploadedAsset>();
+async function upload(assets: Assets, blob: Blob): Promise<UploadedAsset> {
+  const done = uploaded.get(blob);
+  if (done) return done;
+  const up = await assets.upload(blob);
+  uploaded.set(blob, up);
+  return up;
+}
+
+/** Keep the note under the db limit: the save goes to an asset first, then context is trimmed. */
+async function fitRecord(record: FeedbackRecord, assets: Assets | null, rawSave: string | null) {
+  if (bytes(record) <= DOC_BUDGET) return;
+  if (record.save) {
+    record.save = null;
+    try {
+      if (!assets) throw new Error('no assets');
+      const up = await assets.upload(new Blob([rawSave ?? ''], { type: 'application/json' }));
+      record.saveAsset = { id: up.id, url: up.url };
+    } catch {
+      record.saveOmitted = true;
+    }
+  }
+  if (bytes(record) <= DOC_BUDGET) return;
+  record.talks = {};
+  record.errors = record.errors.slice(-20).map(({ stack: _stack, ...e }) => e);
+  record.recentLog = record.recentLog.slice(-10);
+  if (bytes(record) > DOC_BUDGET) record.text = record.text.slice(0, 20_000);
+}
+
 const NO_ASSETS_NOTICE = 'Saved without pictures: this page cannot keep images.';
 
 function errorText(e: unknown): string {
@@ -54,7 +89,7 @@ export async function send(draft: Draft, deps: SinkDeps): Promise<SendResult> {
     if (assets) {
       for (const img of draft.images) {
         try {
-          const up = await assets.upload(img.blob);
+          const up = await upload(assets, img.blob);
           images.push({ id: up.id, url: up.url, source: img.source });
         } catch {
           notice = 'Some pictures could not be kept; your words were.';
@@ -69,18 +104,7 @@ export async function send(draft: Draft, deps: SinkDeps): Promise<SendResult> {
       talks: deps.storage ? readTalks(deps.storage, seedOf(deps.rawSave)) : {},
       images,
     });
-    if (record.save && record.save.length > SAVE_INLINE_MAX) {
-      record.save = null;
-      try {
-        if (!assets) throw new Error('no assets');
-        const up = await assets.upload(
-          new Blob([deps.rawSave ?? ''], { type: 'application/json' }),
-        );
-        record.saveAsset = { id: up.id, url: up.url };
-      } catch {
-        record.saveOmitted = true;
-      }
-    }
+    await fitRecord(record, assets, deps.rawSave);
     const id = recordId(record);
     await db.doc(`feedback/${id}`).set(record as unknown as Record<string, unknown>);
     return notice ? { ok: true, id, notice } : { ok: true, id };

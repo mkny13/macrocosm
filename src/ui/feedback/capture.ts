@@ -7,8 +7,6 @@ import { SAVE_KEY } from '../store.ts';
 import type { ErrorEntry } from './errors.ts';
 
 export const RECENT_LOG = 30;
-/** Above this the save goes up as a JSON asset instead of inline (db documents cap at 256 KiB). */
-export const SAVE_INLINE_MAX = 150_000;
 const TALK_LINES = 20;
 const TALK_KEY_PREFIX = 'macrocosm.talk.';
 

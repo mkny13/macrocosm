@@ -9,11 +9,10 @@ import {
   type Environment,
   RECENT_LOG,
   recordId,
-  SAVE_INLINE_MAX,
 } from '../../src/ui/feedback/capture.ts';
 import { clearErrors, ERROR_CAP, recentErrors, recordError } from '../../src/ui/feedback/errors.ts';
 import { fitWithin } from '../../src/ui/feedback/images.ts';
-import { NO_DB_MESSAGE, type SendResult, send } from '../../src/ui/feedback/sink.ts';
+import { DOC_BUDGET, NO_DB_MESSAGE, type SendResult, send } from '../../src/ui/feedback/sink.ts';
 import type { Assets, Db } from '../../src/ui/runtime.ts';
 
 const SAVE_KEY = 'macrocosm.save.v3';
@@ -205,11 +204,51 @@ describe('sending', () => {
   it('moves a large save to an asset, keeping the document small', async () => {
     const { db, writes } = fakeDb();
     const { assets, uploads } = fakeAssets();
-    const raw = JSON.stringify({ ...savedGame(), pad: 'x'.repeat(SAVE_INLINE_MAX) });
+    // Quotes double when escaped, so a save under the budget in characters can be over it in bytes.
+    const raw = JSON.stringify({ ...savedGame(), pad: '"é'.repeat(DOC_BUDGET / 3) });
     await send({ text: 'big', images: [] }, { db, assets, env, rawSave: raw });
     expect(uploads[0]?.type).toBe('application/json');
     expect(writes[0]?.data).toMatchObject({ save: null, saveAsset: { id: 'a1' } });
-    expect(JSON.stringify(writes[0]?.data).length).toBeLessThan(SAVE_INLINE_MAX);
+    const size = new TextEncoder().encode(JSON.stringify(writes[0]?.data)).length;
+    expect(size).toBeLessThanOrEqual(DOC_BUDGET);
+  });
+
+  it('trims context when even without the save the note is too big', async () => {
+    const { db, writes } = fakeDb();
+    for (let i = 0; i < 50; i++) recordError('console.error', ['x'.repeat(2000)], 'y'.repeat(2000));
+    const huge = Array.from({ length: 60 }, () => ({ kind: 'you', text: 'z'.repeat(4000) }));
+    localStorage.setItem('macrocosm.talk.4242.council', JSON.stringify(huge));
+    const raw = JSON.stringify(savedGame());
+    const res = await send(
+      { text: 'w'.repeat(300_000), images: [] },
+      { db, assets: null, env, rawSave: raw, storage: localStorage },
+    );
+    expect(res.ok).toBe(true);
+    expect(writes[0]?.data).toMatchObject({ save: null, saveOmitted: true, talks: {} });
+    const size = new TextEncoder().encode(JSON.stringify(writes[0]?.data)).length;
+    expect(size).toBeLessThanOrEqual(DOC_BUDGET);
+    clearErrors();
+  });
+
+  it('does not upload pictures twice when a write is retried', async () => {
+    const { assets, uploads } = fakeAssets();
+    let fail = true;
+    const db: Db = {
+      doc: () => ({
+        set: async () => {
+          if (fail) throw { code: 'unavailable' };
+        },
+      }),
+    };
+    const draft = {
+      text: 'x',
+      images: [{ blob: new Blob(['i'], { type: 'image/png' }), source: 'pasted' as const }],
+    };
+    const deps = { db, assets, env, rawSave: null };
+    expect((await send(draft, deps)).ok).toBe(false);
+    fail = false;
+    expect((await send(draft, deps)).ok).toBe(true);
+    expect(uploads).toHaveLength(1);
   });
 });
 

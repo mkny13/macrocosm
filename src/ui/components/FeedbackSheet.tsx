@@ -71,27 +71,36 @@ export function FeedbackSheet({
 
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
-  useEffect(
-    () => () => {
+  // Pictures still being shrunk count against the cap, so quick pastes can't overrun it.
+  const inFlight = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       for (const p of pickedRef.current) revoke(p.url);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const addImages = async (blobs: Blob[], source: Picked['source']) => {
-    const room = MAX_IMAGES - pickedRef.current.length;
+    const room = MAX_IMAGES - pickedRef.current.length - inFlight.current;
     if (room <= 0) {
       setMessage(`At most ${MAX_IMAGES} pictures.`);
       return;
     }
     const chosen = blobs.filter((b) => b.type.startsWith('image/')).slice(0, room);
+    inFlight.current += chosen.length;
     const shrunk = await Promise.all(chosen.map(shrinkImage));
-    setPicked((p) =>
-      [
-        ...p,
-        ...shrunk.map((blob) => ({ key: nextKey.current++, blob, url: objectUrl(blob), source })),
-      ].slice(0, MAX_IMAGES),
-    );
+    inFlight.current -= chosen.length;
+    if (!mounted.current) return;
+    const added = shrunk.map((blob) => ({
+      key: nextKey.current++,
+      blob,
+      url: objectUrl(blob),
+      source,
+    }));
+    pickedRef.current = [...pickedRef.current, ...added];
+    setPicked((p) => [...p, ...added]);
   };
 
   const remove = (key: number) => {
@@ -114,15 +123,21 @@ export function FeedbackSheet({
       ...picked.map((p) => ({ blob: p.blob, source: p.source })),
     ];
     const result = await onSend({ text, images }, env);
+    if (!mounted.current) return;
     setSending(false);
     if (result.ok) onClose(result);
     else setMessage(result.message);
   };
 
+  // Once a note is on its way it cannot be called back, so the sheet stays until it lands.
+  const cancel = () => {
+    if (!sending) onClose(null);
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     // Keys typed here are the note's, never the game's.
     e.stopPropagation();
-    if (e.key === 'Escape') onClose(null);
+    if (e.key === 'Escape') cancel();
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       void submit();
@@ -147,7 +162,7 @@ export function FeedbackSheet({
         className="fb-dismiss"
         aria-label="Dismiss"
         tabIndex={-1}
-        onClick={() => onClose(null)}
+        onClick={cancel}
       />
       <div
         className="fb-sheet"
@@ -226,7 +241,7 @@ export function FeedbackSheet({
             Attach picture
           </button>
           <span className="fb-spacer" />
-          <button type="button" className="ghost" onClick={() => onClose(null)}>
+          <button type="button" className="ghost" disabled={sending} onClick={cancel}>
             Cancel
           </button>
           <button
