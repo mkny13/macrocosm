@@ -9,6 +9,7 @@ import {
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import { applyJudged } from './judged.ts';
 import {
   appointCandidate,
   createAppointmentPending,
@@ -155,7 +156,11 @@ export function reduce(prev: GameState, action: Action): GameState {
       break;
     }
     case 'cancelOrder':
+      if (!state.orders.some((o) => o.instanceId === action.instanceId)) return prev;
       state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
+      break;
+    case 'judged':
+      if (!applyJudged(state, action)) return prev;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);

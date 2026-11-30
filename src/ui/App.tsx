@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
+import { buildJudgePrompt, parseJudgement } from '../llm/judge.ts';
+import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
 import { AdvisorSheet } from './components/AdvisorSheet.tsx';
 import { Audience } from './components/Audience.tsx';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
@@ -11,6 +13,7 @@ import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
 import { SeasonSummary } from './components/SeasonSummary.tsx';
 import { StatusBar } from './components/StatusBar.tsx';
+import { markJudged, unjudged } from './freeOrders.ts';
 import { FireLayout } from './layout/FireLayout.tsx';
 import { Shell } from './layout/Shell.tsx';
 import { stageOf } from './layout/stage.ts';
@@ -20,6 +23,7 @@ export function App() {
   const { state, dispatch, start, quit } = useGame();
   const [selected, setSelected] = useState<string | null>(null);
   const [talkWith, setTalkWith] = useState<string[] | null>(null);
+  const [judging, setJudging] = useState<null | { note?: string }>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -122,11 +126,48 @@ export function App() {
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
 
+  // Orders in the chief's own words are judged by Claude before the season turns (D-046). The
+  // engine caps every number the verdict names; the fortune roll comes from here, not the engine.
+  const pendingFree = () =>
+    unjudged(state.seed, state.turn).filter(
+      // An own-way order is void if a known way was ordered on that matter since.
+      (o) => !(o.ownCourse && state.orders.some((x) => x.instanceId === o.matterId)),
+    );
+  const judgeThenEnd = async () => {
+    const orders = pendingFree();
+    setJudging({});
+    try {
+      const sample = await getSample();
+      if (!sample) throw new Error('no model');
+      const items = orders.map((order) => ({
+        order,
+        fortune: 1 + Math.floor(Math.random() * 100),
+      }));
+      const raw = await sample.json(buildJudgePrompt(state, items), {
+        modelTier: 'default',
+        cache: false,
+      });
+      for (const a of parseJudgement(raw, orders)) dispatch(a);
+      markJudged(
+        state.seed,
+        unjudged(state.seed, state.turn).map((o) => o.id),
+      );
+      setJudging(null);
+      dispatch({ type: 'endSeason' });
+    } catch (e) {
+      setJudging({ note: sampleErrorText(e) || 'No word came back.' });
+    }
+  };
+
   const safeDispatch = (action: Action) => {
     if (showSummary && action.type === 'endSeason') return;
     if (state.setPiece && action.type === 'endSeason') return;
     if (action.type === 'endSeason') {
       setIntroPhase('done');
+      if (hasModel() && pendingFree().length) {
+        void judgeThenEnd();
+        return;
+      }
     }
     dispatch(action);
   };
@@ -283,6 +324,38 @@ export function App() {
           dispatch={safeDispatch}
           onClose={() => setTalkWith(null)}
         />
+      )}
+      {judging && (
+        <div className="sheet-backdrop">
+          <div className="sheet judging" role="dialog" aria-modal="true" aria-label="Season's end">
+            {judging.note ? (
+              <>
+                <p className="warn">{judging.note}</p>
+                <div className="audience-actions">
+                  <button type="button" className="secondary" onClick={() => void judgeThenEnd()}>
+                    Try again
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => {
+                      markJudged(
+                        state.seed,
+                        unjudged(state.seed, state.turn).map((o) => o.id),
+                      );
+                      setJudging(null);
+                      dispatch({ type: 'endSeason' });
+                    }}
+                  >
+                    End the season without word
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="muted">The council goes about your orders. Word comes back at dusk…</p>
+            )}
+          </div>
+        </div>
       )}
       {showSummary && (
         <SeasonSummary state={state} onDismiss={() => setDismissedTurn(state.turn)} />

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Action, type GameState, OFFICE_TITLE, reduce } from '../../engine/index.ts';
 import { splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
+import { freeOrderBook } from '../freeOrders.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import './Audience.css';
 
@@ -145,6 +146,7 @@ export function Audience({
         apply,
         said,
         deep,
+        book: freeOrderBook(stateRef.current.seed),
         signal: ctl.current.signal,
         onUpdate: (u) => {
           events = [...u.events];

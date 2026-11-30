@@ -160,6 +160,7 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
     !r.standing &&
     !r.instanceId.startsWith('standing');
 
+  const ownOrders = state.log.filter((e) => e.turn === prevTurn && e.judged);
   const resolutions = state.resolutions.filter((r) => r.turn === prevTurn && isOrderResolution(r));
   const standingResolutions = state.resolutions.filter(
     (r) => r.turn === prevTurn && (r.standing || r.instanceId.startsWith('standing')),
@@ -211,6 +212,26 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
             </div>
           )}
         </section>
+
+        {ownOrders.length > 0 && (
+          <section className="season-summary-events" data-testid="own-orders">
+            <h3>Your Own Orders</h3>
+            <div className="summary-events-list">
+              {ownOrders.map((e, idx) => {
+                const speaker = state.characters.find((c) => c.id === e.characterId);
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: reports have no unique id
+                  <div key={`own-${idx}`} className="summary-event-item event-report">
+                    {speaker && <Portrait c={speaker} size={28} badge={false} />}
+                    <div className="event-text">
+                      <span>{e.text}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {standingResolutions.length > 0 && (
           <section className="season-summary-standing" data-testid="season-summary-standing">

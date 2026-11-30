@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
-import { type Action, type GameState, newGame, reduce } from '../../src/engine/index.ts';
+import {
+  type Action,
+  type GameState,
+  newGame,
+  reduce,
+  settledOnlyByOptions,
+} from '../../src/engine/index.ts';
 import {
   audienceTools,
   avoidList,
   buildBrief,
   buildTurns,
+  FREE_ORDERS_PER_SEASON,
+  type FreeOrder,
+  type FreeOrderBook,
   splitSpeech,
   talk,
 } from '../../src/llm/audience.ts';
+import { buildJudgePrompt, parseJudgement } from '../../src/llm/judge.ts';
 import { habitAllowed, habitPhrases, MANNERS, mannerOf, voiceOf } from '../../src/llm/persona.ts';
 import type { Sample, SampleOptions } from '../../src/llm/sample.ts';
 
@@ -292,5 +302,103 @@ describe('talk style (#165)', () => {
     const said = lines(a!.id, [`${phrases[0]}, Chief.`]);
     expect(avoidList(s, a!, said)).toContain(phrases[0]);
     expect(avoidList(s, b!, said)).toEqual([]);
+  });
+});
+
+describe('free orders (#153)', () => {
+  function bookHarness() {
+    const h = harness();
+    const orders: FreeOrder[] = [];
+    const book: FreeOrderBook = {
+      list: () => orders,
+      add: (o) => {
+        orders.push(o);
+      },
+      replace: (m) => {
+        for (let i = orders.length - 1; i >= 0; i--) if (m(orders[i]!)) orders.splice(i, 1);
+      },
+    };
+    const tools = audienceTools(h.c, h.get, h.apply, (t) => h.events.push(t), book);
+    return { ...h, orders, give: tools.find((t) => t.name === 'give_order')! };
+  }
+  const ordinary = (s: GameState) =>
+    s.pending.find((x) => !x.candidates && !settledOnlyByOptions(getBriefing(x.briefingId)))!;
+
+  it('instructions with no option record an own-way order and cancel an earlier option order', () => {
+    const h = bookHarness();
+    const p = ordinary(h.get());
+    const first = (p.options ?? getBriefing(p.briefingId).options)[0]!.id;
+    h.give.execute({ matter_id: p.instanceId, option_id: first }, h.ctx);
+    expect(h.get().orders).toHaveLength(1);
+    h.give.execute(
+      { matter_id: p.instanceId, instructions: 'Shame the thief before all', objection: 'Unwise.' },
+      h.ctx,
+    );
+    expect(h.get().orders).toHaveLength(0);
+    expect(h.orders).toHaveLength(1);
+    expect(h.orders[0]).toMatchObject({
+      matterId: p.instanceId,
+      ownCourse: true,
+      objection: 'Unwise.',
+    });
+  });
+
+  it('free instructions with no matter are stored, up to the seasonal limit', () => {
+    const h = bookHarness();
+    for (let i = 0; i < FREE_ORDERS_PER_SEASON; i++)
+      h.give.execute({ advisor_id: h.c.id, instructions: `Order ${i}` }, h.ctx);
+    expect(h.orders).toHaveLength(FREE_ORDERS_PER_SEASON);
+    expect(() => h.give.execute({ advisor_id: h.c.id, instructions: 'One more' }, h.ctx)).toThrow();
+  });
+
+  it('refuses instructions with no book, and an own-way order on a route or appointment matter', () => {
+    const h = harness();
+    expect(() =>
+      h.tool('give_order').execute({ advisor_id: h.c.id, instructions: 'Go' }, h.ctx),
+    ).toThrow();
+    const b = bookHarness();
+    const fixed = b.get().pending.find((x) => x.candidates);
+    if (fixed)
+      expect(() =>
+        b.give.execute({ matter_id: fixed.instanceId, instructions: 'My way' }, b.ctx),
+      ).toThrow();
+  });
+});
+
+describe('judge', () => {
+  const order: FreeOrder = {
+    id: 'fo1',
+    turn: 0,
+    advisorId: 'c1',
+    instructions: 'Dig a pit',
+    objection: 'Foolish.',
+  };
+  it('parses a verdict into a judged action and drops malformed items', () => {
+    const acts = parseJudgement(
+      [
+        {
+          order_id: 'fo1',
+          outcome: 'success',
+          true_effects: { food: 5.9, loyalty: 2 },
+          reported_effects: { food: 8 },
+          report: 'Name: done.',
+        },
+        { order_id: 'zzz', report: 'x' },
+        { order_id: 'fo1', outcome: 'success' },
+      ],
+      [order],
+    );
+    expect(acts).toHaveLength(1);
+    expect(acts[0]).toMatchObject({ type: 'judged', characterId: 'c1', outcome: 'success' });
+    expect(acts[0]!.trueEffects.resources?.food).toBe(5);
+    expect(parseJudgement('nope', [order])).toEqual([]);
+  });
+  it('the prompt carries true traits, the objection and the fortune roll', () => {
+    const s = newGame(7);
+    const o = { ...order, advisorId: s.characters[0]!.id };
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 42 }]);
+    expect(prompt).toContain('honesty');
+    expect(prompt).toContain('Foolish.');
+    expect(prompt).toContain('Fortune roll: 42');
   });
 });
