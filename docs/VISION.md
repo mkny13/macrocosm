@@ -75,6 +75,27 @@ Chosen by Mike 2026-11-26. Stakes are high and personal. Advisors are characters
 and ambition, and they speak like it. Betrayals land as reveals, victories as earned triumphs.
 Grounded in how power really works, never jokey or satirical. See docs/WRITING.md for the voice guide.
 
+## The mind game (Mike, 2026-11-27)
+
+What Mike is really hoping for: a simplified version (no 3D, no open world) of the adaptive game
+in *Ender's Game*, the one that answers whatever the player tries. He wants to take the game in
+unexpected directions and have Claude improvise with him, while the simulation underneath keeps
+it honest. Best practices from people using LLMs to run RPGs apply, even though this game is
+built around a sim. See DESIGN.md section 8 and D-045.
+
+**The ulterior purpose (longer term).** Like that game, this one can have a purpose beneath the
+play: subtly and invisibly work in real best practices from management, leadership, politics and
+international relations, so that what wins in the game is what works in life (delegating well,
+reading people, building trust, negotiating, managing alliances). Never as lessons, quizzes or
+labels; only through what succeeds, what fails, and how advisors and rivals react.
+
+**No single right answer (Mike, 2026-11-27).** These fields are not hard sciences and their
+theories compete. One framework per area would mean over-optimising and "boring, one track
+stories", a game too easily gamed and predictable. So advisors and rivals hold competing theories
+and argue for them; hidden conditions rolled per game decide which theory holds this time; and
+real tensions (trust versus oversight, firmness versus goodwill) stay unresolved. The lesson is
+reading the situation, not memorising a doctrine.
+
 ## How we build it
 
 The build process mirrors the game: Mike directs, Claude and Mahler execute and report back. Small
