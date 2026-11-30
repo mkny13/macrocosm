@@ -126,5 +126,13 @@ export {
 } from './setpiece.ts';
 export { resolveStanding } from './standing.ts';
 export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
+export {
+  type Closeness,
+  DEFAULT_THREAD_PENALTY,
+  openThreadLimit,
+  THREAD_BRIEFING,
+  THREAD_TICK_PCT,
+  threadCloseness,
+} from './threads.ts';
 export type * from './types.ts';
 export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';

@@ -179,6 +179,10 @@ export interface Pending {
   composedText?: { title: string; opening: string; situation: string };
   /** Second opinions from other advisors, fixed when the matter is drawn. Absent on old saves. */
   opinions?: Opinion[];
+  /** The open thread this matter is, when its clock filled (#178). Briefing id is 'thread'. */
+  threadId?: string;
+  /** Model-written text for a thread matter (#179). */
+  threadText?: { presenterId?: string; situation: string; ways: string[] };
 }
 
 export interface ComposedMatter {
@@ -345,6 +349,8 @@ export interface GameState {
   talkMemory?: TalkSeasonSummary[];
   /** Undertakings the chief invented in their own words, judged season by season (#155). */
   ventures?: Venture[];
+  /** Open leads with clocks; a full clock comes back as a matter (#178). */
+  threads?: Thread[];
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
 }
@@ -412,6 +418,17 @@ export type Action =
   /** Starts, or drops, a venture the chief invented in talk (#155). */
   | { type: 'startVenture'; title: string; goal: string; holderId: string }
   | { type: 'dropVenture'; id: string }
+  /** Open threads with clocks (#178). */
+  | {
+      type: 'openThread';
+      title: string;
+      stakes: string;
+      size: number;
+      about: string[];
+      penalty?: JudgedEffects;
+    }
+  | { type: 'tickThread'; id: string; by: number }
+  | { type: 'endThread'; id: string; outcome: ThreadEnd }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
@@ -421,6 +438,26 @@ export type Action =
   | { type: 'revokeStanding'; id: string }
   | { type: 'setPieceChoice'; stepIndex: number; optionId: string; roleCharacterId?: string }
   | JudgedAction;
+
+export type ThreadStatus = 'open' | 'fired' | 'resolved' | 'faded';
+export type ThreadEnd = 'resolved' | 'faded' | { escalate: { stakes: string; size: number } };
+
+/**
+ * A lead the chief opened that will come back (#178): a spy sent, a feast promised, a watch set.
+ * Its clock fills season by season; when full it returns as a matter. Ignoring that matter costs
+ * the stored `penalty`. The chief sees only how close it is, in words, never the numbers.
+ */
+export interface Thread {
+  id: string;
+  title: string;
+  stakes: string;
+  about: string[];
+  opened: number;
+  clock: { filled: number; size: number };
+  status: ThreadStatus;
+  penalty: JudgedEffects;
+  escalations: number;
+}
 
 export type VentureStatus = 'active' | 'done' | 'failed' | 'dropped';
 

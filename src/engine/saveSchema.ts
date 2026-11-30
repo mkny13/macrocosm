@@ -113,6 +113,14 @@ export const pendingSchema = z.object({
   composedText: z
     .object({ title: z.string(), opening: z.string(), situation: z.string() })
     .optional(),
+  threadId: z.string().optional(),
+  threadText: z
+    .object({
+      presenterId: z.string().optional(),
+      situation: z.string(),
+      ways: z.array(z.string()),
+    })
+    .optional(),
 });
 
 export const orderSchema = z.object({
@@ -253,6 +261,30 @@ export const ventureSchema = z.object({
   ended: z.number().int().optional(),
 });
 
+const judgedEffectsSchema = z.object({
+  resources: z.record(z.string(), z.number().int()).optional(),
+  rivalStrength: z.number().int().optional(),
+  delegate: z
+    .object({
+      power: z.number().int().optional(),
+      loyalty: z.number().int().optional(),
+      favor: z.number().int().optional(),
+    })
+    .optional(),
+});
+
+export const threadSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  stakes: z.string(),
+  about: z.array(z.string()),
+  opened: z.number().int(),
+  clock: z.object({ filled: z.number().int(), size: z.number().int() }),
+  status: z.enum(['open', 'fired', 'resolved', 'faded']),
+  penalty: judgedEffectsSchema,
+  escalations: z.number().int(),
+});
+
 export const gameStateSchema = z.object({
   version: z.literal(3),
   seed: z.number().int(),
@@ -281,5 +313,6 @@ export const gameStateSchema = z.object({
   chronicle: z.array(chronicleEntrySchema).optional(),
   talkMemory: z.array(talkSeasonSummarySchema).optional(),
   ventures: z.array(ventureSchema).optional(),
+  threads: z.array(threadSchema).optional(),
   setPiece: activeSetPieceSchema.optional(),
 });

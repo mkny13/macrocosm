@@ -57,7 +57,7 @@ export function settledOnlyByOptions(b: BriefingDef): boolean {
   return b.routeOptions || b.scoutOptions || b.appointment;
 }
 
-function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Effects {
+export function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Effects {
   const cap = (v: unknown, n: number) =>
     typeof v === 'number' && Number.isFinite(v) ? clamp(Math.trunc(v), -n, n) : 0;
   const resources: ResourceDelta = {};
@@ -97,9 +97,15 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     // bounded by them, and does not use up the season's free orders.
     const p = state.pending.find((x) => x.instanceId === a.matterId);
     if (!p || p.candidates) return false;
-    const b = getBriefing(p.briefingId);
-    if (settledOnlyByOptions(b)) return false;
-    lim = matterLimits(p.options ?? b.options);
+    if (p.threadId) {
+      // A thread come back (#178): no options to bound it, so the usual caps; it closes the thread.
+      const t = state.threads?.find((x) => x.id === p.threadId);
+      if (t?.status === 'fired') t.status = 'resolved';
+    } else {
+      const b = getBriefing(p.briefingId);
+      if (settledOnlyByOptions(b)) return false;
+      lim = matterLimits(p.options ?? b.options);
+    }
     state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
     state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
   } else {
