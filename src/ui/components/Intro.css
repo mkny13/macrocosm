@@ -14,6 +14,8 @@
   overflow-y: auto;
 }
 
+/* .title.intro-overlay beats .title (Screens.css) explicitly, as the old file order did */
+.title.intro-overlay,
 .intro-overlay {
   min-height: 100dvh;
   padding: 1.5rem 1rem;
