@@ -5,6 +5,7 @@ import { newGame } from '../../src/engine/index.ts';
 import type { Character, PlaceBelief } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
 import { formatAttribution, MapOfReports } from '../../src/ui/components/MapOfReports.tsx';
+import { computeMapLayout, intersects, PLACE_COORDS } from '../../src/ui/components/mapLayout.ts';
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -281,5 +282,82 @@ describe('App view toggle', () => {
     // Camp scene is restored
     expect(screen.getByRole('img', { name: /your camp/i })).toBeDefined();
     expect(screen.queryByRole('img', { name: /map of reported places/i })).toBeNull();
+  });
+});
+
+describe('computeMapLayout (phone map)', () => {
+  const phone = { width: 412, height: 400 };
+
+  function allBeliefs(ids: string[]): Record<string, PlaceBelief> {
+    const state = newGame(42);
+    const out: Record<string, PlaceBelief> = {};
+    for (const id of ids) {
+      out[id] = state.world.believed[id] ?? {
+        id,
+        name: `the ${id.replace(/-/g, ' ')}`,
+        kind: 'spring',
+        traits: { game: 50, water: 50, shelter: 50, danger: 50 },
+        reportedTurn: 0,
+      };
+    }
+    return out;
+  }
+
+  function check(believed: Record<string, PlaceBelief | undefined>, here: string) {
+    const layout = computeMapLayout(believed, here, phone);
+    const { viewBox: vb } = layout;
+    const inside = (b: { x: number; y: number; w: number; h: number }) =>
+      b.x >= vb.x - 0.01 &&
+      b.y >= vb.y - 0.01 &&
+      b.x + b.w <= vb.x + vb.w + 0.01 &&
+      b.y + b.h <= vb.y + vb.h + 0.01;
+    const items = layout.nodes.flatMap((n) => [
+      { name: `label:${n.id}`, box: n.labelBox, own: n.id },
+      ...(n.campBox ? [{ name: `camp:${n.id}`, box: n.campBox, own: n.id }] : []),
+    ]);
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        expect(
+          intersects(items[i]!.box, items[j]!.box),
+          `${items[i]!.name} x ${items[j]!.name}`,
+        ).toBe(false);
+      }
+      for (const n of layout.nodes) {
+        expect(intersects(items[i]!.box, n.box), `${items[i]!.name} x node:${n.id}`).toBe(false);
+      }
+      expect(inside(items[i]!.box), `${items[i]!.name} inside viewBox`).toBe(true);
+    }
+    for (const n of layout.nodes) {
+      expect(inside(n.box), `node ${n.id} inside viewBox`).toBe(true);
+      const c = PLACE_COORDS[n.id]!;
+      expect(c.x >= vb.x && c.x <= vb.x + vb.w && c.y >= vb.y && c.y <= vb.y + vb.h).toBe(true);
+    }
+    // Viewbox matches the container aspect: no letterboxing.
+    expect(vb.w / vb.h).toBeCloseTo(phone.width / phone.height, 1);
+    return layout;
+  }
+
+  it('starting world: no label/node/camp overlap and viewBox holds every known place', () => {
+    const state = newGame(42);
+    const layout = check(state.world.believed, state.world.here);
+    // Zoomed in: far smaller than the old fixed 1000x620 map.
+    expect(layout.viewBox.w).toBeLessThan(700);
+    // Labels render at 13-15 CSS px on a 412px-wide screen.
+    expect(layout.fontPx).toBeGreaterThanOrEqual(13);
+    expect(layout.fontPx).toBeLessThanOrEqual(15);
+  });
+
+  it('the cane spring label is not covered by the long river ford, and Camp covers no label', () => {
+    const b = allBeliefs(['cane-spring', 'long-river-ford', 'oak-ridge']);
+    check(b, 'oak-ridge');
+    check(b, 'cane-spring');
+  });
+
+  it('stays clean after a few discoveries and with every place known', () => {
+    const ids = Object.keys(PLACE_COORDS);
+    for (const here of ['cane-spring', 'oak-ridge', 'long-river-ford']) {
+      check(allBeliefs(ids.slice(0, 5)), here === 'oak-ridge' ? 'oak-ridge' : ids[4]!);
+      check(allBeliefs(ids), here);
+    }
   });
 });

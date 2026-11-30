@@ -96,7 +96,6 @@
   pointer-events: none;
   paint-order: stroke fill;
   stroke: var(--paper);
-  stroke-width: 3px;
   stroke-linejoin: round;
   text-shadow:
     0 1px 3px var(--paper),
@@ -204,14 +203,5 @@
     right: 8px;
     width: auto;
     max-width: none;
-  }
-  .place-node .place-label {
-    font-size: 40px;
-    font-weight: 700;
-    stroke-width: 4px;
-  }
-  .camp-marker .camp-text {
-    font-size: 18px;
-    font-weight: 700;
   }
 }
