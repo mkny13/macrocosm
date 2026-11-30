@@ -20,6 +20,7 @@ import {
   SEASONS,
   seasonOf,
   settledOnlyByOptions,
+  VENTURES_ACTIVE,
   yearOf,
 } from '../engine/index.ts';
 import { memoryBriefSection } from '../engine/memory.ts';
@@ -161,6 +162,8 @@ export interface FreeOrder {
   optionLabel?: string;
   /** The chief settles the matter their own way, in place of its options; the judge decides it. */
   ownCourse?: true;
+  /** A season's step of a venture (made by `ventureOrders`, never stored). */
+  ventureId?: string;
   instructions: string;
   objection?: string;
   judged?: boolean;
@@ -176,6 +179,38 @@ export interface FreeOrderBook {
 
 /** Free orders the council takes on in one season. Matches the engine's JUDGED_PER_SEASON. */
 export const FREE_ORDERS_PER_SEASON = 3;
+
+/** One judging item per active venture, so each takes its season's step at season's end. */
+export function ventureOrders(state: GameState): FreeOrder[] {
+  return (state.ventures ?? [])
+    .filter((v) => v.status === 'active')
+    .map((v) => ({
+      id: `vs-${v.id}-${state.turn}`,
+      turn: state.turn,
+      advisorId: v.holderId,
+      ventureId: v.id,
+      instructions: v.goal,
+    }));
+}
+
+const progressWords = (p: number) =>
+  p < 15 ? 'barely begun' : p < 40 ? 'under way' : p < 70 ? 'well along' : 'nearly there';
+
+/** Ventures running or recently ended. Advisors know how they truly go, in words only. */
+function venturesText(state: GameState): string {
+  const name = (id: string) => state.characters.find((c) => c.id === id)?.name ?? 'someone';
+  const list = (state.ventures ?? []).filter(
+    (v) => v.status === 'active' || (v.ended !== undefined && v.ended >= state.turn - 4),
+  );
+  if (!list.length) return '- None yet.';
+  const end = { done: 'Done.', failed: 'Failed.', dropped: 'Dropped by the chief.' } as const;
+  return list
+    .map(
+      (v) =>
+        `- venture_id "${v.id}": ${v.title}, held by ${name(v.holderId)} since ${when(v.since)}. Goal: ${v.goal}. ${v.status === 'active' ? `Truly ${progressWords(v.progress)}.` : end[v.status]}`,
+    )
+    .join('\n');
+}
 
 /** Settling a matter the chief's own way replaces its options, so it is not extra work. */
 export const countsAgainstCap = (o: FreeOrder) => !o.ownCourse;
@@ -255,6 +290,9 @@ ${
     : ''
 }The chief has ${state.attention} attention left this season for honoring or rebuking anyone.
 
+VENTURES (undertakings the chief began in their own words; the holder knows how they truly go)
+${venturesText(state)}
+
 WHAT HAS PASSED (the chronicle: facts already established; keep to them, never contradict them. Some may be unknown to the chief; who knows what follows from the facts themselves)
 ${chronicleText(state)}
 
@@ -280,6 +318,8 @@ Words spoken aloud.
 - Nothing happens by saying it. The only ways anything changes are the tools:
 - Matters are situations, not menus. Whoever raised one lays out what is happening and what is at stake, and argues for what they would do, in their own voice; never list the ways the band knows as choices, never ask the chief to pick one.
   - give_order: when the chief plainly commands an advisor to do something. On a matter, first ask whether the chief's words truly amount to one of the ways the band knows. If they do, pass matter_id and that option_id, plus instructions only for what the chief adds beyond it (never restate the option). If they do not, pass matter_id and instructions with NO option_id: the matter is then settled the chief's own way, and how it goes is judged at season's end. Never force the chief's words onto the nearest way when they mean something else (to punish is not to forgive; to wait is not to act). Matters that "can only be settled one of these ways" need an option_id; if the chief wants something else there, the advisor says why it cannot be done that way. One advisor per matter. Anything else the chief commands (not one of the matters): pass instructions alone. Advisors may argue first, as their nature dictates; if one thinks the order is foolish or impossible they say so and why. If the chief insists, call the tool anyway and put their objection in objection. Then the advisor accepts, grudgingly or not; how it really turns out is decided at the season's end, not by you.
+  - start_venture: when the chief wants an undertaking that will take more than a season and no matter covers it (to seek out a people, open a new hunting ground, make a custom, build something lasting, win over a rival's kin). Give it a short title and the goal in the chief's own terms, held by one advisor present. Advisors may argue first, as with any order; pass their objection if the chief insists. At most ${VENTURES_ACTIVE} at once. Each season's step is judged at season's end.
+  - drop_venture: only when the chief plainly calls a venture off.
   - remember: when something is said or agreed that should still be true in later seasons and the game would not otherwise know: a promise by or to the chief, a name given, a plan begun, a grudge or alliance formed, a secret let slip, a custom set. One short plain sentence per fact, naming who. Not for orders or praise, which the game already records, and not for passing talk.
   - treat: only when the chief plainly praises an advisor, gives them a gift of food and furs, or rebukes them to their face. Not for passing kind words.
 - If a tool reports an error, the advisor reacts to it in character.
@@ -455,6 +495,62 @@ export function audienceTools(
           parts.push("The order in the chief's words is noted; it is carried out this season.");
         }
         return `Recorded. ${parts.join(' ')}`;
+      },
+    },
+    {
+      name: 'start_venture',
+      description:
+        'Start an undertaking the chief has plainly commanded that will take more than a season. Returns a confirmation or an error.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          advisor_id: { type: 'string', description: 'The advisor_id of who will hold it.' },
+          title: { type: 'string', description: 'A short name, a few words.' },
+          goal: { type: 'string', description: "What done looks like, in the chief's terms." },
+          objection: { type: 'string', description: "The advisor's objection, if they argued." },
+        },
+        required: ['advisor_id', 'title', 'goal'],
+      },
+      execute: (input) => {
+        const c = who(input);
+        const title = String(input.title ?? '').trim();
+        const goal = String(input.goal ?? '').trim();
+        const res = apply({ type: 'startVenture', title, goal, holderId: c.id });
+        if (!res.ok)
+          throw new Error(
+            `Not begun: it needs a title and a goal, a title not already under way, and no more than ${VENTURES_ACTIVE} ventures at once.`,
+          );
+        const objection = String(input.objection ?? '').trim();
+        if (objection)
+          apply({
+            type: 'record',
+            text: `${c.name} warned against "${title}": ${objection}`,
+            about: [c.id],
+          });
+        onEvent(
+          `${c.name} takes up a venture: ${title}. Word of each season's step comes at season's end.`,
+        );
+        return 'Begun.';
+      },
+    },
+    {
+      name: 'drop_venture',
+      description:
+        'Call off a venture the chief has plainly abandoned. Returns a confirmation or an error.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          venture_id: { type: 'string', description: 'The venture_id from the brief.' },
+        },
+        required: ['venture_id'],
+      },
+      execute: (input) => {
+        const id = String(input.venture_id ?? '');
+        const v = getState().ventures?.find((x) => x.id === id);
+        const res = apply({ type: 'dropVenture', id });
+        if (!res.ok) throw new Error('No such venture is under way.');
+        onEvent(`Venture dropped: ${v?.title ?? id}.`);
+        return 'Dropped.';
       },
     },
     {

@@ -21,6 +21,7 @@ import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 import type { GameState, Office, Pending, Resources } from './types.ts';
+import { tendVentures } from './ventures.ts';
 
 export function endSeason(state: GameState, rng: Rng): void {
   if (state.setPiece && !state.setPiece.resolution) {
@@ -30,6 +31,7 @@ export function endSeason(state: GameState, rng: Rng): void {
     }
   }
   state.setPiece = undefined;
+  tendVentures(state, rng);
   resolveOrders(state, rng);
   resolveStanding(state, rng);
   upkeep(state, rng);

@@ -67,10 +67,9 @@ Clans and culture:
 
 - [x] Audiences: talk to anyone, or the whole council, and give orders on matters by talking (D-044; `src/llm/audience.ts`)
 - [x] Situations from factors, slice 1: matters are a seed plus factors (#182), and with a model the presenter writes each scene at season start, building on how the seed was last settled (#183; `src/llm/composeMatter.ts`)
-- [ ] LLM conversation, default when a model is available (D-011, D-044): advisor voice generated
-      from engine facts; orders by talk limited to a matter's own options so far. Free-text and
-      own-way orders, judge, chronicle and ventures are the next parts (#151). The game must still
-      work fully offline with no model.
+- [x] Advisor conversation as the default (#151): free-text and own-way orders with a season-end
+      judge (#153), the chronicle (#154), ventures the chief invents and an advisor carries across
+      seasons (#155), and talk memory (#173). The game still works fully offline with no model.
 
 ## M6+ · Scale
 

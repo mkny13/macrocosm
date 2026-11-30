@@ -33,6 +33,7 @@ import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
 import type { Action, Character, GameState, Office, Resources, Treatment } from './types.ts';
+import { dropVenture, startVenture } from './ventures.ts';
 
 export {
   ATTENTION_PER_SEASON,
@@ -179,6 +180,12 @@ export function reduce(prev: GameState, action: Action): GameState {
     }
     case 'judged':
       if (!applyJudged(state, action)) return prev;
+      break;
+    case 'startVenture':
+      if (!startVenture(state, action)) return prev;
+      break;
+    case 'dropVenture':
+      if (!dropVenture(state, action.id)) return prev;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);
