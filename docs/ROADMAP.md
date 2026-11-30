@@ -49,7 +49,7 @@ Clans and culture: moved to **M2b · Neighbours** below.
 Chosen by Mike 2026-11-30 as the next phase, before settling (docs/decisions/2026-11-30-neighbouring-clans.md,
 DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 
-- [ ] Clans as real things: three neighbours plus the Ash Clan, true and believed, moving with the seasons, with remembered standing (#232)
+- [ ] Clans as real things: one to four clans (Random or chosen at the start, the Ash Clan always among them), true and believed, moving with the seasons, with remembered standing (#232)
 - [ ] Clans on the map of reports, and what you've been told about each (#235)
 - [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for (#233)
 - [ ] First contact and the speaker as your biased channel to each clan (#234)
@@ -67,11 +67,11 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 
 ## M4 · Settling down: the first transition
 
-_Parked 2026-11-30 behind Neighbours. Open questions to settle with Mike when we get here (Claude's
-picks in brackets): is settling one-way [yes, but a settlement can be abandoned at a steep price];
-what is a year turn [one turn per year, seasons as flavour]; can the chief force the vote over the
-council [yes, raising split and coup odds]; how to test it [a "Begin at the settling" new-game start];
-should the coup crisis (M3) land first [yes, the settling vote is the most coup-prone moment]._
+_Parked 2026-11-30 behind Neighbours. Mike's answers (docs/decisions/2026-11-30-settling-answers.md):
+settling is one-way, but a settlement can be abandoned at a steep price; a turn becomes half a year
+(two beats a year); the settling vote can go against you; a "Begin at the settling" new-game start
+lets Mike test the era without replaying the road. Still open: whether the coup crisis (M3) lands
+first (Claude: yes, the settling vote is the most coup-prone moment)._
 
 - [ ] Settling is your decision once conditions allow; the council fights over it (D-020)
 - [ ] The hall layout preset, with era-change narration and a one-time tour of what moved (D-046)
