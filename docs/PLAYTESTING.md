@@ -17,6 +17,37 @@ Useful things to notice:
 Balance numbers from bots (`npm run simulate`) only tell us the game isn't broken. Whether it is
 fun is your call.
 
+## Leaving feedback in game
+
+Press the quill button (top bar during play, bottom-left corner on other screens) or the backtick
+key `` ` `` on a keyboard. Write what you noticed. The screen as it was is captured by default
+(untick "Capture this screen" to leave it out); paste a picture or tap **Attach picture** for up
+to three more. Send with the button or Cmd/Ctrl+Enter. The game does not move while the note is
+open.
+
+Each note also carries what a builder needs: the time (UTC and your local time), the build id
+(shown on the title screen), the screen and open dialogs, the seed, season and status, the last
+30 log entries, the last 50 page errors and warnings, this game's talk transcripts kept in the
+browser, and the full autosave (hidden truth included, for builders only; never shown to the
+player).
+
+Notes are saved only in the claude.ai playtest artifact. Publish it with
+`capabilities: {sample: {}, db: {}, assets: {}}` (assets are kept only for editors of the
+artifact, which Mike is). On the PWA the sheet says notes can't be saved there and keeps the text;
+a local fallback is a follow-up issue.
+
+## Reading feedback (Claude threads and Mahler)
+
+1. List notes: `ArtifactData` `list` on the playtest artifact, collection `feedback`. Doc ids are
+   `{isoTime}-{seed}`; untriaged ones have `triaged: false`.
+2. Read a note's pictures: each `images[]` entry has an asset `id` (`source`: `screen`, `pasted`
+   or `attached`); fetch it with `Artifact` `read` and `path: <id>`. A save too big to inline sits
+   in `saveAsset` the same way.
+3. Reproduce: paste `save` into `localStorage['macrocosm.save.v3']`, or start a new game with
+   `seed` and replay from `recentLog`.
+4. File one issue per observation, quoting the note, then `update` the note with
+   `{triaged: true, issue: <number>}`.
+
 ## Feedback log
 
 - 2026-11-28 (Mike): UI needs a deep pass: resource icons need tooltips; too much scrolling up to see

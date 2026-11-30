@@ -4,6 +4,7 @@ import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { COUNCIL_TAB, CouncilPane, TALK_TAB } from './components/CouncilPane.tsx';
+import { NoteButton } from './components/FeedbackButton.tsx';
 import { Intro } from './components/Intro.tsx';
 import { MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
@@ -232,6 +233,7 @@ export function App() {
           </button>
         </div>
       )}
+      <NoteButton />
       <button
         type="button"
         className="ghost small look-button"
