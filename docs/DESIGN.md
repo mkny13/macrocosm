@@ -537,7 +537,16 @@ never in `GameState`. Only the current season's words go to the model; earlier s
 **chronicle**: short facts (promises, names, plans, grudges, secrets) that talk records with the
 `remember` tool and the judge may add, kept in `GameState.chronicle` (8 a season, newest 60) and
 re-sent in every brief and judgement. The judge may rarely bend the fortune roll, saying why, inside
-the same caps. See docs/decisions/2026-11-30-chronicle.md. Ventures come in a later part.
+the same caps. See docs/decisions/2026-11-30-chronicle.md.
+
+**Ventures.** An undertaking the chief invents in talk ("find the people across the river") that
+no matter covers becomes a venture: a title, a goal in the chief's words, and one advisor who holds
+it (`start_venture`; `drop_venture` calls it off). At most three run at once. Each season's end the
+judge takes one step per venture (progress moves at most 40 either way, out of 100, outside the
+season's free orders) and the holder reports it in their own voice; the judge ends it as done or
+failed. Without a model the holder works on alone, slowly, and never finishes. The council panel
+shows each venture's holder, since when and the last word back, never the true progress. See
+docs/decisions/2026-11-30-ventures.md.
 
 **Composed scenes.** Each season's matters are a seed plus one or two factors, with a note of how
 the seed was last settled (D-048). When a model is available, one call at season start writes every

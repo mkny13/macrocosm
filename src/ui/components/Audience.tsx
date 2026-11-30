@@ -2,7 +2,9 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Action, type GameState, OFFICE_TITLE, reduce } from '../../engine/index.ts';
 import { splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
+import type { TranscriptLine } from '../../llm/talkMemory.ts';
 import { freeOrderBook } from '../freeOrders.ts';
+import { loadLines, saveLines, talkKey } from '../talkLog.ts';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import './Audience.css';
 
@@ -11,27 +13,7 @@ import './Audience.css';
 // what they do goes through the engine via two tools. The transcript lives in localStorage,
 // never in GameState.
 
-type Line =
-  | { kind: 'you'; text: string; to?: string[]; turn?: number }
-  | { kind: 'them'; text: string; id?: string; failed?: boolean; turn?: number }
-  | { kind: 'event'; text: string; turn?: number };
-
-const keyFor = (s: GameState, scope: string) => `macrocosm.talk.${s.seed}.${scope}`;
-
-function loadLines(key: string): Line[] {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Line[]).slice(-60) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveLines(key: string, lines: Line[]) {
-  try {
-    localStorage.setItem(key, JSON.stringify(lines.slice(-60)));
-  } catch {}
-}
+type Line = TranscriptLine;
 
 export function Audience({
   state,
@@ -50,7 +32,7 @@ export function Audience({
 }) {
   const council = state.characters.filter((c) => c.alive);
   const scope = initial.length === 1 ? (initial[0] ?? 'council') : 'council';
-  const key = keyFor(state, scope);
+  const key = talkKey(state.seed, scope);
   const [lines, setLines] = useState<Line[]>(() => loadLines(key));
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);

@@ -158,6 +158,13 @@ export interface Effects {
   delegate?: { power?: number; loyalty?: number; favor?: number; ambition?: number };
 }
 
+/** One advisor's unasked comment on a briefing, recommending an option (or arguing against one). */
+export interface Opinion {
+  advisorId: string;
+  optionId: string;
+  text: string;
+}
+
 export interface Pending {
   briefingId: string;
   /** Instance id unique per game, so the same briefing can recur. */
@@ -170,6 +177,8 @@ export interface Pending {
   composed?: ComposedMatter;
   /** Model-written scene text, set only through the `setMatterText` action. */
   composedText?: { title: string; opening: string; situation: string };
+  /** Second opinions from other advisors, fixed when the matter is drawn. Absent on old saves. */
+  opinions?: Opinion[];
 }
 
 export interface ComposedMatter {
@@ -244,6 +253,8 @@ export interface LogEntry {
   matter?: true;
   /** On a judged report: why the judge set the fortune roll aside, when it did (audit only). */
   bent?: string;
+  /** The venture a judged report belongs to (#155). */
+  venture?: string;
   /** Standing order report flag. */
   standing?: boolean;
 }
@@ -334,6 +345,8 @@ export interface GameState {
    * in the talk layer (src/engine/memory.ts), never by `reduce`.
    */
   talkMemory?: TalkSeasonSummary[];
+  /** Undertakings the chief invented in their own words, judged season by season (#155). */
+  ventures?: Venture[];
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
 }
@@ -398,6 +411,9 @@ export type Action =
   | { type: 'cancelOrder'; instanceId: string }
   /** Records a short fact in the chronicle. */
   | { type: 'record'; text: string; about?: string[] }
+  /** Starts, or drops, a venture the chief invented in talk (#155). */
+  | { type: 'startVenture'; title: string; goal: string; holderId: string }
+  | { type: 'dropVenture'; id: string }
   | { type: 'treat'; characterId: string; treatment: Treatment }
   | { type: 'endSeason' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
@@ -407,6 +423,25 @@ export type Action =
   | { type: 'revokeStanding'; id: string }
   | { type: 'setPieceChoice'; stepIndex: number; optionId: string; roleCharacterId?: string }
   | JudgedAction;
+
+export type VentureStatus = 'active' | 'done' | 'failed' | 'dropped';
+
+/**
+ * An undertaking no content offered ("find the people across the river"), carried by one
+ * advisor across seasons until it is done, fails, or is dropped (#155).
+ */
+export interface Venture {
+  id: string;
+  title: string;
+  goal: string;
+  holderId: string;
+  since: number;
+  /** 0-100; 100 means done. Truth: the chief never sees this number. */
+  progress: number;
+  status: VentureStatus;
+  /** Season the status last changed. */
+  ended?: number;
+}
 
 /** Effects a judge may set on a free-form order. The engine caps every number. */
 export interface JudgedEffects {
@@ -425,6 +460,12 @@ export interface JudgedAction {
   characterId: string;
   /** A pending matter this order settles in the chief's own way, in place of its options. */
   matterId?: string;
+  /** A venture this verdict is one season's step of (#155). */
+  ventureId?: string;
+  /** Venture only: change in progress (capped at VENTURE_STEP each way). */
+  progress?: number;
+  /** Venture only: the judge says it is finished one way or the other. */
+  ventureEnd?: 'done' | 'failed';
   order: string;
   outcome: Outcome;
   trueEffects: JudgedEffects;

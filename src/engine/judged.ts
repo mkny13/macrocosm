@@ -14,7 +14,9 @@ import type {
   OptionDef,
   ResourceDelta,
   ResourceKey,
+  Venture,
 } from './types.ts';
+import { steppable, stepVenture } from './ventures.ts';
 
 /** Free-form orders judged per season, at most. */
 export const JUDGED_PER_SEASON = 3;
@@ -88,7 +90,12 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     .trim()
     .slice(0, 200);
   let lim: JudgedLimits = JUDGED_CAP;
-  if (a.matterId) {
+  let venture: Venture | undefined;
+  if (a.ventureId) {
+    // One season's step of a venture: once per venture per season, outside the free orders.
+    venture = steppable(state, a);
+    if (!venture) return false;
+  } else if (a.matterId) {
     // Settling a matter the chief's own way: it replaces the matter's options, so it is
     // bounded by them, and does not use up the season's free orders.
     const p = state.pending.find((x) => x.instanceId === a.matterId);
@@ -99,7 +106,9 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
     state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
   } else {
-    const used = state.log.filter((e) => e.turn === state.turn && e.judged && !e.matter).length;
+    const used = state.log.filter(
+      (e) => e.turn === state.turn && e.judged && !e.matter && !e.venture,
+    ).length;
     if (used >= JUDGED_PER_SEASON) return false;
   }
   applyTrueEffects(state, c, capJudged(a.trueEffects ?? {}, lim));
@@ -112,6 +121,8 @@ export function applyJudged(state: GameState, a: JudgedAction): boolean {
     judged: true,
     ...(a.matterId ? { matter: true as const } : {}),
     ...(bent ? { bent } : {}),
+    ...(venture ? { venture: venture.id } : {}),
   });
+  if (venture) stepVenture(state, venture, a);
   return true;
 }

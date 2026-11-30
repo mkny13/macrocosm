@@ -17,6 +17,7 @@ import {
   type FreeOrderBook,
   splitSpeech,
   talk,
+  ventureOrders,
 } from '../../src/llm/audience.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../../src/llm/judge.ts';
 import { habitAllowed, habitPhrases, MANNERS, mannerOf, voiceOf } from '../../src/llm/persona.ts';
@@ -89,7 +90,7 @@ describe('audience brief', () => {
 });
 
 describe('audience tools', () => {
-  it('exposes exactly give_order and treat', () => {
+  it('exposes exactly the engine-checked tools', () => {
     const h = harness();
     const s = h.get();
     const names = audienceTools(
@@ -98,7 +99,14 @@ describe('audience tools', () => {
       () => ({ ok: false }),
       () => {},
     ).map((t) => t.name);
-    expect(names.sort()).toEqual(['give_order', 'remember', 'treat']);
+    expect(names.sort()).toEqual([
+      'drop_venture',
+      'give_order',
+      'recall',
+      'remember',
+      'start_venture',
+      'treat',
+    ]);
   });
 
   it('give_order records a valid order delegated to the advisor', () => {
@@ -449,5 +457,72 @@ describe('the chronicle in talk', () => {
       [o],
     );
     expect(facts).toEqual([{ type: 'record', text: 'They know our name.', about: [o.advisorId] }]);
+  });
+});
+
+describe('ventures in talk (#155)', () => {
+  it('start_venture begins one held by the advisor; the brief and the judge see it', () => {
+    const h = harness();
+    h.tool('start_venture').execute(
+      {
+        advisor_id: h.c.id,
+        title: 'Find the river people',
+        goal: 'Meet them and learn if they trade.',
+        objection: 'The river is high.',
+      },
+      h.ctx,
+    );
+    const v = h.get().ventures![0]!;
+    expect(v).toMatchObject({ holderId: h.c.id, status: 'active' });
+    expect(h.get().chronicle?.at(-1)?.text).toContain('The river is high.');
+    const brief = buildBrief(h.get(), h.c);
+    expect(brief).toContain(`venture_id "${v.id}"`);
+    expect(brief).toContain('barely begun');
+    const [item] = ventureOrders(h.get());
+    expect(item).toMatchObject({ ventureId: v.id, advisorId: h.c.id });
+    expect(buildJudgePrompt(h.get(), [{ order: item!, fortune: 50 }])).toContain('A VENTURE');
+    const [act] = parseJudgement(
+      [
+        {
+          order_id: item!.id,
+          outcome: 'success',
+          report: 'We found them.',
+          progress: 35,
+          venture_end: 'done',
+        },
+      ],
+      [item!],
+    );
+    expect(act).toMatchObject({ ventureId: v.id, progress: 35, ventureEnd: 'done' });
+    expect(reduce(h.get(), act!).ventures![0]!.status).toBe('done');
+  });
+
+  it('a venture step does not use up the free orders of the season', () => {
+    const h = harness();
+    h.tool('start_venture').execute(
+      { advisor_id: h.c.id, title: 'A wall', goal: 'Build a wall.' },
+      h.ctx,
+    );
+    const [item] = ventureOrders(h.get());
+    const [act] = parseJudgement(
+      [{ order_id: item!.id, outcome: 'partial', report: 'Stones gathered.', progress: 10 }],
+      [item!],
+    );
+    let s = reduce(h.get(), act!);
+    expect(s.ventures![0]!.progress).toBe(10);
+    for (let i = 0; i < FREE_ORDERS_PER_SEASON; i++)
+      s = reduce(s, { ...act!, ventureId: undefined, order: `free ${i}`, report: `done ${i}` });
+    expect(s.log.filter((e) => e.judged && !e.venture).length).toBe(FREE_ORDERS_PER_SEASON);
+  });
+
+  it('drop_venture calls one off; a bad id is refused', () => {
+    const h = harness();
+    h.tool('start_venture').execute(
+      { advisor_id: h.c.id, title: 'A wall', goal: 'Build a wall.' },
+      h.ctx,
+    );
+    expect(() => h.tool('drop_venture').execute({ venture_id: 'nope' }, h.ctx)).toThrow();
+    h.tool('drop_venture').execute({ venture_id: h.get().ventures![0]!.id }, h.ctx);
+    expect(h.get().ventures![0]!.status).toBe('dropped');
   });
 });

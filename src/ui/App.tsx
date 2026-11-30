@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../engine/index.ts';
+import { ventureOrders } from '../llm/audience.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../llm/judge.ts';
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
+import { recallTool } from '../llm/talkMemory.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { COUNCIL_TAB, CouncilPane, TALK_TAB } from './components/CouncilPane.tsx';
 import { Intro } from './components/Intro.tsx';
@@ -153,11 +155,14 @@ export function App() {
 
   // Orders in the chief's own words are judged by Claude before the season turns (D-046). The
   // engine caps every number the verdict names; the fortune roll comes from here, not the engine.
-  const pendingFree = () =>
-    unjudged(state.seed, state.turn).filter(
+  const pendingFree = () => [
+    ...unjudged(state.seed, state.turn).filter(
       // An own-way order is void if a known way was ordered on that matter since.
       (o) => !(o.ownCourse && state.orders.some((x) => x.instanceId === o.matterId)),
-    );
+    ),
+    // Each active venture takes one judged step a season (#155).
+    ...ventureOrders(state),
+  ];
   const judgeThenEnd = async () => {
     const orders = pendingFree();
     setJudging({});
@@ -168,9 +173,15 @@ export function App() {
         order,
         fortune: 1 + Math.floor(Math.random() * 100),
       }));
-      const raw = await sample.json(buildJudgePrompt(state, items), {
+      // The judge may look things up in talk memory when the tools run here (#205).
+      const lim = await Promise.resolve()
+        .then(() => sample.limits())
+        .catch(() => null);
+      const canTool = Boolean(lim?.tools);
+      const raw = await sample.json(buildJudgePrompt(state, items, { recall: canTool }), {
         modelTier: 'default',
         cache: false,
+        ...(canTool ? { tools: [recallTool(() => state)] } : {}),
       });
       for (const a of parseJudgement(raw, orders)) dispatch(a);
       for (const a of parseRemembered(raw, orders)) dispatch(a);

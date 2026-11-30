@@ -33,6 +33,7 @@ import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
 import type { Action, Character, GameState, Office, Resources, Treatment } from './types.ts';
+import { dropVenture, startVenture } from './ventures.ts';
 
 export {
   ATTENTION_PER_SEASON,
@@ -180,6 +181,12 @@ export function reduce(prev: GameState, action: Action): GameState {
     case 'judged':
       if (!applyJudged(state, action)) return prev;
       break;
+    case 'startVenture':
+      if (!startVenture(state, action)) return prev;
+      break;
+    case 'dropVenture':
+      if (!dropVenture(state, action.id)) return prev;
+      break;
     case 'treat': {
       const c = byId(state, action.characterId);
       if (!c?.alive || state.attention <= 0) return prev;
@@ -323,7 +330,12 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 /** Stable hash of a state, for replay/determinism tests and desync detection. */
 export function hashState(state: GameState): string {
   // talkMemory is written by the optional talk layer, so it must not move replay hashes.
-  const s = JSON.stringify({ ...state, talkMemory: undefined });
+  // Second opinions are a pure function of seed and matter id, so they add nothing to a replay hash.
+  const s = JSON.stringify({
+    ...state,
+    talkMemory: undefined,
+    pending: state.pending.map((p) => ({ ...p, opinions: undefined })),
+  });
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

@@ -17,6 +17,7 @@ import {
   matterLimits,
   OFFICE_TITLE,
   type Outcome,
+  VENTURE_STEP,
 } from '../engine/index.ts';
 import type { FreeOrder } from './audience.ts';
 import { voiceOf } from './persona.ts';
@@ -56,15 +57,30 @@ ${options.map((o) => `    - ${fill(o.label, state)}: ${fxText(o.success)} / ${fx
   Judge the whole outcome of the matter as the chief ordered it: what it gains, what it costs, and what doing nothing about the matter's own trouble would cost. A sound plan of the chief's own can do as well as the best known way; a poor one can do worse than the worst. Limits for this order: food ${lim.food}, people ${lim.population}, fighters ${lim.warriors}, cohesion ${lim.cohesion}, knowledge ${lim.knowledge}, rival ${lim.rivalStrength}, the advisor's loyalty, favor and power ${lim.delegate}.`;
 }
 
-export function buildJudgePrompt(state: GameState, items: JudgeInput[]): string {
+/** A venture's season step: what it is, how far it has come, and how to judge this season. */
+function ventureBlock(state: GameState, order: FreeOrder): string {
+  const v = state.ventures?.find((x) => x.id === order.ventureId);
+  if (!v) return '';
+  const seasons = state.turn - v.since + 1;
+  return `A VENTURE the chief began in their own words, in its season ${seasons}: "${v.title}". Goal: ${v.goal}. Progress so far: ${v.progress} of 100.
+  Judge only THIS season's step. Set "progress" from -${VENTURE_STEP} (a setback) to ${VENTURE_STEP}; most ventures take three to six seasons, small ones fewer, grand ones more. A venture costs while it runs (food, hands, goodwill) and may bring gains along the way. Set "venture_end" to "done" only when the goal is truly met, or "failed" when it collapses or becomes impossible; otherwise leave it out.`;
+}
+
+export function buildJudgePrompt(
+  state: GameState,
+  items: JudgeInput[],
+  opts: { recall?: boolean } = {},
+): string {
   const r = state.resources;
   const lines = items.map(({ order, fortune }) => {
     const c = state.characters.find((x) => x.id === order.advisorId);
-    const context = order.ownCourse
-      ? `${matterBlock(state, order)}\n  `
-      : order.optionLabel
-        ? `On a matter, the chief chose the course "${order.optionLabel}". The game resolves that course itself; judge ONLY what the chief's extra words add to it or change about it, not the course's own results.\n  `
-        : '';
+    const context = order.ventureId
+      ? `${ventureBlock(state, order)}\n  `
+      : order.ownCourse
+        ? `${matterBlock(state, order)}\n  `
+        : order.optionLabel
+          ? `On a matter, the chief chose the course "${order.optionLabel}". The game resolves that course itself; judge ONLY what the chief's extra words add to it or change about it, not the course's own results.\n  `
+          : '';
     return `- order_id "${order.id}"
   Given to: ${c ? advisorLine(state, c) : 'someone now gone'}
   ${context}The chief's words: "${order.instructions}"${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
@@ -89,12 +105,12 @@ HOW TO JUDGE
 - An objection matters. If the advisor's warning was sound, the order is more likely to go wrong, and if it does they feel proven right. If the warning was only self-serving, it may succeed anyway, and they lose face.
 - Nothing comes from nothing. Rationing, waiting or care cannot add food; only hunting, gathering, trade or luck can. Count costs before gains.
 - Effects are small and concrete. Most orders move one or two numbers. Orders that settle a matter their own way have the limits given with them; for all others, never more than: food ${caps.food}, people ${caps.population}, fighters ${caps.warriors}, cohesion ${caps.cohesion}, knowledge ${caps.knowledge}, rival ${caps.rivalStrength}, and the advisor's loyalty, favor and power ${caps.delegate} each, up or down. Costs are real: hunting parties eat, raids bleed, demands sour moods. The game enforces these limits whatever you write.
-- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
+${opts.recall ? '- If an order names a person, place, promise or past talk you cannot see here, look it up with the recall tool before judging. "nothing known" means the band knows nothing of it.\n' : ''}- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
 - The report is what the advisor tells the chief, in the advisor's own voice, one to three sentences, starting with their name and a colon. An honest advisor reports the truth. A dishonest one inflates success or hides failure, and then reported_effects differ from true_effects. Truthful reports have reported_effects equal to the resource part of true_effects.
 
 Reply with only a JSON array, one object per order, in this shape:
 [{"order_id": "...", "outcome": "success" | "partial" | "failure", "true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ...", "remember": "...", "bent": "..."}]
-Leave out any number that does not change.`;
+Leave out any number that does not change. Ventures also take "progress" (a number) and may take "venture_end"; leave both out for every other order.`;
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0);
@@ -147,6 +163,15 @@ export function parseJudgement(raw: unknown, orders: FreeOrder[]): JudgedAction[
       type: 'judged',
       characterId: order.advisorId,
       ...(order.ownCourse && order.matterId ? { matterId: order.matterId } : {}),
+      ...(order.ventureId
+        ? {
+            ventureId: order.ventureId,
+            progress: num(j.progress),
+            ...(j.venture_end === 'done' || j.venture_end === 'failed'
+              ? { ventureEnd: j.venture_end }
+              : {}),
+          }
+        : {}),
       order: order.instructions,
       outcome,
       trueEffects: effects(j.true_effects, true),

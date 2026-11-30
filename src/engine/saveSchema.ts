@@ -158,6 +158,7 @@ export const logEntrySchema = z.object({
   judged: z.literal(true).optional(),
   matter: z.literal(true).optional(),
   bent: z.string().optional(),
+  venture: z.string().optional(),
   standing: z.boolean().optional(),
 });
 
@@ -242,6 +243,17 @@ export const talkSeasonSummarySchema = z.object({
   kind: z.enum(['season', 'history']).optional(),
 });
 
+export const ventureSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  goal: z.string(),
+  holderId: z.string(),
+  since: z.number().int(),
+  progress: z.number().int(),
+  status: z.enum(['active', 'done', 'failed', 'dropped']),
+  ended: z.number().int().optional(),
+});
+
 export const gameStateSchema = z.object({
   version: z.literal(3),
   seed: z.number().int(),
@@ -269,5 +281,6 @@ export const gameStateSchema = z.object({
   standing: z.array(standingOrderSchema).optional(),
   chronicle: z.array(chronicleEntrySchema).optional(),
   talkMemory: z.array(talkSeasonSummarySchema).optional(),
+  ventures: z.array(ventureSchema).optional(),
   setPiece: activeSetPieceSchema.optional(),
 });
