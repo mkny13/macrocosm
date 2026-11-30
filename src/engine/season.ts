@@ -20,6 +20,7 @@ import { handleScoutOrder } from './scouting.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
+import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
 import type { GameState, Office, Pending, Resources } from './types.ts';
 import { tendVentures } from './ventures.ts';
 
@@ -32,6 +33,8 @@ export function endSeason(state: GameState, rng: Rng): void {
   }
   state.setPiece = undefined;
   tendVentures(state, rng);
+  // A thread matter left unanswered bites now, before orders (it has no options to resolve).
+  if (state.threads?.length) ignoreFiredThreads(state);
   resolveOrders(state, rng);
   resolveStanding(state, rng);
   upkeep(state, rng);
@@ -45,12 +48,14 @@ export function endSeason(state: GameState, rng: Rng): void {
   court(state, rng);
   checkEnd(state);
   if (state.status.kind !== 'playing') return;
+  if (state.threads?.length) tickThreads(state, rng);
   state.turn++;
   for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
   checkSetPieces(state, rng);
   drawBriefings(state, rng);
+  if (state.threads?.length) fireThreads(state);
 }
 
 function checkSetPieces(state: GameState, rng: Rng): void {
@@ -84,6 +89,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
       // Pending appointment remains vacant until an appointment order/action is made
       continue;
     }
+    if (p.threadId) continue;
     const b = getBriefing(p.briefingId);
     const availableOptions = p.options ?? b.options;
     let order = state.orders.find((o) => o.instanceId === p.instanceId);

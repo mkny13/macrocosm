@@ -32,6 +32,7 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
+import { endThread, openThread, tickThread } from './threads.ts';
 import type { Action, Character, GameState, Office, Resources, Treatment } from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
 
@@ -131,7 +132,8 @@ export function reduce(prev: GameState, action: Action): GameState {
     case 'order': {
       const { order } = action;
       const p = state.pending.find((x) => x.instanceId === order.instanceId);
-      if (!p) return prev;
+      // A thread come back has no options: it is settled only the chief's own way (#178).
+      if (!p || p.threadId) return prev;
       if (p.candidates && p.office) {
         const cand = p.candidates.find((c) => c.id === order.optionId);
         if (cand) {
@@ -186,6 +188,15 @@ export function reduce(prev: GameState, action: Action): GameState {
       break;
     case 'dropVenture':
       if (!dropVenture(state, action.id)) return prev;
+      break;
+    case 'openThread':
+      if (!openThread(state, action)) return prev;
+      break;
+    case 'tickThread':
+      if (!tickThread(state, action.id, action.by)) return prev;
+      break;
+    case 'endThread':
+      if (!endThread(state, action.id, action.outcome)) return prev;
       break;
     case 'treat': {
       const c = byId(state, action.characterId);
