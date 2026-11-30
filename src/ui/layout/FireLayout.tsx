@@ -50,7 +50,6 @@ export function FireLayout({
     prevBadge.current = badge;
   }, [badge]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new request is the trigger
   useEffect(() => {
     if (councilRequest > 0) setTab('council');
   }, [councilRequest]);

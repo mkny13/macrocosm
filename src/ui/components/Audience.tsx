@@ -176,14 +176,9 @@ export function Audience({
   const title = here.length === 1 ? (here[0]?.name ?? '') : everyone ? 'The council' : 'Council';
   const frame = (children: ReactNode) =>
     inline ? (
-      <div
-        className="audience-inline"
-        data-testid="audience"
-        role="region"
-        aria-label={`Talk with ${title}`}
-      >
+      <section className="audience-inline" data-testid="audience" aria-label={`Talk with ${title}`}>
         {children}
-      </div>
+      </section>
     ) : (
       <div className="sheet-backdrop">
         <button

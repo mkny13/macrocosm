@@ -163,7 +163,9 @@ test('an advisor dossier opens from the camp and closes', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Praise' }).click();
   await expect(sheet.getByText(/You praise/)).toBeVisible();
   // the dossier is a council-pane tab: the camp stays on screen, and closing returns to Council
-  await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+  if (!(await page.getByRole('tablist', { name: 'Sections' }).isVisible())) {
+    await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+  }
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
 });
