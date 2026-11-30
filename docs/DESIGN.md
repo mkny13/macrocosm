@@ -508,6 +508,36 @@ more rope than you meant to give). This applies everywhere, including war (7.7):
   for choices (Mike, 2026-11-26): what you build, whom you raise up, and what you promise keep
   mattering for generations.
 
+### 7.16 Neighbours: the clans around you [next]
+
+_Agreed with Mike 2026-11-30 (docs/decisions/2026-11-30-neighbouring-clans.md). Built before settling._
+
+- **Clans are real things in the world.** Three neighbouring clans plus the Ash Clan. Each has a
+  name, a chief with a motivator, a size, needs (game, water, wives, allies) and a hidden feeling
+  toward the band. Like places, the chief sees only the believed version: what scouts and the
+  speaker have said. The map of reports shows where each clan was last said to be.
+- **Clans move.** They are nomadic too and follow herds and seasons across the same places, so a
+  good valley can be shared, contested or lost.
+- **Standing is remembered.** Each clan remembers gifts, debts, insults, raids and marriages, the way
+  advisors remember debts and grudges. A marriage ties kin on both sides; a feud can outlive the
+  chiefs who started it.
+- **The speaker is your channel.** Day to day, contact goes through the Speaker to Strangers, who
+  reports with bias: softening an insult, pocketing a gift, chasing an alliance of their own.
+- **Meets are face to face.** At parleys, trading meets and gatherings the chief talks to the other
+  clan's chief directly (voiced by the model when present, multiple choice without). Meets are rare,
+  dramatic, and the chief's chance to check what the speaker has been saying.
+- **Clan situations are open threads.** Shared hunting grounds, a feud, a courtship, a quiet debt:
+  each runs on a clock and comes back as a matter (section 8, open threads), composed from factors.
+- **The trading meet** is a set piece with offer and counter-offer, its own feel (Catan, not a menu).
+- **A clan can ask to join.** More people, but their old chief takes a council seat with loyalties
+  of their own, and their people form a new voice.
+- **Voices of the people.** Elders, young hunters and mothers each have a mood. Advisors claim to
+  speak for them, sometimes falsely. Neighbour politics moves them (a marriage pleases the mothers,
+  a feud thrills the young hunters). Moods feed cohesion.
+- **No single right way.** Advisors hold competing views on neighbours (generosity builds trust or
+  looks weak; strength deters or provokes); a hidden per-game condition decides which holds more.
+- **The Gathering of Clans is earned** through these relationships, not a tech and a headcount.
+
 ## 8. Natural language [built, default when available]
 
 Long-term, players talk to advisors in free text, and **when a model is available that is the
