@@ -1,29 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES } from '../../content/index.ts';
 import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import type { Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
+import { computeMapLayout, DEFAULT_MAP_SIZE, type MapSize, PLACE_COORDS } from './mapLayout.ts';
 import './MapOfReports.css';
 
-const W = 1000;
-const H = 620;
-
-/** Deterministic Levant visual coordinates for all 12 geographic places. */
-export const PLACE_COORDS: Record<string, { x: number; y: number }> = {
-  'coastal-dunes': { x: 180, y: 260 },
-  'flint-hills': { x: 270, y: 390 },
-  'oak-ridge': { x: 310, y: 160 },
-  'cedar-pass': { x: 480, y: 90 },
-  'cane-spring': { x: 450, y: 260 },
-  'fertile-terrace': { x: 370, y: 360 },
-  'shaded-gorge': { x: 360, y: 490 },
-  'freshwater-sea': { x: 620, y: 180 },
-  'basalt-valley': { x: 740, y: 120 },
-  'long-river-ford': { x: 580, y: 320 },
-  'salt-flats': { x: 550, y: 490 },
-  'gazelle-steppe': { x: 810, y: 330 },
-};
+export { PLACE_COORDS };
 
 const KIND_DESCRIPTIONS: Record<PlaceKind, string> = {
   spring: 'Natural freshwater spring and reed thickets',
@@ -105,13 +89,26 @@ export interface MapOfReportsProps {
 
 export function MapOfReports({ believed, here, characters }: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<MapSize>(DEFAULT_MAP_SIZE);
 
-  // Deterministically sort known places by id
-  const knownPlaceIds = useMemo(() => {
-    return Object.keys(believed)
-      .filter((id) => believed[id] !== undefined)
-      .sort((a, b) => a.localeCompare(b));
-  }, [believed]);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const w = Math.round(el.clientWidth);
+      const h = Math.round(el.clientHeight);
+      if (w > 0 && h > 0)
+        setSize((s) => (s.width === w && s.height === h ? s : { width: w, height: h }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const layout = useMemo(() => computeMapLayout(believed, here, size), [believed, here, size]);
+  const { viewBox: vb, k } = layout;
 
   // Compute connecting routes and outgoing stubs
   const { routes, stubs } = useMemo(() => {
@@ -141,8 +138,8 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const nodeR = 40;
-        const stubLen = 42;
+        const nodeR = layout.nodeR + 4 * k;
+        const stubLen = 30 * k;
         dashedStubs.push({
           id: `stub-${r.from}-${r.to}`,
           x1: p1.x + (dx / dist) * nodeR,
@@ -154,14 +151,14 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
     }
 
     return { routes: fullRoutes, stubs: dashedStubs };
-  }, [believed]);
+  }, [believed, layout.nodeR, k]);
 
   const selectedBelief = selectedPlaceId ? believed[selectedPlaceId] : undefined;
 
   return (
-    <div className="map-of-reports">
+    <div className="map-of-reports" ref={wrapRef}>
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label="Map of reported places"
@@ -179,59 +176,91 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
         </defs>
 
         {/* Paper / Parchment chart backdrop */}
-        <rect width={W} height={H} fill="url(#parchment)" />
+        <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="url(#parchment)" />
         <rect
-          x={16}
-          y={16}
-          width={W - 32}
-          height={H - 32}
+          x={vb.x + 8 * k}
+          y={vb.y + 8 * k}
+          width={vb.w - 16 * k}
+          height={vb.h - 16 * k}
           fill="none"
           stroke="var(--paper-edge)"
-          strokeWidth="1.5"
-          strokeDasharray="8 4"
+          strokeWidth={1.5 * k}
+          strokeDasharray={`${8 * k} ${4 * k}`}
         />
 
-        {/* Subtle decorative title and compass rose */}
-        <g className="map-legend" opacity="0.6">
-          <text x={36} y={48} className="map-title">
-            Chart of Reports & Rumours
-          </text>
-          <text x={36} y={64} className="map-subtitle">
-            The Levant as spoken in council
-          </text>
-        </g>
-
-        {/* Compass indicator */}
-        <g className="compass-rose" transform="translate(930, 60)" opacity="0.65">
-          <circle r={22} fill="none" stroke="var(--paper-edge)" strokeWidth="1" />
-          <line x1={0} y1={-20} x2={0} y2={20} stroke="var(--ink)" strokeWidth="1.5" />
-          <line x1={-20} y1={0} x2={20} y2={0} stroke="var(--paper-edge)" strokeWidth="1" />
-          <text x={0} y={-24} textAnchor="middle" className="compass-n">
-            N
-          </text>
-        </g>
+        {layout.decorations && (
+          <>
+            <g className="map-legend" opacity="0.6">
+              <text
+                x={vb.x + 20 * k}
+                y={vb.y + 26 * k}
+                className="map-title"
+                style={{ fontSize: 16 * k }}
+              >
+                Chart of Reports & Rumours
+              </text>
+              <text
+                x={vb.x + 20 * k}
+                y={vb.y + 42 * k}
+                className="map-subtitle"
+                style={{ fontSize: 11 * k }}
+              >
+                The Levant as spoken in council
+              </text>
+            </g>
+            <g
+              className="compass-rose"
+              transform={`translate(${vb.x + vb.w - 40 * k}, ${vb.y + 34 * k}) scale(${k})`}
+              opacity="0.65"
+            >
+              <circle r={14} fill="none" stroke="var(--paper-edge)" strokeWidth="1" />
+              <line x1={0} y1={-12} x2={0} y2={12} stroke="var(--ink)" strokeWidth="1.5" />
+              <line x1={-12} y1={0} x2={12} y2={0} stroke="var(--paper-edge)" strokeWidth="1" />
+              <text x={0} y={-17} textAnchor="middle" className="compass-n">
+                N
+              </text>
+            </g>
+          </>
+        )}
 
         {/* Stubs into unknown space */}
         <g className="route-stubs">
           {stubs.map((s) => (
-            <line key={s.id} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} className="place-route stub" />
+            <line
+              key={s.id}
+              x1={s.x1}
+              y1={s.y1}
+              x2={s.x2}
+              y2={s.y2}
+              className="place-route stub"
+              style={{ strokeWidth: 1.5 * k, strokeDasharray: `${3 * k} ${3 * k}` }}
+            />
           ))}
         </g>
 
         {/* Routes between known places */}
         <g className="routes">
           {routes.map((r) => (
-            <line key={r.id} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} className="place-route" />
+            <line
+              key={r.id}
+              x1={r.x1}
+              y1={r.y1}
+              x2={r.x2}
+              y2={r.y2}
+              className="place-route"
+              style={{ strokeWidth: 2 * k, strokeDasharray: `${4 * k} ${4 * k}` }}
+            />
           ))}
         </g>
 
         {/* Known places */}
         <g className="places">
-          {knownPlaceIds.map((id) => {
+          {layout.nodes.map((n) => {
+            const id = n.id;
             const belief = believed[id]!;
-            const coords = PLACE_COORDS[id] ?? { x: 500, y: 310 };
             const isHere = id === here;
             const isSelected = id === selectedPlaceId;
+            const cb = n.campBox;
 
             return (
               // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the map
@@ -249,28 +278,57 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
                   }
                 }}
               >
-                {/* Generous touch hit area (>=44px on mobile) */}
-                <circle cx={coords.x} cy={coords.y} r={72} className="node-hit-area" />
-                <circle cx={coords.x} cy={coords.y} r={38} className="node-circle" />
+                {/* Generous touch hit area */}
+                <circle cx={n.x} cy={n.y} r={Math.max(70, 28 * k)} className="node-hit-area" />
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={layout.nodeR}
+                  className="node-circle"
+                  style={{ strokeWidth: 2.5 * k }}
+                />
                 <SceneIcon
                   name={placeGlyph(belief.kind)}
-                  x={coords.x}
-                  y={coords.y}
-                  size={32}
+                  x={n.x}
+                  y={n.y}
+                  size={layout.glyph}
                   className="node-glyph"
                 />
-                <text x={coords.x} y={coords.y + 64} textAnchor="middle" className="place-label">
-                  {belief.name}
+                <text
+                  x={n.labelX}
+                  y={n.labelY}
+                  textAnchor={n.anchor}
+                  className="place-label"
+                  style={{ fontSize: layout.fontPx * k, strokeWidth: 3 * k }}
+                >
+                  {n.label}
+                  {n.label !== belief.name && <title>{belief.name}</title>}
                 </text>
 
-                {isHere && (
-                  <g
-                    className="camp-marker"
-                    transform={`translate(${coords.x - 42}, ${coords.y - 74})`}
-                  >
-                    <rect x={0} y={0} width={84} height={28} rx={6} className="camp-badge" />
-                    <SceneIcon name="campfire" x={18} y={14} size={18} className="camp-icon" />
-                    <text x={52} y={19} textAnchor="middle" className="camp-text">
+                {isHere && cb && (
+                  <g className="camp-marker" transform={`translate(${cb.x}, ${cb.y})`}>
+                    <rect
+                      x={0}
+                      y={0}
+                      width={cb.w}
+                      height={cb.h}
+                      rx={5 * k}
+                      className="camp-badge"
+                    />
+                    <SceneIcon
+                      name="campfire"
+                      x={cb.h * 0.7}
+                      y={cb.h / 2}
+                      size={cb.h * 0.7}
+                      className="camp-icon"
+                    />
+                    <text
+                      x={cb.w * 0.62}
+                      y={cb.h / 2 + layout.campFontPx * k * 0.35}
+                      textAnchor="middle"
+                      className="camp-text"
+                      style={{ fontSize: layout.campFontPx * k }}
+                    >
                       Camp
                     </text>
                   </g>
