@@ -305,3 +305,81 @@ describe('conversation as the default when a model is present (D-044)', () => {
     expect(screen.getByRole('button', { name: 'Banish' })).toBeDefined();
   });
 });
+
+describe('council agenda and folded history (#163)', () => {
+  const chips = () => screen.queryAllByTestId('agenda-chip');
+
+  it('pins one chip per unanswered matter, and ordering one marks it done and drops the count', () => {
+    let state = newGame(42);
+    const open = state.pending.filter((p) => !p.candidates);
+    expect(open.length).toBeGreaterThanOrEqual(2);
+    state.pending = open.slice(0, 2);
+    const { rerender } = render(
+      <CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />,
+    );
+    expect(chips().length).toBe(2);
+    expect(screen.getByTestId('agenda-count').textContent).toBe('2 matters need you');
+    const first = state.pending[0]!;
+    const opt = (first.options ?? getBriefing(first.briefingId).options)[0]!;
+    state = reduce(state, {
+      type: 'order',
+      order: {
+        instanceId: first.instanceId,
+        optionId: opt.id,
+        delegateId: state.characters.find((c) => c.alive)!.id,
+      },
+    });
+    rerender(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.getByTestId('agenda-count').textContent).toBe('1 matter needs you');
+    expect(chips().filter((c) => c.getAttribute('data-done') === 'true').length).toBe(1);
+  });
+
+  it('reads "All matters answered" when nothing awaits an order', () => {
+    const state = newGame(42);
+    state.pending = state.pending.filter((p) => !p.candidates);
+    for (const p of state.pending) {
+      state.orders.push({
+        instanceId: p.instanceId,
+        optionId: 'opt-1',
+        delegateId: state.characters[0]!.id,
+      });
+    }
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.getByTestId('agenda-count').textContent).toBe('All matters answered');
+  });
+
+  it('tapping a chip scrolls the feed to that matter', () => {
+    const calls: HTMLElement[] = [];
+    window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      calls.push(this);
+    };
+    const state = newGame(42);
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    calls.length = 0;
+    fireEvent.click(chips()[0]!);
+    expect(calls.length).toBe(1);
+    expect(calls[0]!.getAttribute('data-matter')).toBe(state.pending[0]!.instanceId);
+  });
+
+  it('folds seasons older than the previous one to a line, and expands on click', () => {
+    const state = newGame(42);
+    state.turn = 3;
+    state.log = [
+      { turn: 0, kind: 'report', text: 'Old order one.' },
+      { turn: 0, kind: 'report', text: 'Old order two.' },
+      { turn: 0, kind: 'threat', text: 'Old raid.' },
+      { turn: 1, kind: 'report', text: 'Prev season report.' },
+      { turn: 2, kind: 'report', text: 'Recent season report.' },
+      { turn: 3, kind: 'report', text: 'Current season report.' },
+    ];
+    render(<CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />);
+    expect(screen.queryByText('Old order one.')).toBeNull();
+    const fold = screen.getByTestId('season-fold-0');
+    expect(fold.textContent).toMatch(/Spring, year 1: 2 orders, 1 raid/);
+    expect(screen.getByTestId('season-fold-1')).toBeDefined();
+    expect(screen.getByText('Recent season report.')).toBeDefined();
+    expect(screen.getByText('Current season report.')).toBeDefined();
+    fireEvent.click(fold);
+    expect(screen.getByText('Old order one.')).toBeDefined();
+  });
+});
