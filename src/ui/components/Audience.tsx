@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Action, type GameState, OFFICE_TITLE, reduce } from '../../engine/index.ts';
 import { splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
@@ -38,12 +38,15 @@ export function Audience({
   initial,
   dispatch,
   onClose,
+  inline = false,
 }: {
   state: GameState;
   /** Advisors called to the fire when the talk opens; empty means the whole council. */
   initial: string[];
   dispatch: (a: Action) => void;
   onClose: () => void;
+  /** Render in place (a council-pane tab) instead of as a modal sheet. */
+  inline?: boolean;
 }) {
   const council = state.characters.filter((c) => c.alive);
   const scope = initial.length === 1 ? (initial[0] ?? 'council') : 'council';
@@ -77,10 +80,11 @@ export function Audience({
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [lines]);
   useEffect(() => {
+    if (inline) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [busy, onClose]);
+  }, [busy, onClose, inline]);
 
   const toggle = (id: string) =>
     setPresent((p) =>
@@ -170,35 +174,52 @@ export function Audience({
   };
 
   const title = here.length === 1 ? (here[0]?.name ?? '') : everyone ? 'The council' : 'Council';
-  return (
-    <div className="sheet-backdrop">
-      <button
-        type="button"
-        className="sheet-dismiss"
-        aria-label="Close"
-        tabIndex={-1}
-        onClick={() => !busy && onClose()}
-      />
+  const frame = (children: ReactNode) =>
+    inline ? (
       <div
-        className="sheet audience"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Talk with ${title}`}
+        className="audience-inline"
         data-testid="audience"
+        role="region"
+        aria-label={`Talk with ${title}`}
       >
+        {children}
+      </div>
+    ) : (
+      <div className="sheet-backdrop">
         <button
           type="button"
-          className="ghost small close"
-          onClick={onClose}
-          disabled={busy}
+          className="sheet-dismiss"
           aria-label="Close"
+          tabIndex={-1}
+          onClick={() => !busy && onClose()}
+        />
+        <div
+          className="sheet audience"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Talk with ${title}`}
+          data-testid="audience"
         >
-          ✕
-        </button>
-        <div className="sheet-head">
-          <h2>At your fire</h2>
-          <div className="muted small">Words are free; orders and honors are real.</div>
+          <button
+            type="button"
+            className="ghost small close"
+            onClick={onClose}
+            disabled={busy}
+            aria-label="Close"
+          >
+            ✕
+          </button>
+          <div className="sheet-head">
+            <h2>At your fire</h2>
+            <div className="muted small">Words are free; orders and honors are real.</div>
+          </div>
+          {children}
         </div>
+      </div>
+    );
+  return frame(
+    <>
+      {!(inline && initial.length === 1) && (
         <fieldset className="present" disabled={busy}>
           <legend className="muted small">Who is with you</legend>
           <button
@@ -222,92 +243,92 @@ export function Audience({
             </button>
           ))}
         </fieldset>
-        <div className="audience-feed">
-          {lines.length === 0 && (
-            <p className="muted small">
-              The council waits by your fire. Speak to all of them, or choose who you want with you
-              above. Ask anything, give any order; they will tell you what they think of it.
-            </p>
-          )}
-          {lines.map((l, i) =>
-            l.kind === 'event' ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
-              <div key={i} className="sys card-court">
+      )}
+      <div className="audience-feed">
+        {lines.length === 0 && (
+          <p className="muted small">
+            The council waits by your fire. Speak to all of them, or choose who you want with you
+            above. Ask anything, give any order; they will tell you what they think of it.
+          </p>
+        )}
+        {lines.map((l, i) =>
+          l.kind === 'event' ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
+            <div key={i} className="sys card-court">
+              {l.text}
+            </div>
+          ) : l.kind === 'you' ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
+            <div key={i} className="msg from-you">
+              <div className="bubble you">
+                {l.to?.length ? (
+                  <span className="muted small">To {l.to.map(nameOf).join(', ')}: </span>
+                ) : null}
                 {l.text}
               </div>
-            ) : l.kind === 'you' ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
-              <div key={i} className="msg from-you">
-                <div className="bubble you">
-                  {l.to?.length ? (
-                    <span className="muted small">To {l.to.map(nameOf).join(', ')}: </span>
-                  ) : null}
-                  {l.text}
-                </div>
-                <LeaderPortrait seed={state.leaderName} size={28} />
+              <LeaderPortrait seed={state.leaderName} size={28} />
+            </div>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
+            <div key={i} className="msg from-advisor">
+              {(() => {
+                const who = state.characters.find((c) => c.id === l.id);
+                return who ? <Portrait c={who} size={28} badge={false} /> : null;
+              })()}
+              <div className="bubble audience-words">
+                {l.id && <div className="speaker">{nameOf(l.id)}</div>}
+                {busy && i === lines.length - 1 && l.text === '…' ? (
+                  <em className="muted">
+                    {here.length === 1 ? `${here[0]?.name} considers…` : 'The council considers…'}
+                  </em>
+                ) : (
+                  l.text
+                )}
               </div>
-            ) : (
-              // biome-ignore lint/suspicious/noArrayIndexKey: append-only transcript
-              <div key={i} className="msg from-advisor">
-                {(() => {
-                  const who = state.characters.find((c) => c.id === l.id);
-                  return who ? <Portrait c={who} size={28} badge={false} /> : null;
-                })()}
-                <div className="bubble audience-words">
-                  {l.id && <div className="speaker">{nameOf(l.id)}</div>}
-                  {busy && i === lines.length - 1 && l.text === '…' ? (
-                    <em className="muted">
-                      {here.length === 1 ? `${here[0]?.name} considers…` : 'The council considers…'}
-                    </em>
-                  ) : (
-                    l.text
-                  )}
-                </div>
-              </div>
-            ),
-          )}
-          <div ref={end} />
-        </div>
-        {note && <p className="warn">{note}</p>}
-        <form
-          className="audience-say"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          <textarea
-            value={draft}
-            rows={2}
-            aria-label="Your words"
-            placeholder={
-              everyone ? 'Speak to the council…' : `Speak to ${here.map((c) => c.name).join(', ')}…`
-            }
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-          />
-          <div className="audience-actions">
-            <label className="muted small">
-              <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} />{' '}
-              Let them think (slower)
-            </label>
-            {busy ? (
-              <button type="button" className="secondary" onClick={() => ctl.current?.abort()}>
-                Stop
-              </button>
-            ) : (
-              <button type="submit" className="primary" disabled={!draft.trim()}>
-                Speak
-              </button>
-            )}
-          </div>
-        </form>
+            </div>
+          ),
+        )}
+        <div ref={end} />
       </div>
-    </div>
+      {note && <p className="warn">{note}</p>}
+      <form
+        className="audience-say"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        <textarea
+          value={draft}
+          rows={2}
+          aria-label="Your words"
+          placeholder={
+            everyone ? 'Speak to the council…' : `Speak to ${here.map((c) => c.name).join(', ')}…`
+          }
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+        />
+        <div className="audience-actions">
+          <label className="muted small">
+            <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} /> Let
+            them think (slower)
+          </label>
+          {busy ? (
+            <button type="button" className="secondary" onClick={() => ctl.current?.abort()}>
+              Stop
+            </button>
+          ) : (
+            <button type="submit" className="primary" disabled={!draft.trim()}>
+              Speak
+            </button>
+          )}
+        </div>
+      </form>
+    </>,
   );
 }

@@ -76,3 +76,7 @@
   color: var(--accent);
   margin-bottom: 0.15rem;
 }
+.audience-inline {
+  display: flex;
+  flex-direction: column;
+}

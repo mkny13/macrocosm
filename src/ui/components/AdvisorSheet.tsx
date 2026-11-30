@@ -42,12 +42,48 @@ const TREATMENTS: { t: Treatment; label: string; title: string }[] = [
   },
 ];
 
-/** Dossier for one advisor: your impressions, your history with them, and how to treat them. */
+/** Modal dossier. Only the opening council intro uses it; in play the dossier lives in an
+ * AdvisorChannel tab beside the camp. */
 export function AdvisorSheet({
+  onClose,
+  ...rest
+}: Parameters<typeof AdvisorDossier>[0] & { onClose: () => void }) {
+  const { c } = rest;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop">
+      <button
+        type="button"
+        className="sheet-dismiss"
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${c.name}, ${c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}`}
+        data-testid="advisor"
+      >
+        <button type="button" className="ghost small close" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+        <AdvisorDossier {...rest} />
+      </div>
+    </div>
+  );
+}
+
+/** The dossier for one advisor: your impressions, your history with them, how to treat them. */
+export function AdvisorDossier({
   state,
   c,
   onTreat,
-  onClose,
   dispatch,
   onIssueStanding,
   onRevokeStanding,
@@ -56,7 +92,6 @@ export function AdvisorSheet({
   state: GameState;
   c: Character;
   onTreat: (t: Treatment) => void;
-  onClose: () => void;
   dispatch?: (action: Action) => void;
   onIssueStanding?: (directiveId: string, target?: string) => void;
   onRevokeStanding?: (id: string) => void;
@@ -65,11 +100,6 @@ export function AdvisorSheet({
 }) {
   const [armed, setArmed] = useState(false);
   const [pendingDirectiveId, setPendingDirectiveId] = useState<string>('');
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
   const p = c.perceived;
   const bars: [string, number, string][] = [
     ['Skill', p.competence, competenceWord(p.competence)],
@@ -130,278 +160,257 @@ export function AdvisorSheet({
     : undefined;
 
   return (
-    <div className="sheet-backdrop">
-      <button
-        type="button"
-        className="sheet-dismiss"
-        aria-label="Close"
-        tabIndex={-1}
-        onClick={onClose}
-      />
-      <div
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${c.name}, ${c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}`}
-        data-testid="advisor"
-      >
-        <button type="button" className="ghost small close" onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-        <div className="sheet-head">
-          <Portrait c={c} size={96} />
-          <div>
-            <h2>{c.name}</h2>
-            <div className="muted">
-              {c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}
-            </div>
-            <div className="muted small">
-              Standing {describeLevel(c.power, ['minor', 'respected', 'powerful', 'dominant'])} ·
-              regards you {c.favor > 20 ? 'warmly' : c.favor < -20 ? 'coldly' : 'neutrally'}
-              {c.fear > 40 ? ', and fears you' : ''}
-            </div>
-            <div className="muted small">
-              Carrying {c.load} matter{c.load === 1 ? '' : 's'} · {describeFatigue(c)}
-            </div>
-            <div className="muted small">Bearing: {MOTIVATOR_HINT[c.motivator]}</div>
-            {c.perceived.quirks && c.perceived.quirks.length > 0 && (
-              <div className="muted small" data-testid="advisor-quirks">
-                Quirks & Demeanor:{' '}
-                {c.perceived.quirks
-                  .map((q) => {
-                    const def = getQuirk(q);
-                    return `${def.label} (${def.hint})`;
-                  })
-                  .join(' · ')}
-              </div>
-            )}
-            {c.perceived.talents.length > 0 && (
-              <div className="muted small" data-testid="revealed-talents">
-                Revealed talent: {c.perceived.talents.map((t) => OFFICE_TITLE[t]).join(', ')}
-              </div>
-            )}
+    <>
+      <div className="sheet-head">
+        <Portrait c={c} size={96} />
+        <div>
+          <h2>{c.name}</h2>
+          <div className="muted">
+            {c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}
           </div>
-        </div>
-        <ul className="traits">
-          {bars.map(([label, v, word]) => (
-            <li key={label} title="Your impression, not the truth">
-              <span className="tl">{label}</span>
-              <span className="bar">
-                <span style={{ width: `${v}%` }} />
-              </span>
-              <span className="tw">{word}</span>
-            </li>
-          ))}
-        </ul>
-        {talkFirst && (
-          <div className="speak-with">
-            <button type="button" className="primary" onClick={() => onTalk?.(c.id)}>
-              Speak with {c.name}
-            </button>
+          <div className="muted small">
+            Standing {describeLevel(c.power, ['minor', 'respected', 'powerful', 'dominant'])} ·
+            regards you {c.favor > 20 ? 'warmly' : c.favor < -20 ? 'coldly' : 'neutrally'}
+            {c.fear > 40 ? ', and fears you' : ''}
           </div>
-        )}
-        <div className="treat">
-          {c.alive ? (
-            <>
-              {TREATMENTS.map(({ t, label, title }) =>
-                t === 'banish' ? (
-                  <button
-                    key={t}
-                    type="button"
-                    className={armed ? 'danger small' : 'ghost small'}
-                    disabled={!canAct}
-                    title={title}
-                    onClick={() => (armed ? onTreat(t) : setArmed(true))}
-                  >
-                    {armed ? 'Confirm banish' : label}
-                  </button>
-                ) : (
-                  <button
-                    key={t}
-                    type="button"
-                    className="ghost small"
-                    disabled={!canAct}
-                    title={title}
-                    onClick={() => onTreat(t)}
-                  >
-                    {label}
-                  </button>
-                ),
-              )}
-              {!canAct && <span className="muted small">No attention left this season.</span>}
-            </>
-          ) : (
-            <span className="muted small">In exile.</span>
+          <div className="muted small">
+            Carrying {c.load} matter{c.load === 1 ? '' : 's'} · {describeFatigue(c)}
+          </div>
+          <div className="muted small">Bearing: {MOTIVATOR_HINT[c.motivator]}</div>
+          {c.perceived.quirks && c.perceived.quirks.length > 0 && (
+            <div className="muted small" data-testid="advisor-quirks">
+              Quirks & Demeanor:{' '}
+              {c.perceived.quirks
+                .map((q) => {
+                  const def = getQuirk(q);
+                  return `${def.label} (${def.hint})`;
+                })
+                .join(' · ')}
+            </div>
           )}
-        </div>
-        <section className="standing-section" data-testid="standing-orders">
-          <h3>Standing orders</h3>
-          {c.alive ? (
-            <>
-              {holderOrders.length === 0 ? (
-                <p className="muted small empty">No standing orders in place.</p>
-              ) : (
-                <ul className="standing-orders-list">
-                  {holderOrders.map((order) => {
-                    let directiveLabel = order.directiveId;
-                    try {
-                      directiveLabel = getStandingDirective(order.directiveId).label;
-                    } catch {}
-                    const target = order.target
-                      ? state.characters.find((ch) => ch.id === order.target)
-                      : undefined;
-                    return (
-                      <li
-                        key={order.id}
-                        className="standing-order-item"
-                        data-testid="standing-order-item"
-                      >
-                        <div className="standing-order-info">
-                          <span className="standing-order-label">
-                            <strong>{directiveLabel}</strong>
-                            {target && (
-                              <span className="standing-order-target">
-                                {' '}
-                                · Watching {target.name}
-                              </span>
-                            )}
-                          </span>
-                          <span className="standing-order-since muted small">
-                            Since {SEASONS[seasonOf(order.since)]} y{yearOf(order.since)}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="ghost small revoke-btn"
-                          aria-label={`Revoke ${directiveLabel}`}
-                          onClick={() => handleRevoke(order.id)}
-                        >
-                          Revoke
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              <div className="give-standing">
-                <h4>Give a standing order</h4>
-                {atCap ? (
-                  <p className="muted small">At capacity (maximum 2 standing orders).</p>
-                ) : (
-                  <>
-                    <div className="standing-control-row">
-                      <select
-                        id="standing-order-select"
-                        aria-label="Give a standing order"
-                        className="standing-select"
-                        value={pendingDirectiveId}
-                        disabled={atCap}
-                        onChange={(e) => {
-                          const dirId = e.target.value;
-                          if (!dirId) return;
-                          const def = officeDirectives.find((d) => d.id === dirId);
-                          if (def?.target === 'character') {
-                            setPendingDirectiveId(dirId);
-                          } else {
-                            handleIssue(dirId);
-                            setPendingDirectiveId('');
-                          }
-                        }}
-                      >
-                        <option value="">Choose an order…</option>
-                        {officeDirectives.map((d) => {
-                          const dup = isDuplicate(d.id);
-                          const noTargets = d.target === 'character' && otherLiving.length === 0;
-                          const disabled = atCap || dup || noTargets;
-                          return (
-                            <option key={d.id} value={d.id} disabled={disabled}>
-                              {d.label}
-                              {dup ? ' (Active)' : noTargets ? ' (No other advisors)' : ''}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-
-                    {pendingDirective && pendingDirective.target === 'character' && (
-                      <div className="target-picker" data-testid="target-picker">
-                        <span className="muted small">Watch which advisor:</span>
-                        <div className="target-picker-options">
-                          {otherLiving.map((other) => (
-                            <button
-                              key={other.id}
-                              type="button"
-                              className="ghost small"
-                              onClick={() => {
-                                handleIssue(pendingDirective.id, other.id);
-                                setPendingDirectiveId('');
-                              }}
-                            >
-                              {other.name}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            className="ghost small cancel"
-                            onClick={() => setPendingDirectiveId('')}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </>
-          ) : (
-            <p className="muted small empty">Exiled advisors cannot hold orders.</p>
+          {c.perceived.talents.length > 0 && (
+            <div className="muted small" data-testid="revealed-talents">
+              Revealed talent: {c.perceived.talents.map((t) => OFFICE_TITLE[t]).join(', ')}
+            </div>
           )}
-        </section>
-        <h3>What you remember</h3>
-        <div className="dossier-groups">
-          <section className="dossier-section" data-testid="advisor-memories">
-            <h4>Known Memories</h4>
-            {c.memories.length === 0 ? (
-              <p className="muted small empty">No debts or grudges held.</p>
-            ) : (
-              <ul className="memory">
-                {c.memories.map((m) => (
-                  <li key={m.id}>
-                    <span className="kind">
-                      {SEASONS[seasonOf(m.turn)]} y{yearOf(m.turn)}
-                    </span>
-                    <span className="entry-text">{m.summary}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          {DOSSIER_SECTIONS.map(({ key, title, empty }) => {
-            const entries = dossier[key];
-            return (
-              <section key={key} className="dossier-section" data-testid={`dossier-${key}`}>
-                <h4>{title}</h4>
-                {entries.length === 0 ? (
-                  <p className="muted small empty">{empty}</p>
-                ) : (
-                  <ul className="memory">
-                    {entries.map((entry) => (
-                      <li key={`${entry.turn}-${entry.kind ?? ''}-${entry.text}`}>
-                        <span className="kind">
-                          {SEASONS[seasonOf(entry.turn)]} y{yearOf(entry.turn)}
-                        </span>
-                        <span className="entry-text">{entry.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
         </div>
       </div>
-    </div>
+      <ul className="traits">
+        {bars.map(([label, v, word]) => (
+          <li key={label} title="Your impression, not the truth">
+            <span className="tl">{label}</span>
+            <span className="bar">
+              <span style={{ width: `${v}%` }} />
+            </span>
+            <span className="tw">{word}</span>
+          </li>
+        ))}
+      </ul>
+      {talkFirst && (
+        <div className="speak-with">
+          <button type="button" className="primary" onClick={() => onTalk?.(c.id)}>
+            Speak with {c.name}
+          </button>
+        </div>
+      )}
+      <div className="treat">
+        {c.alive ? (
+          <>
+            {TREATMENTS.map(({ t, label, title }) =>
+              t === 'banish' ? (
+                <button
+                  key={t}
+                  type="button"
+                  className={armed ? 'danger small' : 'ghost small'}
+                  disabled={!canAct}
+                  title={title}
+                  onClick={() => (armed ? onTreat(t) : setArmed(true))}
+                >
+                  {armed ? 'Confirm banish' : `${label} · 1 attention`}
+                </button>
+              ) : (
+                <button
+                  key={t}
+                  type="button"
+                  className="ghost small"
+                  disabled={!canAct}
+                  title={title}
+                  onClick={() => onTreat(t)}
+                >
+                  {label} · 1 attention
+                </button>
+              ),
+            )}
+            {!canAct && <span className="muted small">No attention left this season.</span>}
+          </>
+        ) : (
+          <span className="muted small">In exile.</span>
+        )}
+      </div>
+      <section className="standing-section" data-testid="standing-orders">
+        <h3>Standing orders</h3>
+        {c.alive ? (
+          <>
+            {holderOrders.length === 0 ? (
+              <p className="muted small empty">No standing orders in place.</p>
+            ) : (
+              <ul className="standing-orders-list">
+                {holderOrders.map((order) => {
+                  let directiveLabel = order.directiveId;
+                  try {
+                    directiveLabel = getStandingDirective(order.directiveId).label;
+                  } catch {}
+                  const target = order.target
+                    ? state.characters.find((ch) => ch.id === order.target)
+                    : undefined;
+                  return (
+                    <li
+                      key={order.id}
+                      className="standing-order-item"
+                      data-testid="standing-order-item"
+                    >
+                      <div className="standing-order-info">
+                        <span className="standing-order-label">
+                          <strong>{directiveLabel}</strong>
+                          {target && (
+                            <span className="standing-order-target"> · Watching {target.name}</span>
+                          )}
+                        </span>
+                        <span className="standing-order-since muted small">
+                          Since {SEASONS[seasonOf(order.since)]} y{yearOf(order.since)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="ghost small revoke-btn"
+                        aria-label={`Revoke ${directiveLabel}`}
+                        onClick={() => handleRevoke(order.id)}
+                      >
+                        Revoke
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="give-standing">
+              <h4>Give a standing order</h4>
+              {atCap ? (
+                <p className="muted small">At capacity (maximum 2 standing orders).</p>
+              ) : (
+                <>
+                  <div className="standing-control-row">
+                    <select
+                      id="standing-order-select"
+                      aria-label="Give a standing order"
+                      className="standing-select"
+                      value={pendingDirectiveId}
+                      disabled={atCap}
+                      onChange={(e) => {
+                        const dirId = e.target.value;
+                        if (!dirId) return;
+                        const def = officeDirectives.find((d) => d.id === dirId);
+                        if (def?.target === 'character') {
+                          setPendingDirectiveId(dirId);
+                        } else {
+                          handleIssue(dirId);
+                          setPendingDirectiveId('');
+                        }
+                      }}
+                    >
+                      <option value="">Choose an order…</option>
+                      {officeDirectives.map((d) => {
+                        const dup = isDuplicate(d.id);
+                        const noTargets = d.target === 'character' && otherLiving.length === 0;
+                        const disabled = atCap || dup || noTargets;
+                        return (
+                          <option key={d.id} value={d.id} disabled={disabled}>
+                            {d.label}
+                            {dup ? ' (Active)' : noTargets ? ' (No other advisors)' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  {pendingDirective && pendingDirective.target === 'character' && (
+                    <div className="target-picker" data-testid="target-picker">
+                      <span className="muted small">Watch which advisor:</span>
+                      <div className="target-picker-options">
+                        {otherLiving.map((other) => (
+                          <button
+                            key={other.id}
+                            type="button"
+                            className="ghost small"
+                            onClick={() => {
+                              handleIssue(pendingDirective.id, other.id);
+                              setPendingDirectiveId('');
+                            }}
+                          >
+                            {other.name}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="ghost small cancel"
+                          onClick={() => setPendingDirectiveId('')}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="muted small empty">Exiled advisors cannot hold orders.</p>
+        )}
+      </section>
+      <h3>What you remember</h3>
+      <div className="dossier-groups">
+        <section className="dossier-section" data-testid="advisor-memories">
+          <h4>Known Memories</h4>
+          {c.memories.length === 0 ? (
+            <p className="muted small empty">No debts or grudges held.</p>
+          ) : (
+            <ul className="memory">
+              {c.memories.map((m) => (
+                <li key={m.id}>
+                  <span className="kind">
+                    {SEASONS[seasonOf(m.turn)]} y{yearOf(m.turn)}
+                  </span>
+                  <span className="entry-text">{m.summary}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {DOSSIER_SECTIONS.map(({ key, title, empty }) => {
+          const entries = dossier[key];
+          return (
+            <section key={key} className="dossier-section" data-testid={`dossier-${key}`}>
+              <h4>{title}</h4>
+              {entries.length === 0 ? (
+                <p className="muted small empty">{empty}</p>
+              ) : (
+                <ul className="memory">
+                  {entries.map((entry) => (
+                    <li key={`${entry.turn}-${entry.kind ?? ''}-${entry.text}`}>
+                      <span className="kind">
+                        {SEASONS[seasonOf(entry.turn)]} y{yearOf(entry.turn)}
+                      </span>
+                      <span className="entry-text">{entry.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </>
   );
 }

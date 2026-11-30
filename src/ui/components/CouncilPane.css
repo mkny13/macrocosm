@@ -1,0 +1,76 @@
+.council-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+  border-left: 1px solid var(--paper-edge);
+}
+.council-pane > .council-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.council-pane > .council-body[hidden] {
+  display: none;
+}
+.council-pane > .council-body > .chat {
+  flex: 1;
+  border-left: none;
+}
+.council-tabs {
+  flex: none;
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--paper-edge);
+  -webkit-overflow-scrolling: touch;
+}
+.ctab-wrap {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+}
+.ctab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+}
+.ctab.active {
+  border-bottom-color: var(--accent, currentColor);
+  font-weight: 600;
+}
+.ctab-wrap .ctab {
+  padding-right: 0.2rem;
+}
+.ctab-close {
+  min-width: 36px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+}
+.ctab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent, #c0392b);
+}
+.council-pane .audience-inline {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem 0.8rem;
+}
+.council-pane .audience-feed {
+  flex: 1;
+  min-height: 8rem;
+}

@@ -302,7 +302,7 @@ describe('conversation as the default when a model is present (D-044)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^Speak with /i }));
     expect(onTalk).toHaveBeenCalledWith(c.id);
-    expect(screen.getByRole('button', { name: 'Banish' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Banish/ })).toBeDefined();
   });
 });
 

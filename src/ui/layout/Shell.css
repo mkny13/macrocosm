@@ -58,7 +58,8 @@
   min-height: 0;
 }
 
-.phone-stage .pane > .chat {
+.phone-stage .pane > .chat,
+.phone-stage .pane > .council-pane {
   flex: 1;
   border-top: none;
 }

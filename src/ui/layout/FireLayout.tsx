@@ -29,6 +29,7 @@ export function FireLayout({
   map,
   council,
   inert,
+  councilRequest = 0,
 }: {
   state: GameState;
   phone: boolean;
@@ -37,6 +38,8 @@ export function FireLayout({
   map: ReactNode;
   council: ReactNode;
   inert?: boolean;
+  /** Bump to bring the council pane forward on phones (an advisor was opened elsewhere). */
+  councilRequest?: number;
 }) {
   const badge = councilBadgeCount(state);
   const [tab, setTab] = useState<FireTab>(badge > 0 ? 'council' : 'camp');
@@ -46,6 +49,11 @@ export function FireLayout({
     if (prevBadge.current === 0 && badge > 0) setTab('council');
     prevBadge.current = badge;
   }, [badge]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new request is the trigger
+  useEffect(() => {
+    if (councilRequest > 0) setTab('council');
+  }, [councilRequest]);
 
   if (!phone) {
     return (
