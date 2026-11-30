@@ -63,8 +63,12 @@ src/
       errors.ts               Ring buffer of the last 50 window errors, rejections, console.error/warn
       capture.ts              Builds the note record: words, time, build, screen, autosave, log, talks
       images.ts               Screen snapshot (modern-screenshot) and downscaling to 1600px
-      sink.ts                 Uploads images to `assets`, writes `feedback/{isoTime}-{seed}` to `db`
+      sink.ts                 Uploads images to `assets`, writes `feedback/{isoTime}-{seed}` to `db`;
+                              without a db keeps the note on the device; in the artifact uploads kept notes once
+      localStore.ts           Notes kept on the device (#116): IndexedDB `macrocosm-feedback`, pictures as blobs
+      handover.ts             Prefilled GitHub issue link (under 6,000 chars), clipboard screenshot, JSON download
     components/FeedbackButton.tsx Corner and top-bar "Note" buttons, backtick key, toast; FeedbackSheet.tsx the note
+    components/LocalNotes.tsx Title screen "Notes kept on this device (N)": file, download all, delete
   llm/          Language model layer (D-011, D-044). Optional: the game works without it.
                   provider.ts  optional interface, default noModel
                   sample.ts    wrapper over window.claude.sample; hasModel() availability check

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newGame } from '../../src/engine/index.ts';
 import { FeedbackButton } from '../../src/ui/components/FeedbackButton.tsx';
+import { LocalNotes } from '../../src/ui/components/LocalNotes.tsx';
 import {
   buildRecord,
   describeScreen,
@@ -11,8 +12,23 @@ import {
   recordId,
 } from '../../src/ui/feedback/capture.ts';
 import { clearErrors, ERROR_CAP, recentErrors, recordError } from '../../src/ui/feedback/errors.ts';
+import {
+  fileName,
+  issueUrl,
+  type NotesFile,
+  notesFile,
+  URL_CAP,
+} from '../../src/ui/feedback/handover.ts';
 import { fitWithin } from '../../src/ui/feedback/images.ts';
-import { DOC_BUDGET, NO_DB_MESSAGE, type SendResult, send } from '../../src/ui/feedback/sink.ts';
+import { keptNotes, memoryStore, type NoteStore } from '../../src/ui/feedback/localStore.ts';
+import {
+  DOC_BUDGET,
+  LOCAL_FAILED_MESSAGE,
+  NO_DB_MESSAGE,
+  type SendResult,
+  send,
+  uploadKept,
+} from '../../src/ui/feedback/sink.ts';
 import type { Assets, Db } from '../../src/ui/runtime.ts';
 
 const SAVE_KEY = 'macrocosm.save.v3';
@@ -344,5 +360,265 @@ describe('note button and sheet', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Your note' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(localStorage.getItem(SAVE_KEY)).toBe(before);
+  });
+});
+
+// Issue #116: notes kept on the device when there is no artifact database, and handed over later.
+describe('notes kept on the device', () => {
+  afterEach(cleanup);
+  beforeEach(() => localStorage.clear());
+
+  const picture = () => new Blob(['pic'], { type: 'image/webp' });
+
+  async function keepOne(store: NoteStore, text = 'the hunt felt slow') {
+    const res = await send(
+      { text, images: [{ blob: picture(), source: 'screen' }] },
+      {
+        db: null,
+        assets: null,
+        env: { ...env, surface: 'pwa' },
+        rawSave: JSON.stringify(savedGame()),
+        local: store,
+      },
+    );
+    if (!res.ok || !res.kept) throw new Error('not kept');
+    return res.kept;
+  }
+
+  it('keeps the note and its pictures locally when there is no database', async () => {
+    const store = memoryStore();
+    const kept = await keepOne(store);
+    const [note] = await keptNotes(store);
+    expect(note?.id).toBe('2026-11-30T12:00:00.000Z-4242');
+    expect(note?.sent).toBe(false);
+    expect(note?.record).toMatchObject({
+      text: 'the hunt felt slow',
+      seed: 4242,
+      surface: 'pwa',
+      images: [],
+    });
+    expect(note?.pictures.map((p) => p.source)).toEqual(['screen']);
+    expect(kept.id).toBe(note?.id);
+  });
+
+  it('says so and keeps the words in the box when the device will not store it', async () => {
+    const store: NoteStore = {
+      all: async () => [],
+      put: async () => {
+        throw new Error('QuotaExceededError');
+      },
+      remove: async () => {},
+    };
+    const res = await send(
+      { text: 'x', images: [] },
+      { db: null, assets: null, env, rawSave: null, local: store },
+    );
+    expect(res).toEqual({ ok: false, reason: 'failed', message: LOCAL_FAILED_MESSAGE });
+  });
+
+  it('prefers the database when there is one', async () => {
+    const store = memoryStore();
+    const { db, writes } = fakeDb();
+    const res = await send(
+      { text: 'x', images: [] },
+      { db, assets: null, env, rawSave: null, local: store },
+    );
+    expect(res.ok && res.kept).toBeFalsy();
+    expect(writes).toHaveLength(1);
+    expect(await keptNotes(store)).toEqual([]);
+  });
+
+  it('uploads kept notes to the artifact database once, and marks them sent', async () => {
+    const store = memoryStore();
+    await keepOne(store, 'first');
+    const { db, writes } = fakeDb();
+    const { assets, uploads } = fakeAssets();
+    expect(await uploadKept({ db, assets, local: store })).toBe(1);
+    expect(writes[0]?.path).toBe('feedback/2026-11-30T12:00:00.000Z-4242');
+    expect(writes[0]?.data).toMatchObject({
+      text: 'first',
+      surface: 'pwa',
+      images: [{ id: 'a1', url: '/_blob/a1', source: 'screen' }],
+      triaged: false,
+    });
+    expect(uploads).toHaveLength(1);
+    expect(await keptNotes(store)).toEqual([]);
+    const [all] = await store.all();
+    expect(all?.sent).toBe(true);
+    // The database holds the pictures and the save now, so the device lets them go.
+    expect(all?.pictures).toEqual([]);
+    expect(all?.record.save).toBeNull();
+    // A second load sends nothing again.
+    expect(await uploadKept({ db, assets, local: store })).toBe(0);
+    expect(writes).toHaveLength(1);
+  });
+
+  it('leaves a note kept when its upload fails, to try next time', async () => {
+    const store = memoryStore();
+    await keepOne(store);
+    const db: Db = {
+      doc: () => ({
+        set: async () => {
+          throw { code: 'unavailable' };
+        },
+      }),
+    };
+    expect(await uploadKept({ db, assets: null, local: store })).toBe(0);
+    expect(await keptNotes(store)).toHaveLength(1);
+  });
+
+  it('builds a prefilled GitHub issue link to the playtest template', async () => {
+    const note = await keepOne(memoryStore(), 'Advisors repeat themselves.');
+    const url = new URL(issueUrl(note.record, 1));
+    expect(`${url.origin}${url.pathname}`).toBe('https://github.com/mkny13/macrocosm/issues/new');
+    expect(url.searchParams.get('template')).toBe('playtest-feedback.yml');
+    expect(url.searchParams.get('title')).toBe('Playtest: Advisors repeat themselves.');
+    expect(url.searchParams.get('seed')).toBe('seed 4242, Summer of year 2');
+    const what = url.searchParams.get('what') ?? '';
+    expect(what).toContain('Advisors repeat themselves.');
+    for (const bit of [
+      'Seed: 4242',
+      'turn 5',
+      env.build,
+      'Local time: 2026-11-30',
+      'Screen: screen: council',
+    ])
+      expect(what).toContain(bit);
+    expect(what).toMatch(/paste it here/);
+  });
+
+  it('keeps the link under the cap by trimming the words, never the context', async () => {
+    const note = await keepOne(memoryStore(), `Long. ${'é "&? '.repeat(4000)}`);
+    const link = issueUrl(note.record, 1);
+    expect(link.length).toBeLessThanOrEqual(URL_CAP);
+    expect(link.length).toBeGreaterThan(URL_CAP - 50);
+    const what = new URL(link).searchParams.get('what') ?? '';
+    expect(what).toMatch(/^Long\./);
+    expect(what).toContain('…');
+    expect(what).toContain(`Build: ${env.build}`);
+  });
+
+  it('never splits an emoji when trimming the title or the words', async () => {
+    const titled = await keepOne(memoryStore(), `${'a'.repeat(58)}😀 and more words`);
+    expect(() => issueUrl(titled.record, 1)).not.toThrow();
+    const long = await keepOne(memoryStore(), '😀🔥'.repeat(3000));
+    const link = issueUrl(long.record, 1);
+    expect(link.length).toBeLessThanOrEqual(URL_CAP);
+    expect(new URL(link).searchParams.get('what')).toMatch(/^(😀🔥)+😀?…/u);
+  });
+
+  it('downloads valid JSON with the record and pictures as data URLs', async () => {
+    const store = memoryStore();
+    await keepOne(store);
+    const notes = await keptNotes(store);
+    const file = JSON.parse(await notesFile(notes, env.now)) as NotesFile;
+    expect(file).toMatchObject({
+      kind: 'macrocosm-feedback',
+      version: 1,
+      exportedAt: env.now.toISOString(),
+    });
+    expect(file.notes).toHaveLength(1);
+    expect(file.notes[0]).toMatchObject({
+      id: notes[0]?.id,
+      text: 'the hunt felt slow',
+      seed: 4242,
+    });
+    expect(file.notes[0]?.images).toEqual([
+      { source: 'screen', dataUrl: `data:image/webp;base64,${btoa('pic')}` },
+    ]);
+    expect(file.notes[0]?.save).toBe(JSON.stringify(savedGame()));
+    expect(fileName(notes, env.now)).toBe('macrocosm-note-2026-11-30T12-00-00-000Z-4242.json');
+  });
+
+  it('after a local save the toast offers GitHub and Download, and copies the screenshot', async () => {
+    const store = memoryStore();
+    const kept = await keepOne(store);
+    const write = vi.fn(async () => {});
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        items: Record<string, unknown>;
+        constructor(items: Record<string, unknown>) {
+          this.items = items;
+        }
+      },
+    );
+    Object.defineProperty(navigator, 'clipboard', { value: { write }, configurable: true });
+    const created = vi.fn(() => 'blob:x');
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = created;
+    URL.revokeObjectURL = () => {};
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(
+      <FeedbackButton
+        send={async () => ({ ok: true, id: kept.id, kept })}
+        capture={async () => null}
+        handOver={async () => 0}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your note' }), {
+      target: { value: 'x' },
+    });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send' })));
+    const toast = screen.getByRole('status');
+    expect(toast.textContent).toMatch(/Kept on this device/);
+    expect(toast.textContent).toMatch(/paste your screenshot/);
+    const gh = screen.getByRole('link', { name: 'File on GitHub' }) as HTMLAnchorElement;
+    expect(gh.href).toBe(issueUrl(kept.record, 1));
+    expect(gh.target).toBe('_blank');
+    const opened = vi.fn(() => ({ opener: window }) as unknown as Window);
+    vi.stubGlobal('open', opened);
+    // Copies first, then opens the issue: copying needs the page focused.
+    await act(async () => fireEvent.click(gh));
+    expect(write).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toMatch(/Screenshot copied/),
+    );
+    expect(opened).toHaveBeenCalledWith(gh.href, '_blank');
+    expect(write.mock.invocationCallOrder[0]).toBeLessThan(opened.mock.invocationCallOrder[0] ?? 0);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Download' })));
+    expect(created).toHaveBeenCalledOnce();
+    expect(click).toHaveBeenCalledOnce();
+    click.mockRestore();
+    vi.unstubAllGlobals();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  });
+
+  it('on the title screen, counts kept notes and lists them to file, download or delete', async () => {
+    const store = memoryStore();
+    render(<LocalNotes store={store} />);
+    expect(screen.queryByRole('button', { name: /Notes kept on this device/ })).toBeNull();
+    // With no artifact (no window.claude), sending keeps the note and the count goes up.
+    await act(async () => {
+      await keepOne(store, 'one');
+    });
+    await screen.findByRole('button', { name: 'Notes kept on this device (1)' });
+    await act(async () => {
+      await send(
+        { text: 'two', images: [] },
+        {
+          db: null,
+          assets: null,
+          env: { ...env, now: new Date('2026-11-30T12:05:00.000Z') },
+          rawSave: null,
+          local: store,
+        },
+      );
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Notes kept on this device (2)' }));
+    const list = screen.getByRole('dialog', { name: 'Notes kept on this device' });
+    expect(list.textContent).toContain('one');
+    expect(list.textContent).toContain('two');
+    expect(screen.getAllByRole('link', { name: 'File on GitHub' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Download all' })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0] as HTMLElement);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete for good' })));
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: 'File on GitHub' })).toHaveLength(1),
+    );
+    expect(screen.getByRole('dialog').textContent).toContain('two');
+    expect(screen.getByRole('dialog').textContent).not.toContain('one ');
   });
 });

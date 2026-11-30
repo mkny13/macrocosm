@@ -31,10 +31,24 @@ Each note also carries what a builder needs: the time (UTC and your local time),
 browser, and the full autosave (hidden truth included, for builders only; never shown to the
 player).
 
-Notes are saved only in the claude.ai playtest artifact. Publish it with
+In the claude.ai playtest artifact notes go straight to its database. Publish it with
 `capabilities: {sample: {}, db: {}, assets: {}}` (assets are kept only for editors of the
-artifact, which Mike is). On the PWA the sheet says notes can't be saved there and keeps the text;
-a local fallback is a follow-up issue.
+artifact, which Mike is).
+
+Everywhere else (the PWA at macrocosm.pages.dev, offline, or the artifact when its database is not
+reachable) the note is **kept on the device** (IndexedDB, pictures included) and survives reloads.
+The toast then offers two ways to hand it over:
+
+- **File on GitHub** opens a new issue on the Playtest feedback template with your words, the seed,
+  season, build, local time and screen filled in. A link can't carry pictures, so the screenshot is
+  copied to the clipboard where the browser allows it: paste it into the issue.
+- **Download** saves one `.json` file with the whole note and its pictures inside. Share it with a
+  Claude thread, or drop it in the project files.
+
+The title screen shows **Notes kept on this device (N)** while any are waiting: file each on
+GitHub, download them all as one file, or delete one. Opening the claude.ai artifact on the same
+device uploads its kept notes to the database once and marks them sent (the PWA and the artifact
+are different sites, so each only sees its own kept notes).
 
 ## Reading feedback (Claude threads and Mahler)
 
@@ -47,6 +61,8 @@ a local fallback is a follow-up issue.
    `seed` and replay from `recentLog`.
 4. File one issue per observation, quoting the note, then `update` the note with
    `{triaged: true, issue: <number>}`.
+5. A downloaded `.json` file (`kind: "macrocosm-feedback"`) has the same fields per note, with
+   `images[]` as `{source, dataUrl}`. GitHub issues from kept notes carry the `playtest` label.
 
 ## Feedback log
 
