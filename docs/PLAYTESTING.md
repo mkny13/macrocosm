@@ -78,3 +78,12 @@ a local fallback is a follow-up issue.
     to one long-running conversation with heavy compression and a memory graph the model can query.
   - 2026-11-29: Mike approved long-running advisor memory (#173): the current season word for word,
     past seasons compressed into per-advisor summaries, and a memory graph behind a `recall` tool.
+
+## Notes without the artifact database (PWA, offline)
+
+When there is no claude.ai database, the Note button keeps the note on the device (IndexedDB,
+database `macrocosm.feedback`). The toast after saving offers **File on GitHub** (opens the
+playtest-feedback form prefilled; paste the screenshot, which is copied to the clipboard where the
+browser allows) and **Download** (one `.json` with pictures as data URLs). The title screen shows
+"Notes kept on this device (N)" with Download all, File on GitHub and Delete per note. Opened later
+inside claude.ai, unsent notes upload to the database once and are marked sent.

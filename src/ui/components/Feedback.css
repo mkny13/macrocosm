@@ -171,6 +171,55 @@ body:has(.shell:not(.intro-active) .topbar:not([inert]) .note-button) .fb-button
   box-shadow: var(--shadow);
 }
 
+.fb-toast:has(.fb-toast-actions) {
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.fb-toast-actions {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+
+.fb-toast-actions button {
+  color: var(--paper);
+  border-color: var(--paper);
+}
+
+.local-notes {
+  margin-top: 0.75rem;
+  text-align: left;
+}
+
+.local-notes ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.local-notes li {
+  border-top: 1px solid var(--line, #0003);
+  padding: 0.4rem 0;
+}
+
+.local-notes .note-text {
+  margin: 0 0 0.3rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 5em;
+  overflow: hidden;
+}
+
+.local-notes .note-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 600px) {
   .fb-backdrop {
     place-items: end stretch;

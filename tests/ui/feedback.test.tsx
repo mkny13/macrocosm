@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newGame } from '../../src/engine/index.ts';
 import { FeedbackButton } from '../../src/ui/components/FeedbackButton.tsx';
+import { Title } from '../../src/ui/components/Screens.tsx';
 import {
   buildRecord,
   describeScreen,
@@ -12,7 +13,20 @@ import {
 } from '../../src/ui/feedback/capture.ts';
 import { clearErrors, ERROR_CAP, recentErrors, recordError } from '../../src/ui/feedback/errors.ts';
 import { fitWithin } from '../../src/ui/feedback/images.ts';
-import { DOC_BUDGET, NO_DB_MESSAGE, type SendResult, send } from '../../src/ui/feedback/sink.ts';
+import {
+  type Backend,
+  listNotes,
+  type StoredNote,
+  setBackend,
+} from '../../src/ui/feedback/localStore.ts';
+import { exportJson, githubUrl, URL_CAP } from '../../src/ui/feedback/share.ts';
+import {
+  DOC_BUDGET,
+  migrateLocalNotes,
+  NO_DB_MESSAGE,
+  type SendResult,
+  send,
+} from '../../src/ui/feedback/sink.ts';
 import type { Assets, Db } from '../../src/ui/runtime.ts';
 
 const SAVE_KEY = 'macrocosm.save.v3';
@@ -59,6 +73,18 @@ function fakeAssets() {
   };
   return { assets, uploads };
 }
+
+function memoryBackend(): Backend & { map: Map<string, StoredNote> } {
+  const map = new Map<string, StoredNote>();
+  return {
+    map,
+    put: async (n) => void map.set(n.id, n),
+    all: async () => [...map.values()],
+    remove: async (id) => void map.delete(id),
+  };
+}
+
+beforeEach(() => setBackend(memoryBackend()));
 
 describe('feedback record', () => {
   it('carries the words, the moment, the build and the game', () => {
@@ -193,12 +219,13 @@ describe('sending', () => {
     expect(writes[0]?.data.images).toEqual([]);
   });
 
-  it('refuses without a database', async () => {
+  it('keeps the note on the device without a database', async () => {
     const res = await send(
       { text: 'x', images: [] },
       { db: null, assets: null, env, rawSave: null },
     );
-    expect(res).toEqual({ ok: false, reason: 'no-db', message: NO_DB_MESSAGE });
+    expect(res.ok).toBe(true);
+    expect(await listNotes()).toHaveLength(1);
   });
 
   it('moves a large save to an asset, keeping the document small', async () => {
@@ -344,5 +371,87 @@ describe('note button and sheet', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Your note' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(localStorage.getItem(SAVE_KEY)).toBe(before);
+  });
+});
+
+describe('notes kept on the device', () => {
+  const png = () => new Blob(['pixels'], { type: 'image/png' });
+  async function keep(text: string, withImage = true) {
+    const res = await send(
+      { text, images: withImage ? [{ blob: png(), source: 'screen' }] : [] },
+      { db: null, assets: null, env, rawSave: JSON.stringify(savedGame(3)) },
+    );
+    if (!res.ok || !res.local) throw new Error('not kept');
+    return res.local;
+  }
+
+  it('shows the count on the title screen once a note is kept', async () => {
+    const { unmount } = render(<Title onStart={() => {}} />);
+    expect(screen.queryByText(/Notes kept on this device/)).toBeNull();
+    unmount();
+    await keep('first');
+    render(<Title onStart={() => {}} />);
+    await waitFor(() => screen.getByText('Notes kept on this device (1)'));
+    fireEvent.click(screen.getByText('Notes kept on this device (1)'));
+    expect(screen.getByRole('button', { name: 'Download all' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'File on GitHub' })).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete' })));
+    await waitFor(() => expect(screen.queryByText(/Notes kept on this device/)).toBeNull());
+    expect(await listNotes()).toHaveLength(0);
+  });
+
+  it('keeps the words and says so when the device will not store', async () => {
+    setBackend({
+      put: async () => {
+        throw new Error('full');
+      },
+      all: async () => [],
+      remove: async () => {},
+    });
+    const res = await send(
+      { text: 'x', images: [] },
+      { db: null, assets: null, env, rawSave: null },
+    );
+    expect(res.ok).toBe(false);
+    expect(!res.ok && res.message).toMatch(/Your words stay in the box/);
+  });
+
+  it('builds a prefilled issue url under the cap', async () => {
+    const note = await keep('short note');
+    const url = new URL(githubUrl(note));
+    expect(url.origin + url.pathname).toBe('https://github.com/mkny13/macrocosm/issues/new');
+    expect(url.searchParams.get('template')).toBe('playtest-feedback.yml');
+    expect(url.searchParams.get('what')).toContain('short note');
+    expect(url.searchParams.get('what')).toContain('turn: 5');
+    expect(url.searchParams.get('seed')).toContain('seed 4242');
+    const huge = await keep('é&#?'.repeat(5000), false);
+    const long = githubUrl(huge);
+    expect(long.length).toBeLessThanOrEqual(URL_CAP);
+    expect(new URL(long).searchParams.get('what')).toContain('…');
+  });
+
+  it('exports valid JSON with pictures as data urls', async () => {
+    const note = await keep('with picture');
+    const parsed = JSON.parse(await exportJson([note]));
+    expect(parsed.text).toBe('with picture');
+    expect(parsed.images[0].dataUrl).toMatch(/^data:image\/png;base64,/);
+    const many = JSON.parse(await exportJson([note, note]));
+    expect(many).toHaveLength(2);
+  });
+
+  it('uploads unsent notes to the db once and marks them sent', async () => {
+    await keep('migrate me');
+    const { db, writes } = fakeDb();
+    const { assets, uploads } = fakeAssets();
+    expect(await migrateLocalNotes(db, assets)).toBe(1);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.data).toMatchObject({
+      text: 'migrate me',
+      images: [{ id: 'a1', source: 'screen' }],
+    });
+    expect(uploads).toHaveLength(1);
+    expect(await migrateLocalNotes(db, assets)).toBe(0);
+    expect(writes).toHaveLength(1);
+    expect((await listNotes())[0]?.sent).toBe(true);
   });
 });

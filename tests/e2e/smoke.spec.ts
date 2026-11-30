@@ -810,3 +810,32 @@ test('a note can be left during the telling and leaves it where it was', async (
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('intro-slide')).toBeVisible();
 });
+
+// Issue #116: with no artifact database a note is kept in IndexedDB and survives a reload.
+test('a note without a database is kept on the device across a reload', async ({ page }) => {
+  await page.goto('/');
+  await beginGame(page);
+  await showCouncil(page);
+  await page.getByRole('button', { name: 'Note' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Leave a note' });
+  await sheet.getByRole('textbox', { name: 'Your note' }).fill('Kept offline.');
+  await sheet.getByRole('button', { name: 'Send' }).click();
+  const toast = page.getByRole('status').filter({ hasText: 'kept on this device' });
+  await expect(toast).toBeVisible();
+  await expect(toast.getByRole('button', { name: 'File on GitHub' })).toBeVisible();
+  await expect(toast.getByRole('button', { name: 'Download' })).toBeVisible();
+  await page.reload();
+  const texts = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('macrocosm.feedback', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const req = open.result.transaction('notes').objectStore('notes').getAll();
+          req.onsuccess = () =>
+            resolve((req.result as { record: { text: string } }[]).map((n) => n.record.text));
+        };
+      }),
+  );
+  expect(texts).toEqual(['Kept offline.']);
+});

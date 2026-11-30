@@ -14,6 +14,7 @@ import {
   recordId,
 } from './capture.ts';
 import { recentErrors } from './errors.ts';
+import { listNotes, markSent, type StoredNote, saveNote } from './localStore.ts';
 
 export interface Draft {
   text: string;
@@ -21,7 +22,7 @@ export interface Draft {
 }
 
 export type SendResult =
-  | { ok: true; id: string; notice?: string }
+  | { ok: true; id: string; notice?: string; local?: StoredNote }
   | { ok: false; reason: 'no-db' | 'failed'; message: string };
 
 export interface SinkDeps {
@@ -81,7 +82,7 @@ function errorText(e: unknown): string {
 
 export async function send(draft: Draft, deps: SinkDeps): Promise<SendResult> {
   const { db, assets } = deps;
-  if (!db) return { ok: false, reason: 'no-db', message: NO_DB_MESSAGE };
+  if (!db) return sendLocal(draft, deps);
   try {
     const images: ImageRef[] = [];
     let notice: string | undefined;
@@ -111,6 +112,57 @@ export async function send(draft: Draft, deps: SinkDeps): Promise<SendResult> {
   } catch (e) {
     return { ok: false, reason: 'failed', message: errorText(e) };
   }
+}
+
+/** No database here: keep the note on this device, pictures as blobs. */
+async function sendLocal(draft: Draft, deps: SinkDeps): Promise<SendResult> {
+  const record = buildRecord({
+    text: draft.text,
+    env: deps.env,
+    rawSave: deps.rawSave,
+    errors: recentErrors(),
+    talks: deps.storage ? readTalks(deps.storage, seedOf(deps.rawSave)) : {},
+    images: draft.images.map((img, i) => ({ id: `local-${i}`, url: '', source: img.source })),
+  });
+  const note: StoredNote = {
+    id: recordId(record),
+    record,
+    images: draft.images.map((i) => ({ source: i.source, blob: i.blob })),
+    sent: false,
+  };
+  const saved = await saveNote(note);
+  if (!saved.ok) return { ok: false, reason: 'failed', message: saved.message };
+  return { ok: true, id: note.id, local: note };
+}
+
+/** In the artifact with a db: upload notes kept locally once, then mark them sent. */
+export async function migrateLocalNotes(db: Db, assets: Assets | null): Promise<number> {
+  let moved = 0;
+  for (const note of await listNotes()) {
+    if (note.sent) continue;
+    try {
+      const images: ImageRef[] = [];
+      if (assets) {
+        for (const img of note.images) {
+          const up = await upload(assets, img.blob);
+          images.push({ id: up.id, url: up.url, source: img.source });
+        }
+      }
+      const record = { ...note.record, images };
+      await fitRecord(record, assets, record.save);
+      await db.doc(`feedback/${note.id}`).set(record as unknown as Record<string, unknown>);
+      if (await markSent(note)) moved++;
+    } catch {
+      // Stays unsent; the next load tries again.
+    }
+  }
+  return moved;
+}
+
+/** Page-load hook: moves local notes into the db when this page has one. */
+export async function migrateFromPage(): Promise<number> {
+  const [db, assets] = await Promise.all([getCapability('db'), getCapability('assets')]);
+  return db ? migrateLocalNotes(db, assets) : 0;
 }
 
 function seedOf(raw: string | null): number | null {

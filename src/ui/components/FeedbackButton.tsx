@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { Environment } from '../feedback/capture.ts';
 import { captureScreen } from '../feedback/images.ts';
-import { currentEnvironment, type Draft, type SendResult, sendFromPage } from '../feedback/sink.ts';
+import type { StoredNote } from '../feedback/localStore.ts';
+import { downloadNotes, fileOnGithub, PASTE_HINT } from '../feedback/share.ts';
+import {
+  currentEnvironment,
+  type Draft,
+  migrateFromPage,
+  type SendResult,
+  sendFromPage,
+} from '../feedback/sink.ts';
 import { FeedbackSheet } from './FeedbackSheet.tsx';
 import { Icon } from './Icon.tsx';
 import './Feedback.css';
 
 const TOAST_MS = 2600;
+const TOAST_ACTIONS_MS = 15000;
 const OPEN_EVENT = 'macrocosm:note';
 
 /** The same note, opened from a game screen's top bar (the corner button hides while it shows). */
@@ -45,6 +54,13 @@ export function FeedbackButton({
 }) {
   const [open, setOpen] = useState<null | { env: Environment; shot: Promise<Blob | null> }>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [kept, setKept] = useState<StoredNote | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+
+  // Notes kept on this device move into the database when this page has one.
+  useEffect(() => {
+    void migrateFromPage().catch(() => 0);
+  }, []);
 
   const openSheet = () => {
     if (open) return;
@@ -70,9 +86,16 @@ export function FeedbackButton({
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), TOAST_MS);
+    const t = setTimeout(
+      () => {
+        setToast(null);
+        setKept(null);
+        setHint(null);
+      },
+      kept ? TOAST_ACTIONS_MS : TOAST_MS,
+    );
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, kept]);
 
   return (
     <>
@@ -93,13 +116,40 @@ export function FeedbackButton({
           onSend={send}
           onClose={(sent) => {
             setOpen(null);
-            if (sent?.ok) setToast(sent.notice ? `Noted. ${sent.notice}` : 'Noted. Thank you.');
+            if (!sent?.ok) return;
+            setHint(null);
+            setKept(sent.local ?? null);
+            if (sent.local) setToast('Noted, and kept on this device.');
+            else setToast(sent.notice ? `Noted. ${sent.notice}` : 'Noted. Thank you.');
           }}
         />
       )}
       {toast && (
         <div className="fb-toast" role="status" data-feedback="">
-          {toast}
+          {hint ?? toast}
+          {kept && (
+            <span className="fb-toast-actions">
+              <button
+                type="button"
+                className="ghost small"
+                onClick={() =>
+                  void fileOnGithub(kept).then(({ copied }) => {
+                    if (kept.images.length)
+                      setHint(copied ? `Screenshot copied. ${PASTE_HINT}` : PASTE_HINT);
+                  })
+                }
+              >
+                File on GitHub
+              </button>
+              <button
+                type="button"
+                className="ghost small"
+                onClick={() => void downloadNotes([kept])}
+              >
+                Download
+              </button>
+            </span>
+          )}
         </div>
       )}
     </>
