@@ -214,7 +214,11 @@ function venturesText(state: GameState): string {
     (v) => v.status === 'active' || (v.ended !== undefined && v.ended >= state.turn - 4),
   );
   if (!list.length) return '- None yet.';
-  const end = { done: 'Done.', failed: 'Failed.', dropped: 'Dropped by the chief.' } as const;
+  const end = {
+    done: 'Done.',
+    failed: 'Failed.',
+    dropped: 'Dropped by the chief.',
+  } as const;
   return list
     .map(
       (v) =>
@@ -480,8 +484,14 @@ export function audienceTools(
       inputSchema: {
         type: 'object',
         properties: {
-          advisor_id: { type: 'string', description: 'The advisor_id of who is ordered.' },
-          matter_id: { type: 'string', description: 'The matter_id from the brief, if any.' },
+          advisor_id: {
+            type: 'string',
+            description: 'The advisor_id of who is ordered.',
+          },
+          matter_id: {
+            type: 'string',
+            description: 'The matter_id from the brief, if any.',
+          },
           option_id: {
             type: 'string',
             description:
@@ -582,7 +592,10 @@ export function audienceTools(
         let optionLabel = '';
         const parts: string[] = [];
         if (p && brief) {
-          const res = apply({ type: 'order', order: { instanceId, optionId, delegateId: c.id } });
+          const res = apply({
+            type: 'order',
+            order: { instanceId, optionId, delegateId: c.id },
+          });
           if (!res.ok) throw new Error('That is not one of the ways this matter can be handled.');
           // A known way now stands, so any earlier own-way settling of this matter is dropped.
           book?.replace?.(sameMatter);
@@ -622,10 +635,19 @@ export function audienceTools(
       inputSchema: {
         type: 'object',
         properties: {
-          advisor_id: { type: 'string', description: 'The advisor_id of who will hold it.' },
+          advisor_id: {
+            type: 'string',
+            description: 'The advisor_id of who will hold it.',
+          },
           title: { type: 'string', description: 'A short name, a few words.' },
-          goal: { type: 'string', description: "What done looks like, in the chief's terms." },
-          objection: { type: 'string', description: "The advisor's objection, if they argued." },
+          goal: {
+            type: 'string',
+            description: "What done looks like, in the chief's terms.",
+          },
+          objection: {
+            type: 'string',
+            description: "The advisor's objection, if they argued.",
+          },
         },
         required: ['advisor_id', 'title', 'goal'],
       },
@@ -633,7 +655,12 @@ export function audienceTools(
         const c = who(input);
         const title = String(input.title ?? '').trim();
         const goal = String(input.goal ?? '').trim();
-        const res = apply({ type: 'startVenture', title, goal, holderId: c.id });
+        const res = apply({
+          type: 'startVenture',
+          title,
+          goal,
+          holderId: c.id,
+        });
         if (!res.ok)
           throw new Error(
             'Not begun: it needs a title and a goal, one not already under way, and the band cannot take on another long undertaking until one ends. The advisor says so in their own words.',
@@ -658,7 +685,10 @@ export function audienceTools(
       inputSchema: {
         type: 'object',
         properties: {
-          venture_id: { type: 'string', description: 'The venture_id from the brief.' },
+          venture_id: {
+            type: 'string',
+            description: 'The venture_id from the brief.',
+          },
         },
         required: ['venture_id'],
       },
@@ -679,7 +709,10 @@ export function audienceTools(
         type: 'object',
         properties: {
           title: { type: 'string', description: 'A few words.' },
-          stakes: { type: 'string', description: 'What happens if it is neglected, one sentence.' },
+          stakes: {
+            type: 'string',
+            description: 'What happens if it is neglected, one sentence.',
+          },
           size: {
             type: 'number',
             description: `How long until it comes back, ${THREAD_SIZE_MIN} (soon) to ${THREAD_SIZE_MAX} (later).`,
@@ -697,7 +730,8 @@ export function audienceTools(
         // A lead opened while facing another clan's chief, naming no advisor, is with that
         // clan (#238). A lead about an advisor (an internal plot) is never tagged.
         const meets = getState().pending.filter((p) => p.parley);
-        const clanId = about.length === 0 && meets.length === 1 ? meets[0]!.parley!.clanId : undefined;
+        const clanId =
+          about.length === 0 && meets.length === 1 ? meets[0]!.parley!.clanId : undefined;
         const res = apply({
           type: 'openThread',
           ...(clanId ? { clanId } : {}),
@@ -721,7 +755,10 @@ export function audienceTools(
       inputSchema: {
         type: 'object',
         properties: {
-          fact: { type: 'string', description: 'One short plain sentence, naming who.' },
+          fact: {
+            type: 'string',
+            description: 'One short plain sentence, naming who.',
+          },
           about: {
             type: 'array',
             items: { type: 'string' },
@@ -733,7 +770,11 @@ export function audienceTools(
       execute: (input) => {
         const text = String(input.fact ?? '').trim();
         const about = Array.isArray(input.about) ? input.about.map(String) : [];
-        const res = apply({ type: 'record', text, ...(about.length ? { about } : {}) });
+        const res = apply({
+          type: 'record',
+          text,
+          ...(about.length ? { about } : {}),
+        });
         if (!res.ok)
           throw new Error(
             'Not recorded: empty, already known, an unknown advisor, or too much for one season.',
@@ -748,7 +789,10 @@ export function audienceTools(
       inputSchema: {
         type: 'object',
         properties: {
-          advisor_id: { type: 'string', description: 'The advisor_id of who is treated.' },
+          advisor_id: {
+            type: 'string',
+            description: 'The advisor_id of who is treated.',
+          },
           treatment: { type: 'string', enum: ['praise', 'reward', 'rebuke'] },
         },
         required: ['advisor_id', 'treatment'],
