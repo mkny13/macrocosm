@@ -16,7 +16,10 @@ afterEach(() => {
 });
 
 function git(cwd: string, ...args: string[]) {
-  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, stdio: 'pipe' });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {
+    cwd,
+    stdio: 'pipe',
+  });
 }
 function write(cwd: string, path: string, body: string) {
   const full = join(cwd, path);
@@ -48,7 +51,8 @@ function run(cwd: string, body?: string) {
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
-const section = (text: string) => `## What changes\nx\n\n## Existing tests changed (and why)\n${text}\n\n## Try this\ny\n`;
+const section = (text: string) =>
+  `## What changes\nx\n\n## Existing tests changed (and why)\n${text}\n\n## Try this\ny\n`;
 const editA = (cwd: string) => write(cwd, 'tests/a.test.ts', "it('a', () => { /* changed */ });\n");
 
 describe('check-test-edits.sh', () => {
@@ -56,16 +60,21 @@ describe('check-test-edits.sh', () => {
     const r = run(repo(editA), section(''));
     expect(r.code).toBe(1);
     expect(r.out).toContain('tests/a.test.ts');
-    expect(r.out).toContain("Explain each changed test under 'Existing tests changed (and why)' in the PR body, or revert the test change.");
+    expect(r.out).toContain(
+      "Explain each changed test under 'Existing tests changed (and why)' in the PR body, or revert the test change.",
+    );
   });
 
   it('passes an edit whose section names the basename', () => {
     expect(run(repo(editA), section('a.test.ts: the helper was renamed')).code).toBe(0);
   });
 
-  it.each(['None', 'N/A', '-', 'none.', '<!-- nothing -->'])('fails when the section is just %s', (txt) => {
-    expect(run(repo(editA), section(txt)).code).toBe(1);
-  });
+  it.each(['None', 'N/A', '-', 'none.', '<!-- nothing -->'])(
+    'fails when the section is just %s',
+    (txt) => {
+      expect(run(repo(editA), section(txt)).code).toBe(1);
+    },
+  );
 
   it('fails when the section is missing entirely, or the body is empty', () => {
     expect(run(repo(editA), '## What changes\nx\n').code).toBe(1);
@@ -93,15 +102,18 @@ describe('check-test-edits.sh', () => {
     expect(run(cwd, section('golden.json regenerated')).code).toBe(0);
   });
 
-  it.each([SKIP_CALL, ONLY_CALL, TODO_CALL])('always fails an added %s even with a full explanation', (call) => {
-    const cwd = repo((c) => {
-      editA(c);
-      write(c, 'tests/b.test.ts', `${call}'b', () => {});\n`);
-    });
-    const r = run(cwd, section('a.test.ts and b.test.ts explained in full'));
-    expect(r.code).toBe(1);
-    expect(r.out).toContain("Mike's sign-off");
-  });
+  it.each([SKIP_CALL, ONLY_CALL, TODO_CALL])(
+    'always fails an added %s even with a full explanation',
+    (call) => {
+      const cwd = repo((c) => {
+        editA(c);
+        write(c, 'tests/b.test.ts', `${call}'b', () => {});\n`);
+      });
+      const r = run(cwd, section('a.test.ts and b.test.ts explained in full'));
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("Mike's sign-off");
+    },
+  );
 
   it('fails an added skip in a brand new file with an empty body', () => {
     const cwd = repo((c) => write(c, 'tests/new.test.ts', `${SKIP_CALL}'n', () => {});\n`));
