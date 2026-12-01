@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CLANS, getBriefing } from '../../src/content/index.ts';
-import { pickFactors } from '../../src/engine/compose.ts';
-import {
-  clanContactStep,
-  clanFeelingWords,
-  clanReportRng,
-} from '../../src/engine/clans.ts';
 import { eligible } from '../../src/engine/briefings.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
+import { clanContactStep, clanFeelingWords, clanReportRng } from '../../src/engine/clans.ts';
+import { pickFactors } from '../../src/engine/compose.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { resolveStanding } from '../../src/engine/standing.ts';
@@ -66,11 +62,15 @@ describe('first contact', () => {
     expect(s.clans.met).toEqual([OTHER]);
     expect(s.flags.filter((f) => f === 'stranger-contact')).toHaveLength(1);
     expect(s.clans.believed[OTHER]?.lastHeard).toBe(s.turn);
-    const lines = s.log.slice(before).filter((e) => e.text.includes(CLANS.find((c) => c.id === OTHER)!.name));
+    const lines = s.log
+      .slice(before)
+      .filter((e) => e.text.includes(CLANS.find((c) => c.id === OTHER)!.name));
     expect(lines).toHaveLength(1);
     clanContactStep(s, clanReportRng(s.seed, 1));
     expect(s.flags.filter((f) => f === 'stranger-contact')).toHaveLength(1);
-    expect(s.log.slice(before).filter((e) => e.text.includes(CLANS.find((c) => c.id === OTHER)!.name))).toHaveLength(1);
+    expect(
+      s.log.slice(before).filter((e) => e.text.includes(CLANS.find((c) => c.id === OTHER)!.name)),
+    ).toHaveLength(1);
   });
 
   it('does not meet a clan that is far away', () => {
@@ -200,7 +200,15 @@ describe('keep-peace-strangers aimed at a clan', () => {
       const s = setup(seed, 100, 0);
       const sp = speakerOf(s);
       sp.traits.competence = 100;
-      s.standing = [{ id: 'so1', directiveId: 'keep-peace-strangers', holderId: sp.id, since: 0, target: OTHER }];
+      s.standing = [
+        {
+          id: 'so1',
+          directiveId: 'keep-peace-strangers',
+          holderId: sp.id,
+          since: 0,
+          target: OTHER,
+        },
+      ];
       const before = s.clans.truth[OTHER]!.feeling;
       resolveStanding(s, Rng.fromSeed(seed));
       if (s.clans.truth[OTHER]!.feeling !== before) moved++;
@@ -211,9 +219,19 @@ describe('keep-peace-strangers aimed at a clan', () => {
   it('is accepted by issueStanding for a met clan and refused for an unmet one', () => {
     const s = setup(6, 80, 10);
     const sp = speakerOf(s);
-    const ok = reduce(s, { type: 'issueStanding', directiveId: 'keep-peace-strangers', holderId: sp.id, target: OTHER });
+    const ok = reduce(s, {
+      type: 'issueStanding',
+      directiveId: 'keep-peace-strangers',
+      holderId: sp.id,
+      target: OTHER,
+    });
     expect(ok.standing?.[0]?.target).toBe(OTHER);
-    const bad = reduce(s, { type: 'issueStanding', directiveId: 'keep-peace-strangers', holderId: sp.id, target: 'no-such-clan' });
+    const bad = reduce(s, {
+      type: 'issueStanding',
+      directiveId: 'keep-peace-strangers',
+      holderId: sp.id,
+      target: 'no-such-clan',
+    });
     expect(bad.standing ?? []).toHaveLength(0);
   });
 });

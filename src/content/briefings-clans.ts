@@ -24,7 +24,11 @@ export const CLAN_BRIEFINGS: BriefingInput[] = RAW_CLANS.map((c) => ({
       success: { resources: { food: -8 }, clan: { kind: 'gift', weight: 8 } },
       partial: { resources: { food: -8 }, clan: { kind: 'gift', weight: 3 } },
       failure: { resources: { food: -8 }, clan: { kind: 'insult', weight: 2 } },
-      divert: { resources: { food: -4 }, delegate: { power: 5 }, clan: { kind: 'gift', weight: -5 } },
+      divert: {
+        resources: { food: -4 },
+        delegate: { power: 5 },
+        clan: { kind: 'gift', weight: -5 },
+      },
       done: 'carried gifts to their fire',
     },
     {

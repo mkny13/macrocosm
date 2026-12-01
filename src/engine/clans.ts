@@ -281,5 +281,11 @@ export function applyClanEffect(
   fx: Effects['clan'] | undefined,
 ): void {
   if (!fx || fx.weight <= 0 || !state.clans.truth[clanId]) return;
-  recordClanMemory(state, clanId, fx.kind, `${CLAN_MEMORY_TEXT[fx.kind]} ${state.tribeName}.`, fx.weight);
+  recordClanMemory(
+    state,
+    clanId,
+    fx.kind,
+    `${CLAN_MEMORY_TEXT[fx.kind]} ${state.tribeName}.`,
+    fx.weight,
+  );
 }

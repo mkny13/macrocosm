@@ -283,7 +283,9 @@ function clansText(state: GameState): string {
     const b = state.clans.believed[id];
     if (!def || !b) return [];
     const by = state.characters.find((c) => c.id === b.reporterId)?.name ?? 'someone';
-    const where = b.placeId ? (state.world.believed[b.placeId]?.name ?? 'somewhere near') : 'unknown';
+    const where = b.placeId
+      ? (state.world.believed[b.placeId]?.name ?? 'somewhere near')
+      : 'unknown';
     return [
       `- ${def.name} (chief ${def.chief.name}): as ${by} told it in ${when(b.lastHeard)}, ${b.mood ?? 'unknown'} toward the band, about ${b.sizeGuess ?? '?'} people, camped at ${where}.`,
     ];
