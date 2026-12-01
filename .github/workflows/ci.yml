@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -28,9 +29,12 @@ jobs:
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
-      - name: Flag edits to existing tests
+      - name: Block unexplained test edits and skipped tests
         if: github.event_name == 'pull_request'
-        run: scripts/check-test-edits.sh origin/${{ github.base_ref }}
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/check-test-edits.sh "origin/$BASE_REF"
       - name: Verify (same script as local)
         run: npm run verify
         env:
