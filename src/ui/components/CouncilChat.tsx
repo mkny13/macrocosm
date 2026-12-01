@@ -16,6 +16,7 @@ import { Agenda } from './Agenda.tsx';
 import { AttentionMeter } from './AttentionMeter.tsx';
 import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
+import { Meets } from './Meets.tsx';
 import { Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
 import { ThreadList } from './ThreadList.tsx';
@@ -93,6 +94,7 @@ export function CouncilChat({
       </header>
       <Agenda state={state} onJump={jump} />
       <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
+      <Meets state={state} dispatch={dispatch} />
       <ThreadList state={state} />
       <div className="feed" ref={feedRef}>
         {groups.map((g) => {

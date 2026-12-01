@@ -5,6 +5,8 @@
 
 import { type BriefingDef, getBriefing } from '../content/index.ts';
 import { byId } from './characters.ts';
+import { applyClanEffect } from './clans.ts';
+import { PARLEY_CLAN_CAP, settleParley } from './parley.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { generateScoutOptions, resolveScoutReport } from './scouting.ts';
@@ -15,10 +17,12 @@ import type {
   JudgedAction,
   JudgedEffects,
   OptionDef,
+  Pending,
   ResourceDelta,
   ResourceKey,
   Venture,
 } from './types.ts';
+import { endThread } from './threads.ts';
 import { steppable, stepVenture } from './ventures.ts';
 
 /**
@@ -98,6 +102,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     .slice(0, 200);
   let lim: JudgedLimits = JUDGED_CAP;
   let venture: Venture | undefined;
+  let parley: Pending['parley'];
   if (a.ventureId) {
     // One season's step of a venture: once per venture per season, outside the free orders.
     venture = steppable(state, a);
@@ -107,6 +112,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     // bounded by them, and does not use up the season's free orders.
     const p = state.pending.find((x) => x.instanceId === a.matterId);
     if (!p || p.candidates) return false;
+    parley = p.parley;
     if (p.threadId) {
       // A thread come back (#178): no options to bound it, so the usual caps; it closes the thread.
       const t = state.threads?.find((x) => x.id === p.threadId);
@@ -139,9 +145,32 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     ...(bent ? { bent } : {}),
     ...(venture ? { venture: venture.id } : {}),
   });
+  if (parley) settleJudgedParley(state, parley, a);
   if (venture) stepVenture(state, venture, a);
   if (a.scoutPlaceId && rng) scoutBySpokenOrder(state, rng, c, a);
   return true;
+}
+
+/**
+ * A parley settled the chief's own way (#238). Only the parley's own clan is in scope: the
+ * clan memory is clamped to PARLEY_CLAN_CAP, and a clan thread may be ended. Anything else
+ * the verdict says about clans is ignored.
+ */
+function settleJudgedParley(
+  state: GameState,
+  parley: NonNullable<Pending['parley']>,
+  a: JudgedAction,
+): void {
+  const kinds = ['gift', 'debt', 'insult', 'raid', 'marriage'];
+  if (a.clan && kinds.includes(a.clan.kind) && Number.isFinite(a.clan.weight)) {
+    applyClanEffect(state, parley.clanId, {
+      kind: a.clan.kind,
+      weight: clamp(Math.trunc(a.clan.weight), -PARLEY_CLAN_CAP, PARLEY_CLAN_CAP),
+    });
+  }
+  const t = state.threads?.find((x) => x.id === a.endThreadId);
+  if (t && t.clanId === parley.clanId) endThread(state, t.id, 'resolved');
+  settleParley(state, parley.clanId);
 }
 
 /**

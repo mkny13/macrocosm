@@ -10,6 +10,8 @@
 7. **Judged effects for a parley** (own-way settlement of a parley matter). Only the parley's own clan is in scope. `clan: { kind, weight }`: kind one of gift/debt/insult/raid/marriage, weight clamped to +-`PARLEY_CLAN_CAP` (10, the same size as the largest content effect). Any other clan id, or an unknown one, is dropped. A thread may be opened (tagged to the parley's clan) or a clan thread ended; resource and delegate numbers use the usual `matterLimits`. A `clan` field on any order that is not a parley matter is ignored.
 8. **Saves:** no version bump. Every new field is optional (`Pending.parley`, `Thread.clanId`, `ClanState.parleyed`), so old saves load as before; the save schema accepts them.
 
+9. **Golden fixtures regenerated.** A clan that asks to meet adds a pending in bot games, so replay hashes moved. Parleys do not take one of the season's matter slots, and the simulation bands held unchanged.
+
 **Why:** Mike chose to deal with clan chiefs through the speaker mostly and face to face at meets (2026-11-30). Meets are rare and are the chief's chance to check what the speaker has been telling them.
 
 **By:** Claude (issue #238).
