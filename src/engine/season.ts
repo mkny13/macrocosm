@@ -21,6 +21,7 @@ import {
   WIN_POPULATION,
   yearOf,
 } from './log.ts';
+import { askToMeetStep, parleyRng, settleParley } from './parley.ts';
 import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './migration.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -57,6 +58,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   // After every rival change this season, so the Ash Clan's size mirrors rivalStrength.
   moveClans(state, clanSeasonRng(state.seed, state.turn));
   clanContactStep(state, clanReportRng(state.seed, state.turn));
+  askToMeetStep(state, parleyRng(state.seed, state.turn));
   checkEnd(state);
   if (state.status.kind !== 'playing') return;
   if (state.threads?.length) tickThreads(state, rng);
@@ -132,6 +134,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
     state.resolutions.push(r);
     if (b.clanId) applyClanEffect(state, b.clanId, r.trueEffects.clan);
+    if (p.parley) settleParley(state, p.parley.clanId);
     handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);
     log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);

@@ -128,6 +128,13 @@ export const pendingSchema = z.object({
     })
     .optional(),
   interrupted: z.boolean().optional(),
+  parley: z
+    .object({
+      clanId: z.string(),
+      cause: z.enum(['thread', 'asked', 'ordered']),
+      threadId: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const orderSchema = z.object({
@@ -304,6 +311,7 @@ export const threadSchema = z.object({
   status: z.enum(['open', 'fired', 'resolved', 'faded']),
   penalty: judgedEffectsSchema,
   escalations: z.number().int(),
+  clanId: z.string().optional(),
   ended: z.number().int().optional(),
 });
 
@@ -339,6 +347,7 @@ export const clanStateSchema = z.object({
       .optional(),
   ),
   met: z.array(z.string()),
+  parleyed: z.record(z.string(), z.number().int()).optional(),
 });
 
 export const gameStateSchema = z.object({

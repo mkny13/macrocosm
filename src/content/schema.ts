@@ -103,6 +103,8 @@ export const briefingSchema = z
     appointment: z.boolean().default(false),
     /** The clan this matter is about; its options' `clan` effects land on that clan. */
     clanId: z.string().min(1).optional(),
+    /** A face-to-face meet with that clan's chief (#238). Never drawn at random. */
+    parley: z.boolean().optional(),
   })
   .strict();
 
