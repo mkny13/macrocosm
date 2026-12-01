@@ -6,6 +6,7 @@ import {
   fill,
   type GameState,
   OFFICE_TITLE,
+  parleyThread,
   presenterOf,
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
@@ -55,6 +56,12 @@ export function MatterCard({
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;
   const presenter = presenterOf(state, b);
+  const lead = parleyThread(state, p);
+  const leadNote = lead ? (
+    <p className="muted small" data-testid="parley-thread">
+      This meet comes of: {lead.title}. At stake: {lead.stakes}
+    </p>
+  ) : null;
   const council = state.characters.filter((c) => c.alive);
   const opt = options.find((o) => o.id === optionId);
   const delegate = council.find((c) => c.id === (order?.delegateId ?? delegateId));
@@ -93,11 +100,13 @@ export function MatterCard({
               <h3>{p.composedText.title}</h3>
               <p data-testid="matter-opening">{p.composedText.opening}</p>
               <p data-testid="matter-situation">{p.composedText.situation}</p>
+              {leadNote}
             </>
           ) : (
             <>
               <h3>{fill(b.title, state)}</h3>
               <p>{fill(b.body, state, presenter)}</p>
+              {leadNote}
             </>
           )}
         </div>

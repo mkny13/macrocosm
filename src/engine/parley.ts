@@ -10,7 +10,7 @@ import { clanFeelingWords, nearBand } from './clans.ts';
 import { log } from './log.ts';
 import { clamp, Rng } from './rng.ts';
 import { biteThread } from './threads.ts';
-import type { Character, GameState, ParleyCause, Pending } from './types.ts';
+import type { Character, GameState, ParleyCause, Pending, Thread } from './types.ts';
 
 /** Seasons that must pass after a parley opens before the same clan can parley again. */
 export const PARLEY_COOLDOWN = 4;
@@ -30,6 +30,13 @@ export function parleyRng(seed: number, turn: number): Rng {
 export function clanIsNear(state: GameState, clanId: string): boolean {
   const t = state.clans.truth[clanId];
   return Boolean(t && !state.world.travel && nearBand(state, t.placeId));
+}
+
+/** The lead a thread-caused meet comes of, while it is still waiting on the meet. */
+export function parleyThread(state: GameState, p: Pending): Thread | undefined {
+  const id = p.parley?.threadId;
+  if (!id) return undefined;
+  return state.threads?.find((t) => t.id === id && (t.status === 'fired' || t.status === 'open'));
 }
 
 /** A met clan with no parley pending and none opened within the cooldown. */

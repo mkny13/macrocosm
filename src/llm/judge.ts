@@ -63,7 +63,7 @@ function matterBlock(state: GameState, order: FreeOrder): string {
   const options = p.options ?? b.options;
   const lim = matterLimits(options);
   const parley = p.parley
-    ? `\n${parleyBlock(state, p)}\n  Judge how the meet went, as the other chief would truly feel it. Set "clan" to what their people come to remember: {"kind": "gift" | "debt" | "insult" | "raid" | "marriage", "weight": -${PARLEY_CLAN_CAP} to ${PARLEY_CLAN_CAP}}; it moves only this clan. Set "end_thread" to the id of an open thread with this clan if the meet settles it. A thread you open from this order is with this clan.`
+    ? `\n${parleyBlock(state, p)}\n  Judge how the meet went, as the other chief would truly feel it. Set "clan" to what their people come to remember: {"kind": "gift" | "debt" | "insult" | "raid" | "marriage", "weight": -${PARLEY_CLAN_CAP} to ${PARLEY_CLAN_CAP}}; it moves only this clan. Set "end_thread" to the id of an open thread with this clan if the meet settles it. The lead this very meet comes of (if one is named above) is settled by the game itself when the chief speaks with them, so never name it in end_thread. A thread you open from this order is with this clan.`
     : '';
   return `The chief settled a whole matter THEIR OWN WAY, in place of the known ways. The matter: ${fill(b.title, state)}. ${fill(b.body, state)}
   For scale only, the known ways and what they bring (success / partial / failure):
