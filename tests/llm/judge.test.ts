@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type GameState, newGame, PARLEY_CLAN_CAP, reduce } from '../../src/engine/index.ts';
+import {
+  fireThreads,
+  type GameState,
+  newGame,
+  PARLEY_CLAN_CAP,
+  reduce,
+} from '../../src/engine/index.ts';
 import type { FreeOrder } from '../../src/llm/audience.ts';
 import { buildJudgePrompt, parseJudgement, parseThreadActions } from '../../src/llm/judge.ts';
 
@@ -197,5 +203,44 @@ describe('judge and parley (#238)', () => {
     const prompt = buildJudgePrompt(s, [{ order: o, fortune: 50 }]);
     expect(prompt).toContain('PARLEY');
     expect(prompt).toContain(`-${PARLEY_CLAN_CAP} to ${PARLEY_CLAN_CAP}`);
+  });
+});
+
+function threadParleyState(cause: 'thread' | 'ordered' = 'thread') {
+  let s = newGame(7, { clanCount: 4 });
+  s.clans.truth.heron = { placeId: s.world.here, size: 10, feeling: 0, memories: [] };
+  s.clans.met = ['heron'];
+  s.pending = [];
+  if (cause === 'ordered') {
+    s = reduce(s, { type: 'meetClan', clanId: 'heron' });
+    return { s, p: s.pending.find((x) => x.parley)! };
+  }
+  s = reduce(s, {
+    type: 'openThread',
+    title: 'Hostages at their fire',
+    stakes: 'They will harm the hostage',
+    size: 4,
+    about: [s.characters[0]!.id],
+    clanId: 'heron',
+  });
+  s.threads![0]!.clock.filled = s.threads![0]!.clock.size;
+  fireThreads(s);
+  return { s, p: s.pending.find((x) => x.parley)! };
+}
+
+describe('judge prompt for a thread-caused parley', () => {
+  it('carries the thread title and stakes', () => {
+    const { s, p } = threadParleyState();
+    const o: FreeOrder = {
+      id: 'fo7',
+      turn: s.turn,
+      advisorId: s.characters[0]!.id,
+      matterId: p.instanceId,
+      ownCourse: true,
+      instructions: 'Free the hostage and give meat.',
+    };
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 40 }]);
+    expect(prompt).toContain('Hostages at their fire');
+    expect(prompt).toContain('They will harm the hostage');
   });
 });

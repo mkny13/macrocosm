@@ -125,6 +125,7 @@ export {
   parleyAllowed,
   parleyBriefingId,
   parleyRng,
+  parleyThread,
   settleParley,
 } from './parley.ts';
 export {
@@ -163,6 +164,7 @@ export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './te
 export {
   type Closeness,
   DEFAULT_THREAD_PENALTY,
+  fireThreads,
   openThreadLimit,
   THREAD_BRIEFING,
   THREAD_SIZE_MAX,

@@ -6,7 +6,7 @@
 // phrases; the engine decides (DESIGN.md "Natural language").
 
 import { CLANS, getMotivator } from '../content/index.ts';
-import { clanFeelingWords, type GameState, type Pending } from '../engine/index.ts';
+import { clanFeelingWords, type GameState, type Pending, parleyThread } from '../engine/index.ts';
 
 const TEMPERAMENT: Record<string, string> = {
   proud: 'proud: slights are remembered, and you will not be seen to beg',
@@ -41,7 +41,11 @@ const turnWord = (state: GameState, turn: number) =>
       : 'some seasons ago';
 
 /** The prompt for voicing one clan's chief. Distinct per clan; contains no hidden numbers. */
-export function buildClanPersona(state: GameState, clanId: string): string {
+export function buildClanPersona(
+  state: GameState,
+  clanId: string,
+  matter?: { title: string; stakes: string },
+): string {
   const def = CLANS.find((c) => c.id === clanId);
   const truth = state.clans.truth[clanId];
   if (!def || !truth) return '';
@@ -57,7 +61,7 @@ WHO YOU ARE
 - Temperament: ${TEMPERAMENT[def.temperament] ?? def.temperament}.
 - Your people need: ${def.needs.map((n) => NEED[n] ?? n).join('; ')}.
 
-HOW YOUR PEOPLE TRULY FEEL ABOUT THIS BAND (you know this; ${state.leaderName} does not)
+${matter ? `WHAT THIS MEET IS ABOUT\n- An old lead between your peoples: ${matter.title}. At stake: ${matter.stakes}. Raise it in your own interest.\n\n` : ''}HOW YOUR PEOPLE TRULY FEEL ABOUT THIS BAND (you know this; ${state.leaderName} does not)
 - ${FEELING_LINE[mood] ?? FEELING_LINE.wary}
 - What your people remember of them:
 ${remembered}
@@ -75,9 +79,13 @@ export function parleyBlock(state: GameState, p: Pending): string {
   const def = CLANS.find((c) => c.id === p.parley!.clanId);
   if (!def) return '';
   const speaker = state.characters.find((c) => c.office === 'speaker' && c.alive);
-  return `  This is a face-to-face PARLEY with ${def.chief.name} of ${def.name}.${speaker ? ` ${speaker.name}, the speaker, stands by and translates, and may colour what is said.` : ''} Voice ${def.chief.name} from the persona below; the player is the chief. The words do not settle it: the matter is settled by give_order with this matter_id.
+  const lead = parleyThread(state, p);
+  const leadLine = lead
+    ? `\n  This meet comes of an old lead: ${lead.title}. At stake: ${lead.stakes}. It is what the two chiefs must settle; if the chief only rises to leave, it will cost the band.`
+    : '';
+  return `  This is a face-to-face PARLEY with ${def.chief.name} of ${def.name}.${speaker ? ` ${speaker.name}, the speaker, stands by and translates, and may colour what is said.` : ''}${leadLine} Voice ${def.chief.name} from the persona below; the player is the chief. The words do not settle it: the matter is settled by give_order with this matter_id.
   --- persona of ${def.chief.name} ---
-${buildClanPersona(state, def.id)
+${buildClanPersona(state, def.id, lead ? { title: lead.title, stakes: lead.stakes } : undefined)
   .split('\n')
   .map((l) => `  ${l}`)
   .join('\n')}

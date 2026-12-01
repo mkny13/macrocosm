@@ -674,7 +674,7 @@ export function audienceTools(
     {
       name: 'open_thread',
       description:
-        'Open a lead that will come back in a later season (a promise, a plot, a debt, a watch set). Returns a confirmation or an error.',
+        'Open a lead that will come back in a later season (a promise, a plot, a debt, a watch set). A lead opened during a parley is with that clan. Returns a confirmation or an error.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -694,8 +694,13 @@ export function audienceTools(
       },
       execute: (input) => {
         const about = Array.isArray(input.about) ? input.about.map(String) : [];
+        // A lead opened while facing another clan's chief, naming no advisor, is with that
+        // clan (#238). A lead about an advisor (an internal plot) is never tagged.
+        const meets = getState().pending.filter((p) => p.parley);
+        const clanId = about.length === 0 && meets.length === 1 ? meets[0]!.parley!.clanId : undefined;
         const res = apply({
           type: 'openThread',
+          ...(clanId ? { clanId } : {}),
           title: String(input.title ?? ''),
           stakes: String(input.stakes ?? ''),
           size: Number(input.size) || THREAD_SIZE_MIN,

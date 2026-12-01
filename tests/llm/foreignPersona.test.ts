@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLANS } from '../../src/content/index.ts';
-import { type GameState, newGame, reduce } from '../../src/engine/index.ts';
+import { fireThreads, type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import { buildBrief } from '../../src/llm/audience.ts';
 import { buildClanPersona, parleyBlock } from '../../src/llm/foreignPersona.ts';
 
@@ -80,5 +80,46 @@ describe('clan chief persona', () => {
     expect(block).toContain(A!.chief.name);
     expect(block).not.toContain('4242');
     expect(buildBrief(s, s.characters[0]!)).toContain('--- persona of');
+  });
+});
+
+function threadParleyState(cause: 'thread' | 'ordered' = 'thread') {
+  let s = newGame(7, { clanCount: 4 });
+  s.clans.truth.heron = { placeId: s.world.here, size: 10, feeling: 0, memories: [] };
+  s.clans.met = ['heron'];
+  s.pending = [];
+  if (cause === 'ordered') {
+    s = reduce(s, { type: 'meetClan', clanId: 'heron' });
+    return { s, p: s.pending.find((x) => x.parley)! };
+  }
+  s = reduce(s, {
+    type: 'openThread',
+    title: 'Hostages at their fire',
+    stakes: 'They will harm the hostage',
+    size: 4,
+    about: [s.characters[0]!.id],
+    clanId: 'heron',
+  });
+  s.threads![0]!.clock.filled = s.threads![0]!.clock.size;
+  fireThreads(s);
+  return { s, p: s.pending.find((x) => x.parley)! };
+}
+
+describe('parley block and its thread', () => {
+  it('names the lead a thread-caused meet comes of, without clock or penalty numbers', () => {
+    const { s, p } = threadParleyState();
+    const block = parleyBlock(s, p);
+    expect(block).toContain('Hostages at their fire');
+    expect(block).toContain('They will harm the hostage');
+    expect(block).toContain('comes of an old lead');
+    expect(block).not.toMatch(/honesty|loyalty|ambition|traits|penalty|clock/i);
+    expect(block).not.toMatch(/\bsize\b/);
+  });
+
+  it('does not mention a lead for a meet the chief ordered', () => {
+    const { s, p } = threadParleyState('ordered');
+    const block = parleyBlock(s, p);
+    expect(block).not.toContain('comes of an old lead');
+    expect(block).not.toContain('Hostages');
   });
 });

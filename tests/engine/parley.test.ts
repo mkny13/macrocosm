@@ -8,6 +8,7 @@ import {
   PARLEY_COOLDOWN,
   parleyBriefingId,
   parleyRng,
+  parleyThread,
 } from '../../src/engine/parley.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { fireThreads } from '../../src/engine/threads.ts';
@@ -348,5 +349,25 @@ describe('old saves', () => {
     expect(loaded).not.toBeNull();
     const withParley = meet(setup());
     expect(upgradeSave(JSON.parse(JSON.stringify(withParley)))).not.toBeNull();
+  });
+});
+
+describe('parleyThread', () => {
+  it('finds the fired thread a thread-caused meet comes of, and nothing for other meets', () => {
+    const s = setup();
+    const ok = reduce(s, {
+      type: 'openThread',
+      title: 'Hostages at their fire',
+      stakes: 'They will harm the hostage',
+      size: 4,
+      about: [s.characters[0]!.id],
+      clanId: CLAN.id,
+    } as Action);
+    ok.threads![0]!.clock.filled = ok.threads![0]!.clock.size;
+    fireThreads(ok);
+    const p = parleys(ok)[0]!;
+    expect(parleyThread(ok, p)?.title).toBe('Hostages at their fire');
+    const plain = meet(setup());
+    expect(parleyThread(plain, parleys(plain)[0]!)).toBeUndefined();
   });
 });

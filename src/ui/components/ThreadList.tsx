@@ -6,18 +6,23 @@ import './ThreadList.css';
  * back, in words; the clock's numbers are truth and never shown.
  */
 export function ThreadList({ state }: { state: GameState }) {
-  const open = (state.threads ?? []).filter((t) => t.status === 'open');
+  const waiting = (id: string) => state.pending.some((p) => p.parley?.threadId === id);
+  const open = (state.threads ?? []).filter(
+    (t) => t.status === 'open' || (t.status === 'fired' && waiting(t.id)),
+  );
   if (!open.length) return null;
   return (
     <div className="threads" data-testid="threads">
       <div className="reply-label">Threads</div>
       <ul>
         {open.map((t) => {
-          const word = threadCloseness(t);
+          const word = t.status === 'fired' ? 'at the meet' : threadCloseness(t);
           return (
             <li key={t.id} className="thread-row" data-testid="thread-row">
               <span className="thread-title">{t.title}</span>
-              <span className={`thread-closeness ${word}`}>{word}</span>
+              <span className={`thread-closeness ${t.status === 'fired' ? 'close' : word}`}>
+                {word}
+              </span>
             </li>
           );
         })}
