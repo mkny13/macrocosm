@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BRIEFINGS } from '../../content/index.ts';
 import {
+  type ClanSetting,
   type GameState,
   getMotivator,
   OFFICE_TITLE,
@@ -18,11 +19,12 @@ export function Title({
   skipIntro: propSkipIntro,
   onToggleSkipIntro,
 }: {
-  onStart: (seed?: number) => void;
+  onStart: (seed?: number, clanCount?: ClanSetting) => void;
   skipIntro?: boolean;
   onToggleSkipIntro?: (skip: boolean) => void;
 }) {
   const [seed, setSeed] = useState('');
+  const [clanCount, setClanCount] = useState<ClanSetting>('random');
   const [localSkip, setLocalSkip] = useState(() => {
     try {
       return localStorage.getItem('macrocosm.skipIntro') === 'true';
@@ -61,10 +63,24 @@ export function Title({
         <button
           type="button"
           className="primary"
-          onClick={() => onStart(seed ? Number(seed) : undefined)}
+          onClick={() => onStart(seed ? Number(seed) : undefined, clanCount)}
         >
           Begin
         </button>
+        <fieldset className="clan-count">
+          <legend>Neighbouring clans</legend>
+          {(['random', 1, 2, 3, 4] as const).map((c) => (
+            <label key={c}>
+              <input
+                type="radio"
+                name="clan-count"
+                checked={clanCount === c}
+                onChange={() => setClanCount(c)}
+              />{' '}
+              {c === 'random' ? 'Random' : c}
+            </label>
+          ))}
+        </fieldset>
         <label className="skip-intro">
           <input
             type="checkbox"

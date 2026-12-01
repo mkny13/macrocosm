@@ -9,6 +9,7 @@ import {
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import { clanStreamSeed, initClans } from './clans.ts';
 import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
 import {
@@ -34,7 +35,15 @@ import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
 import { endThread, openThread, setThreadText, tickThread } from './threads.ts';
-import type { Action, Character, GameState, Office, Resources, Treatment } from './types.ts';
+import type {
+  Action,
+  Character,
+  ClanSetting,
+  GameState,
+  Office,
+  Resources,
+  Treatment,
+} from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
 
 export {
@@ -68,7 +77,7 @@ export type BackstoryFlag = (typeof BACKSTORY_FLAGS)[number];
 
 const START: Resources = { food: 120, population: 60, warriors: 10, cohesion: 55, knowledge: 10 };
 
-export function newGame(seed: number): GameState {
+export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameState {
   const rng = Rng.fromSeed(seed);
   const world = initWorld(rng);
   const state: GameState = {
@@ -82,6 +91,7 @@ export function newGame(seed: number): GameState {
     resources: { ...START },
     believed: { ...START },
     world,
+    clans: initClans(Rng.fromSeed(clanStreamSeed(seed)), opts?.clanCount ?? 'random'),
     rivalStrength: 12,
     characters: [],
     techs: [],

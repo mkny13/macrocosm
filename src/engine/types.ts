@@ -60,6 +60,41 @@ export interface Memory {
   weight: number;
 }
 
+export type ClanMemoryKind = 'gift' | 'debt' | 'insult' | 'raid' | 'marriage';
+
+/** A clan's memory of the band; the `Memory` shape with the clan kinds. */
+export type ClanMemory = Omit<Memory, 'kind' | 'targetId'> & { kind: ClanMemoryKind };
+
+/** What is true of a neighbouring clan. Never shown to the player. */
+export interface ClanTruth {
+  placeId: string;
+  size: number;
+  /** -100..100. How the clan truly feels about the band. */
+  feeling: number;
+  memories: ClanMemory[];
+}
+
+/** What the player has heard of a clan. */
+export interface ClanBelief {
+  placeId?: string;
+  sizeGuess?: number;
+  mood?: string;
+  /** Turn the report arrived. */
+  lastHeard: number;
+  reporterId?: string;
+}
+
+export type ClanSetting = 'random' | 1 | 2 | 3 | 4;
+
+export interface ClanState {
+  /** The new-game choice, stored so saves replay. */
+  setting: ClanSetting;
+  truth: Record<string, ClanTruth>;
+  believed: Record<string, ClanBelief | undefined>;
+  /** Clan ids the band has met. */
+  met: string[];
+}
+
 export interface Traits {
   /** 0-100. How well they execute and how well they understand orders. */
   competence: number;
@@ -332,6 +367,8 @@ export interface GameState {
   believed: Resources;
   /** Known world geography: true places and reported beliefs. */
   world: WorldState;
+  /** Neighbouring clans. UI reads only `believed` and `met`. */
+  clans: ClanState;
   rivalStrength: number;
   characters: Character[];
   techs: string[];

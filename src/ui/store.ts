@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Action, type GameState, newGame, reduce, upgradeSave } from '../engine/index.ts';
+import {
+  type Action,
+  type ClanSetting,
+  type GameState,
+  newGame,
+  reduce,
+  upgradeSave,
+} from '../engine/index.ts';
 import { composeMatters, needsText } from '../llm/composeMatter.ts';
 import { getSample } from '../llm/sample.ts';
 import { modelSummarizer, rememberTalks, seasonTalks, summarizeTalks } from '../llm/talkMemory.ts';
@@ -102,8 +109,8 @@ export function useGame() {
     });
   }, [turn]);
   const dispatch = useCallback((a: Action) => setState((s) => (s ? reduce(s, a) : s)), []);
-  const start = useCallback((seed?: number) => {
-    const s = newGame(seed ?? randomSeed());
+  const start = useCallback((seed?: number, clanCount?: ClanSetting) => {
+    const s = newGame(seed ?? randomSeed(), clanCount ? { clanCount } : undefined);
     // A reused seed must not inherit the last game's talk as memory (#205).
     clearTranscripts(s.seed);
     setState(s);

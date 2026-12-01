@@ -1,3 +1,4 @@
+import { RAW_CLANS } from './clans.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
@@ -8,6 +9,8 @@ import {
   arrivalSchema,
   type BriefingDef,
   briefingSchema,
+  type ClanDef,
+  clanDefSchema,
   type EnvironmentEventDef,
   environmentEventSchema,
   type FactorDef,
@@ -42,6 +45,13 @@ export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));
+const placeIndexIds = new Set(PLACES.map((p) => p.id));
+export const CLANS: readonly ClanDef[] = RAW_CLANS.map((c) => clanDefSchema.parse(c));
+for (const c of CLANS) {
+  for (const id of c.range) {
+    if (!placeIndexIds.has(id)) throw new Error(`Clan ${c.id} roams unknown place ${id}`);
+  }
+}
 export const ARRIVALS: readonly ArrivalDef[] = TRIBAL_ARRIVALS.map((a) => arrivalSchema.parse(a));
 export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMENT_EVENTS.map((e) =>
   environmentEventSchema.parse(e),
@@ -53,6 +63,7 @@ export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
   setPieceDefSchema.parse(sp),
 );
 
+export { ASH_CLAN_ID } from './clans.ts';
 export * from './intro.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
@@ -129,6 +140,7 @@ export type {
   ArrivalDef,
   ArrivalInput,
   BriefingDef,
+  ClanDef,
   CoachedStepBeat,
   ConditionDef,
   ConditionInput,
