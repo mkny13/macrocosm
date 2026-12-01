@@ -144,6 +144,12 @@ export const standingOrderSchema = z.object({
   target: z.string().optional(),
 });
 
+const clanReportFactsSchema = z.object({
+  mood: z.string(),
+  size: z.number().int(),
+  placeId: z.string(),
+});
+
 export const resolutionSchema = z.object({
   turn: z.number().int(),
   instanceId: z.string(),
@@ -160,6 +166,13 @@ export const resolutionSchema = z.object({
   reportedEffects: effectsSchema,
   exposed: z.boolean(),
   standing: z.boolean().optional(),
+  clanReport: z
+    .object({
+      clanId: z.string(),
+      truth: clanReportFactsSchema,
+      told: clanReportFactsSchema,
+    })
+    .optional(),
 });
 
 export const logEntrySchema = z.object({

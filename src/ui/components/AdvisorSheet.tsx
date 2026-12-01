@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getStandingDirective, STANDING_DIRECTIVES } from '../../content/index.ts';
+import { CLANS, getStandingDirective, STANDING_DIRECTIVES } from '../../content/index.ts';
 import {
   type Action,
   type Character,
@@ -263,6 +263,9 @@ export function AdvisorDossier({
                   const target = order.target
                     ? state.characters.find((ch) => ch.id === order.target)
                     : undefined;
+                  const clanTarget = order.target
+                    ? CLANS.find((cl) => cl.id === order.target)
+                    : undefined;
                   return (
                     <li
                       key={order.id}
@@ -274,6 +277,9 @@ export function AdvisorDossier({
                           <strong>{directiveLabel}</strong>
                           {target && (
                             <span className="standing-order-target"> · Watching {target.name}</span>
+                          )}
+                          {clanTarget && (
+                            <span className="standing-order-target"> · With {clanTarget.name}</span>
                           )}
                         </span>
                         <span className="standing-order-since muted small">
@@ -311,7 +317,10 @@ export function AdvisorDossier({
                         const dirId = e.target.value;
                         if (!dirId) return;
                         const def = officeDirectives.find((d) => d.id === dirId);
-                        if (def?.target === 'character') {
+                        if (
+                          def?.target === 'character' ||
+                          (def?.target === 'clan' && state.clans.met.length > 0)
+                        ) {
                           setPendingDirectiveId(dirId);
                         } else {
                           handleIssue(dirId);
@@ -334,6 +343,43 @@ export function AdvisorDossier({
                     </select>
                   </div>
 
+                  {pendingDirective && pendingDirective.target === 'clan' && (
+                    <div className="target-picker" data-testid="target-picker">
+                      <span className="muted small">Keep the peace with which clan:</span>
+                      <div className="target-picker-options">
+                        {state.clans.met.map((id) => (
+                          <button
+                            key={id}
+                            type="button"
+                            className="ghost small"
+                            onClick={() => {
+                              handleIssue(pendingDirective.id, id);
+                              setPendingDirectiveId('');
+                            }}
+                          >
+                            {CLANS.find((cl) => cl.id === id)?.name ?? id}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="ghost small"
+                          onClick={() => {
+                            handleIssue(pendingDirective.id);
+                            setPendingDirectiveId('');
+                          }}
+                        >
+                          Strangers in general
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost small cancel"
+                          onClick={() => setPendingDirectiveId('')}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {pendingDirective && pendingDirective.target === 'character' && (
                     <div className="target-picker" data-testid="target-picker">
                       <span className="muted small">Watch which advisor:</span>

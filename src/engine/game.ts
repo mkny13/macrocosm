@@ -299,6 +299,10 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
         const target = byId(state, action.target);
         if (!target?.alive || target.id === holder.id) return false;
         targetId = target.id;
+      } else if (directive.target === 'clan') {
+        // A clan target is optional (peace with strangers in general), but must be a clan met.
+        if (action.target && !state.clans.met.includes(action.target)) return false;
+        targetId = action.target;
       } else {
         targetId = action.target;
       }

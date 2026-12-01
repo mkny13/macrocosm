@@ -1,7 +1,13 @@
 import { ARRIVALS, getBriefing, getSetPiece, SET_PIECES } from '../content/index.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
-import { clanSeasonRng, moveClans } from './clans.ts';
+import {
+  applyClanEffect,
+  clanContactStep,
+  clanReportRng,
+  clanSeasonRng,
+  moveClans,
+} from './clans.ts';
 import { court } from './court.ts';
 import { resolveEnvironment } from './environment.ts';
 import { planInterruption } from './interruption.ts';
@@ -50,6 +56,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   court(state, rng);
   // After every rival change this season, so the Ash Clan's size mirrors rivalStrength.
   moveClans(state, clanSeasonRng(state.seed, state.turn));
+  clanContactStep(state, clanReportRng(state.seed, state.turn));
   checkEnd(state);
   if (state.status.kind !== 'playing') return;
   if (state.threads?.length) tickThreads(state, rng);
@@ -124,6 +131,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     }
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
     state.resolutions.push(r);
+    if (b.clanId) applyClanEffect(state, b.clanId, r.trueEffects.clan);
     handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);
     log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);

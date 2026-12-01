@@ -7,7 +7,7 @@
 // the model may pull. Every lever builds an engine Action and runs it through `reduce`, so an
 // order the engine would refuse is refused. The player never sees the brief, only the performance.
 
-import { getBriefing } from '../content/index.ts';
+import { CLANS, getBriefing } from '../content/index.ts';
 import {
   type Action,
   type Character,
@@ -273,6 +273,24 @@ function placesText(state: GameState): string {
     .join('\n');
 }
 
+/**
+ * The neighbouring clans as the chief has been told (never the truth). The speaker is the
+ * chief's channel to them, so what they have said is all anyone voicing them may repeat.
+ */
+function clansText(state: GameState): string {
+  const lines = state.clans.met.flatMap((id) => {
+    const def = CLANS.find((c) => c.id === id);
+    const b = state.clans.believed[id];
+    if (!def || !b) return [];
+    const by = state.characters.find((c) => c.id === b.reporterId)?.name ?? 'someone';
+    const where = b.placeId ? (state.world.believed[b.placeId]?.name ?? 'somewhere near') : 'unknown';
+    return [
+      `- ${def.name} (chief ${def.chief.name}): as ${by} told it in ${when(b.lastHeard)}, ${b.mood ?? 'unknown'} toward the band, about ${b.sizeGuess ?? '?'} people, camped at ${where}.`,
+    ];
+  });
+  return lines.length ? lines.join('\n') : '- None met yet.';
+}
+
 function chronicleText(state: GameState): string {
   const entries = state.chronicle ?? [];
   if (!entries.length) return '- Nothing yet.';
@@ -324,6 +342,9 @@ ${venturesText(state)}
 
 PLACES TO SCOUT (unexplored ground a scouting party could reach this season)
 ${placesText(state)}
+
+NEIGHBOURING CLANS (only what the speaker has told the chief; nobody here knows more, and a report may be shaded)
+${clansText(state)}
 
 OPEN THREADS (leads the chief started that will come back; how near, in words only)
 ${threadsText(state)}

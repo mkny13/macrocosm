@@ -1,6 +1,7 @@
 import {
   BRIEFINGS,
   type BriefingDef,
+  CLANS,
   ENVIRONMENT_EVENTS,
   getBriefing,
   getPlace,
@@ -91,6 +92,10 @@ export function whisperText(speaker: Character, target: Character, memory?: Memo
 }
 
 export function exposureText(state: GameState, r: Resolution, c: Character | undefined): string {
+  if (r.clanReport) {
+    const clan = CLANS.find((x) => x.id === r.clanReport?.clanId);
+    return `The census shows ${c?.name ?? 'Someone'} gave you a false account of ${clan?.name ?? 'a neighbouring clan'}.`;
+  }
   const b = BRIEFINGS.find((x) => x.id === r.briefingId);
   const env = !b ? ENVIRONMENT_EVENTS.find((e) => e.id === r.briefingId) : undefined;
   const sp = !b && !env ? SET_PIECES.find((s) => s.id === r.briefingId) : undefined;

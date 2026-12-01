@@ -23,6 +23,7 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
   for (const [k, v] of Object.entries(w.above ?? {}))
     if (seen[k as keyof Resources] <= v) return false;
   if (w.rivalAbove !== undefined && state.rivalStrength <= w.rivalAbove) return false;
+  if (w.clanMet !== undefined && !state.clans.met.includes(w.clanMet)) return false;
   if (w.hazard !== undefined && !currentRouteHazards(state).includes(w.hazard)) return false;
   return true;
 }

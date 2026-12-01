@@ -191,6 +191,8 @@ export interface Effects {
   techs?: string[];
   /** Adjust the delegate's own stats. */
   delegate?: { power?: number; loyalty?: number; favor?: number; ambition?: number };
+  /** A clan memory with this weight (negative: less lands); moves the clan's true feeling. */
+  clan?: { kind: ClanMemoryKind; weight: number };
 }
 
 /** One advisor's unasked comment on a briefing, recommending an option (or arguing against one). */
@@ -271,6 +273,21 @@ export interface Resolution {
   exposed: boolean;
   /** Standing order flag. */
   standing?: boolean;
+  /** A speaker's report on a clan that differed from the truth (shown on the game-over screen). */
+  clanReport?: ClanReport;
+}
+
+/** What a clan was reported to be, and what it truly was. */
+export interface ClanReportFacts {
+  mood: string;
+  size: number;
+  placeId: string;
+}
+
+export interface ClanReport {
+  clanId: string;
+  truth: ClanReportFacts;
+  told: ClanReportFacts;
 }
 
 export type LogKind =

@@ -1,5 +1,6 @@
 import { getMotivator, getStandingDirective, type StandingDirectiveDef } from '../content/index.ts';
 import { byId, effectiveCompetence } from './characters.ts';
+import { applyClanEffect } from './clans.ts';
 import { applyResources, applyTrueEffects, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { deltaText, fill } from './text.ts';
@@ -112,6 +113,7 @@ export function resolveStanding(state: GameState, rng: Rng): void {
     // 5. Apply effects
     applyTrueEffects(state, holder, trueFx);
     applyResources(state.believed, reportedFx.resources);
+    if (directive.target === 'clan' && order.target) applyClanEffect(state, order.target, trueFx.clan);
 
     // Holding standing responsibility builds influence
     holder.power = clamp(holder.power + 1, 0, 100);
