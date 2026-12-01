@@ -3,7 +3,9 @@
 // that matter costs its stored penalty. All numbers are integers; ticking draws from the engine
 // Rng only when threads exist, so games without threads replay exactly as before.
 
+import { BRIEFINGS, CLANS } from '../content/index.ts';
 import { byId, living } from './characters.ts';
+import { applyClanEffect } from './clans.ts';
 import { capJudged, JUDGED_CAP } from './judged.ts';
 import { log } from './log.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
@@ -61,7 +63,14 @@ const size = (n: unknown) =>
 
 export function openThread(
   state: GameState,
-  a: { title: string; stakes: string; size: number; about: string[]; penalty?: JudgedEffects },
+  a: {
+    title: string;
+    stakes: string;
+    size: number;
+    about: string[];
+    penalty?: JudgedEffects;
+    clan?: string;
+  },
 ): boolean {
   const title = clip(a.title, 80);
   const stakes = clip(a.stakes, 300);
@@ -70,12 +79,14 @@ export function openThread(
   if (open(state).some((t) => t.title.toLowerCase() === title.toLowerCase())) return false;
   const about = [...new Set((a.about ?? []).map(String))];
   if (about.some((id) => !byId(state, id)?.alive)) return false;
+  if (a.clan !== undefined && !state.clans.truth[a.clan]) return false;
   const penalty = capPenalty(a.penalty);
   const t: Thread = {
     id: `t${state.nextId++}`,
     title,
     stakes,
     about,
+    ...(a.clan ? { clan: a.clan } : {}),
     opened: state.turn,
     clock: { filled: 0, size: size(a.size) },
     status: 'open',
@@ -112,6 +123,9 @@ export function endThread(state: GameState, id: string, outcome: ThreadEnd): boo
   if (outcome === 'resolved' || outcome === 'faded') {
     if (!live) return false;
     t.status = outcome;
+    // Making it good with the clan is remembered: a gift of goodwill, scaled by the doctrine.
+    if (t.clan && outcome === 'resolved')
+      applyClanEffect(state, t.clan, { kind: 'gift', weight: 4 });
   } else if (outcome && typeof outcome === 'object' && 'escalate' in outcome) {
     if (!live && !justEnded) return false;
     const stakes = clip(outcome.escalate.stakes, 300);
@@ -206,6 +220,38 @@ export function ignoreFiredThreads(state: GameState): void {
     state.pending = state.pending.filter((p) => p.threadId !== t.id);
     t.status = 'resolved';
     t.ended = state.turn;
+    // A clan that was left waiting remembers it.
+    if (t.clan) applyClanEffect(state, t.clan, { kind: 'insult', weight: 6 });
     log(state, 'court', `Left unanswered, it came to cost you: ${t.title}.`, who?.id);
   }
+}
+
+/**
+ * Clan seeds settled in an unresolved way (a refused marriage, an unanswered insult, an unpaid
+ * debt: the option's `opens`) get a thread about that clan, with the speaker as its `about`.
+ * Player path only: bots never send this action, so they never open clan threads (decision
+ * 2026-11-30-open-threads). Each settlement opens at most one thread. True if any opened.
+ */
+export function openClanThreads(state: GameState): boolean {
+  let opened = false;
+  const speaker = living(state).find((c) => c.office === 'speaker');
+  for (const r of state.resolutions) {
+    if (!r.clanId || r.threadOpened || r.standing || r.turn < state.turn - 2) continue;
+    const opens = BRIEFINGS.find((b) => b.id === r.briefingId)?.options.find(
+      (o) => o.id === r.executedOptionId,
+    )?.opens;
+    if (!opens) continue;
+    r.threadOpened = true;
+    const name = CLANS.find((c) => c.id === r.clanId)?.name ?? 'a neighbouring clan';
+    const said = (s: string) => s.replaceAll('{clan}', name);
+    const ok = openThread(state, {
+      title: said(opens.title),
+      stakes: said(opens.stakes),
+      size: opens.size,
+      about: speaker ? [speaker.id] : [],
+      clan: r.clanId,
+    });
+    opened = opened || ok;
+  }
+  return opened;
 }

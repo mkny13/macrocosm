@@ -147,7 +147,15 @@ export function CouncilChat({
         ))}
         <div ref={end} data-testid="chat-feed-end" />
       </div>
-      <EndSeason state={state} onEnd={() => dispatch({ type: 'endSeason' })} onJump={jump} />
+      <EndSeason
+        state={state}
+        onEnd={() => {
+          dispatch({ type: 'endSeason' });
+          // Clan matters left unresolved get their thread (player path only; bots never do).
+          dispatch({ type: 'openClanThreads' });
+        }}
+        onJump={jump}
+      />
     </section>
   );
 }

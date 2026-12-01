@@ -9,7 +9,7 @@ import {
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
-import { clanStreamSeed, initClans } from './clans.ts';
+import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
 import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
 import {
@@ -34,7 +34,7 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
-import { endThread, openThread, setThreadText, tickThread } from './threads.ts';
+import { endThread, openClanThreads, openThread, setThreadText, tickThread } from './threads.ts';
 import type {
   Action,
   Character,
@@ -80,6 +80,7 @@ const START: Resources = { food: 120, population: 60, warriors: 10, cohesion: 55
 export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameState {
   const rng = Rng.fromSeed(seed);
   const world = initWorld(rng);
+  const clanRng = Rng.fromSeed(clanStreamSeed(seed));
   const state: GameState = {
     version: 3,
     seed,
@@ -91,7 +92,8 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     resources: { ...START },
     believed: { ...START },
     world,
-    clans: initClans(Rng.fromSeed(clanStreamSeed(seed)), opts?.clanCount ?? 'random'),
+    clans: initClans(clanRng, opts?.clanCount ?? 'random'),
+    neighbourDoctrine: rollDoctrine(clanRng),
     rivalStrength: 12,
     characters: [],
     techs: [],
@@ -237,6 +239,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'openThread':
       if (!openThread(state, action)) return false;
+      break;
+    case 'openClanThreads':
+      if (!openClanThreads(state)) return false;
       break;
     case 'tickThread':
       if (!tickThread(state, action.id, action.by)) return false;

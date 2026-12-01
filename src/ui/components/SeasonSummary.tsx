@@ -48,9 +48,10 @@ function getOptionLabel(
   briefingId: string,
   optionId: string,
   delegate?: Character,
+  clanId?: string,
 ): string {
   const opt = findOption(state, briefingId, optionId);
-  if (opt) return fill(opt.label, state, delegate);
+  if (opt) return fill(opt.label, state, delegate, clanId);
   if (optionId.startsWith('scout:')) {
     const placeId = optionId.slice(6);
     const placeName =
@@ -71,10 +72,11 @@ function getReportedAction(
   briefingId: string,
   optionId: string,
   delegate?: Character,
+  clanId?: string,
 ): string {
   const opt = findOption(state, briefingId, optionId);
-  if (opt?.done) return fill(opt.done, state, delegate);
-  if (opt?.label) return fill(opt.label, state, delegate);
+  if (opt?.done) return fill(opt.done, state, delegate, clanId);
+  if (opt?.label) return fill(opt.label, state, delegate, clanId);
   if (optionId.startsWith('scout:')) {
     const placeId = optionId.slice(6);
     const placeName =
@@ -285,8 +287,8 @@ function ResolutionCard({ r, state }: { r: Resolution; state: GameState }) {
   const delegate = state.characters.find((c) => c.id === r.delegateId);
   const briefing = BRIEFINGS.find((b) => b.id === r.briefingId);
   const rawTitle = briefing?.title ?? r.briefingId;
-  const titleNoPresenter = fill(rawTitle, state);
-  const titleWithPresenter = fill(rawTitle, state, delegate);
+  const titleNoPresenter = fill(rawTitle, state, undefined, r.clanId);
+  const titleWithPresenter = fill(rawTitle, state, delegate, r.clanId);
 
   const delegateResolutions = state.resolutions.filter(
     (x) =>
@@ -323,8 +325,14 @@ function ResolutionCard({ r, state }: { r: Resolution; state: GameState }) {
 
   const orderedText = actedAlone
     ? 'No order given (acted independently)'
-    : getOptionLabel(state, r.briefingId, r.orderedOptionId, delegate);
-  const reportedActionText = getReportedAction(state, r.briefingId, reportedOptionId, delegate);
+    : getOptionLabel(state, r.briefingId, r.orderedOptionId, delegate, r.clanId);
+  const reportedActionText = getReportedAction(
+    state,
+    r.briefingId,
+    reportedOptionId,
+    delegate,
+    r.clanId,
+  );
 
   const isMismatch = !actedAlone && r.orderedOptionId !== reportedOptionId;
   const outcomeText = OUTCOME_WORDS[r.reportedOutcome] ?? r.reportedOutcome;

@@ -1,5 +1,6 @@
 import { BRIEFINGS, type BriefingDef, type ConditionDef } from '../content/index.ts';
 import { living } from './characters.ts';
+import { fittingClans } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
 import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
@@ -37,6 +38,7 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
   if (b.scoutOptions && generateScoutOptions(state).length <= 1) return false;
   if (state.pending.some((p) => p.briefingId === b.id)) return false;
   if (!living(state).some((c) => c.office === b.presenter)) return false;
+  if (b.clanFit && fittingClans(state, b.clanFit).length === 0) return false;
   return matchesCondition(state, b.when);
 }
 
@@ -77,7 +79,12 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     if (pick.scoutOptions) {
       item.options = generateScoutOptions(state);
     }
-    if (!pick.appointment) item.composed = composeMatter(state, pick, rng);
+    if (pick.clanFit) {
+      // A clan seed binds one fitting clan; the turn picks among several, so no dice are drawn.
+      const fits = fittingClans(state, pick.clanFit);
+      item.clanId = fits[state.turn % fits.length];
+    }
+    if (!pick.appointment) item.composed = composeMatter(state, pick, rng, item.clanId);
     attachOpinions(state, item, presenterOf(state, pick));
     state.pending.push(item);
     if (pick.once) state.flags.push(`seen:${pick.id}`);

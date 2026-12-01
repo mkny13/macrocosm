@@ -4,7 +4,6 @@ import { BRIEFINGS, getBriefing } from '../../src/content/index.ts';
 import {
   applyClanEffect,
   clanFits,
-  endSeasonThenThreads,
   fittingClans,
   newGame,
   pickFactors,
@@ -179,10 +178,8 @@ describe('the clan seeds', () => {
 
   it('a settled clan seed feeds the clan memories', () => {
     const { s, id } = metGame(5, 'warm');
-    const speaker = s.characters.find((c) => c.office === 'speaker')!;
-    s.pending = [
-      { briefingId: 'clan-shared-grounds', instanceId: 'bx', turn: s.turn, clanId: id },
-    ];
+    const speaker = s.characters.find((c) => c.office === 'huntmaster')!;
+    s.pending = [{ briefingId: 'clan-shared-grounds', instanceId: 'bx', turn: s.turn, clanId: id }];
     s.orders = [{ instanceId: 'bx', optionId: 'share', delegateId: speaker.id }];
     let found = false;
     for (let seed = 1; seed <= 25 && !found; seed++) {
@@ -285,7 +282,6 @@ describe('every seed is playable offline', () => {
       const b = getBriefing(id);
       expect(b.options.length).toBeGreaterThanOrEqual(2);
       expect(`${b.title} ${b.body}`).toContain('{clan}');
-      expect(endSeasonThenThreads).toBeDefined();
     }
   });
 });

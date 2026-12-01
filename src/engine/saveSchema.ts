@@ -111,6 +111,7 @@ export const pendingSchema = z.object({
           id: z.string(),
           subjectId: z.string().optional(),
           threadId: z.string().optional(),
+          clanId: z.string().optional(),
         }),
       ),
       lastSettled: z.object({ turn: z.number().int(), how: z.string(), by: z.string() }).optional(),
@@ -119,6 +120,7 @@ export const pendingSchema = z.object({
   composedText: z
     .object({ title: z.string(), opening: z.string(), situation: z.string() })
     .optional(),
+  clanId: z.string().optional(),
   threadId: z.string().optional(),
   threadText: z
     .object({
@@ -173,6 +175,8 @@ export const resolutionSchema = z.object({
       told: clanReportFactsSchema,
     })
     .optional(),
+  clanId: z.string().optional(),
+  threadOpened: z.boolean().optional(),
 });
 
 export const logEntrySchema = z.object({
@@ -299,6 +303,7 @@ export const threadSchema = z.object({
   title: z.string(),
   stakes: z.string(),
   about: z.array(z.string()),
+  clan: z.string().optional(),
   opened: z.number().int(),
   clock: z.object({ filled: z.number().int(), size: z.number().int() }),
   status: z.enum(['open', 'fired', 'resolved', 'faded']),
@@ -353,6 +358,7 @@ export const gameStateSchema = z.object({
   believed: resourcesSchema,
   world: worldStateSchema,
   clans: clanStateSchema,
+  neighbourDoctrine: z.enum(['generosity', 'strength']).optional(),
   rivalStrength: z.number().int(),
   characters: z.array(characterSchema),
   techs: z.array(z.string()),

@@ -53,7 +53,7 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 - [ ] Clans on the map of reports, and what you've been told about each (#235)
 - [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for (#233)
 - [ ] First contact and the speaker as your biased channel to each clan (#234)
-- [ ] Clan situations (shared grounds, feuds, courtships, debts) as factors and open threads (#236)
+- [x] Clan situations (shared grounds, feuds, courtships, debts) as factors and open threads (#236)
 - [ ] The trading meet: a set piece with offer and counter-offer (#237)
 - [ ] Parley: talk face to face with another clan's chief at meets (model voices them; multiple choice offline) (#238)
 - [ ] A clan asks to join: their chief takes a council seat (#239)

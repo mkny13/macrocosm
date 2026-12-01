@@ -96,8 +96,8 @@ export function MatterCard({
             </>
           ) : (
             <>
-              <h3>{fill(b.title, state)}</h3>
-              <p>{fill(b.body, state, presenter)}</p>
+              <h3>{fill(b.title, state, undefined, p.clanId)}</h3>
+              <p>{fill(b.body, state, presenter, p.clanId)}</p>
             </>
           )}
         </div>
@@ -199,7 +199,7 @@ export function MatterCard({
                 className={optionId === o.id ? 'choice chosen' : 'choice'}
                 onClick={() => choose(o.id)}
               >
-                {fill(o.label, state)}
+                {fill(o.label, state, undefined, p.clanId)}
               </button>
             ))}
           </div>

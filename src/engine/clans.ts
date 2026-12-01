@@ -1,4 +1,5 @@
 import { ASH_CLAN_ID, CLANS } from '../content/index.ts';
+import type { ClanFit } from '../content/schema.ts';
 import { byId, living } from './characters.ts';
 import { log } from './log.ts';
 import { getNeighbors } from './places.ts';
@@ -14,6 +15,7 @@ import type {
   ClanTruth,
   Effects,
   GameState,
+  NeighbourDoctrine,
 } from './types.ts';
 
 export const CLAN_FEELING_MIN = -100;
@@ -51,6 +53,29 @@ export function initClans(rng: Rng, setting: ClanSetting = 'random'): ClanState 
     };
   }
   return { setting, truth, believed: {}, met: [] };
+}
+
+/** Percent weight of each doctrine (#236). Even odds; change here and in the decision file. */
+export const DOCTRINE_WEIGHTS: Record<NeighbourDoctrine, number> = { generosity: 50, strength: 50 };
+
+/** Rolls the hidden neighbour doctrine from the clan stream, so `state.rng` is untouched. */
+export function rollDoctrine(rng: Rng): NeighbourDoctrine {
+  const total = DOCTRINE_WEIGHTS.generosity + DOCTRINE_WEIGHTS.strength;
+  return rng.int(1, total) <= DOCTRINE_WEIGHTS.generosity ? 'generosity' : 'strength';
+}
+
+/**
+ * Percent by which the doctrine scales how far a memory moves a clan's feeling: the clans that
+ * prize generosity warm to gifts (+50%) and shrug at shows of strength (-25%); the clans that
+ * respect strength are the mirror. No doctrine (an old save) means no scaling.
+ */
+export function doctrineScalePct(state: GameState, kind: ClanMemoryKind): number {
+  const d = state.neighbourDoctrine;
+  if (!d) return 100;
+  const strong = kind === 'insult' || kind === 'raid';
+  if (kind !== 'gift' && !strong) return 100;
+  const likes = (d === 'generosity') === (kind === 'gift');
+  return likes ? 150 : 75;
 }
 
 /** Seasonal game at a place: base plus this season's modifier. */
@@ -145,6 +170,45 @@ const WANTS_ALLIANCE = new Set(['kin', 'power', 'wealth']);
 
 const nearBand = (state: GameState, placeId: string): boolean =>
   placeId === state.world.here || getNeighbors(state.world.here).includes(placeId);
+
+/**
+ * Whether a met clan fits a situation. Reads only what the chief believes (the speaker's word)
+ * and what the band itself did (gifts, debts, marriages): never `truth.feeling` or `truth.placeId`.
+ */
+export function clanFits(state: GameState, clanId: string, fit: ClanFit): boolean {
+  if (!state.clans.met.includes(clanId)) return false;
+  const t = state.clans.truth[clanId];
+  if (!t) return false;
+  const b = state.clans.believed[clanId];
+  const has = (kind: ClanMemoryKind) => t.memories.some((m) => m.kind === kind);
+  switch (fit) {
+    case 'near':
+      return b?.placeId !== undefined && nearBand(state, b.placeId);
+    case 'angry':
+      return b?.mood === 'hostile' || b?.mood === 'cold';
+    case 'warm':
+      return b?.mood === 'warm' || b?.mood === 'devoted';
+    case 'owes':
+      return has('gift');
+    case 'you-owe':
+      return has('debt');
+    case 'kin':
+      return has('marriage');
+    case 'hungry': {
+      const def = CLANS.find((c) => c.id === clanId);
+      if (!def?.needs.some((n) => n === 'game' || n === 'water')) return false;
+      const game = b?.placeId ? state.world.believed[b.placeId]?.traits.game : undefined;
+      return state.turn % 4 === 3 || (game !== undefined && game < 45);
+    }
+  }
+}
+
+/** Ids of met clans that fit, sorted. */
+export function fittingClans(state: GameState, fit: ClanFit): string[] {
+  return Object.keys(state.clans.truth)
+    .sort()
+    .filter((id) => clanFits(state, id, fit));
+}
 
 const factsOf = (t: ClanTruth): ClanReportFacts => ({
   mood: clanFeelingWords(t.feeling),
@@ -274,18 +338,22 @@ const CLAN_MEMORY_TEXT: Record<ClanMemoryKind, string> = {
   marriage: 'Talk of marriage came from',
 };
 
-/** Lands a delegate's word on a clan's true feeling and memories. A weight of 0 or less does nothing. */
+/**
+ * Lands a delegate's word on a clan's true feeling and memories, scaled by the hidden doctrine.
+ * A weight of 0 or less does nothing.
+ */
 export function applyClanEffect(
   state: GameState,
   clanId: string,
   fx: Effects['clan'] | undefined,
 ): void {
   if (!fx || fx.weight <= 0 || !state.clans.truth[clanId]) return;
+  const weight = Math.max(1, Math.trunc((fx.weight * doctrineScalePct(state, fx.kind)) / 100));
   recordClanMemory(
     state,
     clanId,
     fx.kind,
     `${CLAN_MEMORY_TEXT[fx.kind]} ${state.tribeName}.`,
-    fx.weight,
+    weight,
   );
 }

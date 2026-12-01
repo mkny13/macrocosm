@@ -255,3 +255,19 @@ describe('open threads', () => {
     expect(upgradeSave(JSON.parse(JSON.stringify(newGame(7))))?.threads).toBeUndefined();
   });
 });
+
+describe('clan threads (#236)', () => {
+  it('carries an optional clan id beside `about`, and refuses a clan not in the game', () => {
+    const s = newGame(7, { clanCount: 2 });
+    const clan = Object.keys(s.clans.truth)[0]!;
+    const t = open(s, 'The bride in the Ash camp', { clan });
+    expect(t.threads?.[0]?.clan).toBe(clan);
+    expect(t.threads?.[0]?.about).toEqual([s.characters[0]!.id]);
+    expect(open(s, 'Another matter', { clan: 'nobody' }).threads ?? []).toHaveLength(0);
+  });
+
+  it('threads without a clan keep no clan field', () => {
+    const t = open(newGame(7));
+    expect(t.threads?.[0]).not.toHaveProperty('clan');
+  });
+});

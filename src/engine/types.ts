@@ -62,6 +62,12 @@ export interface Memory {
 
 export type ClanMemoryKind = 'gift' | 'debt' | 'insult' | 'raid' | 'marriage';
 
+/**
+ * The hidden way the neighbours judge the band (#236): they warm to generosity or they respect
+ * strength. Never shown before game over. Absent on old saves: treated as neutral, no scaling.
+ */
+export type NeighbourDoctrine = 'generosity' | 'strength';
+
 /** A clan's memory of the band; the `Memory` shape with the clan kinds. */
 export type ClanMemory = Omit<Memory, 'kind' | 'targetId'> & { kind: ClanMemoryKind };
 
@@ -216,6 +222,8 @@ export interface Pending {
   composedText?: { title: string; opening: string; situation: string };
   /** Second opinions from other advisors, fixed when the matter is drawn. Absent on old saves. */
   opinions?: Opinion[];
+  /** The clan a clan seed was bound to when it was drawn (#236). */
+  clanId?: string;
   /** The open thread this matter is, when its clock filled (#178). Briefing id is 'thread'. */
   threadId?: string;
   /** Model-written text for a thread matter (#179). */
@@ -234,7 +242,7 @@ export interface Interruption {
 
 export interface ComposedMatter {
   seedId: string;
-  factors: { id: string; subjectId?: string; threadId?: string }[];
+  factors: { id: string; subjectId?: string; threadId?: string; clanId?: string }[];
   /** How this seed was last settled, when it comes back. `how` is an option id or 'own-way'. */
   lastSettled?: { turn: number; how: string; by: string };
 }
@@ -275,6 +283,10 @@ export interface Resolution {
   standing?: boolean;
   /** A speaker's report on a clan that differed from the truth (shown on the game-over screen). */
   clanReport?: ClanReport;
+  /** The clan a clan seed was about (#236). */
+  clanId?: string;
+  /** Set once this settlement has been given a thread by `openClanThreads`. */
+  threadOpened?: boolean;
 }
 
 /** What a clan was reported to be, and what it truly was. */
@@ -386,6 +398,8 @@ export interface GameState {
   world: WorldState;
   /** Neighbouring clans. UI reads only `believed` and `met`. */
   clans: ClanState;
+  /** How the neighbours judge the band (#236). Hidden until game over. */
+  neighbourDoctrine?: NeighbourDoctrine;
   rivalStrength: number;
   characters: Character[];
   techs: string[];
@@ -496,7 +510,10 @@ export type Action =
       size: number;
       about: string[];
       penalty?: JudgedEffects;
+      clan?: string;
     }
+  /** Opens threads for clan seeds settled in an unresolved way. Player path only; bots never send it. */
+  | { type: 'openClanThreads' }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
   /** The season's planned interruption breaks into the talk (#172). */
@@ -532,6 +549,8 @@ export interface Thread {
   title: string;
   stakes: string;
   about: string[];
+  /** The clan this thread is about (#236). A clan id, never in `about`. */
+  clan?: string;
   opened: number;
   clock: { filled: number; size: number };
   status: ThreadStatus;

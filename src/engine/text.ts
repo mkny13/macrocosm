@@ -15,14 +15,20 @@ import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta }
 
 export const RIVAL_NAME = 'Ash Clan';
 
-export function fill(template: string, state: GameState, presenter?: Character): string {
+export function fill(
+  template: string,
+  state: GameState,
+  presenter?: Character,
+  clanId?: string,
+): string {
   const herePlace = state.world?.here ? getPlace(state.world.here).name : 'our camp';
   return template
     .replaceAll('{presenter}', presenter?.name ?? 'Your advisor')
     .replaceAll('{tribe}', state.tribeName)
     .replaceAll('{leader}', state.leaderName)
     .replaceAll('{rival}', RIVAL_NAME)
-    .replaceAll('{here}', herePlace);
+    .replaceAll('{here}', herePlace)
+    .replaceAll('{clan}', CLANS.find((c) => c.id === clanId)?.name ?? 'a neighbouring clan');
 }
 
 const OUTCOME_WORDS: Record<Outcome, string> = {
@@ -77,7 +83,7 @@ export function reportText(
     return `${c.name}: "We ${did}. ${how}."${confusion}${flavor}${traitInfo}`;
   }
   const executed = opts.find((o) => o.id === r.executedOptionId);
-  const did = fill(executed?.done ?? 'did as asked', state, c);
+  const did = fill(executed?.done ?? 'did as asked', state, c, r.clanId);
   const how = OUTCOME_WORDS[r.reportedOutcome];
   const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
   const flavor = quirkReportFlavor(c, r.reportedOutcome);
