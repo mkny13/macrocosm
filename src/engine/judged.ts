@@ -10,6 +10,7 @@ import { PARLEY_CLAN_CAP, settleParley } from './parley.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { generateScoutOptions, resolveScoutReport } from './scouting.ts';
+import { endThread } from './threads.ts';
 import type {
   Character,
   Effects,
@@ -22,7 +23,6 @@ import type {
   ResourceKey,
   Venture,
 } from './types.ts';
-import { endThread } from './threads.ts';
 import { steppable, stepVenture } from './ventures.ts';
 
 /**
