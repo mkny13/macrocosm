@@ -132,4 +132,91 @@ export const RAW_SET_PIECES: readonly SetPieceInput[] = [
       },
     ],
   },
+  {
+    id: 'trading-meet',
+    title: 'The Trading Meet',
+    era: 'tribal',
+    when: {},
+    clanMeet: { cooldown: 4, minFeeling: -20 },
+    resolutionSummary: 'The envoys depart and the trading ground empties.',
+    steps: [
+      {
+        id: 'offer',
+        title: 'What You Lay Down',
+        kind: 'negotiation',
+        prompt:
+          'Envoys of {clan} wait across the fire with empty hands held open. Say what you will lay on the ground between you.',
+        options: [
+          {
+            id: 'goods-small',
+            label: 'A small share of the stores',
+            clarity: 100,
+            difficulty: 0,
+            trade: { kind: 'goods', cost: 10, value: 10, fits: ['game', 'water'] },
+          },
+          {
+            id: 'goods-large',
+            label: 'A full load of dried meat',
+            clarity: 100,
+            difficulty: 0,
+            trade: { kind: 'goods', cost: 25, value: 25, fits: ['game', 'water'] },
+          },
+          {
+            id: 'rite',
+            label: 'A story and a rite at your fire',
+            clarity: 100,
+            difficulty: 0,
+            trade: { kind: 'rite', cost: 0, value: 8, fits: ['marriages', 'allies'] },
+          },
+          {
+            id: 'promise',
+            label: 'A promise of aid, to be remembered',
+            clarity: 100,
+            difficulty: 0,
+            trade: { kind: 'promise', cost: 0, value: 12, fits: ['allies', 'game'] },
+          },
+        ],
+      },
+      {
+        id: 'respond',
+        title: 'Their Answer',
+        kind: 'negotiation',
+        prompt: 'The envoys confer in low voices, then name their terms.',
+        options: [
+          {
+            id: 'accept',
+            label: 'Accept their terms',
+            clarity: 100,
+            difficulty: 0,
+          },
+          {
+            id: 'push',
+            label: 'Push for more',
+            clarity: 100,
+            difficulty: 0,
+          },
+          {
+            id: 'walk',
+            label: 'Walk away from the meet',
+            clarity: 100,
+            difficulty: 0,
+          },
+        ],
+      },
+      {
+        id: 'resolution',
+        title: 'The Envoys Depart',
+        kind: 'negotiation',
+        prompt: 'What was said at the fire will be remembered.',
+        options: [
+          {
+            id: 'conclude',
+            label: 'Let them go',
+            clarity: 100,
+            difficulty: 0,
+          },
+        ],
+      },
+    ],
+  },
 ];

@@ -25,6 +25,7 @@ import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './mig
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';
+import { clanMeetRng } from './trading.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
@@ -75,7 +76,7 @@ export function endSeason(state: GameState, rng: Rng): void {
 function checkSetPieces(state: GameState, rng: Rng): void {
   for (const sp of SET_PIECES) {
     if (canTriggerSetPiece(state, sp)) {
-      triggerSetPiece(state, rng, sp.id);
+      triggerSetPiece(state, sp.clanMeet ? clanMeetRng(state.seed, state.turn) : rng, sp.id);
       break;
     }
   }

@@ -12,7 +12,8 @@ export type Bot = (state: GameState, rng: Rng) => Action[];
 export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boolean): Action[] {
   if (!state.setPiece) return [];
   const def = getSetPiece(state.setPiece.defId);
-  if (!def) return [];
+  // Bots do not haggle: a trading meet lapses at season end.
+  if (!def || def.clanMeet) return [];
   const actions: Action[] = [];
   let currentStep = state.setPiece.stepIndex;
 
