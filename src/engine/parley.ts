@@ -78,26 +78,42 @@ export function askToMeetStep(state: GameState, rng: Rng): void {
   }
 }
 
+/** A told size counts as contradicted only when the clan is now far from it (drift is small). */
+const sizeContradicted = (told: number, real: number): boolean =>
+  Math.abs(told - real) * 4 > Math.max(real, 1);
+
 /**
- * A parley is settled: the chief has seen the other chief with their own eyes. Every speaker
- * report on this clan that differed from the truth is exposed with one line naming the
- * speaker, whose standing drops; and what the chief believes of the clan is refreshed.
+ * A parley is settled (#238). If the chief spoke (anything but leaving), they have seen the
+ * other chief with their own eyes: each un-exposed speaker report on this clan whose words
+ * still contradict how the clan is NOW (its mood, or a size far off) is exposed with one line
+ * naming the speaker, whose standing drops, and the chief's belief is refreshed. A report the
+ * clan has since grown out of is not a contradiction. A clan thread this meet came from ends.
  */
-export function settleParley(state: GameState, clanId: string): void {
+export function settleParley(
+  state: GameState,
+  parley: NonNullable<Pending['parley']>,
+  spoke = true,
+): void {
+  const { clanId, threadId } = parley;
+  const thread = threadId ? state.threads?.find((x) => x.id === threadId) : undefined;
+  if (thread && thread.status === 'fired') {
+    thread.status = 'resolved';
+    thread.ended = state.turn;
+  }
   const def = CLANS.find((c) => c.id === clanId);
   const truth = state.clans.truth[clanId];
-  if (!def || !truth) return;
+  if (!def || !truth || !spoke) return;
+  const mood = clanFeelingWords(truth.feeling);
   for (const r of state.resolutions) {
     if (!r.lied || r.exposed || r.clanReport?.clanId !== clanId) continue;
+    const { told } = r.clanReport;
+    const byMood = told.mood !== mood;
+    if (!byMood && !sizeContradicted(told.size, truth.size)) continue;
     r.exposed = true;
     const speaker: Character | undefined = byId(state, r.delegateId);
-    const { told, truth: real } = r.clanReport;
-    const what =
-      told.mood !== real.mood
-        ? `${def.chief.name} spoke of ${def.name} as ${real.mood} toward you, not ${told.mood}`
-        : told.size !== real.size
-          ? `${def.chief.name} showed that ${def.name} number ${real.size < told.size ? 'far fewer' : 'far more'} than you were told`
-          : `${def.chief.name} showed that ${def.name} are not where you were told`;
+    const what = byMood
+      ? `${def.chief.name} spoke of ${def.name} as ${mood} toward you, not ${told.mood}`
+      : `${def.chief.name} showed that ${def.name} number ${truth.size < told.size ? 'far fewer' : 'far more'} than you were told`;
     log(
       state,
       'census',
@@ -111,8 +127,8 @@ export function settleParley(state: GameState, clanId: string): void {
     ...(prior ?? {}),
     placeId: truth.placeId,
     sizeGuess: truth.size,
-    mood: clanFeelingWords(truth.feeling),
+    mood,
     lastHeard: state.turn,
   };
-  if (state.clans.believed[clanId]) delete state.clans.believed[clanId]!.reporterId;
+  delete state.clans.believed[clanId]!.reporterId;
 }

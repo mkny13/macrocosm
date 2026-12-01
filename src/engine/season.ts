@@ -134,7 +134,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
     state.resolutions.push(r);
     if (b.clanId) applyClanEffect(state, b.clanId, r.trueEffects.clan);
-    if (p.parley) settleParley(state, p.parley.clanId);
+    if (p.parley) settleParley(state, p.parley, r.executedOptionId !== 'leave');
     handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);
     log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);

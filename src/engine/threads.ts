@@ -190,12 +190,9 @@ export function fireThreads(state: GameState): void {
   for (const t of open(state)) {
     if (t.clock.filled < t.clock.size) continue;
     // A lead with a clan comes back as a face-to-face meet when one can be held (#238).
-    if (t.clanId && openParley(state, t.clanId, 'thread', t.id)) {
-      t.status = 'resolved';
-      t.ended = state.turn;
-      continue;
-    }
+    // The thread stays fired until the meet is answered; ignoring the meet costs its penalty.
     t.status = 'fired';
+    if (t.clanId && openParley(state, t.clanId, 'thread', t.id)) continue;
     state.pending.push({
       briefingId: THREAD_BRIEFING,
       instanceId: `b${state.nextId++}`,
@@ -209,7 +206,12 @@ export function fireThreads(state: GameState): void {
 export function ignoreFiredThreads(state: GameState): void {
   for (const t of state.threads ?? []) {
     if (t.status !== 'fired') continue;
-    if (!state.pending.some((p) => p.threadId === t.id)) continue;
+    const matter = (p: { threadId?: string; parley?: { threadId?: string } }) =>
+      p.threadId === t.id || p.parley?.threadId === t.id;
+    if (!state.pending.some(matter)) continue;
+    // A meet the chief gave any word about is answered, not ignored.
+    const meet = state.pending.find((p) => p.parley?.threadId === t.id);
+    if (meet && state.orders.some((o) => o.instanceId === meet.instanceId)) continue;
     const fx = capJudged(t.penalty, JUDGED_CAP);
     const who = t.about.map((id) => byId(state, id)).find((c) => c?.alive);
     if (who) applyTrueEffects(state, who, fx);
@@ -219,7 +221,7 @@ export function ignoreFiredThreads(state: GameState): void {
     }
     // The chief hears of the loss: it happens in plain sight.
     applyResources(state.believed, fx.resources);
-    state.pending = state.pending.filter((p) => p.threadId !== t.id);
+    state.pending = state.pending.filter((p) => !matter(p));
     t.status = 'resolved';
     t.ended = state.turn;
     log(state, 'court', `Left unanswered, it came to cost you: ${t.title}.`, who?.id);

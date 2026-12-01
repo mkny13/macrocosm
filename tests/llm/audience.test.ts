@@ -16,6 +16,7 @@ import {
   FREE_ORDERS_PER_SEASON,
   type FreeOrder,
   type FreeOrderBook,
+  parleyChiefIds,
   splitSpeech,
   talk,
   ventureOrders,
@@ -714,5 +715,28 @@ describe('big spoken plans (#166)', () => {
     expect(brief).toContain('PLACES TO SCOUT');
     for (const id of places(s)) expect(brief).toContain(`place_id "${id}"`);
     expect(brief).toContain('Never speak of the council being full');
+  });
+});
+
+describe('parley speech (#238)', () => {
+  it('lets the other chief speak under a clan marker, and drops it when no parley is open', () => {
+    const s = newGame(9, { clanCount: 4 });
+    const a = s.characters[0]!;
+    const text = `[[${a.id}]]\nHe says no.\n[[clan:heron]]\nThen we part.`;
+    expect(splitSpeech(text, [a], ['clan:heron'])).toEqual([
+      { id: a.id, text: 'He says no.' },
+      { id: 'clan:heron', text: 'Then we part.' },
+    ]);
+    expect(splitSpeech(text, [a])).toEqual([{ id: a.id, text: 'He says no.' }]);
+  });
+
+  it('the brief tells the model to voice the chief only while a parley is pending', () => {
+    let s = newGame(9, { clanCount: 4 });
+    s.clans.truth.heron = { placeId: s.world.here, size: 9, feeling: 0, memories: [] };
+    s.clans.met = ['heron'];
+    expect(buildBrief(s, s.characters[0]!)).not.toContain('[[clan:heron]]');
+    s = reduce(s, { type: 'meetClan', clanId: 'heron' });
+    expect(buildBrief(s, s.characters[0]!)).toContain('[[clan:heron]]');
+    expect(parleyChiefIds(s)).toEqual(['clan:heron']);
   });
 });

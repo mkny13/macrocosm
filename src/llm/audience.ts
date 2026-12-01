@@ -302,6 +302,19 @@ function chronicleText(state: GameState): string {
   return entries.map((e) => `- ${when(e.turn)}: ${e.text}`).join('\n');
 }
 
+/** At a parley the other chief speaks too, under their own marker, and the speaker translates. */
+function parleyRule(state: GameState): string {
+  const lines = state.pending.flatMap((p) => {
+    const def = p.parley ? CLANS.find((c) => c.id === p.parley!.clanId) : undefined;
+    return p.parley && def
+      ? [
+          `- A PARLEY is under way with ${def.chief.name} of ${def.name}. When the chief speaks to ${def.chief.name}, or ${def.chief.name} would answer, write their words under the marker [[${clanSpeakerId(p.parley.clanId)}]] (this is the one marker that is not an advisor's id), using the persona given with the matter. Any advisor present may translate or add their own word, each under their own marker; a translator may colour the words, and ${def.chief.name} may notice.\n`,
+        ]
+      : [];
+  });
+  return lines.join('');
+}
+
 /** The director's brief for a talk with the advisors in `present` (one, several, or all). */
 export function buildBrief(
   state: GameState,
@@ -367,7 +380,7 @@ HOW TO PLAY IT
 [[${here[0]?.id ?? 'c1'}]]
 Words spoken aloud.
 - ${one ? 'Only this advisor speaks.' : 'Whoever the chief addressed answers, and only they, unless one other has a real stake, a grudge, or something to gain; at most one may cut in, and not every turn. If the chief addressed no one in particular, one or two voices answer, not everyone. They may argue with each other.'}
-- Each advisor keeps their own VOICE: word choice and rhythm; two advisors must never sound alike. Use a habit or catchphrase only where the VOICE line allows it this turn. Never repeat a phrase or image from an advisor's avoid list.
+${parleyRule(state)}- Each advisor keeps their own VOICE: word choice and rhythm; two advisors must never sound alike. Use a habit or catchphrase only where the VOICE line allows it this turn. Never repeat a phrase or image from an advisor's avoid list.
 - A direct question gets a direct answer first, whatever the manner. A probing advisor may ask back only after saying what they think.
 - Length follows each advisor's Talkativeness and the moment: a short question usually gets a short answer, and it stretches only when the matter truly needs it (counsel, a report, a story, high stakes). No one pads: say the thing, then stop.
 - Say only what the advisor would know from this brief. It is fine for them to say they are unsure.
@@ -399,12 +412,25 @@ export function buildTurns(brief: string, said: SampleMessage[], keep = 40): Sam
   return [{ role: 'user', content: brief }, ...recent];
 }
 
+/** The marker id of a clan's chief speaking at a parley (#238). */
+export const clanSpeakerId = (clanId: string): string => `clan:${clanId}`;
+
+/** Marker ids of the clan chiefs the chief is facing at a parley now. */
+export function parleyChiefIds(state: GameState): string[] {
+  return state.pending.flatMap((p) => (p.parley ? [clanSpeakerId(p.parley.clanId)] : []));
+}
+
 /** Splits a reply into speeches by [[advisor_id]] markers. Text before any marker goes to the
- * first present advisor; unknown ids are dropped with their words. */
-export function splitSpeech(text: string, present: Character[]): { id: string; text: string }[] {
-  const ids = new Set(present.map((c) => c.id));
+ * first present advisor; unknown ids are dropped with their words. `foreign` ids (a clan chief
+ * at a parley, `clan:<id>`) may also speak. */
+export function splitSpeech(
+  text: string,
+  present: Character[],
+  foreign: string[] = [],
+): { id: string; text: string }[] {
+  const ids = new Set([...present.map((c) => c.id), ...foreign]);
   const out: { id: string; text: string }[] = [];
-  const re = /\[\[\s*([A-Za-z0-9_-]+)\s*\]\]/g;
+  const re = /\[\[\s*([A-Za-z0-9_:-]+)\s*\]\]/g;
   let cur: string | null = present[0]?.id ?? null;
   let last = 0;
   const push = (id: string | null, t: string) => {
@@ -804,7 +830,7 @@ export async function talk(o: {
   });
   return {
     reply: res.text,
-    speeches: splitSpeech(res.text, o.present),
+    speeches: splitSpeech(res.text, o.present, parleyChiefIds(o.getState())),
     events,
     truncated: res.truncated,
     recalls,

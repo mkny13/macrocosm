@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getBriefing } from '../../content/index.ts';
+import { CLANS, getBriefing } from '../../content/index.ts';
 import {
   type Action,
   describeLevel,
@@ -181,7 +181,9 @@ export function MatterCard({
             className="primary"
             onClick={() => onTalk?.(presenter ? [presenter.id] : [])}
           >
-            Speak to {presenter?.name ?? 'the council'}
+            {p.parley
+              ? `Face ${CLANS.find((c) => c.id === p.parley?.clanId)?.chief.name ?? 'their chief'}`
+              : `Speak to ${presenter?.name ?? 'the council'}`}
           </button>
           <button type="button" className="link" onClick={() => setPlain(true)}>
             Give a plain order instead
