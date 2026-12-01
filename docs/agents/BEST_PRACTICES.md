@@ -17,7 +17,7 @@ This file is the long form. The distilled rules (section 1) are also pasted into
 9. **Look it up, don't recall.** Check current official docs and changelogs before using a library API or picking a version. Pin versions and prefer maintained open-source code over custom code.
 10. **Fight entropy.** Prefer data-driven content (zod-validated) over if/else chains, refactor at the third near-duplicate, and fail CI when complexity or duplication goes up. Lint suppressions and baselines only shrink.
 11. **Guard the context window.** Start a fresh session per task. After two failed fixes, stop and re-plan. When retrying, restate the original goal with the exact failure output, never just "make the test pass". Push broad research into subagents.
-12. **Get an independent review.** Non-trivial PRs get a fresh-context review (`/code-review` or a reviewer agent) against the issue's "done when", for correctness and missed requirements, not style. Cleanup is a separate `/simplify` pass.
+12. **Get an independent review.** Non-trivial PRs get a fresh-context review (`/code-review` or a reviewer agent) against the issue's "done when", for correctness and missed requirements, not style. Reviewers follow the root [`REVIEW.md`](../../REVIEW.md). Cleanup is a separate `/simplify` pass.
 13. **Mike steers by playing.** Ship small playable increments and report outcomes in plain language. Escalate only product direction, money, credentials, data policy, or irreversible steps.
 14. **Prune the rules.** Re-check these and CLAUDE.md after model releases, and drop rules that only made up for old model limits.
 15. **Working with Mahler** (it builds this repo's GitHub issues on the Mac mini):
@@ -30,7 +30,6 @@ This file is the long form. The distilled rules (section 1) are also pasted into
 ### Known gaps between these rules and the repo (2026-12-01)
 - Rule 10: CI has no complexity or duplication gate yet (no jscpd, knip, or complexity budget in `npm run verify`). Biome runs, but nothing fails on a rise.
 - Rule 2: `scripts/check-test-edits.sh` warns on edited tests but does not fail the build. That matches "call it out", but there is no held-out check beyond the balance simulation and e2e smoke.
-- Rule 12: no `REVIEW.md` yet. Claude Code's `/code-review` now follows a root `REVIEW.md` (since 2.1.333) if we want to point it at engine purity, hidden-truth leaks, and balance bands.
 
 ## 2. Findings by theme
 
