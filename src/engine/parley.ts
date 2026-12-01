@@ -9,6 +9,7 @@ import { byId } from './characters.ts';
 import { clanFeelingWords, nearBand } from './clans.ts';
 import { log } from './log.ts';
 import { clamp, Rng } from './rng.ts';
+import { biteThread } from './threads.ts';
 import type { Character, GameState, ParleyCause, Pending } from './types.ts';
 
 /** Seasons that must pass after a parley opens before the same clan can parley again. */
@@ -97,8 +98,11 @@ export function settleParley(
   const { clanId, threadId } = parley;
   const thread = threadId ? state.threads?.find((x) => x.id === threadId) : undefined;
   if (thread && thread.status === 'fired') {
-    thread.status = 'resolved';
-    thread.ended = state.turn;
+    // Only speaking with them answers the thread; leaving (or being made to leave) does not.
+    if (spoke) {
+      thread.status = 'resolved';
+      thread.ended = state.turn;
+    } else biteThread(state, thread);
   }
   const def = CLANS.find((c) => c.id === clanId);
   const truth = state.clans.truth[clanId];

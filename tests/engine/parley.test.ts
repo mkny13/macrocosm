@@ -111,17 +111,25 @@ describe('parley triggers', () => {
     const ignored = reduce(open(), { type: 'endSeason' });
     expect(ignored.threads![0]!.status).toBe('resolved');
     expect(ignored.log.some((e) => e.text.includes('Left unanswered'))).toBe(true);
-    // Answered (even by leaving): no penalty.
-    let s = open();
-    const p = parleys(s)[0]!;
-    const speaker = s.characters.find((c) => c.office === 'speaker')!;
-    s = reduce(s, {
-      type: 'order',
-      order: { instanceId: p.instanceId, optionId: 'leave', delegateId: speaker.id },
-    });
-    s = reduce(s, { type: 'endSeason' });
-    expect(s.threads![0]!.status).toBe('resolved');
-    expect(s.log.some((e) => e.text.includes('Left unanswered'))).toBe(false);
+    // Leaving without addressing the stakes is no answer: the penalty still bites.
+    const orderOpt = (optionId: string) => {
+      let s = open();
+      const p = parleys(s)[0]!;
+      const speaker = s.characters.find((c) => c.office === 'speaker')!;
+      s = reduce(s, {
+        type: 'order',
+        order: { instanceId: p.instanceId, optionId, delegateId: speaker.id },
+      });
+      return reduce(s, { type: 'endSeason' });
+    };
+    const left = orderOpt('leave');
+    expect(left.threads![0]!.status).toBe('resolved');
+    expect(left.log.some((e) => e.text.includes('Left unanswered'))).toBe(true);
+    expect(left.pending.some((q) => q.parley)).toBe(false);
+    // Speaking with them answers it: no penalty.
+    const talked = orderOpt('ask');
+    expect(talked.threads![0]!.status).toBe('resolved');
+    expect(talked.log.some((e) => e.text.includes('Left unanswered'))).toBe(false);
   });
 
   it('(a) a thread about an unmet clan keeps its normal come-back', () => {

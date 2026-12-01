@@ -12,6 +12,8 @@
 
 9. **Golden fixtures regenerated.** A clan that asks to meet adds a pending in bot games, so replay hashes moved. Parleys do not take one of the season's matter slots, and the simulation bands held unchanged.
 
+10. **A clan thread's meet must be answered, not escaped.** The thread stays `fired` while its parley is pending. Speaking with them (any option but leave, or an own-way word) resolves it. Leaving, or ignoring the meet, costs the thread's stored penalty, like any unanswered thread.
+
 **Why:** Mike chose to deal with clan chiefs through the speaker mostly and face to face at meets (2026-11-30). Meets are rare and are the chief's chance to check what the speaker has been telling them.
 
 **By:** Claude (issue #238).
