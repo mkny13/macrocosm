@@ -29,7 +29,6 @@ This file is the long form. The distilled rules (section 1) are also pasted into
 
 ### Known gaps between these rules and the repo (2026-12-01)
 - Rule 10: CI has no complexity or duplication gate yet (no jscpd, knip, or complexity budget in `npm run verify`). Biome runs, but nothing fails on a rise.
-- Rule 2: `scripts/check-test-edits.sh` warns on edited tests but does not fail the build. That matches "call it out", but there is no held-out check beyond the balance simulation and e2e smoke.
 
 ## 2. Findings by theme
 
@@ -113,3 +112,4 @@ This file is the long form. The distilled rules (section 1) are also pasted into
 ## 4. Refresh log
 - 2026-11-26: initial research (sources 1 to 8).
 - 2026-12-01: monthly refresh (sources 9 to 22). Distilled rules 1, 2, 3, 5, 6, 7, 8, 10, 11, 12 revised; rule 15 (working with Mahler) added to match the project instructions; "Known gaps" list added. Read but not used: an AI-generated aggregator (urgent.news) and a thin HN burnout thread. Changelog entries 2.1.317 to 2.1.327 could not be read directly and were skipped.
+- 2026-12-01: rule 2 gap closed: `scripts/check-test-edits.sh` now fails PRs that change existing tests without an explanation naming each file, and any newly added skipped/focused/todo test.

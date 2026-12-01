@@ -35,7 +35,7 @@ No browser installed? `SKIP_E2E=1 npm run verify`, or set `PW_CHROMIUM_PATH` to 
   is the game. Truth appears only on the game-over screen and via the winter census.
 - **Balance bands are a contract.** `tests/engine/simulation.test.ts` asserts bot win/coup rates. If a
   change moves them, either fix the change or update the band and log why in a dated file in `docs/decisions/`.
-- **Never edit an existing test to make it pass** without saying why in the PR body. CI flags it.
+- **Never edit an existing test to make it pass** without saying why in the PR body. CI blocks it without an explanation.
 - **Future LLM advisors phrase, they never decide.** See DESIGN.md "Natural language".
 - Architecture-level choices get a dated file in `docs/decisions/` before the code.
 
