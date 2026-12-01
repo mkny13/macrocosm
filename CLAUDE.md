@@ -7,7 +7,7 @@ Owner: Mike. He directs and plays; he does not review code. Report outcomes in p
 Read first: [docs/VISION.md](docs/VISION.md) (why), [docs/DESIGN.md](docs/DESIGN.md) (rules),
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (code map), [docs/ROADMAP.md](docs/ROADMAP.md) (what's next),
 [docs/DECISIONS.md](docs/DECISIONS.md) and `docs/decisions/` (why things are the way they are; new decisions are one dated file each in the folder), [docs/WRITING.md](docs/WRITING.md) (content voice; tone is dramatic), [docs/UI_PLAN.md](docs/UI_PLAN.md) (UI audit and layout plan; read before touching src/ui),
-[docs/agents/BEST_PRACTICES.md](docs/agents/BEST_PRACTICES.md) (how agents work here).
+[docs/agents/BEST_PRACTICES.md](docs/agents/BEST_PRACTICES.md) (how agents work here), [REVIEW.md](REVIEW.md) (what reviewers check).
 
 ## Commands
 
