@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newGame } from '../../src/engine/index.ts';
+import { newGame, rivalName } from '../../src/engine/index.ts';
 import type { GameState } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
 import { SeasonSummary } from '../../src/ui/components/SeasonSummary.tsx';
@@ -65,7 +65,7 @@ describe('SeasonSummary component', () => {
     state.log.push({
       turn: 0,
       kind: 'threat',
-      text: 'The Ash Clan raided at dawn. Survivors report: "They took little. We held."',
+      text: `The ${rivalName(state)} raided at dawn. Survivors report: "They took little. We held."`,
       characterId: hunter.id,
     });
     state.log.push({
@@ -139,7 +139,7 @@ describe('SeasonSummary component', () => {
     const { state } = createTestState();
     render(<SeasonSummary state={state} onDismiss={() => {}} />);
 
-    expect(screen.getByText(/Ash Clan raided/i)).toBeDefined();
+    expect(screen.getByText(new RegExp(`${rivalName(state)} raided`, 'i'))).toBeDefined();
     expect(screen.getByText(/whispers:/i)).toBeDefined();
     expect(screen.getByText(/winter count differs/i)).toBeDefined();
   });

@@ -39,6 +39,8 @@ export {
   CLAN_SIZE_MIN,
   clanContactStep,
   clanFeelingWords,
+  clanIdentity,
+  clanName,
   clanReportRng,
   clanSeasonRng,
   clanStreamSeed,
@@ -46,6 +48,7 @@ export {
   initClans,
   moveClans,
   recordClanMemory,
+  rivalName,
 } from './clans.ts';
 export {
   composedScalePct,
@@ -147,7 +150,7 @@ export {
   triggerSetPiece,
 } from './setpiece.ts';
 export { resolveStanding } from './standing.ts';
-export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
+export { deltaText, fill, reportText, scoutExposureText } from './text.ts';
 export {
   type Closeness,
   DEFAULT_THREAD_PENALTY,

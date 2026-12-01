@@ -1,9 +1,10 @@
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
-import { RAW_CLANS } from './clans.ts';
+import { RAW_CLAN_POOLS } from './clans.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
+import { LEGACY_CLANS as RAW_LEGACY_CLANS } from './legacy-clans.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type ArrivalDef,
@@ -11,7 +12,9 @@ import {
   type BriefingDef,
   briefingSchema,
   type ClanDef,
+  type ClanPools,
   clanDefSchema,
+  clanPoolsSchema,
   type EnvironmentEventDef,
   environmentEventSchema,
   type FactorDef,
@@ -48,10 +51,12 @@ export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.pars
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));
 const placeIndexIds = new Set(PLACES.map((p) => p.id));
-export const CLANS: readonly ClanDef[] = RAW_CLANS.map((c) => clanDefSchema.parse(c));
-for (const c of CLANS) {
-  for (const id of c.range) {
-    if (!placeIndexIds.has(id)) throw new Error(`Clan ${c.id} roams unknown place ${id}`);
+/** Clans of saves from before #253 (ids like `ash`); new games draw from `CLAN_POOLS`. */
+export const LEGACY_CLANS: readonly ClanDef[] = RAW_LEGACY_CLANS.map((c) => clanDefSchema.parse(c));
+export const CLAN_POOLS: ClanPools = clanPoolsSchema.parse(RAW_CLAN_POOLS);
+for (const range of [...LEGACY_CLANS.map((c) => c.range), ...CLAN_POOLS.ranges]) {
+  for (const id of range) {
+    if (!placeIndexIds.has(id)) throw new Error(`A clan range names unknown place ${id}`);
   }
 }
 export const ARRIVALS: readonly ArrivalDef[] = TRIBAL_ARRIVALS.map((a) => arrivalSchema.parse(a));
@@ -65,8 +70,9 @@ export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
   setPieceDefSchema.parse(sp),
 );
 
-export { ASH_CLAN_ID } from './clans.ts';
+export { CLAN_SLOT_IDS } from './clans.ts';
 export * from './intro.ts';
+export { LEGACY_RIVAL_ID } from './legacy-clans.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
 export * from './quirks.ts';
