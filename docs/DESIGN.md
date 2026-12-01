@@ -513,7 +513,8 @@ more rope than you meant to give). This applies everywhere, including war (7.7):
 _Agreed with Mike 2026-11-30 (docs/decisions/2026-11-30-neighbouring-clans.md). Built before settling._
 
 - **Clans are real things in the world.** One to four clans around the band (Random or a number
-  chosen on the new-game screen), the Ash Clan always among them. Each has a
+  chosen on the new-game screen), with names, chiefs and tendencies mixed each game. Not every
+  game has raiders: a clan raids only if it starts or turns hostile. Each has a
   name, a chief with a motivator, a size, needs (game, water, wives, allies) and a hidden feeling
   toward the band. Like places, the chief sees only the believed version: what scouts and the
   speaker have said. The map of reports shows where each clan was last said to be.

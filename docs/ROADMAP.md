@@ -58,10 +58,12 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 - [ ] Parley: talk face to face with another clan's chief at meets (model voices them; multiple choice offline) (#238)
 - [ ] A clan asks to join: their chief takes a council seat (#239)
 - [ ] The Gathering of Clans earned through these relationships (#240)
+- [ ] No fixed Ash Clan: names, chiefs and tendencies mixed each game (#253)
+- [ ] Raiders are optional: a clan raids only if it is hostile or becomes so (#273)
 
 ## M3 · Blood and succession
 
-- [ ] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017)
+- [ ] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017) (#254)
 - [ ] The chief ages and dies; the band acclaims a successor who must win the council again (D-013, D-021)
 - [ ] War by objective, commander and leash; in this era the chief can lead in person (D-018)
 
@@ -70,8 +72,8 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 _Parked 2026-11-30 behind Neighbours. Mike's answers (docs/decisions/2026-11-30-settling-answers.md):
 settling is one-way, but a settlement can be abandoned at a steep price; a turn becomes half a year
 (two beats a year); the settling vote can go against you; a "Begin at the settling" new-game start
-lets Mike test the era without replaying the road. Still open: whether the coup crisis (M3) lands
-first (Claude: yes, the settling vote is the most coup-prone moment)._
+lets Mike test the era without replaying the road. A coup is never a necessary part of settling,
+only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
 
 - [ ] Settling is your decision once conditions allow; the council fights over it (D-020)
 - [ ] The hall layout preset, with era-change narration and a one-time tour of what moved (D-046)

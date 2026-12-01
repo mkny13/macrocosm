@@ -9,6 +9,7 @@ step() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
 
 step "typecheck";  npx tsc --noEmit
 step "lint";       npx biome check .
+step "quality ratchet"; npm run --silent quality
 step "unit, property and balance tests"; npx vitest run
 step "build (PWA)"; npx vite build
 step "build (single-file playtest)"; npx vite build --mode single

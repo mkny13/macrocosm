@@ -28,7 +28,6 @@ This file is the long form. The distilled rules (section 1) are also pasted into
     - When checking on Mahler work: labels show the state (mahler:ready / working / verifying / waiting). "No movement" usually means a quota or review wait, not a broken Mahler. Say what you can see and ask Mike to check `mahler status`, rather than guessing.
 
 ### Known gaps between these rules and the repo (2026-12-01)
-- Rule 10: CI has no complexity or duplication gate yet (no jscpd, knip, or complexity budget in `npm run verify`). Biome runs, but nothing fails on a rise.
 
 ## 2. Findings by theme
 

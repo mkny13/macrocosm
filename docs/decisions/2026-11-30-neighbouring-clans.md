@@ -14,3 +14,5 @@
 **Alternatives:** settling first with the coup crisis pulled in (Claude's recommendation; parked); succession and war first; talking to any clan chief at any time (rejected: it would bypass the speaker and the core "you rule through biased people" idea); only through the speaker (rejected: no way to check what you are told); clans fixed to home grounds (cheaper, but a static map); one relations number per clan.
 
 **By:** Mike (order, how to deal with chiefs), Claude (items 3-7, proposed in the thread; Mike confirmed 3, 5 and 6 and set the number of clans in 4 later the same day).
+
+**Amended 2026-12-01 (Mike):** no clan is always the Ash Clan; names, chiefs and tendencies are mixed each game (#253). Not every game has raiders: a clan raids only if it starts hostile or turns hostile through how it is treated (#273). Where this conflicts with item 4 above, this wins.
