@@ -202,28 +202,36 @@ export function fireThreads(state: GameState): void {
   }
 }
 
-/** A fired thread whose matter is still unsettled at season's end bites, then is resolved. */
+/** What neglecting a fired thread costs: its penalty lands, the thread ends, the chief hears. */
+export function biteThread(state: GameState, t: Thread): void {
+  const fx = capJudged(t.penalty, JUDGED_CAP);
+  const who = t.about.map((id) => byId(state, id)).find((c) => c?.alive);
+  if (who) applyTrueEffects(state, who, fx);
+  else {
+    applyResources(state.resources, fx.resources);
+    state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
+  }
+  // The chief hears of the loss: it happens in plain sight.
+  applyResources(state.believed, fx.resources);
+  t.status = 'resolved';
+  t.ended = state.turn;
+  log(state, 'court', `Left unanswered, it came to cost you: ${t.title}.`, who?.id);
+}
+
+/**
+ * A fired thread whose matter is still unsettled at season's end bites, then is resolved. A
+ * clan meet counts as answered only if the chief ordered something other than leaving (#238).
+ */
 export function ignoreFiredThreads(state: GameState): void {
   for (const t of state.threads ?? []) {
     if (t.status !== 'fired') continue;
     const matter = (p: { threadId?: string; parley?: { threadId?: string } }) =>
       p.threadId === t.id || p.parley?.threadId === t.id;
     if (!state.pending.some(matter)) continue;
-    // A meet the chief gave any word about is answered, not ignored.
     const meet = state.pending.find((p) => p.parley?.threadId === t.id);
-    if (meet && state.orders.some((o) => o.instanceId === meet.instanceId)) continue;
-    const fx = capJudged(t.penalty, JUDGED_CAP);
-    const who = t.about.map((id) => byId(state, id)).find((c) => c?.alive);
-    if (who) applyTrueEffects(state, who, fx);
-    else {
-      applyResources(state.resources, fx.resources);
-      state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
-    }
-    // The chief hears of the loss: it happens in plain sight.
-    applyResources(state.believed, fx.resources);
+    const order = meet ? state.orders.find((o) => o.instanceId === meet.instanceId) : undefined;
+    if (order && order.optionId !== 'leave') continue;
     state.pending = state.pending.filter((p) => !matter(p));
-    t.status = 'resolved';
-    t.ended = state.turn;
-    log(state, 'court', `Left unanswered, it came to cost you: ${t.title}.`, who?.id);
+    biteThread(state, t);
   }
 }
