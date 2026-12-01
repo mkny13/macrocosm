@@ -1,3 +1,5 @@
+import { clanStreamSeed, initClans } from './clans.ts';
+import { Rng } from './rng.ts';
 import { gameStateSchema } from './saveSchema.ts';
 import type { Character, GameState, Motivator, Office } from './types.ts';
 
@@ -89,7 +91,20 @@ function migrateV3Defaults(raw: unknown): unknown {
   return g;
 }
 
-export const MIGRATIONS: readonly SaveMigration[] = [migrateV3Defaults];
+/**
+ * Saves from before clans: draw them from a fresh stream of the seed (never `state.rng`), so the
+ * same save always loads to the same clans. The Ash Clan's size follows `rivalStrength`.
+ */
+function migrateClans(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g || g.clans) return g;
+  g.clans = initClans(Rng.fromSeed(clanStreamSeed(g.seed)), 'random');
+  const ash = g.clans.truth.ash;
+  if (ash && Number.isFinite(g.rivalStrength)) ash.size = Math.max(1, Math.round(g.rivalStrength));
+  return g;
+}
+
+export const MIGRATIONS: readonly SaveMigration[] = [migrateV3Defaults, migrateClans];
 
 /**
  * Upgrades and validates a saved game state against the SAVE_VERSION contract and full schema.

@@ -183,6 +183,19 @@ export const placeDefSchema = z
   })
   .strict();
 
+export const clanDefSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    chief: z.object({ name: z.string().min(1), motivator }).strict(),
+    size: z.number().int().min(1).max(100),
+    needs: z.array(z.enum(['game', 'water', 'marriages', 'allies'])).min(1),
+    range: z.array(z.string().min(1)).min(3),
+    feeling: z.number().int().min(-100).max(100),
+    temperament: z.enum(['proud', 'wary', 'generous', 'grasping', 'hot-headed']),
+  })
+  .strict();
+
 export const routeDefSchema = z
   .object({
     id: z.string().min(1),
@@ -350,6 +363,8 @@ export type PlaceTraits = z.infer<typeof placeTraitsSchema>;
 export type TraitDelta = z.infer<typeof traitDeltaSchema>;
 export type SeasonalModifiers = z.infer<typeof seasonalModifiersSchema>;
 export type PlaceDef = z.infer<typeof placeDefSchema>;
+export type ClanDef = z.infer<typeof clanDefSchema>;
+export type ClanInput = z.input<typeof clanDefSchema>;
 export type RouteDef = z.infer<typeof routeDefSchema>;
 export type BriefingInput = z.input<typeof briefingSchema>;
 export type TechInput = z.input<typeof techSchema>;

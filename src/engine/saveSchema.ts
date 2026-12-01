@@ -294,6 +294,40 @@ export const threadSchema = z.object({
   ended: z.number().int().optional(),
 });
 
+const clanMemorySchema = z.object({
+  id: z.string(),
+  kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+  summary: z.string(),
+  turn: z.number().int(),
+  weight: z.number().int(),
+});
+
+export const clanStateSchema = z.object({
+  setting: z.union([z.literal('random'), z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  truth: z.record(
+    z.string(),
+    z.object({
+      placeId: z.string(),
+      size: z.number().int(),
+      feeling: z.number().int(),
+      memories: z.array(clanMemorySchema),
+    }),
+  ),
+  believed: z.record(
+    z.string(),
+    z
+      .object({
+        placeId: z.string().optional(),
+        sizeGuess: z.number().int().optional(),
+        mood: z.string().optional(),
+        lastHeard: z.number().int(),
+        reporterId: z.string().optional(),
+      })
+      .optional(),
+  ),
+  met: z.array(z.string()),
+});
+
 export const gameStateSchema = z.object({
   version: z.literal(3),
   seed: z.number().int(),
@@ -305,6 +339,7 @@ export const gameStateSchema = z.object({
   resources: resourcesSchema,
   believed: resourcesSchema,
   world: worldStateSchema,
+  clans: clanStateSchema,
   rivalStrength: z.number().int(),
   characters: z.array(characterSchema),
   techs: z.array(z.string()),

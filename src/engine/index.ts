@@ -32,6 +32,19 @@ export {
   rollQuirks,
 } from './characters.ts';
 export {
+  CLAN_FEELING_MAX,
+  CLAN_FEELING_MIN,
+  CLAN_SIZE_MAX,
+  CLAN_SIZE_MIN,
+  clanFeelingWords,
+  clanSeasonRng,
+  clanStreamSeed,
+  clansAt,
+  initClans,
+  moveClans,
+  recordClanMemory,
+} from './clans.ts';
+export {
   composedScalePct,
   composeMatter,
   cooledWeight,
