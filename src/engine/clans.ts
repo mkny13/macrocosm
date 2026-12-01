@@ -115,7 +115,7 @@ export function recordClanMemory(
 ): void {
   const t = state.clans.truth[clanId];
   if (!t) return;
-  const w = clamp(weight, 1, 20);
+  const w = clamp(weight, -20, 20);
   const memory: ClanMemory = {
     id: `${clanId}-${state.turn}-${t.memories.length}`,
     kind,
@@ -274,13 +274,13 @@ const CLAN_MEMORY_TEXT: Record<ClanMemoryKind, string> = {
   marriage: 'Talk of marriage came from',
 };
 
-/** Lands a delegate's word on a clan's true feeling and memories. A weight of 0 or less does nothing. */
+/** Lands a delegate's word on a clan's true feeling and memories. A weight of 0 does nothing. */
 export function applyClanEffect(
   state: GameState,
   clanId: string,
   fx: Effects['clan'] | undefined,
 ): void {
-  if (!fx || fx.weight <= 0 || !state.clans.truth[clanId]) return;
+  if (!fx || fx.weight === 0 || !state.clans.truth[clanId]) return;
   recordClanMemory(
     state,
     clanId,
