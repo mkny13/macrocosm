@@ -562,6 +562,13 @@ describe('threads in talk (#179)', () => {
     expect(h.get()).toBe(before);
   });
 
+  it('open_thread with no about yields an empty about array', () => {
+    const h = harness();
+    h.tool('open_thread').execute({ title: 'A plot', stakes: 'Trouble.' }, h.ctx);
+    const s = h.get();
+    expect(s.threads?.[0]?.about).toEqual([]);
+  });
+
   it('give_order settles a thread matter its own way and refuses an option id', () => {
     let s = reduce(newGame(7), {
       type: 'openThread',
