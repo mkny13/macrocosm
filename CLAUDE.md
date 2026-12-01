@@ -17,6 +17,7 @@ npm run dev            # play locally at http://localhost:5173
 npm run verify         # THE check: typecheck, lint, tests, both builds, e2e smoke. CI runs exactly this.
 npm run verify:fast    # typecheck + lint + unit/property/balance tests (no build, no browser)
 npm run simulate -- 500 sensible   # balance report from bot playthroughs
+npm run quality        # ratchet: fails if suppressions, duplication or complexity change vs scripts/quality-baseline.json
 npm run build:single   # dist-single/index.html: one-file build for playtest sharing
 ```
 
