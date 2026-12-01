@@ -28,6 +28,12 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "warn",
+          "options": { "maxAllowedComplexity": 25 }
+        }
+      },
       "style": {
         "noNonNullAssertion": "off",
         "noDescendingSpecificity": "off"
