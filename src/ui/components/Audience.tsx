@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { CLANS } from '../../content/index.ts';
 import {
   type Action,
   type GameState,
@@ -6,7 +7,7 @@ import {
   OFFICE_TITLE,
   reduce,
 } from '../../engine/index.ts';
-import { splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
+import { parleyChiefIds, splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
 import { getSample, type Sample, type SampleMessage, sampleErrorText } from '../../llm/sample.ts';
 import type { TranscriptLine } from '../../llm/talkMemory.ts';
 import { freeOrderBook } from '../freeOrders.ts';
@@ -53,7 +54,10 @@ export function Audience({
   const end = useRef<HTMLDivElement>(null);
   const sampleRef = useRef<Sample | null>(null);
   const here = council.filter((c) => present.includes(c.id));
-  const nameOf = (id?: string) => state.characters.find((c) => c.id === id)?.name ?? '';
+  const nameOf = (id?: string) =>
+    state.characters.find((c) => c.id === id)?.name ??
+    CLANS.find((c) => id === `clan:${c.id}`)?.chief.name ??
+    '';
 
   useEffect(() => {
     getSample().then((s) => {
@@ -89,7 +93,8 @@ export function Audience({
       speeches.map((x) => ({ kind: 'them' as const, id: x.id, text: x.text, turn }));
     const eventLines = (events: string[]): Line[] =>
       events.map((t) => ({ kind: 'event' as const, text: t, turn }));
-    const splitFor = (reply: string) => splitSpeechFor(reply, here);
+    const splitFor = (reply: string) =>
+      splitSpeechFor(reply, here, parleyChiefIds(stateRef.current));
     const show = (reply: string, events: string[]) => {
       const said = toLines(splitFor(reply));
       setLines([

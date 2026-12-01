@@ -85,7 +85,43 @@ describe('parley triggers', () => {
     fireThreads(ok);
     expect(parleys(ok)).toHaveLength(1);
     expect(parleys(ok)[0]!.parley).toMatchObject({ clanId: CLAN.id, cause: 'thread' });
-    expect(t.status).toBe('resolved');
+    // The thread stays open to the player's answer: it is not resolved by merely firing.
+    expect(t.status).toBe('fired');
+  });
+
+  it('(a) answering the meet resolves its thread; ignoring it costs the penalty', () => {
+    const open = () => {
+      const s = setup();
+      s.resources.food = 100;
+      s.believed.food = 100;
+      const ok = reduce(s, {
+        type: 'openThread',
+        title: 'Hostages at their fire',
+        stakes: 'They may grow angry.',
+        size: 4,
+        about: [s.characters[0]!.id],
+        clanId: CLAN.id,
+        penalty: { resources: { food: -7 } },
+      } as Action);
+      ok.threads![0]!.clock.filled = ok.threads![0]!.clock.size;
+      fireThreads(ok);
+      return ok;
+    };
+    // Ignored: the thread bites and the meet is gone.
+    const ignored = reduce(open(), { type: 'endSeason' });
+    expect(ignored.threads![0]!.status).toBe('resolved');
+    expect(ignored.log.some((e) => e.text.includes('Left unanswered'))).toBe(true);
+    // Answered (even by leaving): no penalty.
+    let s = open();
+    const p = parleys(s)[0]!;
+    const speaker = s.characters.find((c) => c.office === 'speaker')!;
+    s = reduce(s, {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: 'leave', delegateId: speaker.id },
+    });
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.threads![0]!.status).toBe('resolved');
+    expect(s.log.some((e) => e.text.includes('Left unanswered'))).toBe(false);
   });
 
   it('(a) a thread about an unmet clan keeps its normal come-back', () => {
@@ -185,6 +221,30 @@ describe('offline parley options', () => {
   }
 });
 
+function lieAbout(s: GameState, delegateId: string, toldMood: string) {
+  return {
+    turn: 0,
+    instanceId: 'clanrep0-x',
+    briefingId: `clan-report:${CLAN.id}`,
+    orderedOptionId: 'report',
+    executedOptionId: 'report',
+    delegateId,
+    misunderstood: false,
+    diverted: false,
+    outcome: 'failure' as const,
+    reportedOutcome: 'success' as const,
+    lied: true,
+    trueEffects: {},
+    reportedEffects: {},
+    exposed: false,
+    clanReport: {
+      clanId: CLAN.id,
+      truth: { mood: 'hostile', size: 20, placeId: s.world.here },
+      told: { mood: toldMood, size: 20, placeId: s.world.here },
+    },
+  };
+}
+
 describe('gap reveal', () => {
   it('names the speaker when the chief heard what their past report hid', () => {
     let s = setup(21);
@@ -223,6 +283,39 @@ describe('gap reveal', () => {
     expect(line?.text).toContain('wary');
     expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(true);
     expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBeLessThan(80);
+  });
+
+  it('says nothing when the chief leaves without speaking', () => {
+    let s = setup(23);
+    const speaker = s.characters.find((c) => c.office === 'speaker')!;
+    s.resolutions.push(lieAbout(s, speaker.id, 'wary'));
+    s = meet(s);
+    const p = parleys(s)[0]!;
+    s = reduce(s, {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: 'leave', delegateId: speaker.id },
+    });
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.log.some((e) => e.kind === 'census' && e.text.includes(CLAN.chief.name))).toBe(false);
+    expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(false);
+  });
+
+  it('does not invent a contradiction when the clan has since come round to what was told', () => {
+    let s = setup(24);
+    const speaker = s.characters.find((c) => c.office === 'speaker')!;
+    speaker.perceived.honesty = 80;
+    // Told "warm" long ago when it was hostile; the clan is truly warm now.
+    s.clans.truth[CLAN.id]!.feeling = 40;
+    s.resolutions.push(lieAbout(s, speaker.id, 'warm'));
+    s = meet(s);
+    const p = parleys(s)[0]!;
+    s = reduce(s, {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: 'ask', delegateId: speaker.id },
+    });
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.log.some((e) => e.kind === 'census' && e.text.includes(CLAN.chief.name))).toBe(false);
+    expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBe(80);
   });
 
   it('says nothing when the speaker told the truth', () => {

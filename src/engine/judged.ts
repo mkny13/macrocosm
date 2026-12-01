@@ -170,7 +170,7 @@ function settleJudgedParley(
   }
   const t = state.threads?.find((x) => x.id === a.endThreadId);
   if (t && t.clanId === parley.clanId) endThread(state, t.id, 'resolved');
-  settleParley(state, parley.clanId);
+  settleParley(state, parley);
 }
 
 /**
