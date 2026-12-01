@@ -143,7 +143,7 @@ const MOOD_ORDER = ['hostile', 'cold', 'wary', 'warm', 'devoted'];
 /** Speakers with these motivators want a friendly clan to be a bigger friend than it is. */
 const WANTS_ALLIANCE = new Set(['kin', 'power', 'wealth']);
 
-const nearBand = (state: GameState, placeId: string): boolean =>
+export const nearBand = (state: GameState, placeId: string): boolean =>
   placeId === state.world.here || getNeighbors(state.world.here).includes(placeId);
 
 const factsOf = (t: ClanTruth): ClanReportFacts => ({

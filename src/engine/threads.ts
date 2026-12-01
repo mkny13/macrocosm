@@ -6,6 +6,7 @@
 import { byId, living } from './characters.ts';
 import { capJudged, JUDGED_CAP } from './judged.ts';
 import { log } from './log.ts';
+import { openParley } from './parley.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import type { GameState, JudgedEffects, Thread, ThreadEnd } from './types.ts';
@@ -61,7 +62,7 @@ const size = (n: unknown) =>
 
 export function openThread(
   state: GameState,
-  a: { title: string; stakes: string; size: number; about: string[]; penalty?: JudgedEffects },
+  a: { title: string; stakes: string; size: number; about: string[]; penalty?: JudgedEffects; clanId?: string },
 ): boolean {
   const title = clip(a.title, 80);
   const stakes = clip(a.stakes, 300);
@@ -81,6 +82,8 @@ export function openThread(
     status: 'open',
     penalty: Object.keys(penalty).length ? penalty : DEFAULT_THREAD_PENALTY,
     escalations: 0,
+    // Only a clan the band has met can be a lead's other party (#238).
+    ...(a.clanId && state.clans.met.includes(a.clanId) ? { clanId: a.clanId } : {}),
   };
   state.threads = keep([...(state.threads ?? []), t]);
   return true;
@@ -179,6 +182,12 @@ export function tickThreads(state: GameState, rng: Rng): void {
 export function fireThreads(state: GameState): void {
   for (const t of open(state)) {
     if (t.clock.filled < t.clock.size) continue;
+    // A lead with a clan comes back as a face-to-face meet when one can be held (#238).
+    if (t.clanId && openParley(state, t.clanId, 'thread', t.id)) {
+      t.status = 'resolved';
+      t.ended = state.turn;
+      continue;
+    }
     t.status = 'fired';
     state.pending.push({
       briefingId: THREAD_BRIEFING,
