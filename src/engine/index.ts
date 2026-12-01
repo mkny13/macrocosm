@@ -32,11 +32,14 @@ export {
   rollQuirks,
 } from './characters.ts';
 export {
+  applyClanEffect,
   CLAN_FEELING_MAX,
   CLAN_FEELING_MIN,
   CLAN_SIZE_MAX,
   CLAN_SIZE_MIN,
+  clanContactStep,
   clanFeelingWords,
+  clanReportRng,
   clanSeasonRng,
   clanStreamSeed,
   clansAt,

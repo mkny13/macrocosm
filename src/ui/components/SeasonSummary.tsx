@@ -155,6 +155,7 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
   const isOrderResolution = (r: Resolution) =>
     !r.instanceId.startsWith('env') &&
     !r.instanceId.startsWith('raid') &&
+    !r.clanReport &&
     !r.instanceId.startsWith('setpiece') &&
     r.briefingId !== 'rival-raid-plan' &&
     !r.standing &&

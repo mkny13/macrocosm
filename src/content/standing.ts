@@ -120,11 +120,12 @@ export const TRIBAL_STANDING: StandingDirectiveInput[] = [
     description:
       'Send peaceful tokens and calm words to foreign travelers passing through our lands.',
     offices: ['speaker'],
+    target: 'clan',
     difficulty: 45,
     loadCost: 1,
-    success: { resources: { cohesion: 1, knowledge: 1 } },
-    partial: { resources: { cohesion: 1 } },
-    failure: { resources: { cohesion: -1 } },
+    success: { resources: { cohesion: 1, knowledge: 1 }, clan: { kind: 'gift', weight: 2 } },
+    partial: { resources: { cohesion: 1 }, clan: { kind: 'gift', weight: 1 } },
+    failure: { resources: { cohesion: -1 }, clan: { kind: 'insult', weight: 3 } },
     reportText: {
       success:
         '{holder}: "We traded quiet greetings and salt with passing wanderers. No blood was spilled."',

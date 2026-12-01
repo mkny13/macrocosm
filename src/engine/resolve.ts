@@ -92,6 +92,14 @@ export function mergeEffects(a: Effects, b: Effects | undefined): Effects {
     rivalStrength: (a.rivalStrength ?? 0) + (b.rivalStrength ?? 0),
     flags: [...(a.flags ?? []), ...(b.flags ?? [])],
     techs: [...(a.techs ?? []), ...(b.techs ?? [])],
+    ...(a.clan || b.clan
+      ? {
+          clan: {
+            kind: (a.clan ?? b.clan)!.kind,
+            weight: (a.clan?.weight ?? 0) + (b.clan?.weight ?? 0),
+          },
+        }
+      : {}),
     delegate: {
       power: (a.delegate?.power ?? 0) + (b.delegate?.power ?? 0),
       loyalty: (a.delegate?.loyalty ?? 0) + (b.delegate?.loyalty ?? 0),

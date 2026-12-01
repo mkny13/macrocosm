@@ -314,7 +314,7 @@ describe('migration engine', () => {
   });
 
   it('staying N seasons in a row lowers true game down to floor, and recovers while away', () => {
-    let state = newGame(505);
+    let state = newGame(506);
     const startPlace = state.world.here;
     const initialGame = state.world.places[startPlace]!.traits.game;
 

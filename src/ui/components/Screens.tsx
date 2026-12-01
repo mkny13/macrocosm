@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BRIEFINGS } from '../../content/index.ts';
+import { BRIEFINGS, CLANS } from '../../content/index.ts';
 import {
   type ClanSetting,
   type GameState,
@@ -159,6 +159,25 @@ export function GameOver({
         ) : (
           <ul className="truth">
             {notable.map((r) => {
+              if (r.clanReport) {
+                const clan = CLANS.find((x) => x.id === r.clanReport?.clanId);
+                const { truth, told } = r.clanReport;
+                const said = [
+                  told.mood !== truth.mood && `they were ${told.mood}, but they were ${truth.mood}`,
+                  told.size !== truth.size &&
+                    `they numbered about ${told.size}, but they numbered ${truth.size}`,
+                  told.placeId !== truth.placeId && 'they were still where they had been',
+                ].filter(Boolean);
+                return (
+                  <li key={r.instanceId}>
+                    <strong>
+                      {SEASONS[seasonOf(r.turn)]} y{yearOf(r.turn)}, {name(r.delegateId)}:
+                    </strong>{' '}
+                    told you of {clan?.name ?? 'a neighbouring clan'} that {said.join('; ')}.{' '}
+                    {r.exposed ? <em>(you found out)</em> : <em>(you never knew)</em>}
+                  </li>
+                );
+              }
               const b = BRIEFINGS.find((x) => x.id === r.briefingId);
               const ordered = b?.options.find((o) => o.id === r.orderedOptionId)?.label;
               const did = b?.options.find((o) => o.id === r.executedOptionId)?.label;

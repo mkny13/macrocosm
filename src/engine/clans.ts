@@ -1,11 +1,18 @@
 import { ASH_CLAN_ID, CLANS } from '../content/index.ts';
+import { byId, living } from './characters.ts';
+import { log } from './log.ts';
+import { getNeighbors } from './places.ts';
 import { clamp, Rng } from './rng.ts';
 import type {
+  Character,
+  ClanBelief,
   ClanMemory,
   ClanMemoryKind,
+  ClanReportFacts,
   ClanSetting,
   ClanState,
   ClanTruth,
+  Effects,
   GameState,
 } from './types.ts';
 
@@ -125,4 +132,160 @@ export function clansAt(state: GameState, placeId: string): string[] {
   return Object.keys(state.clans.truth)
     .filter((id) => state.clans.truth[id]?.placeId === placeId)
     .sort();
+}
+
+/** The stream for who-saw-what reports in one season; apart from `moveClans` and `state.rng`. */
+export function clanReportRng(seed: number, turn: number): Rng {
+  return Rng.fromSeed((clanStreamSeed(seed) ^ 0x72657074 ^ Math.imul(turn + 1, 0x85ebca6b)) | 0);
+}
+
+const MOOD_ORDER = ['hostile', 'cold', 'wary', 'warm', 'devoted'];
+/** Speakers with these motivators want a friendly clan to be a bigger friend than it is. */
+const WANTS_ALLIANCE = new Set(['kin', 'power', 'wealth']);
+
+const nearBand = (state: GameState, placeId: string): boolean =>
+  placeId === state.world.here || getNeighbors(state.world.here).includes(placeId);
+
+const factsOf = (t: ClanTruth): ClanReportFacts => ({
+  mood: clanFeelingWords(t.feeling),
+  size: t.size,
+  placeId: t.placeId,
+});
+
+/**
+ * What `teller` says of a clan. Same odds as the raid report in `threats()`: a lie comes from
+ * `100 - honesty` and fear. An angry clan is softened, a friendly one inflated if the teller wants
+ * the alliance, otherwise the teller misses that the clan moved.
+ */
+function tellOf(
+  rng: Rng,
+  truth: ClanTruth,
+  teller: Character,
+  prior: ClanBelief | undefined,
+): { told: ClanReportFacts; lied: boolean } {
+  const real = factsOf(truth);
+  const told = { ...real };
+  const chance = Math.floor(((100 - teller.traits.honesty) * 6) / 10 + teller.fear / 3);
+  if (rng.chance(chance)) {
+    if (truth.feeling < -20) {
+      told.mood = MOOD_ORDER[Math.min(MOOD_ORDER.indexOf(real.mood) + 1, MOOD_ORDER.length - 1)]!;
+    } else if (truth.feeling >= 20 && WANTS_ALLIANCE.has(teller.motivator)) {
+      told.size = clamp(Math.floor((real.size * 3) / 2) + 2, CLAN_SIZE_MIN, CLAN_SIZE_MAX);
+    } else if (prior?.placeId && prior.placeId !== real.placeId) {
+      told.placeId = prior.placeId;
+    } else {
+      told.size = clamp(Math.floor(real.size / 2), CLAN_SIZE_MIN, CLAN_SIZE_MAX);
+    }
+  }
+  const lied = told.mood !== real.mood || told.size !== real.size || told.placeId !== real.placeId;
+  return { told, lied };
+}
+
+function hear(
+  state: GameState,
+  rng: Rng,
+  clanId: string,
+  teller: Character,
+): { told: ClanReportFacts; lied: boolean } {
+  const truth = state.clans.truth[clanId]!;
+  const prior = state.clans.believed[clanId];
+  const out = tellOf(rng, truth, teller, prior);
+  state.clans.believed[clanId] = {
+    placeId: out.told.placeId,
+    sizeGuess: out.told.size,
+    mood: out.told.mood,
+    lastHeard: state.turn,
+    reporterId: teller.id,
+  };
+  if (out.lied) {
+    // Same shape as the raid entry, so the game-over screen and the census can show the trail.
+    state.resolutions.push({
+      turn: state.turn,
+      instanceId: `clanrep${state.turn}-${clanId}`,
+      briefingId: `clan-report:${clanId}`,
+      orderedOptionId: 'report',
+      executedOptionId: 'report',
+      delegateId: teller.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+      clanReport: { clanId, truth: factsOf(truth), told: out.told },
+    });
+  }
+  return out;
+}
+
+/** Who saw the strangers first: a scout sent this season, else the march leader, else a hunter. */
+function whoSaw(state: GameState): Character | undefined {
+  const scouted = state.resolutions.find(
+    (r) => r.turn === state.turn && r.executedOptionId.startsWith('scout:'),
+  );
+  const scout = scouted ? byId(state, scouted.delegateId) : undefined;
+  if (scout?.alive) return scout;
+  const leader = byId(state, state.world.travel?.leaderId ?? '');
+  if (leader?.alive) return leader;
+  return living(state).find((c) => c.office === 'huntmaster') ?? living(state)[0];
+}
+
+/**
+ * Once per season: the band meets any clan at or next to its place (the first sighting comes
+ * through whoever saw them), then the speaker, if alive, refreshes what the chief believes of
+ * every met clan nearby. With no speaker, beliefs go stale. Draws only from `rng`, never `state.rng`.
+ */
+export function clanContactStep(state: GameState, rng: Rng): void {
+  if (state.world.travel) return;
+  const ids = Object.keys(state.clans.truth).sort();
+  for (const id of ids) {
+    const t = state.clans.truth[id]!;
+    if (state.clans.met.includes(id) || !nearBand(state, t.placeId)) continue;
+    const def = CLANS.find((c) => c.id === id);
+    const seer = whoSaw(state);
+    if (!def || !seer) continue;
+    state.clans.met = [...state.clans.met, id];
+    if (!state.flags.includes('stranger-contact')) state.flags.push('stranger-contact');
+    hear(state, rng, id, seer);
+    log(
+      state,
+      'season',
+      `Strangers stand at the edge of the firelight. ${seer.name} says they are ${def.name}, and their chief is ${def.chief.name}.`,
+      seer.id,
+    );
+  }
+  const speaker = living(state).find((c) => c.office === 'speaker');
+  if (!speaker) return;
+  for (const id of ids) {
+    const t = state.clans.truth[id]!;
+    if (!state.clans.met.includes(id) || !nearBand(state, t.placeId)) continue;
+    if (state.clans.believed[id]?.lastHeard === state.turn) continue;
+    hear(state, rng, id, speaker);
+  }
+}
+
+const CLAN_MEMORY_TEXT: Record<ClanMemoryKind, string> = {
+  gift: 'Word came with gifts from',
+  debt: 'They are owed by',
+  insult: 'A harsh word came from',
+  raid: 'They were raided by',
+  marriage: 'Talk of marriage came from',
+};
+
+/** Lands a delegate's word on a clan's true feeling and memories. A weight of 0 or less does nothing. */
+export function applyClanEffect(
+  state: GameState,
+  clanId: string,
+  fx: Effects['clan'] | undefined,
+): void {
+  if (!fx || fx.weight <= 0 || !state.clans.truth[clanId]) return;
+  recordClanMemory(
+    state,
+    clanId,
+    fx.kind,
+    `${CLAN_MEMORY_TEXT[fx.kind]} ${state.tribeName}.`,
+    fx.weight,
+  );
 }

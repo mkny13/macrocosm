@@ -33,6 +33,14 @@ export const effectsSchema = z
       })
       .strict()
       .optional(),
+    /** What the clan this matter concerns comes to remember (moves its true feeling). */
+    clan: z
+      .object({
+        kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+        weight: z.number().int(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -73,6 +81,8 @@ export const conditionSchema = z
     rivalAbove: z.number().int().optional(),
     /** Matches only while travelling a route whose hazards include this one. */
     hazard: z.string().min(1).optional(),
+    /** Matches only once the band has met this clan. */
+    clanMet: z.string().min(1).optional(),
   })
   .strict();
 
@@ -91,6 +101,8 @@ export const briefingSchema = z
     routeOptions: z.boolean().default(false),
     scoutOptions: z.boolean().default(false),
     appointment: z.boolean().default(false),
+    /** The clan this matter is about; its options' `clan` effects land on that clan. */
+    clanId: z.string().min(1).optional(),
   })
   .strict();
 
@@ -258,7 +270,7 @@ export const standingDirectiveSchema = z
     offices: z.array(office).min(1),
     difficulty: pct,
     loadCost: z.number().int().min(1),
-    target: z.literal('character').optional(),
+    target: z.enum(['character', 'clan']).optional(),
     success: effectsSchema,
     partial: effectsSchema,
     failure: effectsSchema,

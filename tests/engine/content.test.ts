@@ -58,8 +58,8 @@ describe('content', () => {
 
   describe('tribal era breadth (#5)', () => {
     const tribal = BRIEFINGS.filter((b) => b.era === 'tribal');
-    // Appointment briefings are candidate pickers and scout briefings are engine-shaped.
-    const authored = tribal.filter((b) => !b.appointment && !b.scoutOptions);
+    // Appointment briefings are candidate pickers; scout and per-clan briefings are engine-shaped.
+    const authored = tribal.filter((b) => !b.appointment && !b.scoutOptions && !b.clanId);
 
     it('has at least 30 tribal briefings', () => {
       expect(tribal.length).toBeGreaterThanOrEqual(30);
