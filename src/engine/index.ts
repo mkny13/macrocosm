@@ -146,7 +146,6 @@ export {
   resolveSetPiece,
   triggerSetPiece,
 } from './setpiece.ts';
-export { clanMeetRng, MAX_PUSHES, meetCandidates } from './trading.ts';
 export { resolveStanding } from './standing.ts';
 export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
 export {
@@ -159,5 +158,6 @@ export {
   THREAD_TICK_PCT,
   threadCloseness,
 } from './threads.ts';
+export { clanMeetRng, MAX_PUSHES, meetCandidates } from './trading.ts';
 export type * from './types.ts';
 export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';

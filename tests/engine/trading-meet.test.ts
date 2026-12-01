@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLANS, getSetPiece } from '../../src/content/index.ts';
 import { setPieceDefSchema } from '../../src/content/schema.ts';
+import { makeCharacter } from '../../src/engine/characters.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import {
   canTriggerSetPiece,
@@ -9,11 +10,10 @@ import {
   MAX_PUSHES,
   triggerSetPiece,
 } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
 import { endSeason } from '../../src/engine/season.ts';
-import { makeCharacter } from '../../src/engine/characters.ts';
 import type { GameState } from '../../src/engine/types.ts';
 import { botSetPieceActions } from '../../src/sim/bots.ts';
-import { Rng } from '../../src/engine/rng.ts';
 
 const CLAN = CLANS.find((c) => c.id === 'heron')!; // needs water + marriages
 const def = getSetPiece('trading-meet');
@@ -120,7 +120,9 @@ describe('a meet end to end', () => {
     expect(s.resources.food).toBe(fb - 25);
     expect(s.resources.knowledge).toBeGreaterThan(know);
     expect(s.clans.truth[CLAN.id]!.memories.length).toBeGreaterThan(0);
-    expect(s.log.slice(logBefore).some((l) => l.kind === 'report' && l.text.includes('traded'))).toBe(true);
+    expect(
+      s.log.slice(logBefore).some((l) => l.kind === 'report' && l.text.includes('traded')),
+    ).toBe(true);
     expect(choose(s, 'conclude')).toBe(true);
     expect(s.setPiece).toBeUndefined();
   });
@@ -161,7 +163,7 @@ describe('a meet end to end', () => {
   it('endSeason auto-resolves an unfinished meet as a lapse, and bots leave it alone', () => {
     const s = setup();
     start(s);
-    expect(botSetPieceActions(s, new Rng([1]), true)).toEqual([]);
+    expect(botSetPieceActions(s, Rng.fromSeed(1), true)).toEqual([]);
     endSeason(s, Rng.fromSeed(5));
     // The next season may open the great hunt; the meet itself is gone.
     expect(s.setPiece?.defId).not.toBe('trading-meet');

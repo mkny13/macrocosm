@@ -25,11 +25,11 @@ import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './mig
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';
-import { clanMeetRng } from './trading.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
+import { clanMeetRng } from './trading.ts';
 import type { GameState, Office, Pending, Resources } from './types.ts';
 import { tendVentures } from './ventures.ts';
 

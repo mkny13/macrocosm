@@ -11,7 +11,13 @@ import { yearOf } from './log.ts';
 import { applyResources, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';
-import { lapseMeet, meetCandidates, negotiationStep, reduceMeetChoice, startMeet } from './trading.ts';
+import {
+  lapseMeet,
+  meetCandidates,
+  negotiationStep,
+  reduceMeetChoice,
+  startMeet,
+} from './trading.ts';
 import type {
   Action,
   ActiveSetPiece,
@@ -26,7 +32,9 @@ export function canTriggerSetPiece(state: GameState, def: SetPieceDef): boolean 
   if (state.setPiece) return false;
   if (def.era !== state.era) return false;
   if (state.world?.travel) return false;
-  if (def.clanMeet) return meetCandidates(state, def).length > 0;
+  if (def.clanMeet) {
+    return matchesCondition(state, def.when) && meetCandidates(state, def).length > 0;
+  }
   const year = yearOf(state.turn);
   const flag = `setpiece:${def.id}:${year}`;
   if (state.flags.includes(flag)) return false;

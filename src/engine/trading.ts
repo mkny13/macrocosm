@@ -40,7 +40,11 @@ const TOUCHY = new Set(['proud', 'grasping', 'hot-headed']);
 /** The stream for one round of one meet; a pure function of seed, turn and round. */
 export function clanMeetRng(seed: number, turn: number, round = 0): Rng {
   return Rng.fromSeed(
-    (clanStreamSeed(seed) ^ 0x6d656574 ^ Math.imul(turn + 1, 0x27d4eb2f) ^ Math.imul(round + 1, 0x165667b1)) | 0,
+    (clanStreamSeed(seed) ^
+      0x6d656574 ^
+      Math.imul(turn + 1, 0x27d4eb2f) ^
+      Math.imul(round + 1, 0x165667b1)) |
+      0,
   );
 }
 
@@ -122,11 +126,7 @@ function readClan(clanId: string, reader: Character | undefined): string {
   return `${reader.name} listens, then murmurs: "They are after ${needsText(shown)}."`;
 }
 
-function priceNote(
-  state: GameState,
-  clanId: string,
-  offer: SetPieceOptionDef,
-): string | undefined {
+function priceNote(state: GameState, clanId: string, offer: SetPieceOptionDef): string | undefined {
   const hunter = living(state).find((c) => c.office === 'huntmaster');
   const cost = offer.trade?.cost ?? 0;
   if (!hunter || offer.trade?.kind !== 'goods' || cost === 0) return undefined;
@@ -221,14 +221,16 @@ function finish(
   };
 }
 
-function walk(
-  state: GameState,
-  active: ActiveSetPiece,
-  how: 'walked' | 'lapsed',
-): void {
+function walk(state: GameState, active: ActiveSetPiece, how: 'walked' | 'lapsed'): void {
   const id = active.clanId ?? '';
   const name = clanDef(id)?.name ?? 'The envoys';
-  recordClanMemory(state, id, 'insult', `${state.tribeName} left the trading ground with no deal.`, 2);
+  recordClanMemory(
+    state,
+    id,
+    'insult',
+    `${state.tribeName} left the trading ground with no deal.`,
+    2,
+  );
   finish(
     state,
     active,
@@ -258,8 +260,10 @@ function accept(state: GameState, active: ActiveSetPiece, neg: Negotiation): voi
     recordClanMemory(state, id, 'gift', `${state.tribeName} gave them what they needed.`, 3);
   }
   const speaker = neg.speakerId ? byId(state, neg.speakerId) : undefined;
-  const gave = trade?.kind === 'goods' ? `${cost} food` : trade?.kind === 'rite' ? 'a rite' : 'a promise';
-  const goodwill = trade?.kind === 'promise' ? ' They will remember the debt.' : fit ? ' They left warm.' : '';
+  const gave =
+    trade?.kind === 'goods' ? `${cost} food` : trade?.kind === 'rite' ? 'a rite' : 'a promise';
+  const goodwill =
+    trade?.kind === 'promise' ? ' They will remember the debt.' : fit ? ' They left warm.' : '';
   finish(
     state,
     active,
@@ -276,6 +280,52 @@ export function lapseMeet(state: GameState, active: ActiveSetPiece): void {
   walk(state, active, 'lapsed');
 }
 
+function chooseOffer(
+  state: GameState,
+  def: SetPieceDef,
+  active: ActiveSetPiece,
+  clanId: string,
+  optionId: string,
+  roleCharacterId?: string,
+): boolean {
+  const offer = byOffer(def.id, optionId);
+  if (!offer) return false;
+  let reader: Character | undefined;
+  if (roleCharacterId !== 'chief') {
+    reader = roleCharacterId
+      ? byId(state, roleCharacterId)
+      : living(state).find((c) => c.office === 'speaker');
+  }
+  active.negotiation = {
+    offerId: optionId,
+    speakerId: reader?.id,
+    give: counterFor(state, clanId, offer, 0),
+    reading: readClan(clanId, reader),
+    priceNote: priceNote(state, clanId, offer),
+    pushes: 0,
+    raised: 0,
+  };
+  active.choices[active.stepIndex] = { optionId, roleCharacterId };
+  active.stepIndex += 1;
+  return true;
+}
+
+/** A push: the counter rises, or the clan stiffens and remembers the haggling. */
+function pushCounter(state: GameState, def: SetPieceDef, clanId: string, neg: Negotiation): void {
+  const clan = clanDef(clanId);
+  const offer = byOffer(def.id, neg.offerId)!;
+  const odds = 20 + (clan && TOUCHY.has(clan.temperament) ? 20 : 0) + neg.pushes * 15;
+  const sours = clanMeetRng(state.seed, state.turn, neg.pushes + 1).chance(odds);
+  neg.pushes += 1;
+  neg.stiffened = sours;
+  if (sours) {
+    recordClanMemory(state, clanId, 'insult', `${state.tribeName} haggled too hard.`, 3);
+    return;
+  }
+  neg.raised += 1;
+  neg.give = counterFor(state, clanId, offer, neg.raised);
+}
+
 /** One choice at the table. Returns false for anything invalid, leaving state untouched. */
 export function reduceMeetChoice(
   state: GameState,
@@ -287,60 +337,23 @@ export function reduceMeetChoice(
 ): boolean {
   const step = def.steps[stepIndex];
   if (!step || stepIndex !== active.stepIndex || !active.clanId) return false;
-  const shown = negotiationStep(state, step, active);
-  if (!shown.options.some((o) => o.id === optionId)) return false;
-
+  if (!negotiationStep(state, step, active).options.some((o) => o.id === optionId)) return false;
   if (step.id === 'offer') {
-    const offer = byOffer(def.id, optionId);
-    if (!offer) return false;
-    const reader =
-      roleCharacterId === 'chief'
-        ? undefined
-        : roleCharacterId
-          ? byId(state, roleCharacterId)
-          : living(state).find((c) => c.office === 'speaker');
-    active.negotiation = {
-      offerId: optionId,
-      speakerId: reader?.id,
-      give: counterFor(state, active.clanId, offer, 0),
-      reading: readClan(active.clanId, reader),
-      priceNote: priceNote(state, active.clanId, offer),
-      pushes: 0,
-      raised: 0,
-    };
-    active.choices[stepIndex] = { optionId, roleCharacterId };
-    active.stepIndex = stepIndex + 1;
-    return true;
+    return chooseOffer(state, def, active, active.clanId, optionId, roleCharacterId);
   }
-
-  const neg = active.negotiation;
-  if (step.id === 'respond' && neg) {
-    active.choices[stepIndex] = { optionId };
-    if (optionId === 'push') {
-      const clan = clanDef(active.clanId);
-      const offer = byOffer(def.id, neg.offerId)!;
-      const odds = 20 + (clan && TOUCHY.has(clan.temperament) ? 20 : 0) + neg.pushes * 15;
-      const sours = clanMeetRng(state.seed, state.turn, neg.pushes + 1).chance(odds);
-      neg.pushes += 1;
-      neg.stiffened = sours;
-      if (sours) {
-        recordClanMemory(state, active.clanId, 'insult', `${state.tribeName} haggled too hard.`, 3);
-      } else {
-        neg.raised += 1;
-        neg.give = counterFor(state, active.clanId, offer, neg.raised);
-      }
-      return true;
-    }
-    if (optionId === 'accept') accept(state, active, neg);
-    else walk(state, active, 'walked');
-    active.stepIndex = stepIndex + 1;
-    return true;
-  }
-
-  // The closing step: the envoys depart and the scene ends.
   if (step.id === 'resolution') {
     state.setPiece = undefined;
     return true;
   }
-  return false;
+  const neg = active.negotiation;
+  if (step.id !== 'respond' || !neg) return false;
+  active.choices[stepIndex] = { optionId };
+  if (optionId === 'push') {
+    pushCounter(state, def, active.clanId, neg);
+    return true;
+  }
+  if (optionId === 'accept') accept(state, active, neg);
+  else walk(state, active, 'walked');
+  active.stepIndex = stepIndex + 1;
+  return true;
 }

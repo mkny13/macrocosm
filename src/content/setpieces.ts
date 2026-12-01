@@ -136,7 +136,8 @@ export const RAW_SET_PIECES: readonly SetPieceInput[] = [
     id: 'trading-meet',
     title: 'The Trading Meet',
     era: 'tribal',
-    when: {},
+    // Spring and winter, so a meet never crowds the great hunt (summer, autumn).
+    when: { seasons: [0, 3] },
     clanMeet: { cooldown: 4, minFeeling: -20 },
     resolutionSummary: 'The envoys depart and the trading ground empties.',
     steps: [
