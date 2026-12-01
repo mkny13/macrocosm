@@ -40,3 +40,11 @@ combinations of factors with clocks, not a deck of single scenarios (#170, #171)
 - Golden hashes regenerated: the state now carries `neighbourDoctrine` in every game.
 - Test edits: `compose.test.ts` factor count (17 to 24, plus the neighbours family) and
   `content.test.ts` allows `{clan}` in clan seeds only.
+
+## Review fixes
+
+- `openClanThreads` is sent by the UI at every season end, including the model path where
+  `endSeason` runs only after the judge's verdicts land (`endSeasonNow` in `App.tsx`).
+- A clan thread settled by a judged own-way verdict also writes the clan's gift memory.
+- Offline, a returned clan thread offers `settleClanThread`: send word and meat (8 food), which
+  ends the thread resolved and writes the memory. Left alone it still bites and is remembered as an insult.

@@ -255,3 +255,21 @@ export function openClanThreads(state: GameState): boolean {
   }
   return opened;
 }
+
+/** Food it costs to make amends with a clan offline (no model to carry the chief's own words). */
+export const CLAN_AMENDS_FOOD = 8;
+
+/**
+ * The offline way to answer a clan thread that has come back: send word and meat. The thread ends
+ * resolved, which the clan remembers as a gift (`endThread`). False unless it is a fired clan thread.
+ */
+export function settleClanThread(state: GameState, id: string): boolean {
+  const t = state.threads?.find((x) => x.id === id);
+  if (!t?.clan || t.status !== 'fired') return false;
+  applyResources(state.resources, { food: -CLAN_AMENDS_FOOD });
+  applyResources(state.believed, { food: -CLAN_AMENDS_FOOD });
+  if (!endThread(state, id, 'resolved')) return false;
+  t.ended = state.turn;
+  log(state, 'court', `You sent word and meat to settle it: ${t.title}.`);
+  return true;
+}

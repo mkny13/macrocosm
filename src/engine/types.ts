@@ -514,6 +514,8 @@ export type Action =
     }
   /** Opens threads for clan seeds settled in an unresolved way. Player path only; bots never send it. */
   | { type: 'openClanThreads' }
+  /** Offline way to settle a returned clan thread: send food and word. Costs food. */
+  | { type: 'settleClanThread'; id: string }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
   /** The season's planned interruption breaks into the talk (#172). */

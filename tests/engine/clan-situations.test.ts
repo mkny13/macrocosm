@@ -285,3 +285,53 @@ describe('every seed is playable offline', () => {
     }
   });
 });
+
+describe('a returning clan thread can be settled (review fixes)', () => {
+  /** A clan thread whose clock has filled and whose matter is waiting. */
+  function firedClanThread() {
+    const { s, id } = metGame();
+    s.resolutions.push(marriageResolution(s, id, 'refuse'));
+    let t = reduce(s, { type: 'openClanThreads' });
+    t.threads![0]!.clock.filled = t.threads![0]!.clock.size;
+    t = reduce(t, { type: 'endSeason' });
+    const thread = t.threads!.find((x) => x.clan === id)!;
+    expect(thread.status).toBe('fired');
+    return { t, id, thread };
+  }
+
+  it('a judged own-way settlement writes the clan memory', () => {
+    const { t, id, thread } = firedClanThread();
+    const p = t.pending.find((x) => x.threadId === thread.id)!;
+    const before = t.clans.truth[id]!.memories.length;
+    const done = reduce(t, {
+      type: 'judged',
+      characterId: t.characters[0]!.id,
+      matterId: p.instanceId,
+      order: 'Send them a bride-price and an apology',
+      outcome: 'success',
+      trueEffects: {},
+      reportedEffects: {},
+      report: 'It is done.',
+    });
+    expect(done.threads!.find((x) => x.id === thread.id)!.status).toBe('resolved');
+    expect(done.clans.truth[id]!.memories.length).toBe(before + 1);
+  });
+
+  it('offline, the chief can make amends with the clan, at a price in food', () => {
+    const { t, id, thread } = firedClanThread();
+    const before = t.clans.truth[id]!.memories.length;
+    const done = reduce(t, { type: 'settleClanThread', id: thread.id });
+    expect(done.threads!.find((x) => x.id === thread.id)!.status).toBe('resolved');
+    expect(done.pending.some((x) => x.threadId === thread.id)).toBe(false);
+    expect(done.clans.truth[id]!.memories.length).toBe(before + 1);
+    expect(done.resources.food).toBeLessThan(t.resources.food);
+  });
+
+  it('settleClanThread refuses a thread that is not a fired clan thread', () => {
+    const { s, id } = metGame();
+    s.resolutions.push(marriageResolution(s, id, 'refuse'));
+    const open = reduce(s, { type: 'openClanThreads' });
+    expect(reduce(open, { type: 'settleClanThread', id: open.threads![0]!.id })).toBe(open);
+    expect(reduce(open, { type: 'settleClanThread', id: 'nope' })).toBe(open);
+  });
+});

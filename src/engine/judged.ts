@@ -5,6 +5,7 @@
 
 import { type BriefingDef, getBriefing } from '../content/index.ts';
 import { byId } from './characters.ts';
+import { applyClanEffect } from './clans.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { generateScoutOptions, resolveScoutReport } from './scouting.ts';
@@ -113,6 +114,8 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
       if (t?.status === 'fired') {
         t.status = 'resolved';
         t.ended = state.turn;
+        // Settling a clan thread, however the chief does it, is remembered by that clan.
+        if (t.clan) applyClanEffect(state, t.clan, { kind: 'gift', weight: 4 });
       }
     } else {
       const b = getBriefing(p.briefingId);

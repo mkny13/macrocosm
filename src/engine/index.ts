@@ -154,10 +154,12 @@ export {
 export { resolveStanding } from './standing.ts';
 export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
 export {
+  CLAN_AMENDS_FOOD,
   type Closeness,
   DEFAULT_THREAD_PENALTY,
   openClanThreads,
   openThreadLimit,
+  settleClanThread,
   THREAD_BRIEFING,
   THREAD_SIZE_MAX,
   THREAD_SIZE_MIN,

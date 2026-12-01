@@ -51,7 +51,10 @@ export function MatterCard({
     }
   }, [orderKey]);
   if (!p) return null;
-  if (p.threadId) return <ThreadMatter state={state} p={p} onSelect={onSelect} onTalk={onTalk} />;
+  if (p.threadId)
+    return (
+      <ThreadMatter state={state} p={p} onSelect={onSelect} onTalk={onTalk} dispatch={dispatch} />
+    );
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;
   const presenter = presenterOf(state, b);

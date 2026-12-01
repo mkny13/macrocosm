@@ -34,7 +34,14 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
-import { endThread, openClanThreads, openThread, setThreadText, tickThread } from './threads.ts';
+import {
+  endThread,
+  openClanThreads,
+  openThread,
+  setThreadText,
+  settleClanThread,
+  tickThread,
+} from './threads.ts';
 import type {
   Action,
   Character,
@@ -242,6 +249,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'openClanThreads':
       if (!openClanThreads(state)) return false;
+      break;
+    case 'settleClanThread':
+      if (!settleClanThread(state, action.id)) return false;
       break;
     case 'tickThread':
       if (!tickThread(state, action.id, action.by)) return false;

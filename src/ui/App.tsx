@@ -173,6 +173,12 @@ export function App() {
   // Thread matters left unanswered bite at season's end; the model says if any grows worse (#179).
   const ignoredNow = () =>
     ignoredThreads(state, (id) => pendingFree().some((o) => o.ownCourse && o.matterId === id));
+  // Every way the season ends, including after the model's verdicts have landed, then gives
+  // clan matters left unresolved their thread (player path only; bots never send this).
+  const endSeasonNow = () => {
+    dispatch({ type: 'endSeason' });
+    dispatch({ type: 'openClanThreads' });
+  };
   const judgeThenEnd = async () => {
     const orders = pendingFree();
     setJudging({});
@@ -181,7 +187,7 @@ export function App() {
       // With only ignored threads to ask about, no model just means they end quietly.
       if (!sample && !orders.length) {
         setJudging(null);
-        dispatch({ type: 'endSeason' });
+        endSeasonNow();
         return;
       }
       if (!sample) throw new Error('no model');
@@ -190,7 +196,7 @@ export function App() {
       if (!orders.length) {
         const worse = await worsening;
         setJudging(null);
-        dispatch({ type: 'endSeason' });
+        endSeasonNow();
         for (const a of worse) dispatch(a);
         return;
       }
@@ -217,7 +223,7 @@ export function App() {
         unjudged(state.seed, state.turn).map((o) => o.id),
       );
       setJudging(null);
-      dispatch({ type: 'endSeason' });
+      endSeasonNow();
       for (const a of worse) dispatch(a);
     } catch (e) {
       setJudging({ note: sampleErrorText(e) || 'No word came back.' });
@@ -235,6 +241,7 @@ export function App() {
       }
     }
     dispatch(action);
+    if (action.type === 'endSeason') dispatch({ type: 'openClanThreads' });
   };
 
   const showSummary = state.turn > 0 && dismissedTurn < state.turn;
@@ -425,7 +432,7 @@ export function App() {
                         unjudged(state.seed, state.turn).map((o) => o.id),
                       );
                       setJudging(null);
-                      dispatch({ type: 'endSeason' });
+                      endSeasonNow();
                     }}
                   >
                     End the season without word
