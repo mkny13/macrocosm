@@ -62,7 +62,14 @@ const size = (n: unknown) =>
 
 export function openThread(
   state: GameState,
-  a: { title: string; stakes: string; size: number; about: string[]; penalty?: JudgedEffects; clanId?: string },
+  a: {
+    title: string;
+    stakes: string;
+    size: number;
+    about: string[];
+    penalty?: JudgedEffects;
+    clanId?: string;
+  },
 ): boolean {
   const title = clip(a.title, 80);
   const stakes = clip(a.stakes, 300);

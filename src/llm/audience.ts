@@ -27,6 +27,7 @@ import {
   yearOf,
 } from '../engine/index.ts';
 import { memoryBriefSection } from '../engine/memory.ts';
+import { parleyBlock } from './foreignPersona.ts';
 import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
 import type { Sample, SampleMessage, SampleTool } from './sample.ts';
 import { type RecallUse, recallTool } from './talkMemory.ts';
@@ -241,6 +242,7 @@ function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
       }
       const brief = getBriefing(p.briefingId);
       const options = p.options ?? brief.options;
+      const parley = p.parley ? `\n${parleyBlock(state, p)}` : '';
       const order = state.orders.find((o) => o.instanceId === p.instanceId);
       const presenter = presenterOf(state, brief);
       const own = freeOrders.find((o) => o.matterId === p.instanceId && o.ownCourse && !o.judged);
@@ -258,6 +260,7 @@ function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
           (o) =>
             `  - option_id "${o.id}": ${fill(o.label, state)} (work for: ${o.delegates.map((x) => OFFICE_TITLE[x]).join(', ')})`,
         ),
+        ...(parley ? [parley] : []),
       ].join('\n');
     });
 }
