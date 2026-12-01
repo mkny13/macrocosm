@@ -53,3 +53,8 @@ export function compare(
   }
   return { ok: messages.length === 0, messages };
 }
+
+/** Files Biome lints, so a suppression comment in any of them counts. */
+export function isSuppressionSource(name: string): boolean {
+  return /\.(ts|tsx|js|jsx|mjs|cjs|css|json|jsonc)$/.test(name);
+}

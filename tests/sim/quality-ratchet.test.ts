@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { compare, type Metrics, type Offenders } from '../../scripts/quality-compare.ts';
+import {
+  compare,
+  isSuppressionSource,
+  type Metrics,
+  type Offenders,
+} from '../../scripts/quality-compare.ts';
 
 const base: Metrics = { suppressions: 16, duplication: 500, complexity: 4 };
 const none: Offenders = { suppressions: [], duplication: [], complexity: [] };
@@ -64,4 +69,14 @@ describe('quality ratchet compare', () => {
     const r = compare(base, { suppressions: 20, duplication: 100, complexity: 4 }, offenders);
     expect(r.messages).toHaveLength(2);
   });
+});
+
+describe('suppression scan file types', () => {
+  it.each(['a.ts', 'a.tsx', 'a.css', 'a.js', 'a.jsx', 'a.json', 'a.jsonc', 'a.mjs', 'a.cjs'])(
+    'scans %s',
+    (name) => expect(isSuppressionSource(name)).toBe(true),
+  );
+  it.each(['a.md', 'a.png', 'a.svg'])('skips %s', (name) =>
+    expect(isSuppressionSource(name)).toBe(false),
+  );
 });

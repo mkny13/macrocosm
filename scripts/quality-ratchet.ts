@@ -5,7 +5,13 @@
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASELINE_FILE, compare, type Metrics, type Offenders } from './quality-compare.ts';
+import {
+  BASELINE_FILE,
+  compare,
+  isSuppressionSource,
+  type Metrics,
+  type Offenders,
+} from './quality-compare.ts';
 
 // Built from pieces so this file never counts itself.
 const SUPPRESSION = new RegExp(
@@ -16,7 +22,7 @@ function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(ts|tsx)$/.test(name)) out.push(p);
+    else if (isSuppressionSource(name)) out.push(p);
   }
   return out;
 }
