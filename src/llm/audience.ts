@@ -664,7 +664,7 @@ export function audienceTools(
         required: ['title', 'stakes'],
       },
       execute: (input) => {
-         const about = Array.isArray(input.about) ? input.about.map(String) : [];
+        const about = Array.isArray(input.about) ? input.about.map(String) : [];
         const res = apply({
           type: 'openThread',
           title: String(input.title ?? ''),
