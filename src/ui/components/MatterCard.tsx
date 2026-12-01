@@ -6,6 +6,7 @@ import {
   fill,
   type GameState,
   OFFICE_TITLE,
+  type Pending,
   parleyThread,
   presenterOf,
 } from '../../engine/index.ts';
@@ -19,6 +20,23 @@ export const competenceWord = (v: number) =>
 
 /** One pending matter in the council: what is raised, and how the chief answers. With a model
  * present the chief answers by talking; the plain options wait behind a button (D-044). */
+/** The thread a meet comes of, if any (#238). */
+function ParleyLead({ state, p }: { state: GameState; p: Pending }) {
+  const lead = parleyThread(state, p);
+  if (!lead) return null;
+  return (
+    <p className="muted small" data-testid="parley-thread">
+      This meet comes of: {lead.title}. At stake: {lead.stakes}
+    </p>
+  );
+}
+
+function speakLabel(p: Pending, presenterName?: string): string {
+  if (!p.parley) return `Speak to ${presenterName ?? 'the council'}`;
+  const clanId = p.parley.clanId;
+  return `Face ${CLANS.find((c) => c.id === clanId)?.chief.name ?? 'their chief'}`;
+}
+
 export function MatterCard({
   state,
   instanceId,
@@ -56,12 +74,7 @@ export function MatterCard({
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;
   const presenter = presenterOf(state, b);
-  const lead = parleyThread(state, p);
-  const leadNote = lead ? (
-    <p className="muted small" data-testid="parley-thread">
-      This meet comes of: {lead.title}. At stake: {lead.stakes}
-    </p>
-  ) : null;
+  const leadNote = <ParleyLead state={state} p={p} />;
   const council = state.characters.filter((c) => c.alive);
   const opt = options.find((o) => o.id === optionId);
   const delegate = council.find((c) => c.id === (order?.delegateId ?? delegateId));
@@ -190,9 +203,7 @@ export function MatterCard({
             className="primary"
             onClick={() => onTalk?.(presenter ? [presenter.id] : [])}
           >
-            {p.parley
-              ? `Face ${CLANS.find((c) => c.id === p.parley?.clanId)?.chief.name ?? 'their chief'}`
-              : `Speak to ${presenter?.name ?? 'the council'}`}
+            {speakLabel(p, presenter?.name)}
           </button>
           <button type="button" className="link" onClick={() => setPlain(true)}>
             Give a plain order instead
