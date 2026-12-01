@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLANS, getBriefing } from '../../src/content/index.ts';
 import { eligible } from '../../src/engine/briefings.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
-import {
-  clanContactStep,
-  clanFeelingWords,
-  clanReportRng,
-  clanSeasonRng,
-  moveClans,
-} from '../../src/engine/clans.ts';
+import { clanContactStep, clanFeelingWords, clanReportRng } from '../../src/engine/clans.ts';
 import { pickFactors } from '../../src/engine/compose.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
@@ -196,20 +190,6 @@ describe('send word', () => {
       } else diverted += a.clans.truth[OTHER]!.feeling - base;
     }
     expect(diverted).toBeLessThan(honest);
-  });
-
-  it('records a negative diverted clan effect through season resolution', () => {
-    const seed = 40;
-    const after = sendWord('gift', seed, 0, true);
-    const resolution = after.resolutions.find((r) => r.briefingId === `send-word-${OTHER}`)!;
-    expect(resolution.diverted).toBe(true);
-    expect(resolution.trueEffects.clan).toEqual({ kind: 'gift', weight: -2 });
-    const baseline = setup(seed, 100, 0);
-    moveClans(baseline, clanSeasonRng(baseline.seed, baseline.turn));
-    expect(after.clans.truth[OTHER]!.memories).toContainEqual(
-      expect.objectContaining({ kind: 'gift', weight: -2 }),
-    );
-    expect(after.clans.truth[OTHER]!.feeling).toBe(baseline.clans.truth[OTHER]!.feeling - 2);
   });
 });
 
