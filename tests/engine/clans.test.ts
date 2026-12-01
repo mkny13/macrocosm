@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { ASH_CLAN_ID, CLANS, PLACES } from '../../src/content/index.ts';
 import type { ClanSetting, GameState } from '../../src/engine/index.ts';
 import {
+  applyClanEffect,
   CLAN_FEELING_MAX,
   CLAN_FEELING_MIN,
   CLAN_SIZE_MAX,
   CLAN_SIZE_MIN,
-  applyClanEffect,
   clanFeelingWords,
   clansAt,
   hashState,
