@@ -1,10 +1,10 @@
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
-import { PARLEY_BRIEFINGS } from './parley.ts';
 import { RAW_CLANS } from './clans.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
+import { PARLEY_BRIEFINGS } from './parley.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type ArrivalDef,

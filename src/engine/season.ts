@@ -21,8 +21,8 @@ import {
   WIN_POPULATION,
   yearOf,
 } from './log.ts';
-import { askToMeetStep, parleyRng, settleParley } from './parley.ts';
 import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './migration.ts';
+import { askToMeetStep, parleyRng, settleParley } from './parley.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';

@@ -57,18 +57,6 @@ export {
   scaleEffects,
 } from './compose.ts';
 export { court } from './court.ts';
-export {
-  askToMeetStep,
-  clanIsNear,
-  openParley,
-  PARLEY_ASK_PCT,
-  PARLEY_CLAN_CAP,
-  PARLEY_COOLDOWN,
-  parleyAllowed,
-  parleyBriefingId,
-  parleyRng,
-  settleParley,
-} from './parley.ts';
 export { describeMemories, describeQuirks, dossierOf } from './dossier.ts';
 export {
   matchesEnvironmentCondition,
@@ -127,6 +115,18 @@ export {
   travelSeasons,
   updatePlaceDepletion,
 } from './migration.ts';
+export {
+  askToMeetStep,
+  clanIsNear,
+  openParley,
+  PARLEY_ASK_PCT,
+  PARLEY_CLAN_CAP,
+  PARLEY_COOLDOWN,
+  parleyAllowed,
+  parleyBriefingId,
+  parleyRng,
+  settleParley,
+} from './parley.ts';
 export {
   getNeighbors,
   getRoutes,
