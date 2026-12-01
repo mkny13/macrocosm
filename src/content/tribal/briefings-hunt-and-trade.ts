@@ -129,7 +129,7 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
   {
     id: 'rival-raid-plan',
     era: 'tribal',
-    title: 'Trouble from the {rival}',
+    title: 'The {rival} grow bolder',
     presenter: 'warleader',
     weight: 8,
     when: { minTurn: 3, rivalAbove: 15 },
