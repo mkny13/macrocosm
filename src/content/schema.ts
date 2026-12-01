@@ -221,16 +221,33 @@ export const placeDefSchema = z
   })
   .strict();
 
+const clanTemperament = z.enum(['proud', 'wary', 'generous', 'grasping', 'hot-headed']);
+const clanNeed = z.enum(['game', 'water', 'marriages', 'allies']);
+
+/** The pools a new game draws its neighbouring clans from. Names and chiefs must be unique. */
+export const clanPoolsSchema = z
+  .object({
+    names: z.array(z.string().min(1)).min(10),
+    chiefs: z.array(z.string().min(1)).min(12),
+    temperaments: z.array(clanTemperament).min(1),
+    motivators: z.array(motivator).min(1),
+    needs: z.array(clanNeed).min(1),
+    ranges: z.array(z.array(z.string().min(1)).min(3)).min(1),
+  })
+  .strict()
+  .refine((p) => new Set(p.names).size === p.names.length, 'clan names must be unique')
+  .refine((p) => new Set(p.chiefs).size === p.chiefs.length, 'chief names must be unique');
+
 export const clanDefSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().min(1),
     chief: z.object({ name: z.string().min(1), motivator }).strict(),
     size: z.number().int().min(1).max(100),
-    needs: z.array(z.enum(['game', 'water', 'marriages', 'allies'])).min(1),
+    needs: z.array(clanNeed).min(1),
     range: z.array(z.string().min(1)).min(3),
     feeling: z.number().int().min(-100).max(100),
-    temperament: z.enum(['proud', 'wary', 'generous', 'grasping', 'hot-headed']),
+    temperament: clanTemperament,
   })
   .strict();
 
@@ -403,6 +420,8 @@ export type SeasonalModifiers = z.infer<typeof seasonalModifiersSchema>;
 export type PlaceDef = z.infer<typeof placeDefSchema>;
 export type ClanDef = z.infer<typeof clanDefSchema>;
 export type ClanInput = z.input<typeof clanDefSchema>;
+export type ClanPools = z.infer<typeof clanPoolsSchema>;
+export type ClanPoolsInput = z.input<typeof clanPoolsSchema>;
 export type RouteDef = z.infer<typeof routeDefSchema>;
 export type BriefingInput = z.input<typeof briefingSchema>;
 export type TechInput = z.input<typeof techSchema>;

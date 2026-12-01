@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, TRIUMPH_GATHERING } from '../../src/engine/index.ts';
+import { newGame, rivalName, TRIUMPH_GATHERING } from '../../src/engine/index.ts';
 import {
   classifyLoss,
   favouriteBot,
@@ -66,7 +66,7 @@ describe('balance bands (bots, 80-season horizon)', () => {
     state.log.push({
       turn: 5,
       kind: 'threat',
-      text: 'The Ash Clan raided at dawn. Tagega reports: "They took little. We held."',
+      text: `The ${rivalName(state)} raided at dawn. Tagega reports: "They took little. We held."`,
     });
     expect(classifyLoss(state)).toBe('raid');
 
@@ -74,7 +74,7 @@ describe('balance bands (bots, 80-season horizon)', () => {
     state.log[state.log.length - 1] = {
       turn: 5,
       kind: 'threat',
-      text: 'The Ash Clan raided at dawn. Tagega reports: "They took much. We could not hold them."',
+      text: `The ${rivalName(state)} raided at dawn. Tagega reports: "They took much. We could not hold them."`,
     };
     expect(classifyLoss(state)).toBe('raid');
 
@@ -82,7 +82,7 @@ describe('balance bands (bots, 80-season horizon)', () => {
     state.log[state.log.length - 1] = {
       turn: 5,
       kind: 'threat',
-      text: 'The Ash Clan raided at dawn. Tagega reports: "We drove them off."',
+      text: `The ${rivalName(state)} raided at dawn. Tagega reports: "We drove them off."`,
     };
     expect(classifyLoss(state)).toBe('starvation');
   });

@@ -1,4 +1,4 @@
-import { ASH_CLAN_ID, CLANS } from '../content/index.ts';
+import { CLAN_POOLS, CLAN_SLOT_IDS, LEGACY_CLANS } from '../content/index.ts';
 import type { ClanFit } from '../content/schema.ts';
 import { byId, living } from './characters.ts';
 import { log } from './log.ts';
@@ -7,11 +7,13 @@ import { clamp, Rng } from './rng.ts';
 import type {
   Character,
   ClanBelief,
+  ClanIdentity,
   ClanMemory,
   ClanMemoryKind,
   ClanReportFacts,
   ClanSetting,
   ClanState,
+  ClanTemperament,
   ClanTruth,
   Effects,
   GameState,
@@ -34,25 +36,86 @@ export function clanSeasonRng(seed: number, turn: number): Rng {
   return Rng.fromSeed((clanStreamSeed(seed) ^ Math.imul(turn + 1, 0x9e3779b1)) | 0);
 }
 
-/** Draws the neighbouring clans. The Ash Clan is always one of them. */
+/** Starting feeling by temperament: hot-headed lowest, generous highest; a small roll on top. */
+const TEMPERAMENT_FEELING: Record<ClanTemperament, number> = {
+  'hot-headed': -12,
+  proud: -6,
+  grasping: -2,
+  wary: 2,
+  generous: 10,
+};
+
+/** Takes one item out of `pool` (mutating it), so a game never repeats a name or chief. */
+function drawOut<T>(rng: Rng, pool: T[]): T {
+  return pool.splice(rng.int(0, pool.length - 1), 1)[0] as T;
+}
+
+/**
+ * Draws the neighbouring clans for a new game: slot ids `clan-1`..`clan-N`, each with a name,
+ * chief, temperament, motivator, needs and range from the content pools (no repeated name or
+ * chief). The rival is the clan with the lowest starting feeling (ties by `rng`); every game has one.
+ */
 export function initClans(rng: Rng, setting: ClanSetting = 'random'): ClanState {
-  const count = setting === 'random' ? rng.int(1, 4) : setting;
-  const pool = CLANS.filter((c) => c.id !== ASH_CLAN_ID);
-  const chosen = CLANS.filter((c) => c.id === ASH_CLAN_ID);
-  while (chosen.length < count && pool.length > 0) {
-    const [pick] = pool.splice(rng.int(0, pool.length - 1), 1);
-    if (pick) chosen.push(pick);
-  }
+  const count = Math.min(setting === 'random' ? rng.int(1, 4) : setting, CLAN_SLOT_IDS.length);
+  const names = [...CLAN_POOLS.names];
+  const chiefs = [...CLAN_POOLS.chiefs];
   const truth: Record<string, ClanTruth> = {};
-  for (const def of chosen) {
-    truth[def.id] = {
-      placeId: rng.pick(def.range),
-      size: def.size,
-      feeling: def.feeling,
+  for (const id of CLAN_SLOT_IDS.slice(0, count)) {
+    const temperament = rng.pick(CLAN_POOLS.temperaments);
+    const needs = [...CLAN_POOLS.needs];
+    const first = drawOut(rng, needs);
+    const identity: ClanIdentity = {
+      name: drawOut(rng, names),
+      chief: { name: drawOut(rng, chiefs), motivator: rng.pick(CLAN_POOLS.motivators) },
+      temperament,
+      needs: rng.chance(50) ? [first, drawOut(rng, needs)] : [first],
+      range: [...rng.pick(CLAN_POOLS.ranges)],
+    };
+    truth[id] = {
+      identity,
+      placeId: rng.pick(identity.range),
+      size: 12 + rng.int(0, 10),
+      feeling: TEMPERAMENT_FEELING[temperament] + rng.int(-2, 2),
       memories: [],
     };
   }
-  return { setting, truth, believed: {}, met: [] };
+  const ids = Object.keys(truth);
+  const lowest = Math.min(...ids.map((id) => truth[id]!.feeling));
+  const rivals = ids.filter((id) => truth[id]!.feeling === lowest);
+  const rivalId = rivals.length > 1 ? rng.pick(rivals) : (rivals[0] as string);
+  return { setting, truth, rivalId, believed: {}, met: [] };
+}
+
+/** Who a clan is: drawn identity, or the fixed legacy clan in saves from before #253. */
+export function clanIdentity(state: GameState, id: string): ClanIdentity | undefined {
+  const drawn = state.clans.truth[id]?.identity;
+  if (drawn) return drawn;
+  const def = LEGACY_CLANS.find((c) => c.id === id);
+  if (!def) return undefined;
+  return {
+    name: def.name,
+    chief: def.chief,
+    temperament: def.temperament,
+    needs: def.needs,
+    range: def.range,
+  };
+}
+
+/** A clan's name as the player knows it ("the Heron Folk"), or the id if it is unknown. */
+export function clanName(state: GameState, id: string): string {
+  return clanIdentity(state, id)?.name ?? id;
+}
+
+/**
+ * How text names the rival after "the": the clan's name once met, else "raiders". Saves from
+ * before #253 always name their Ash Clan, as they always did.
+ */
+export function rivalName(state: GameState): string {
+  const id = state.clans?.rivalId;
+  const t = id ? state.clans.truth[id] : undefined;
+  if (!id || !t) return 'raiders';
+  if (t.identity && !state.clans.met.includes(id)) return 'raiders';
+  return clanName(state, id).replace(/^the /i, '');
 }
 
 /** Percent weight of each doctrine (#236). Even odds; change here and in the decision file. */
@@ -87,19 +150,20 @@ function seasonGame(state: GameState, placeId: string, season: 0 | 1 | 2 | 3): n
 
 /**
  * Once per season: clans drift between places in their range, preferring places with game.
- * Integers and `rng` only. The Ash Clan's size mirrors `state.rivalStrength`, never the reverse.
+ * Integers and `rng` only. The rival clan's size mirrors `state.rivalStrength`, never the reverse.
  */
 export function moveClans(state: GameState, rng: Rng): void {
   const season = (state.turn % 4) as 0 | 1 | 2 | 3;
-  for (const def of CLANS) {
-    const t = state.clans.truth[def.id];
-    if (!t) continue;
-    const options = def.range.map((placeId) => ({
+  for (const id of Object.keys(state.clans.truth).sort()) {
+    const t = state.clans.truth[id];
+    const range = clanIdentity(state, id)?.range;
+    if (!t || !range) continue;
+    const options = range.map((placeId) => ({
       item: placeId,
       weight: 10 + seasonGame(state, placeId, season) + (placeId === t.placeId ? 40 : 0),
     }));
     t.placeId = rng.weighted(options) ?? t.placeId;
-    if (def.id === ASH_CLAN_ID) {
+    if (id === state.clans.rivalId) {
       t.size = clamp(state.rivalStrength, CLAN_SIZE_MIN, CLAN_SIZE_MAX);
     } else {
       t.size = clamp(t.size + rng.int(-1, 1), CLAN_SIZE_MIN, CLAN_SIZE_MAX);
@@ -310,7 +374,7 @@ export function clanContactStep(state: GameState, rng: Rng): void {
   for (const id of ids) {
     const t = state.clans.truth[id]!;
     if (state.clans.met.includes(id) || !nearBand(state, t.placeId)) continue;
-    const def = CLANS.find((c) => c.id === id);
+    const def = clanIdentity(state, id);
     const seer = whoSaw(state);
     if (!def || !seer) continue;
     state.clans.met = [...state.clans.met, id];

@@ -7,10 +7,11 @@
 // the model may pull. Every lever builds an engine Action and runs it through `reduce`, so an
 // order the engine would refuse is refused. The player never sees the brief, only the performance.
 
-import { CLANS, getBriefing } from '../content/index.ts';
+import { getBriefing } from '../content/index.ts';
 import {
   type Action,
   type Character,
+  clanIdentity,
   dossierOf,
   fill,
   type GameState,
@@ -286,7 +287,7 @@ function placesText(state: GameState): string {
  */
 function clansText(state: GameState): string {
   const lines = state.clans.met.flatMap((id) => {
-    const def = CLANS.find((c) => c.id === id);
+    const def = clanIdentity(state, id);
     const b = state.clans.believed[id];
     if (!def || !b) return [];
     const by = state.characters.find((c) => c.id === b.reporterId)?.name ?? 'someone';

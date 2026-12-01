@@ -40,6 +40,8 @@ export {
   clanContactStep,
   clanFeelingWords,
   clanFits,
+  clanIdentity,
+  clanName,
   clanReportRng,
   clanSeasonRng,
   clanStreamSeed,
@@ -51,6 +53,7 @@ export {
   moveClans,
   recordClanMemory,
   rollDoctrine,
+  rivalName,
 } from './clans.ts';
 export {
   composedScalePct,
@@ -165,7 +168,7 @@ export {
   triggerSetPiece,
 } from './setpiece.ts';
 export { resolveStanding } from './standing.ts';
-export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
+export { deltaText, fill, reportText, scoutExposureText } from './text.ts';
 export {
   CLAN_AMENDS_FOOD,
   type Closeness,

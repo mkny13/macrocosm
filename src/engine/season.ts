@@ -7,6 +7,7 @@ import {
   clanReportRng,
   clanSeasonRng,
   moveClans,
+  rivalName,
 } from './clans.ts';
 import { court } from './court.ts';
 import { resolveEnvironment } from './environment.ts';
@@ -28,7 +29,7 @@ import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
-import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
+import { exposureText, fill, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
 import type { GameState, Office, Pending, Resolution, Resources } from './types.ts';
 import { tendVentures } from './ventures.ts';
@@ -55,7 +56,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
   court(state, rng);
-  // After every rival change this season, so the Ash Clan's size mirrors rivalStrength.
+  // After every rival change this season, so the rival clan's size mirrors rivalStrength.
   moveClans(state, clanSeasonRng(state.seed, state.turn));
   clanContactStep(state, clanReportRng(state.seed, state.turn));
   checkEnd(state);
@@ -232,8 +233,8 @@ function threats(state: GameState, rng: Rng): void {
     state,
     'threat',
     repelled
-      ? `The ${RIVAL_NAME} raided at dawn. ${teller}: "We drove them off."`
-      : `The ${RIVAL_NAME} raided at dawn. ${teller}: "${lie ? 'They took little. We held.' : 'They took much. We could not hold them.'}"`,
+      ? `The ${rivalName(state)} raided at dawn. ${teller}: "We drove them off."`
+      : `The ${rivalName(state)} raided at dawn. ${teller}: "${lie ? 'They took little. We held.' : 'They took much. We could not hold them.'}"`,
     wl?.id,
   );
   if (lie && wl) {

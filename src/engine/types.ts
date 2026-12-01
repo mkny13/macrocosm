@@ -71,8 +71,22 @@ export type NeighbourDoctrine = 'generosity' | 'strength';
 /** A clan's memory of the band; the `Memory` shape with the clan kinds. */
 export type ClanMemory = Omit<Memory, 'kind' | 'targetId'> & { kind: ClanMemoryKind };
 
+export type ClanTemperament = 'proud' | 'wary' | 'generous' | 'grasping' | 'hot-headed';
+
+/** Who a clan is: drawn per game by `initClans`. Engine-side truth, never shown directly. */
+export interface ClanIdentity {
+  name: string;
+  chief: { name: string; motivator: Motivator };
+  temperament: ClanTemperament;
+  needs: string[];
+  /** Place ids the clan roams. */
+  range: string[];
+}
+
 /** What is true of a neighbouring clan. Never shown to the player. */
 export interface ClanTruth {
+  /** Absent in saves from before #253; those clans are the fixed `LEGACY_CLANS`. */
+  identity?: ClanIdentity;
   placeId: string;
   size: number;
   /** -100..100. How the clan truly feels about the band. */
@@ -96,6 +110,8 @@ export interface ClanState {
   /** The new-game choice, stored so saves replay. */
   setting: ClanSetting;
   truth: Record<string, ClanTruth>;
+  /** The clan that carries the raids (`rivalStrength` is mirrored into its size). */
+  rivalId: string;
   believed: Record<string, ClanBelief | undefined>;
   /** Clan ids the band has met. */
   met: string[];

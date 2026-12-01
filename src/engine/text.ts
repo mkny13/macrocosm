@@ -1,19 +1,17 @@
 import {
   BRIEFINGS,
   type BriefingDef,
-  CLANS,
   ENVIRONMENT_EVENTS,
   getBriefing,
   getPlace,
   type OptionDef,
   SET_PIECES,
 } from '../content/index.ts';
+import { clanIdentity, clanName, rivalName } from './clans.ts';
 import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta } from './types.ts';
 
 // Deterministic text templates. A future LLM layer may rephrase these, but it
 // receives the same facts and must never change them (see docs/ARCHITECTURE.md).
-
-export const RIVAL_NAME = 'Ash Clan';
 
 export function fill(
   template: string,
@@ -26,9 +24,11 @@ export function fill(
     .replaceAll('{presenter}', presenter?.name ?? 'Your advisor')
     .replaceAll('{tribe}', state.tribeName)
     .replaceAll('{leader}', state.leaderName)
-    .replaceAll('{rival}', RIVAL_NAME)
+    .replaceAll('{rival}', rivalName(state))
     .replaceAll('{here}', herePlace)
-    .replaceAll('{clan}', CLANS.find((c) => c.id === clanId)?.name ?? 'a neighbouring clan');
+    .replaceAll('{clan}', clanId ? clanName(state, clanId) : 'a neighbouring clan')
+    .replace(/\{clan:([\w-]+)\}/g, (_, id: string) => clanName(state, id))
+    .replace(/\{chief:([\w-]+)\}/g, (_, id: string) => clanIdentity(state, id)?.chief.name ?? id);
 }
 
 const OUTCOME_WORDS: Record<Outcome, string> = {
@@ -99,7 +99,7 @@ export function whisperText(speaker: Character, target: Character, memory?: Memo
 
 export function exposureText(state: GameState, r: Resolution, c: Character | undefined): string {
   if (r.clanReport) {
-    const clan = CLANS.find((x) => x.id === r.clanReport?.clanId);
+    const clan = clanIdentity(state, r.clanReport.clanId);
     return `The census shows ${c?.name ?? 'Someone'} gave you a false account of ${clan?.name ?? 'a neighbouring clan'}.`;
   }
   const b = BRIEFINGS.find((x) => x.id === r.briefingId);
