@@ -5,7 +5,12 @@ import { Rng } from '../../src/engine/rng.ts';
 import type { ClanMemoryKind, GameState } from '../../src/engine/types.ts';
 import { cohesionTerm, MOOD_MAX, pressureOn, voicesStep } from '../../src/engine/voices.ts';
 
-function withEvent(s: GameState, kind: ClanMemoryKind, weight = 5): GameState {
+function withEvent(
+  s: GameState,
+  kind: ClanMemoryKind,
+  weight = 5,
+  clanId: string | null = 'ash',
+): GameState {
   const g = structuredClone(s);
   g.resolutions.push({
     turn: g.turn,
@@ -19,6 +24,7 @@ function withEvent(s: GameState, kind: ClanMemoryKind, weight = 5): GameState {
     outcome: 'success',
     reportedOutcome: 'success',
     lied: false,
+    ...(clanId ? { clanId } : {}),
     trueEffects: { clan: { kind, weight } },
     reportedEffects: {},
     exposed: false,
@@ -56,6 +62,12 @@ describe('voices of the people', () => {
     old.turn += 1;
     voicesStep(old, Rng.fromSeed(1));
     expect(mood(old, 'mothers')).toBe(0);
+  });
+
+  it('an empty meet (its clan effect never landed on a clan) stirs no voice', () => {
+    const g = withEvent(newGame(5), 'insult', 3, null);
+    voicesStep(g, Rng.fromSeed(1));
+    for (const v of Object.values(g.voices)) expect(v.trueMood).toBe(0);
   });
 
   it('pressure is liked minus disliked tags', () => {

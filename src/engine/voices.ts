@@ -19,11 +19,14 @@ export function voiceSeasonRng(seed: number, turn: number): Rng {
   return Rng.fromSeed((seed ^ 0x766f6963 ^ Math.imul(turn + 1, 0x9e3779b1)) | 0);
 }
 
-/** Tags this season's resolved orders stirred (positive clan weights only). */
+/**
+ * Tags this season's resolved orders stirred (positive clan weights only). Only effects that
+ * landed on a clan count: an empty meet resolves but never sets `clanId`, so it stirs nothing.
+ */
 export function seasonTags(state: GameState): string[] {
   const tags: string[] = [];
   for (const r of state.resolutions) {
-    if (r.turn !== state.turn) continue;
+    if (r.turn !== state.turn || !r.clanId) continue;
     const clan = r.trueEffects.clan;
     if (!clan || clan.weight <= 0) continue;
     tags.push(...(VOICE_TAG_PRODUCERS[clan.kind] ?? []));
