@@ -52,8 +52,8 @@ export {
   initClans,
   moveClans,
   recordClanMemory,
-  rollDoctrine,
   rivalName,
+  rollDoctrine,
 } from './clans.ts';
 export {
   composedScalePct,

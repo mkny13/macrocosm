@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getBriefing, LEGACY_CLANS as CLANS } from '../../src/content/index.ts';
+import { LEGACY_CLANS as CLANS, getBriefing } from '../../src/content/index.ts';
 import { eligible } from '../../src/engine/briefings.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
