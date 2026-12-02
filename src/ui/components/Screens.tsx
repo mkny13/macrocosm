@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { BRIEFINGS, CLANS } from '../../content/index.ts';
 import {
   type ClanSetting,
+  coupPlotterId,
   type GameState,
   getMotivator,
+  hindsightTrail,
+  isCoupLoss,
   OFFICE_TITLE,
   SEASONS,
   seasonOf,
@@ -145,6 +148,8 @@ export function GameOver({
   const reason = state.status.kind === 'lost' ? state.status.reason : '';
   const name = (id: string) => state.characters.find((c) => c.id === id)?.name ?? '?';
   const notable = state.resolutions.filter((r) => r.lied || r.diverted || r.misunderstood);
+  const plotterId = isCoupLoss(reason) ? coupPlotterId(state) : undefined;
+  const trail = plotterId ? hindsightTrail(state, plotterId) : [];
   return (
     <div className="title">
       <h1>The end of your rule</h1>
@@ -153,6 +158,25 @@ export function GameOver({
         <p className="muted">
           Year {yearOf(state.turn)} · seed {state.seed} · {state.resources.population} people
         </p>
+        {plotterId && (
+          <div data-testid="hindsight-trail">
+            <h3>What pointed at them</h3>
+            {trail.length === 0 ? (
+              <p>The signs were hidden well.</p>
+            ) : (
+              <ul className="truth trail">
+                {trail.map((c) => (
+                  <li key={`${c.turn}-${c.kind}-${c.text}`}>
+                    <strong>
+                      {SEASONS[seasonOf(c.turn)]} y{yearOf(c.turn)}:
+                    </strong>{' '}
+                    {c.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <h3>What really happened</h3>
         {notable.length === 0 ? (
           <p>Your advisors served you faithfully, as far as anyone knows.</p>

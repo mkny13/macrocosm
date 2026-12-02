@@ -190,5 +190,6 @@ export {
   THREAD_TICK_PCT,
   threadCloseness,
 } from './threads.ts';
+export { coupPlotterId, hindsightTrail, type TrailClue, type TrailClueKind } from './trail.ts';
 export type * from './types.ts';
 export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';
