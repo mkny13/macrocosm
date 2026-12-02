@@ -426,6 +426,7 @@ export function App() {
         phone={isPhone}
         view={view}
         inert={showSummary}
+        replaying={replay !== null}
         camp={
           <Scene
             state={state}

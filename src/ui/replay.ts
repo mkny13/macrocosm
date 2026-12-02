@@ -79,9 +79,8 @@ export function homecomings(before: Observed, after: Observed): AwayParty[] {
  * people (everything else). Words in, figures out: never the exact loss.
  */
 export function figuresLost(party: AwayParty, before: Observed, after: Observed): number {
-  const drop =
-    party.kind === 'war'
-      ? drawn.spears(before) - drawn.spears(after)
-      : Math.ceil((drawn.people(before) - drawn.people(after)) / 3);
-  return Math.max(0, Math.min(PARTY_FIGURES, drop));
+  const key = party.kind === 'war' ? 'warriors' : 'population';
+  const bandsDown = before[key].band - after[key].band;
+  if (bandsDown <= 0) return 0;
+  return Math.min(PARTY_FIGURES - 1, party.kind === 'war' ? bandsDown * 2 : bandsDown);
 }

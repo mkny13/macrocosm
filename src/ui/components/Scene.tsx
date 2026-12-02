@@ -90,15 +90,18 @@ export function Scene({
   const reduced = useMemo(() => prefersReducedMotion(), []);
   const diff = useMemo(() => (before ? diffSeen(before, seen) : null), [before, seen]);
   const captions = useMemo(() => (before ? captionsFor(before, seen) : []), [before, seen]);
-  const playing = Boolean(diff) && !reduced && !skipped;
+  // `showing` holds the replay (returning parties included) for a while even under reduced
+  // motion; `playing` is the animated part only.
+  const showing = Boolean(diff) && !skipped;
+  const playing = showing && !reduced;
   useEffect(() => {
-    if (!playing) return;
+    if (!showing) return;
     const t = setTimeout(() => setSkippedFor(before ?? null), REPLAY_MS);
     return () => clearTimeout(t);
-  }, [playing, before]);
+  }, [showing, before]);
   useEffect(() => {
-    if (before && !playing) onReplayDone?.();
-  }, [before, playing, onReplayDone]);
+    if (before && !showing) onReplayDone?.();
+  }, [before, showing, onReplayDone]);
   /** Class for item i of a category, and how many extra leaving items to draw. */
   const arrive = (cat: 'tents' | 'people' | 'spears' | 'stores', i: number) =>
     playing && diff && i >= diff[cat].from ? ' arriving' : '';
@@ -106,7 +109,7 @@ export function Scene({
     playing && diff && diff[cat].from > now ? diff[cat].from - now : 0;
   // Parties out of the camp (#295): leaving now, or coming home while the season replays.
   const home = useMemo(() => (before ? homecomings(before, seen) : []), [before, seen]);
-  const comingHome = playing ? home : [];
+  const comingHome = showing ? home : [];
   const partyFor = (p: AwayParty) => state.characters.find((c) => c.id === p.leaderId);
   const tents = Math.min(24, Math.max(1, Math.ceil(seen.population.draw * 0.6)));
   const people = Math.min(30, seen.population.draw);
@@ -449,7 +452,7 @@ export function Scene({
           ))}
         </ul>
       )}
-      {playing && (
+      {showing && (
         <button
           type="button"
           className="replay-skip"

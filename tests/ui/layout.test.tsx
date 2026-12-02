@@ -121,3 +121,30 @@ describe('Look control', () => {
     expect(screen.getByTestId('advisor')).toBeTruthy();
   });
 });
+
+describe('phone tabs during a season replay (#295)', () => {
+  it('brings the camp forward while a replay plays, then the council back', async () => {
+    const { FireLayout } = await import('../../src/ui/layout/FireLayout.tsx');
+    const state = newGame(42);
+    const mk = (replaying: boolean) => (
+      <FireLayout
+        state={state}
+        phone
+        view="camp"
+        camp={<div>camp</div>}
+        map={<div>map</div>}
+        council={<div>council</div>}
+        replaying={replaying}
+      />
+    );
+    const { rerender } = render(mk(false));
+    const selected = () =>
+      screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')
+        ?.textContent;
+    expect(selected()).toMatch(/council/i);
+    rerender(mk(true));
+    expect(selected()).toMatch(/camp/i);
+    rerender(mk(false));
+    expect(selected()).toMatch(/council/i);
+  });
+});

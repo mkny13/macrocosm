@@ -157,11 +157,14 @@ function awayParties(state: GameState): AwayParty[] {
   for (const v of state.ventures ?? [])
     if (v.status === 'active') out.push({ kind: 'other', leaderId: v.holderId });
   const sp = state.setPiece;
-  if (sp && !sp.resolution) {
-    const lead = Object.values(sp.choices).find((c) => c.roleCharacterId)?.roleCharacterId;
-    const leaderId = lead ?? state.characters.find((c) => c.alive && c.office === 'huntmaster')?.id;
-    if (leaderId && sp.defId.includes('hunt')) out.push({ kind: 'hunt', leaderId });
-  }
+  const lead = Object.values(sp?.choices ?? {}).find((c) => c.roleCharacterId)?.roleCharacterId;
+  const huntLeader =
+    sp && sp.defId.includes('hunt')
+      ? (lead ?? state.characters.find((c) => c.alive && c.office === 'huntmaster')?.id)
+      : state.huntParty?.turn === state.turn
+        ? state.huntParty.leaderId
+        : undefined;
+  if (huntLeader) out.push({ kind: 'hunt', leaderId: huntLeader });
   return out;
 }
 

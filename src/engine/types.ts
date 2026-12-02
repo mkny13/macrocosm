@@ -482,6 +482,8 @@ export interface GameState {
   setPiece?: ActiveSetPiece;
   /** Turn each target was last inspected by the chief. Absent on old saves. */
   inspectedAt?: Partial<Record<InspectTarget, number>>;
+  /** The hunters the chief saw ride out this season; they come home when it turns (#295). */
+  huntParty?: { leaderId: string; turn: number };
 }
 
 export interface SetPieceChoice {

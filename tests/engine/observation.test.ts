@@ -168,3 +168,25 @@ describe('observe().away (#295)', () => {
     expect(JSON.stringify(away)).not.toContain('40');
   });
 });
+
+describe('the Great Hunt stays away until the season turns (#295)', () => {
+  it('shows hunters away after the hunt is concluded, and home once the season ends', async () => {
+    const { reduce } = await import('../../src/engine/game.ts');
+    const { triggerSetPiece } = await import('../../src/engine/setpiece.ts');
+    const { Rng } = await import('../../src/engine/rng.ts');
+    let s = structuredClone(newGame(42));
+    s.turn = 1;
+    triggerSetPiece(s, Rng.fromSeed(42));
+    expect(observe(s).away.map((p) => p.kind)).toEqual(['hunt']);
+    for (const [stepIndex, optionId] of [
+      [0, 'aurochs'],
+      [1, 'ambush'],
+      [2, 'conclude'],
+    ] as const)
+      s = reduce(s, { type: 'setPieceChoice', stepIndex, optionId });
+    expect(s.setPiece).toBeUndefined();
+    expect(observe(s).away.map((p) => p.kind)).toEqual(['hunt']);
+    s = reduce(s, { type: 'endSeason' });
+    expect(observe(s).away).toEqual([]);
+  });
+});
