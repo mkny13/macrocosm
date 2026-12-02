@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { BRIEFINGS, getBriefing, getFactor } from '../../src/content/index.ts';
+import { BRIEFINGS, CLANS, getBriefing, getFactor } from '../../src/content/index.ts';
 import {
   applyClanEffect,
   clanFits,
@@ -225,6 +225,34 @@ describe('the clan seeds', () => {
 });
 
 describe('clan threads', () => {
+  it('asking leave to hunt opens a thread for the clan, while sharing or holding opens none', () => {
+    const { s, id } = metGame();
+    const speaker = s.characters.find((c) => c.office === 'speaker') ?? s.characters[0]!;
+    speaker.office = 'speaker';
+    s.resolutions.push({
+      ...marriageResolution(s, id, 'ask-leave'),
+      briefingId: 'clan-shared-grounds',
+      delegateId: speaker.id,
+    });
+
+    const t = reduce(s, { type: 'openClanThreads' });
+    expect(t.threads).toHaveLength(1);
+    expect(t.threads![0]!.clan).toBe(id);
+    expect(t.threads![0]!.about).toEqual([speaker.id]);
+    const clanName = CLANS.find((clan) => clan.id === id)!.name;
+    expect(t.threads![0]!.title).toContain(clanName);
+    expect(t.threads![0]!.title).not.toContain('{clan}');
+
+    for (const optionId of ['share', 'hold']) {
+      const { s: other, id: otherId } = metGame();
+      other.resolutions.push({
+        ...marriageResolution(other, otherId, optionId),
+        briefingId: 'clan-shared-grounds',
+      });
+      expect(reduce(other, { type: 'openClanThreads' }).threads ?? []).toHaveLength(0);
+    }
+  });
+
   it('a refused marriage opens a thread carrying the clan id and the speaker', () => {
     const { s, id } = metGame();
     s.resolutions.push(marriageResolution(s, id, 'refuse'));
