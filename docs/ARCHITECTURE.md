@@ -133,6 +133,7 @@ Each directory in `src/` has strict dependency boundaries:
 └────────────────────────────────────────────────────────┘
 ```
 
+- **Engine sight (`src/engine/observation.ts`)**: `observe(state)` is the chief's own eyes: pure, no rng draw, true but rough (`{ band, words, draw }` per population, warriors, food, cohesion; never knowledge). Band edges are ~30% wide and offset per game from `state.seed`; `draw` and `words` are functions of band only. It applies on the road too. Bots do not use it.
 - **`content`**: Pure data and schema definitions. May import other `content` files. **May not import** `engine`, `sim`, `ui`, `llm`, React, or browser APIs.
 - **`engine`**: Pure simulation logic and reducers. **May import** `content` for definitions and zod types. **May not import** `sim`, `ui`, `llm`, React, or browser/IO APIs.
 - **`sim`**: Automated simulation bots. **May import** `engine` and `content`. **May not import** `ui` or `llm`. Must only read player-visible information (`believed`, `perceived`), never ground truth (`resources`, `traits`).
@@ -147,7 +148,7 @@ Adapted from OpenFrontIO's deterministic core and similar projects (docs/RESEARC
 2. Integers only; `clamp` rounds. No float accumulation in state.
 3. Never iterate an unordered collection in a way that affects outcomes; characters are an ordered array.
 4. Player intents are validated; invalid ones are no-ops, not crashes.
-5. Engine code reads `traits`/`resources` (truth); UI code reads `perceived`/`believed`. The game-over screen is the only UI allowed to show truth.
+5. Engine code reads `traits`/`resources` (truth); UI code reads `perceived`/`believed`, and `observed` (the only firsthand view, computed in the engine by `observe()`, never the exact truth). The game-over screen is the only UI allowed to show truth.
 
 ## Season Pipeline Order
 
