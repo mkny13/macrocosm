@@ -47,10 +47,20 @@ const marriageResolution = (s: GameState, id: string, optionId: string): Resolut
   clanId: id,
 });
 
-/** Everything the player could read about the neighbours: believed data, log, matter text. */
+/** Everything the player could read about the neighbours. */
 function playerFacingText(s: GameState): string {
   const seen: string[] = [JSON.stringify(s.clans.believed), JSON.stringify(s.log)];
+  for (const { title, stakes, about } of s.threads ?? [])
+    seen.push(JSON.stringify({ title, stakes, about }));
+  for (const r of s.resolutions)
+    seen.push(
+      JSON.stringify({ report: 'report' in r ? r.report : undefined, clanReport: r.clanReport }),
+    );
   for (const p of s.pending) {
+    if (p.threadId) {
+      seen.push(JSON.stringify(p.threadText ?? ''));
+      continue;
+    }
     const b = getBriefing(p.briefingId);
     seen.push(fill(b.title, s, undefined, p.clanId), fill(b.body, s, undefined, p.clanId));
     for (const o of p.options ?? b.options) seen.push(fill(o.label, s, undefined, p.clanId));
@@ -107,6 +117,36 @@ describe('neighbour doctrine', () => {
     expect(s.turn).toBeGreaterThan(0);
   });
 
+  it('includes thread and resolution text in the player-facing leak guard', () => {
+    const { s, id } = metGame();
+    s.resolutions.push(marriageResolution(s, id, 'refuse'));
+    const opened = reduce(s, { type: 'openClanThreads' });
+    const thread = opened.threads![0]!;
+    thread.title = 'thread-title-marker';
+    thread.stakes = 'thread-stakes-marker';
+    thread.about = ['thread-about-marker'];
+    const resolution = {
+      ...marriageResolution(s, id, 'refuse'),
+      report: 'resolution-report-marker',
+      clanReport: {
+        clanId: id,
+        truth: { mood: 'clan-truth-marker', size: 1, placeId: 'place' },
+        told: { mood: 'clan-told-marker', size: 1, placeId: 'place' },
+      },
+    };
+    opened.resolutions.push(resolution);
+    const seen = playerFacingText(opened);
+    for (const marker of [
+      'thread-title-marker',
+      'thread-stakes-marker',
+      'thread-about-marker',
+      'resolution-report-marker',
+      'clan-truth-marker',
+      'clan-told-marker',
+    ])
+      expect(seen).toContain(marker);
+  });
+
   it('never leaks into what the player reads: matter text, log or believed clan data', () => {
     for (const doctrine of ['generosity', 'strength'] as const) {
       for (const seed of [3, 9, 21]) {
@@ -115,8 +155,14 @@ describe('neighbour doctrine', () => {
         const id = NEIGHBOUR(s);
         s.clans.met = [id];
         s.clans.believed[id] = { placeId: s.world.here, sizeGuess: 9, mood: 'warm', lastHeard: 0 };
+        s.resolutions.push(marriageResolution(s, id, 'refuse'));
+        s = reduce(s, { type: 'openClanThreads' });
+        expect(s.threads?.some((thread) => thread.clan === id)).toBe(true);
+        s.resolutions = [];
         for (let i = 0; i < 8 && s.status.kind === 'playing'; i++)
           s = reduce(s, { type: 'endSeason' });
+        expect(s.threads?.some((thread) => thread.clan === id)).toBe(true);
+        expect(s.resolutions.length).toBeGreaterThan(0);
         const seen = playerFacingText(s);
         const text = seen.toLowerCase();
         expect(text).not.toContain('neighbourdoctrine');
