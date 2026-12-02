@@ -234,9 +234,9 @@ describe('parley cooldown', () => {
       if (turn < firstTurn + PARLEY_COOLDOWN) {
         expect(parleys(s).some((p) => p.parley?.clanId === clanId)).toBe(false);
       } else {
-        expect(parleys(s).some((p) => p.parley?.clanId === clanId && p.parley.cause === 'asked')).toBe(
-          true,
-        );
+        expect(
+          parleys(s).some((p) => p.parley?.clanId === clanId && p.parley.cause === 'asked'),
+        ).toBe(true);
       }
     }
   });
