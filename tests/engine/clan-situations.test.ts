@@ -335,3 +335,39 @@ describe('a returning clan thread can be settled (review fixes)', () => {
     expect(reduce(open, { type: 'settleClanThread', id: 'nope' })).toBe(open);
   });
 });
+
+describe('settling a clan matter in the chief’s own words', () => {
+  function ownWay(outcome: 'success' | 'partial' | 'failure') {
+    const { s, id } = metGame();
+    s.pending = [{ briefingId: 'clan-marriage-offer', instanceId: 'bm', turn: s.turn, clanId: id }];
+    const done = reduce(s, {
+      type: 'judged',
+      characterId: s.characters[0]!.id,
+      matterId: 'bm',
+      order: 'Tell them no, but offer a hunting pact instead',
+      outcome,
+      trueEffects: {},
+      reportedEffects: {},
+      report: 'I told them.',
+    });
+    return { s, id, done };
+  }
+
+  it('records the settlement against the clan, and the clan remembers it', () => {
+    const { id, done } = ownWay('failure');
+    const r = done.resolutions.find((x) => x.clanId === id);
+    expect(r?.orderedOptionId).toBe('own-way');
+    expect(done.clans.truth[id]!.memories.length).toBeGreaterThan(0);
+  });
+
+  it('an own-way settlement that did not go cleanly leaves a clan thread', () => {
+    const { id, done } = ownWay('partial');
+    const t = reduce(done, { type: 'openClanThreads' });
+    expect(t.threads?.some((x) => x.clan === id)).toBe(true);
+  });
+
+  it('a clean own-way settlement opens no thread', () => {
+    const { done } = ownWay('success');
+    expect(reduce(done, { type: 'openClanThreads' }).threads ?? []).toHaveLength(0);
+  });
+});

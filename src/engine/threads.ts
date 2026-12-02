@@ -237,9 +237,12 @@ export function openClanThreads(state: GameState): boolean {
   const speaker = living(state).find((c) => c.office === 'speaker');
   for (const r of state.resolutions) {
     if (!r.clanId || r.threadOpened || r.standing || r.turn < state.turn - 2) continue;
-    const opens = BRIEFINGS.find((b) => b.id === r.briefingId)?.options.find(
-      (o) => o.id === r.executedOptionId,
-    )?.opens;
+    const options = BRIEFINGS.find((b) => b.id === r.briefingId)?.options ?? [];
+    // Settled in the chief's own words and not cleanly: the matter's own unresolved tail stays open.
+    const ownWayLoose = r.executedOptionId === 'own-way' && r.outcome !== 'success';
+    const opens = ownWayLoose
+      ? options.find((o) => o.opens)?.opens
+      : options.find((o) => o.id === r.executedOptionId)?.opens;
     if (!opens) continue;
     r.threadOpened = true;
     const name = CLANS.find((c) => c.id === r.clanId)?.name ?? 'a neighbouring clan';

@@ -16,6 +16,8 @@ import type {
   JudgedAction,
   JudgedEffects,
   OptionDef,
+  Outcome,
+  Pending,
   ResourceDelta,
   ResourceKey,
   Thread,
@@ -93,6 +95,39 @@ function settleFiredThread(state: GameState, t: Thread): void {
   if (t.clan) applyClanEffect(state, t.clan, { kind: 'gift', weight: 4 });
 }
 
+/**
+ * A clan matter settled in the chief's own words still counts: the settlement is recorded against
+ * the clan, which remembers it by how it went (well: a gift; badly: an insult). A settlement that
+ * did not go cleanly can leave a thread (`openClanThreads`).
+ */
+function recordOwnWayClan(
+  state: GameState,
+  clanId: string,
+  p: Pending,
+  delegateId: string,
+  outcome: Outcome,
+): void {
+  state.resolutions.push({
+    turn: state.turn,
+    instanceId: p.instanceId,
+    briefingId: p.briefingId,
+    orderedOptionId: 'own-way',
+    executedOptionId: 'own-way',
+    delegateId,
+    misunderstood: false,
+    diverted: false,
+    outcome,
+    reportedOutcome: outcome,
+    lied: false,
+    trueEffects: {},
+    reportedEffects: {},
+    exposed: false,
+    clanId,
+  });
+  if (outcome === 'success') applyClanEffect(state, clanId, { kind: 'gift', weight: 3 });
+  else if (outcome === 'failure') applyClanEffect(state, clanId, { kind: 'insult', weight: 3 });
+}
+
 /** Applies a verdict. Returns false (state untouched) when it must be refused. */
 export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boolean {
   const c = byId(state, a.characterId);
@@ -124,6 +159,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
       const b = getBriefing(p.briefingId);
       if (settledOnlyByOptions(b)) return false;
       lim = matterLimits(p.options ?? b.options);
+      if (p.clanId) recordOwnWayClan(state, p.clanId, p, c.id, a.outcome);
     }
     state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
     state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);

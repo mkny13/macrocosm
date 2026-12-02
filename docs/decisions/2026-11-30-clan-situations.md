@@ -48,3 +48,6 @@ combinations of factors with clocks, not a deck of single scenarios (#170, #171)
 - A clan thread settled by a judged own-way verdict also writes the clan's gift memory.
 - Offline, a returned clan thread offers `settleClanThread`: send word and meat (8 food), which
   ends the thread resolved and writes the memory. Left alone it still bites and is remembered as an insult.
+- A clan matter settled in the chief's own words (judged) is recorded as an `own-way` resolution
+  against the clan: success writes a gift memory, failure an insult. A settlement that was not a
+  clean success leaves the seed's unresolved tail (its `opens` thread) via `openClanThreads`.
