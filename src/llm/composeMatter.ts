@@ -56,7 +56,12 @@ function matterBlock(state: GameState, p: Pending): string {
     if (!def) continue;
     const who = f.subjectId && state.characters.find((c) => c.id === f.subjectId);
     const thread = f.threadId ? state.threads?.find((t) => t.id === f.threadId) : undefined;
-    const text = def.text.replace('{thread}', thread ? `"${thread.title}"` : 'an old matter');
+    const text = fill(
+      def.text.replace('{thread}', thread ? `"${thread.title}"` : 'an old matter'),
+      state,
+      undefined,
+      f.clanId,
+    );
     lines.push(`   - ${text}${who ? ` (this concerns ${who.name})` : ''}`);
   }
   const settled = settledWords(state, p);

@@ -18,6 +18,11 @@ const motivator = z.enum([
 const resourceKey = z.enum(['food', 'population', 'warriors', 'cohesion', 'knowledge']);
 const pct = z.number().int().min(0).max(100);
 
+/** How a met clan can fit a matter, read only from what the chief believes and remembers. */
+export const CLAN_FITS = ['near', 'angry', 'warm', 'owes', 'you-owe', 'hungry', 'kin'] as const;
+export const clanFitSchema = z.enum(CLAN_FITS);
+export type ClanFit = z.infer<typeof clanFitSchema>;
+
 export const effectsSchema = z
   .object({
     resources: z.partialRecord(resourceKey, z.number().int()).optional(),
@@ -64,6 +69,18 @@ export const optionSchema = z
     divert: effectsSchema.optional(),
     /** Short past-tense phrase used in reports, e.g. "led the hunt north". */
     done: z.string().min(1),
+    /**
+     * Settling the matter this way leaves it unresolved with the clan (a refused marriage, an
+     * unanswered insult, an unpaid debt): `openClanThreads` opens a thread. `{clan}` is the name.
+     */
+    opens: z
+      .object({
+        title: z.string().min(1),
+        stakes: z.string().min(1),
+        size: z.number().int().min(4).max(6),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -103,6 +120,11 @@ export const briefingSchema = z
     appointment: z.boolean().default(false),
     /** The clan this matter is about; its options' `clan` effects land on that clan. */
     clanId: z.string().min(1).optional(),
+    /**
+     * Offered only while some met clan fits; the draw binds one (`Pending.clanId`). `{clan}` in
+     * the text and labels is that clan's name.
+     */
+    clanFit: clanFitSchema.optional(),
     /** A face-to-face meet with that clan's chief (#238). Never drawn at random. */
     parley: z.boolean().optional(),
   })
@@ -118,13 +140,15 @@ export const interruptionLineSchema = z
 export const factorSchema = z
   .object({
     id: z.string().min(1),
-    family: z.enum(['place', 'band', 'people', 'outsiders', 'history']),
+    family: z.enum(['place', 'band', 'people', 'outsiders', 'neighbours', 'history']),
     /** One plain line: the offline fallback and the input to the model-written scene. */
     text: z.string().min(1),
     when: conditionSchema.default({}),
     weight: z.number().int().min(1),
     /** Binds a living advisor to the factor (grudge, debt, strain, plot, rival). */
     subject: z.enum(['grudge', 'debt', 'fatigued', 'plotting', 'rival']).optional(),
+    /** Binds a met clan that fits (believed place, believed mood, remembered gifts and debts). */
+    clan: clanFitSchema.optional(),
     /** Percent multiplier on the executed option's numeric effects. 100 = unchanged. */
     scalePct: z.number().int().min(80).max(125).optional(),
     /** If set, pairs only with these seed (briefing) ids. */

@@ -25,6 +25,6 @@ export function matterPresenter(state: GameState, p: Pending): Character | undef
 }
 
 export function matterTitle(state: GameState, p: Pending): string {
-  if (!p.threadId) return fill(getBriefing(p.briefingId).title, state);
+  if (!p.threadId) return fill(getBriefing(p.briefingId).title, state, undefined, p.clanId);
   return threadOf(state, p)?.title ?? 'An old matter returns';
 }

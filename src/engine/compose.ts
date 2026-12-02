@@ -7,6 +7,7 @@ import {
 } from '../content/index.ts';
 import { matchesCondition } from './briefings.ts';
 import { living } from './characters.ts';
+import { fittingClans } from './clans.ts';
 import { Rng } from './rng.ts';
 import { threadCloseness } from './threads.ts';
 import type { Character, ComposedMatter, Effects, GameState, Pending, Thread } from './types.ts';
@@ -109,11 +110,55 @@ function historyHolds(state: GameState, f: FactorDef, seedId: string): boolean {
   return true;
 }
 
+/** The met clan a clan factor binds: the seed's own clan when it fits, else the first that does. */
+function bindClan(state: GameState, f: FactorDef, seedClanId?: string): string | undefined {
+  if (!f.clan) return undefined;
+  const fits = fittingClans(state, f.clan);
+  return seedClanId && fits.includes(seedClanId) ? seedClanId : fits[0];
+}
+
+type Cand = {
+  f: FactorDef;
+  subjectId?: string;
+  threadId?: string;
+  clanId?: string;
+  weight: number;
+};
+
+/** A factor with what it binds (advisor, clan, thread) and its weight; none if it cannot bind. */
+function candidateOf(state: GameState, f: FactorDef, seedClanId?: string): Cand | undefined {
+  let subjectId: string | undefined;
+  let weight = f.weight;
+  if (f.subject) {
+    const s = bindSubject(state, f.subject);
+    if (!s) return undefined;
+    subjectId = s.id;
+    if (
+      (f.subject === 'grudge' || f.subject === 'debt') &&
+      state.turn - s.turn <= FRESH_MEMORY_TURNS
+    )
+      weight *= 3;
+  }
+  const clanId = bindClan(state, f, seedClanId);
+  if (f.clan && !clanId) return undefined;
+  if (f.family === 'band' && hungry(state)) weight *= 3;
+  const thread = bindThread(state, f);
+  if (thread && f.requiresOpenThread === 'close') weight *= 2;
+  return {
+    f,
+    subjectId,
+    ...(thread ? { threadId: thread.id } : {}),
+    ...(clanId ? { clanId } : {}),
+    weight,
+  };
+}
+
 export function pickFactors(
   state: GameState,
   seed: BriefingDef,
   rng: Rng,
-): { id: string; subjectId?: string; threadId?: string }[] {
+  seedClanId?: string,
+): { id: string; subjectId?: string; threadId?: string; clanId?: string }[] {
   const [a = 0, b = 0] = rng.state();
   const sub = Rng.fromSeed(Math.imul(a ^ 0x2545f491, 31) + b + state.nextId);
   const pool = FACTORS.filter(
@@ -122,25 +167,10 @@ export function pickFactors(
       matchesCondition(state, f.when) &&
       historyHolds(state, f, seed.id),
   );
-  type Cand = { f: FactorDef; subjectId?: string; threadId?: string; weight: number };
   const cands: Cand[] = [];
   for (const f of pool) {
-    let subjectId: string | undefined;
-    let weight = f.weight;
-    if (f.subject) {
-      const s = bindSubject(state, f.subject);
-      if (!s) continue;
-      subjectId = s.id;
-      if (
-        (f.subject === 'grudge' || f.subject === 'debt') &&
-        state.turn - s.turn <= FRESH_MEMORY_TURNS
-      )
-        weight *= 3;
-    }
-    if (f.family === 'band' && hungry(state)) weight *= 3;
-    const thread = bindThread(state, f);
-    if (thread && f.requiresOpenThread === 'close') weight *= 2;
-    cands.push({ f, subjectId, ...(thread ? { threadId: thread.id } : {}), weight });
+    const c = candidateOf(state, f, seedClanId);
+    if (c) cands.push(c);
   }
   const count = cands.length >= 2 && sub.chance(50) ? 2 : 1;
   const chosen: Cand[] = [];
@@ -155,11 +185,20 @@ export function pickFactors(
     id: c.f.id,
     ...(c.subjectId ? { subjectId: c.subjectId } : {}),
     ...(c.threadId ? { threadId: c.threadId } : {}),
+    ...(c.clanId ? { clanId: c.clanId } : {}),
   }));
 }
 
-export function composeMatter(state: GameState, seed: BriefingDef, rng: Rng): ComposedMatter {
-  const composed: ComposedMatter = { seedId: seed.id, factors: pickFactors(state, seed, rng) };
+export function composeMatter(
+  state: GameState,
+  seed: BriefingDef,
+  rng: Rng,
+  clanId?: string,
+): ComposedMatter {
+  const composed: ComposedMatter = {
+    seedId: seed.id,
+    factors: pickFactors(state, seed, rng, clanId),
+  };
   const last = lastSettledOf(state, seed.id);
   if (last) composed.lastSettled = last;
   return composed;

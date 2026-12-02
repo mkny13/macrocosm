@@ -1,4 +1,5 @@
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
+import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLANS } from './clans.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
@@ -40,6 +41,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
   ...CLAN_BRIEFINGS,
+  ...CLAN_SEEDS,
   ...PARLEY_BRIEFINGS,
 ].map((b) => briefingSchema.parse(b));
 export const FACTORS: readonly FactorDef[] = RAW_FACTORS.map((f) => factorSchema.parse(f));

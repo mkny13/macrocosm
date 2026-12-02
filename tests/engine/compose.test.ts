@@ -153,8 +153,17 @@ describe('composed matters', () => {
     expect(factorSchema.safeParse({ ...f, scalePct: 125 }).success).toBe(true);
   });
 
-  it('ships 17 factors: 3 per family, plus 2 history factors for open threads (#184)', () => {
-    expect(FACTORS).toHaveLength(17);
+  it('ships 24 factors: 3 per family, 2 thread factors (#184), 7 neighbour factors (#236)', () => {
+    expect(FACTORS).toHaveLength(24);
+    expect(FACTORS.filter((f) => f.family === 'neighbours').map((f) => f.clan)).toEqual([
+      'near',
+      'angry',
+      'warm',
+      'owes',
+      'you-owe',
+      'hungry',
+      'kin',
+    ]);
     for (const fam of ['place', 'band', 'people', 'outsiders'])
       expect(FACTORS.filter((f) => f.family === fam)).toHaveLength(3);
     const history = FACTORS.filter((f) => f.family === 'history');

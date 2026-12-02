@@ -18,9 +18,11 @@ import type {
   JudgedAction,
   JudgedEffects,
   OptionDef,
+  Outcome,
   Pending,
   ResourceDelta,
   ResourceKey,
+  Thread,
   Venture,
 } from './types.ts';
 import { steppable, stepVenture } from './ventures.ts';
@@ -88,6 +90,52 @@ export function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Ef
   };
 }
 
+/** A fired thread answered in the chief's own words ends resolved; a clan remembers it. */
+function settleFiredThread(state: GameState, t: Thread): void {
+  t.status = 'resolved';
+  t.ended = state.turn;
+  if (t.clan) applyClanEffect(state, t.clan, { kind: 'gift', weight: 4 });
+}
+
+/**
+ * A clan matter settled in the chief's own words still counts: the settlement is recorded against
+ * the clan, which remembers it by how it went (well: a gift; badly: an insult). A settlement that
+ * did not go cleanly can leave a thread (`openClanThreads`).
+ */
+function recordOwnWayClan(
+  state: GameState,
+  p: Pending,
+  delegateId: string,
+  a: JudgedAction,
+  options: OptionDef[],
+): void {
+  const clanId = p.clanId!;
+  const outcome = a.outcome;
+  // The judge names which listed option the words amount to; an id not on the list is ignored.
+  const nearest = options.find((o) => o.id === a.nearestOptionId);
+  state.resolutions.push({
+    turn: state.turn,
+    instanceId: p.instanceId,
+    briefingId: p.briefingId,
+    orderedOptionId: 'own-way',
+    executedOptionId: 'own-way',
+    delegateId,
+    misunderstood: false,
+    diverted: false,
+    outcome,
+    reportedOutcome: outcome,
+    lied: false,
+    trueEffects: {},
+    reportedEffects: {},
+    exposed: false,
+    clanId,
+    ...(nearest ? { nearestOptionId: nearest.id } : {}),
+  });
+  if (nearest) applyClanEffect(state, clanId, nearest[outcome].clan);
+  else if (outcome === 'success') applyClanEffect(state, clanId, { kind: 'gift', weight: 3 });
+  else if (outcome === 'failure') applyClanEffect(state, clanId, { kind: 'insult', weight: 3 });
+}
+
 /** Applies a verdict. Returns false (state untouched) when it must be refused. */
 export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boolean {
   const c = byId(state, a.characterId);
@@ -116,14 +164,12 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     if (p.threadId) {
       // A thread come back (#178): no options to bound it, so the usual caps; it closes the thread.
       const t = state.threads?.find((x) => x.id === p.threadId);
-      if (t?.status === 'fired') {
-        t.status = 'resolved';
-        t.ended = state.turn;
-      }
+      if (t?.status === 'fired') settleFiredThread(state, t);
     } else {
       const b = getBriefing(p.briefingId);
       if (settledOnlyByOptions(b)) return false;
       lim = matterLimits(p.options ?? b.options);
+      if (p.clanId) recordOwnWayClan(state, p, c.id, a, p.options ?? b.options);
     }
     state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
     state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
@@ -165,10 +211,15 @@ function settleJudgedParley(
   if (a.clan && kinds.includes(a.clan.kind) && Number.isFinite(a.clan.weight)) {
     // The memory kind carries the direction (an insult sours, a gift warms); the weight is how
     // strongly it is remembered, so a verdict of -10 on an insult is a strong insult, not nothing.
-    applyClanEffect(state, parley.clanId, {
-      kind: a.clan.kind,
-      weight: clamp(Math.abs(Math.trunc(a.clan.weight)), 0, PARLEY_CLAN_CAP),
-    });
+    applyClanEffect(
+      state,
+      parley.clanId,
+      {
+        kind: a.clan.kind,
+        weight: clamp(Math.abs(Math.trunc(a.clan.weight)), 0, PARLEY_CLAN_CAP),
+      },
+      false,
+    );
   }
   const t = state.threads?.find((x) => x.id === a.endThreadId);
   if (t && t.clanId === parley.clanId) endThread(state, t.id, 'resolved');

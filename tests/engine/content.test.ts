@@ -48,7 +48,13 @@ describe('content', () => {
     const placeholders =
       (b.body + b.options.map((o) => o.done).join(' ')).match(/\{(\w+)\}/g) ?? [];
     for (const p of placeholders)
-      expect(['{presenter}', '{tribe}', '{leader}', '{rival}']).toContain(p);
+      expect([
+        '{presenter}',
+        '{tribe}',
+        '{leader}',
+        '{rival}',
+        ...(b.clanFit ? ['{clan}'] : []), // clan seeds name the clan they were bound to (#236)
+      ]).toContain(p);
     for (const o of b.options) {
       for (const e of [o.success, o.partial, o.failure, o.divert ?? {}]) {
         for (const t of e.techs ?? []) expect(techIds).toContain(t);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import type { FreeOrder } from '../../src/llm/audience.ts';
-import { buildJudgePrompt, parseThreadActions } from '../../src/llm/judge.ts';
+import { buildJudgePrompt, parseJudgement, parseThreadActions } from '../../src/llm/judge.ts';
 
 // The judge opens and moves threads (#179); reduce limits and clamps them.
 
@@ -91,5 +91,54 @@ describe('judge and threads', () => {
     expect(buildJudgePrompt(s, [{ order: own, fortune: 50 }])).toContain(
       'a lead that has come back',
     );
+  });
+});
+
+describe('nearest option on a clan matter (#236)', () => {
+  function clanGame() {
+    const s = newGame(7, { clanCount: 4 });
+    const id = Object.keys(s.clans.truth).find((c) => c !== 'ash')!;
+    s.pending = [{ briefingId: 'clan-marriage-offer', instanceId: 'bm', turn: s.turn, clanId: id }];
+    const o: FreeOrder = {
+      id: 'fo1',
+      turn: s.turn,
+      advisorId: s.characters[0]!.id,
+      matterId: 'bm',
+      ownCourse: true,
+      instructions: 'Tell them no, but offer a hunting pact.',
+    };
+    return { s, o };
+  }
+  const v = (extra: Record<string, unknown>) => [
+    { order_id: 'fo1', outcome: 'success', report: 'X: done.', ...extra },
+  ];
+
+  it('keeps a valid option id, drops an unknown one', () => {
+    const { s, o } = clanGame();
+    expect(parseJudgement(v({ nearest_option: 'refuse' }), [o], s)[0]!.nearestOptionId).toBe(
+      'refuse',
+    );
+    expect(
+      parseJudgement(v({ nearest_option: 'nope' }), [o], s)[0]!.nearestOptionId,
+    ).toBeUndefined();
+  });
+
+  it('drops it on an order that is not an own-way clan matter', () => {
+    const { s, o } = clanGame();
+    const plain = { ...o, ownCourse: undefined, matterId: undefined };
+    expect(
+      parseJudgement(v({ nearest_option: 'refuse' }), [plain], s)[0]!.nearestOptionId,
+    ).toBeUndefined();
+    s.pending = [{ briefingId: s.pending[0]!.briefingId, instanceId: 'bm', turn: s.turn }];
+    expect(
+      parseJudgement(v({ nearest_option: 'refuse' }), [o], s)[0]!.nearestOptionId,
+    ).toBeUndefined();
+  });
+
+  it('asks for it in the prompt, listing option ids', () => {
+    const { s, o } = clanGame();
+    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 50 }]);
+    expect(prompt).toContain('nearest_option');
+    expect(prompt).toContain('refuse');
   });
 });
