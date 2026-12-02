@@ -401,6 +401,19 @@ export type PlaceTraits = z.infer<typeof placeTraitsSchema>;
 export type TraitDelta = z.infer<typeof traitDeltaSchema>;
 export type SeasonalModifiers = z.infer<typeof seasonalModifiersSchema>;
 export type PlaceDef = z.infer<typeof placeDefSchema>;
+export const voiceDefSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    likes: z.array(z.enum(['marriage', 'feud', 'gift', 'raid', 'hunt', 'tradition'])),
+    dislikes: z.array(z.enum(['marriage', 'feud', 'gift', 'raid', 'hunt', 'tradition'])),
+  })
+  .strict()
+  .refine(
+    (v) => !v.likes.some((t) => v.dislikes.includes(t)),
+    'a tag cannot be liked and disliked',
+  );
+export type VoiceDef = z.infer<typeof voiceDefSchema>;
 export type ClanDef = z.infer<typeof clanDefSchema>;
 export type ClanInput = z.input<typeof clanDefSchema>;
 export type RouteDef = z.infer<typeof routeDefSchema>;

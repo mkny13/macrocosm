@@ -33,6 +33,7 @@ import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
 import type { GameState, Office, Pending, Resolution, Resources } from './types.ts';
 import { tendVentures } from './ventures.ts';
+import { syncBelievedMoods, voiceSeasonRng, voicesStep } from './voices.ts';
 
 export function endSeason(state: GameState, rng: Rng): void {
   if (state.setPiece && !state.setPiece.resolution) {
@@ -57,6 +58,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   if (seasonOf(state.turn) === 3) census(state, rng);
   court(state, rng);
   // After every rival change this season, so the Ash Clan's size mirrors rivalStrength.
+  voicesStep(state, voiceSeasonRng(state.seed, state.turn));
   moveClans(state, clanSeasonRng(state.seed, state.turn));
   clanContactStep(state, clanReportRng(state.seed, state.turn));
   checkEnd(state);
@@ -276,6 +278,7 @@ function census(state: GameState, rng: Rng): void {
     log(state, 'census', 'The winter count matches what you were told.');
   }
   state.believed = { ...state.resources };
+  syncBelievedMoods(state);
   for (const r of state.resolutions) {
     if (r.exposed || !(r.lied || r.diverted)) continue;
     if (!rng.chance(55)) continue;

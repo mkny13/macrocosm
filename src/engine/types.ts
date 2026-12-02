@@ -92,6 +92,13 @@ export interface ClanBelief {
   remembered?: { kind: ClanMemoryKind; turn: number }[];
 }
 
+/** One voice of the people. `trueMood` is hidden truth (-5..5); the UI never reads it. */
+export interface VoiceMood {
+  trueMood: number;
+  believedMood: number;
+}
+export type VoiceState = Record<string, VoiceMood>;
+
 export type ClanSetting = 'random' | 1 | 2 | 3 | 4;
 
 export interface ClanState {
@@ -433,6 +440,8 @@ export interface GameState {
   clans: ClanState;
   /** How the neighbours judge the band (#236). Hidden until game over. */
   neighbourDoctrine?: NeighbourDoctrine;
+  /** Elders, young hunters, mothers (#233). Old saves get all-zero voices on load. */
+  voices: VoiceState;
   rivalStrength: number;
   characters: Character[];
   techs: string[];
