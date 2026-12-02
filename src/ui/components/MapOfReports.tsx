@@ -90,6 +90,49 @@ export interface MapOfReportsProps {
   clans?: ClanMark[];
   /** Place ids the band has visited, in visit order; drawn as the band's trail. */
   trail?: string[];
+  /** A season replay: the band marker moves along the path from one fraction to another. */
+  band?: BandMove | null;
+}
+
+/** The band's move over a season turn: `from` to `to`, `f0` to `f1` of the way along. */
+export interface BandMove {
+  from: string;
+  to: string;
+  f0: number;
+  f1: number;
+}
+
+const nodeRMarker = (r: number) => r * 0.6;
+
+const lerpPlace = (m: BandMove, f: number) => {
+  const a = PLACE_COORDS[m.from] ?? { x: 500, y: 310 };
+  const b = PLACE_COORDS[m.to] ?? a;
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+};
+
+/** The marker glides along the path (CSS transition); under reduced motion it just stands at the end. */
+function BandMarker({ move, r }: { move: BandMove; r: number }) {
+  const reduce = useMemo(
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false,
+    [],
+  );
+  const [arrived, setArrived] = useState(reduce);
+  useEffect(() => {
+    if (reduce) return;
+    const id = requestAnimationFrame(() => setArrived(true));
+    return () => cancelAnimationFrame(id);
+  }, [reduce]);
+  const p = lerpPlace(move, arrived ? move.f1 : move.f0);
+  return (
+    <circle
+      className="band-marker"
+      data-arrived={arrived ? 'true' : 'false'}
+      cx={0}
+      cy={0}
+      r={r}
+      style={{ transform: `translate(${p.x}px, ${p.y}px)` }}
+    />
+  );
 }
 
 export function MapOfReports({
@@ -99,6 +142,7 @@ export function MapOfReports({
   turn,
   clans,
   trail = [],
+  band = null,
 }: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -312,6 +356,8 @@ export function MapOfReports({
             )}
           </g>
         )}
+
+        {band && <BandMarker move={band} r={nodeRMarker(layout.nodeR)} />}
 
         {/* Known places */}
         <g className="places">

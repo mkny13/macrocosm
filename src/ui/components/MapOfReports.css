@@ -299,3 +299,18 @@
 .clan-mark.clan-age-2 {
   opacity: 0.35;
 }
+
+/* The band marker glides along the path during a season replay (#294). */
+.band-marker {
+  fill: var(--accent);
+  stroke: var(--paper);
+  stroke-width: 2;
+  transition: transform 3s ease-in-out;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band-marker {
+    transition: none;
+  }
+}
