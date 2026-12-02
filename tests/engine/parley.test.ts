@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLANS, getBriefing } from '../../src/content/index.ts';
 import { eligible } from '../../src/engine/briefings.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
+import { clanFeelingWords } from '../../src/engine/clans.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import {
   askToMeetStep,
@@ -11,6 +12,7 @@ import {
   parleyBriefingId,
   parleyRng,
   parleyThread,
+  settleParley,
 } from '../../src/engine/parley.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { fireThreads } from '../../src/engine/threads.ts';
@@ -291,6 +293,74 @@ function lieAbout(s: GameState, delegateId: string, toldMood: string) {
 }
 
 describe('gap reveal', () => {
+  it('does not blame a truthful mood when the meet changes it and only the place was false', () => {
+    let s = setup(11);
+    s.clans.truth[CLAN.id]!.feeling = -20;
+    const speaker = s.characters.find((c) => c.office === 'speaker')!;
+    speaker.perceived.honesty = 80;
+    const report = lieAbout(s, speaker.id, 'wary');
+    report.clanReport.truth.mood = 'wary';
+    report.clanReport.told.placeId = '__elsewhere__';
+    s.resolutions.push(report);
+    s = meet(s);
+    const p = parleys(s)[0]!;
+    s = reduce(s, {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: 'demand', delegateId: speaker.id },
+    });
+    s = reduce(s, { type: 'endSeason' });
+    const meeting = s.resolutions.find((r) => r.instanceId === p.instanceId)!;
+    expect(meeting.trueEffects.clan?.kind).toBe('insult');
+    expect(clanFeelingWords(s.clans.truth[CLAN.id]!.feeling)).toBe('cold');
+    expect(s.resolutions.find((r) => r.instanceId === report.instanceId)!.exposed).toBe(false);
+    expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBe(80);
+    expect(
+      s.log.some((e) => e.kind === 'census' && e.text.includes('had told you otherwise')),
+    ).toBe(false);
+    expect(s.clans.believed[CLAN.id]!.mood).toBe('cold');
+  });
+
+  it('does not blame a truthful size after the clan changes size and only the place was false', () => {
+    const s = setup();
+    const speaker = s.characters.find((c) => c.office === 'speaker')!;
+    speaker.perceived.honesty = 80;
+    const report = lieAbout(s, speaker.id, 'cold');
+    report.clanReport.truth.mood = 'cold';
+    report.clanReport.told.placeId = '__elsewhere__';
+    s.resolutions.push(report);
+    s.clans.truth[CLAN.id]!.size = 10;
+
+    settleParley(s, { clanId: CLAN.id, cause: 'ordered' });
+
+    expect(report.exposed).toBe(false);
+    expect(speaker.perceived.honesty).toBe(80);
+    expect(
+      s.log.some((e) => e.kind === 'census' && e.text.includes('had told you otherwise')),
+    ).toBe(false);
+    expect(s.clans.believed[CLAN.id]!.sizeGuess).toBe(10);
+  });
+
+  it.each(['mood', 'size'] as const)(
+    'still exposes a false %s when it contradicts the clan now',
+    (field) => {
+      const s = setup();
+      const speaker = s.characters.find((c) => c.office === 'speaker')!;
+      speaker.perceived.honesty = 80;
+      const report = lieAbout(s, speaker.id, field === 'mood' ? 'wary' : 'cold');
+      report.clanReport.truth.mood = 'cold';
+      if (field === 'size') report.clanReport.told.size = 40;
+      s.resolutions.push(report);
+
+      settleParley(s, { clanId: CLAN.id, cause: 'ordered' });
+
+      expect(report.exposed).toBe(true);
+      expect(speaker.perceived.honesty).toBe(65);
+      expect(
+        s.log.some((e) => e.kind === 'census' && e.text.includes('had told you otherwise')),
+      ).toBe(true);
+    },
+  );
+
   it('names the speaker when the chief heard what their past report hid', () => {
     let s = setup(21);
     const speaker = s.characters.find((c) => c.office === 'speaker')!;
