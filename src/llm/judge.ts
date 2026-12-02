@@ -63,7 +63,7 @@ function matterBlock(state: GameState, order: FreeOrder): string {
   const options = p.options ?? b.options;
   const lim = matterLimits(options);
   const parley = p.parley
-    ? `\n${parleyBlock(state, p)}\n  Judge how the meet went, as the other chief would truly feel it. Set "clan" to what their people come to remember: {"kind": "gift" | "debt" | "insult" | "raid" | "marriage", "weight": -${PARLEY_CLAN_CAP} to ${PARLEY_CLAN_CAP}}; it moves only this clan. Set "end_thread" to the id of an open thread with this clan if the meet settles it. The lead this very meet comes of (if one is named above) is settled by the game itself when the chief speaks with them, so never name it in end_thread. A thread you open from this order is with this clan.`
+    ? `\n${parleyBlock(state, p)}\n  Judge how the meet went, as the other chief would truly feel it. Set "clan" to what their people come to remember: {"kind": "gift" | "debt" | "insult" | "raid" | "marriage", "weight": -${PARLEY_CLAN_CAP} to ${PARLEY_CLAN_CAP}}; it moves only this clan. Set "left": true only when the chief's order is to walk away or end the meet without speaking to the other chief. Set "end_thread" to the id of an open thread with this clan if the meet settles it. The lead this very meet comes of (if one is named above) is settled by the game itself when the chief speaks with them, so never name it in end_thread. A thread you open from this order is with this clan.`
     : '';
   const nearest =
     p.clanId && !p.parley
@@ -143,7 +143,7 @@ ${opts.recall ? '- If an order names a person, place, promise or past talk you c
 - thread_ticks (optional): [{"id": "<thread_id>", "by": -2 to 2}] only when this verdict truly touches an open thread: negative slows it (the trouble eased), positive hastens it. At most one entry per thread across all your answers.
 Reply with only a JSON array, one object per order, in this shape:
 [{"order_id": "...", "outcome": "success" | "partial" | "failure", "true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ...", "remember": "...", "bent": "..."}]
-Leave out any number that does not change. On a matter with a neighbouring clan settled the chief's own way, also give "nearest_option" (a known way's id); leave it out for every other order. A parley (a face-to-face meet with another clan's chief) also takes "clan" and, optionally, "end_thread", as described with that order; leave them out for every other order. Ventures also take "progress" (a number) and may take "venture_end"; leave both out for every other order.`;
+Leave out any number that does not change. On a matter with a neighbouring clan settled the chief's own way, also give "nearest_option" (a known way's id); leave it out for every other order. A parley (a face-to-face meet with another clan's chief) also takes "clan" and, optionally, "end_thread" and "left", as described with that order; leave them out for every other order. Ventures also take "progress" (a number) and may take "venture_end"; leave both out for every other order.`;
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0);
@@ -252,8 +252,8 @@ function parleyEffects(
   j: Record<string, unknown>,
   clanId: string,
   state: GameState | undefined,
-): Pick<JudgedAction, 'clan' | 'endThreadId'> {
-  const out: Pick<JudgedAction, 'clan' | 'endThreadId'> = {};
+): Pick<JudgedAction, 'clan' | 'endThreadId' | 'left'> {
+  const out: Pick<JudgedAction, 'clan' | 'endThreadId' | 'left'> = {};
   const c = (j.clan && typeof j.clan === 'object' ? j.clan : null) as Record<
     string,
     unknown
@@ -270,6 +270,7 @@ function parleyEffects(
     state?.threads?.some((t) => t.id === end && t.status === 'open' && t.clanId === clanId)
   )
     out.endThreadId = end;
+  if (j.left === true) out.left = true;
   return out;
 }
 

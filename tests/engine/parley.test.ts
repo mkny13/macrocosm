@@ -446,6 +446,75 @@ describe('gap reveal', () => {
     expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(false);
   });
 
+  describe('judged own-way order (#262)', () => {
+    const judgedOrder = (s: GameState, left?: boolean): GameState => {
+      const p = parleys(s)[0]!;
+      const speaker = s.characters.find((c) => c.office === 'speaker')!;
+      return reduce(s, {
+        type: 'judged',
+        characterId: speaker.id,
+        matterId: p.instanceId,
+        order: 'Rise and walk out without a word.',
+        outcome: 'success',
+        trueEffects: {},
+        reportedEffects: {},
+        report: 'You walked out.',
+        ...(left === undefined ? {} : { left }),
+      } as Action);
+    };
+    const lyingSetup = (seed: number) => {
+      let s = setup(seed);
+      const speaker = s.characters.find((c) => c.office === 'speaker')!;
+      speaker.perceived.honesty = 80;
+      s.resolutions.push(lieAbout(s, speaker.id, 'wary'));
+      s = meet(s);
+      return { s, speaker };
+    };
+
+    it('walking away does not expose the speaker or refresh belief', () => {
+      const { s: s0, speaker } = lyingSetup(31);
+      const believedBefore = JSON.stringify(s0.clans.believed[CLAN.id]);
+      const s = judgedOrder(s0, true);
+      expect(s.pending.some((q) => q.parley)).toBe(false);
+      expect(s.log.some((e) => e.kind === 'census' && e.text.includes(CLAN.chief.name))).toBe(
+        false,
+      );
+      expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(false);
+      expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBe(80);
+      expect(JSON.stringify(s.clans.believed[CLAN.id])).toBe(believedBefore);
+    });
+
+    it('speaking without the flag still exposes the lie', () => {
+      const { s: s0, speaker } = lyingSetup(32);
+      const s = judgedOrder(s0);
+      expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(true);
+      expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBeLessThan(80);
+    });
+
+    it('walking away bites a fired clan thread instead of resolving it', () => {
+      let s = setup();
+      s.resources.food = 100;
+      s.believed.food = 100;
+      s = reduce(s, {
+        type: 'openThread',
+        title: 'Hostages at their fire',
+        stakes: 'They may grow angry.',
+        size: 4,
+        about: [s.characters[0]!.id],
+        clanId: CLAN.id,
+        penalty: { resources: { food: -7 } },
+      } as Action);
+      s.threads![0]!.clock.filled = s.threads![0]!.clock.size;
+      fireThreads(s);
+      const threadId = s.threads![0]!.id;
+      const left = reduce(judgedOrder(s, true), { type: 'endSeason' });
+      expect(left.log.some((e) => e.text.includes('Left unanswered'))).toBe(true);
+      const spoke = reduce(judgedOrder(s), { type: 'endSeason' });
+      expect(spoke.log.some((e) => e.text.includes('Left unanswered'))).toBe(false);
+      expect(threadId).toBeTruthy();
+    });
+  });
+
   it('does not invent a contradiction when the clan has since come round to what was told', () => {
     let s = setup(24);
     const speaker = s.characters.find((c) => c.office === 'speaker')!;

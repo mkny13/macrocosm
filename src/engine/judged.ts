@@ -222,8 +222,9 @@ function settleJudgedParley(
     );
   }
   const t = state.threads?.find((x) => x.id === a.endThreadId);
-  if (t && t.clanId === parley.clanId) endThread(state, t.id, 'resolved');
-  settleParley(state, parley);
+  // Walking away answers nothing: the thread is left to bite (#262).
+  if (t && t.clanId === parley.clanId && !a.left) endThread(state, t.id, 'resolved');
+  settleParley(state, parley, !a.left);
 }
 
 /**
