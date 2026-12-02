@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { newGame, observe } from '../../src/engine/index.ts';
 import { Scene } from '../../src/ui/components/Scene.tsx';
@@ -31,7 +32,9 @@ describe('Scene draws what the chief sees', () => {
     const o = observe(state);
     expect(count('.scene .store')).toBe(Math.min(12, Math.ceil(o.food.draw / 3)));
     expect(count('.scene .warrior')).toBe(Math.min(18, Math.ceil(o.warriors.draw / 2)));
-    expect(count('.scene .tent')).toBe(Math.min(24, Math.max(1, Math.ceil(o.population.draw * 0.6))));
+    expect(count('.scene .tent')).toBe(
+      Math.min(24, Math.max(1, Math.ceil(o.population.draw * 0.6))),
+    );
     expect(count('.scene .person')).toBe(Math.min(30, o.population.draw));
     // the lie would have drawn the maximum
     expect(count('.scene .store')).toBeLessThan(12);
@@ -67,7 +70,9 @@ describe('Scene draws what the chief sees', () => {
     a.resources.cohesion = 95;
     const b = liar();
     b.resources.cohesion = 2;
-    const { container, rerender } = render(<Scene state={a} onSelect={() => {}} selectedId={null} />);
+    const { container, rerender } = render(
+      <Scene state={a} onSelect={() => {}} selectedId={null} />,
+    );
     expect(container.querySelector('.camp-view.close')).not.toBeNull();
     rerender(<Scene state={b} onSelect={() => {}} selectedId={null} />);
     expect(container.querySelector('.camp-view.apart')).not.toBeNull();
