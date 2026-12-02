@@ -205,3 +205,25 @@
     max-width: none;
   }
 }
+
+.clan-mark {
+  pointer-events: none;
+}
+.clan-mark .clan-mark-text {
+  font-family: var(--sans);
+  font-weight: 700;
+  fill: var(--accent);
+  paint-order: stroke fill;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.clan-mark.clan-age-0 {
+  opacity: 1;
+}
+.clan-mark.clan-age-1 {
+  opacity: 0.65;
+}
+.clan-mark.clan-age-2 {
+  opacity: 0.35;
+}

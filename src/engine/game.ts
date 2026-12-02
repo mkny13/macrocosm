@@ -424,6 +424,16 @@ export function hashState(state: GameState): string {
   const s = JSON.stringify({
     ...state,
     talkMemory: undefined,
+    // `remembered` is the clans dossier (#235): display only, so it adds nothing to a replay hash.
+    clans: {
+      ...state.clans,
+      believed: Object.fromEntries(
+        Object.entries(state.clans.believed).map(([id, b]) => [
+          id,
+          b && { ...b, remembered: undefined },
+        ]),
+      ),
+    },
     pending: state.pending.map((p) => ({ ...p, opinions: undefined })),
   });
   let h = 0x811c9dc5;

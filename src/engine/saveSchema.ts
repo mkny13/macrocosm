@@ -350,6 +350,14 @@ export const clanStateSchema = z.object({
         mood: z.string().optional(),
         lastHeard: z.number().int(),
         reporterId: z.string().optional(),
+        remembered: z
+          .array(
+            z.object({
+              kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+              turn: z.number().int(),
+            }),
+          )
+          .optional(),
       })
       .optional(),
   ),

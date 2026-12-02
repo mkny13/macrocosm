@@ -14,6 +14,7 @@ import { hasModel } from '../../llm/sample.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Agenda } from './Agenda.tsx';
 import { AttentionMeter } from './AttentionMeter.tsx';
+import { ClanList } from './ClanList.tsx';
 import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
 import { Meets } from './Meets.tsx';
@@ -96,6 +97,7 @@ export function CouncilChat({
       <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
       <Meets state={state} dispatch={dispatch} />
       <ThreadList state={state} />
+      <ClanList state={state} />
       <div className="feed" ref={feedRef}>
         {groups.map((g) => {
           const folded = g.turn < state.turn - 1 && !open.has(g.turn);

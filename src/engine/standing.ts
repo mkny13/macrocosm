@@ -114,7 +114,13 @@ export function resolveStanding(state: GameState, rng: Rng): void {
     applyTrueEffects(state, holder, trueFx);
     applyResources(state.believed, reportedFx.resources);
     if (directive.target === 'clan' && order.target)
-      applyClanEffect(state, order.target, trueFx.clan);
+      applyClanEffect(
+        state,
+        order.target,
+        trueFx.clan,
+        true,
+        lied ? (directive[reportedOutcome].clan ?? null) : undefined,
+      );
 
     // Holding standing responsibility builds influence
     holder.power = clamp(holder.power + 1, 0, 100);

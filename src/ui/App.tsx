@@ -10,6 +10,7 @@ import {
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
 import { recallTool } from '../llm/talkMemory.ts';
 import { ignoredThreads, judgeIgnored } from '../llm/threadMatter.ts';
+import { metClanMarks } from './clanView.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { COUNCIL_TAB, CouncilPane, TALK_TAB } from './components/CouncilPane.tsx';
 import { NoteButton } from './components/FeedbackButton.tsx';
@@ -350,6 +351,7 @@ export function App() {
                     here={state.world.here}
                     characters={state.characters}
                     turn={state.turn}
+                    clans={metClanMarks(state)}
                   />
                 }
               />
@@ -395,6 +397,7 @@ export function App() {
             here={state.world.here}
             characters={state.characters}
             turn={state.turn}
+            clans={metClanMarks(state)}
           />
         }
         councilRequest={councilRequest}
