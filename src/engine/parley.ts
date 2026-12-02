@@ -56,12 +56,20 @@ export function openParley(
   threadId?: string,
 ): boolean {
   if (!parleyAllowed(state, clanId)) return false;
-  if (cause !== 'thread' && !clanIsNear(state, clanId)) return false;
+  // A clan-initiated meet needs the clan truly near. An ordered meet goes on belief: the
+  // chief may walk out to find no one (#284).
+  const near = clanIsNear(state, clanId);
+  if (cause === 'asked' && !near) return false;
   const p: Pending = {
     briefingId: parleyBriefingId(clanId),
     instanceId: `b${state.nextId++}`,
     turn: state.turn,
-    parley: { clanId, cause, ...(threadId ? { threadId } : {}) },
+    parley: {
+      clanId,
+      cause,
+      ...(threadId ? { threadId } : {}),
+      ...(cause === 'ordered' && !near ? { emptyMeet: true } : {}),
+    },
   };
   state.pending.push(p);
   state.clans.parleyed = { ...(state.clans.parleyed ?? {}), [clanId]: state.turn };
@@ -90,6 +98,41 @@ export function askToMeetStep(state: GameState, rng: Rng): void {
 const sizeContradicted = (told: number, real: number): boolean =>
   Math.abs(told - real) * 4 > Math.max(real, 1);
 
+/** Nobody was there: nothing was said and no speaker is exposed; the chief learns where they went. */
+function settleEmptyMeet(
+  state: GameState,
+  clanId: string,
+  def: NonNullable<ReturnType<typeof CLANS.find>>,
+  truth: GameState['clans']['truth'][string],
+): void {
+  log(
+    state,
+    'season',
+    `You went to meet ${def.chief.name} of ${def.name} but found their camp empty. They have moved on.`,
+  );
+  const prior = state.clans.believed[clanId];
+  state.clans.believed[clanId] = {
+    ...(prior ?? {}),
+    placeId: truth.placeId,
+    lastHeard: state.turn,
+  };
+  delete state.clans.believed[clanId]!.reporterId;
+}
+
+/** Only speaking with them answers a clan thread; leaving (or being made to leave) does not. */
+function settleThread(
+  state: GameState,
+  parley: NonNullable<Pending['parley']>,
+  spoke: boolean,
+): void {
+  const thread = parley.threadId ? state.threads?.find((x) => x.id === parley.threadId) : undefined;
+  if (!thread || thread.status !== 'fired') return;
+  if (spoke) {
+    thread.status = 'resolved';
+    thread.ended = state.turn;
+  } else biteThread(state, thread);
+}
+
 /**
  * A parley is settled (#238). If the chief spoke (anything but leaving), they have seen the
  * other chief with their own eyes: each un-exposed speaker report on this clan whose words
@@ -102,17 +145,14 @@ export function settleParley(
   parley: NonNullable<Pending['parley']>,
   spoke = true,
 ): void {
-  const { clanId, threadId } = parley;
-  const thread = threadId ? state.threads?.find((x) => x.id === threadId) : undefined;
-  if (thread && thread.status === 'fired') {
-    // Only speaking with them answers the thread; leaving (or being made to leave) does not.
-    if (spoke) {
-      thread.status = 'resolved';
-      thread.ended = state.turn;
-    } else biteThread(state, thread);
-  }
+  const { clanId } = parley;
+  settleThread(state, parley, spoke);
   const def = CLANS.find((c) => c.id === clanId);
   const truth = state.clans.truth[clanId];
+  if (def && truth && parley.emptyMeet) {
+    settleEmptyMeet(state, clanId, def, truth);
+    return;
+  }
   if (!def || !truth || !spoke) return;
   const mood = clanFeelingWords(truth.feeling);
   for (const r of state.resolutions) {
