@@ -277,9 +277,24 @@
 .lookable {
   cursor: pointer;
 }
-.lookable:hover,
+.look-spot {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+.look-ring {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 56;
+  pointer-events: stroke;
+}
+.lookable:hover .look-spot,
+.lookable:focus-visible .look-spot {
+  stroke: rgba(255, 220, 140, 0.9);
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+}
 .lookable:focus-visible {
-  filter: drop-shadow(0 0 6px rgba(255, 220, 140, 0.9));
   outline: none;
 }
 
