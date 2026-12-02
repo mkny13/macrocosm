@@ -12,6 +12,7 @@ export {
   MEMORY_KINDS,
   QUIRKS,
 } from '../content/index.ts';
+export { bandOf, observe } from './observation.ts';
 export {
   drawBriefings,
   eligible,
