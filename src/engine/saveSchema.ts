@@ -183,6 +183,7 @@ export const resolutionSchema = z.object({
     })
     .optional(),
   clanId: z.string().optional(),
+  nearestOptionId: z.string().optional(),
   threadOpened: z.boolean().optional(),
 });
 

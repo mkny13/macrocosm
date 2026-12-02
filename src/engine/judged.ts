@@ -104,11 +104,15 @@ function settleFiredThread(state: GameState, t: Thread): void {
  */
 function recordOwnWayClan(
   state: GameState,
-  clanId: string,
   p: Pending,
   delegateId: string,
-  outcome: Outcome,
+  a: JudgedAction,
+  options: OptionDef[],
 ): void {
+  const clanId = p.clanId!;
+  const outcome = a.outcome;
+  // The judge names which listed option the words amount to; an id not on the list is ignored.
+  const nearest = options.find((o) => o.id === a.nearestOptionId);
   state.resolutions.push({
     turn: state.turn,
     instanceId: p.instanceId,
@@ -125,8 +129,10 @@ function recordOwnWayClan(
     reportedEffects: {},
     exposed: false,
     clanId,
+    ...(nearest ? { nearestOptionId: nearest.id } : {}),
   });
-  if (outcome === 'success') applyClanEffect(state, clanId, { kind: 'gift', weight: 3 });
+  if (nearest) applyClanEffect(state, clanId, nearest[outcome].clan);
+  else if (outcome === 'success') applyClanEffect(state, clanId, { kind: 'gift', weight: 3 });
   else if (outcome === 'failure') applyClanEffect(state, clanId, { kind: 'insult', weight: 3 });
 }
 
@@ -163,7 +169,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
       const b = getBriefing(p.briefingId);
       if (settledOnlyByOptions(b)) return false;
       lim = matterLimits(p.options ?? b.options);
-      if (p.clanId) recordOwnWayClan(state, p.clanId, p, c.id, a.outcome);
+      if (p.clanId) recordOwnWayClan(state, p, c.id, a, p.options ?? b.options);
     }
     state.pending = state.pending.filter((x) => x.instanceId !== p.instanceId);
     state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);

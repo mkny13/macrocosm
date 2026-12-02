@@ -1,9 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { BRIEFINGS, getBriefing } from '../../src/content/index.ts';
+import { BRIEFINGS, getBriefing, getFactor } from '../../src/content/index.ts';
 import {
   applyClanEffect,
   clanFits,
+  fill,
   fittingClans,
   newGame,
   pickFactors,
@@ -46,6 +47,18 @@ const marriageResolution = (s: GameState, id: string, optionId: string): Resolut
   clanId: id,
 });
 
+/** Everything the player could read about the neighbours: believed data, log, matter text. */
+function playerFacingText(s: GameState): string {
+  const seen: string[] = [JSON.stringify(s.clans.believed), JSON.stringify(s.log)];
+  for (const p of s.pending) {
+    const b = getBriefing(p.briefingId);
+    seen.push(fill(b.title, s, undefined, p.clanId), fill(b.body, s, undefined, p.clanId));
+    for (const o of p.options ?? b.options) seen.push(fill(o.label, s, undefined, p.clanId));
+    for (const f of p.composed?.factors ?? []) seen.push(getFactor(f.id)?.text ?? '');
+  }
+  return seen.join('\n');
+}
+
 describe('neighbour doctrine', () => {
   it('is rolled at the start, stable per seed, and both kinds occur', () => {
     const kinds = new Set<string>();
@@ -84,7 +97,7 @@ describe('neighbour doctrine', () => {
     expect(hit()).toBe(8);
   });
 
-  it('is never in the player-facing seed text and a save without it loads and plays', () => {
+  it('a save without it loads and plays', () => {
     const raw = JSON.parse(JSON.stringify(newGame(21)));
     delete raw.neighbourDoctrine;
     const loaded = upgradeSave(raw);
@@ -92,6 +105,24 @@ describe('neighbour doctrine', () => {
     let s = loaded!;
     for (let i = 0; i < 6 && s.status.kind === 'playing'; i++) s = reduce(s, { type: 'endSeason' });
     expect(s.turn).toBeGreaterThan(0);
+  });
+
+  it('never leaks into what the player reads: matter text, log or believed clan data', () => {
+    for (const doctrine of ['generosity', 'strength'] as const) {
+      for (const seed of [3, 9, 21]) {
+        let s = structuredClone(newGame(seed, { clanCount: 4 }));
+        s.neighbourDoctrine = doctrine;
+        const id = NEIGHBOUR(s);
+        s.clans.met = [id];
+        s.clans.believed[id] = { placeId: s.world.here, sizeGuess: 9, mood: 'warm', lastHeard: 0 };
+        for (let i = 0; i < 8 && s.status.kind === 'playing'; i++)
+          s = reduce(s, { type: 'endSeason' });
+        const seen = playerFacingText(s);
+        const text = seen.toLowerCase();
+        expect(text).not.toContain('neighbourdoctrine');
+        expect(text).not.toMatch(/\bgenerosity\b|\bstrength\b/);
+      }
+    }
   });
 });
 
@@ -337,7 +368,7 @@ describe('a returning clan thread can be settled (review fixes)', () => {
 });
 
 describe('settling a clan matter in the chief’s own words', () => {
-  function ownWay(outcome: 'success' | 'partial' | 'failure') {
+  function ownWay(outcome: 'success' | 'partial' | 'failure', nearestOptionId?: string) {
     const { s, id } = metGame();
     s.pending = [{ briefingId: 'clan-marriage-offer', instanceId: 'bm', turn: s.turn, clanId: id }];
     const done = reduce(s, {
@@ -349,6 +380,7 @@ describe('settling a clan matter in the chief’s own words', () => {
       trueEffects: {},
       reportedEffects: {},
       report: 'I told them.',
+      ...(nearestOptionId ? { nearestOptionId } : {}),
     });
     return { s, id, done };
   }
@@ -369,5 +401,27 @@ describe('settling a clan matter in the chief’s own words', () => {
   it('a clean own-way settlement opens no thread', () => {
     const { done } = ownWay('success');
     expect(reduce(done, { type: 'openClanThreads' }).threads ?? []).toHaveLength(0);
+  });
+
+  it('a successful own-words refusal, mapped to the refuse option, opens the clan thread', () => {
+    const { id, done } = ownWay('success', 'refuse');
+    const mem = done.clans.truth[id]!.memories;
+    expect(mem.some((m) => m.kind === 'insult')).toBe(true);
+    expect(mem.some((m) => m.kind === 'gift')).toBe(false);
+    const t = reduce(done, { type: 'openClanThreads' });
+    expect(t.threads).toHaveLength(1);
+    expect(t.threads![0]!.clan).toBe(id);
+  });
+
+  it('a successful own-words acceptance records a marriage and opens no thread', () => {
+    const { id, done } = ownWay('success', 'accept');
+    expect(done.clans.truth[id]!.memories.some((m) => m.kind === 'marriage')).toBe(true);
+    expect(reduce(done, { type: 'openClanThreads' }).threads ?? []).toHaveLength(0);
+  });
+
+  it('an unknown nearest option is ignored: the old rule holds', () => {
+    const { id, done } = ownWay('success', 'no-such-option');
+    expect(done.resolutions.find((r) => r.clanId === id)?.nearestOptionId).toBeUndefined();
+    expect(done.clans.truth[id]!.memories.some((m) => m.kind === 'gift')).toBe(true);
   });
 });

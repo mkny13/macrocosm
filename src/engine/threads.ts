@@ -3,7 +3,7 @@
 // that matter costs its stored penalty. All numbers are integers; ticking draws from the engine
 // Rng only when threads exist, so games without threads replay exactly as before.
 
-import { BRIEFINGS, CLANS } from '../content/index.ts';
+import { BRIEFINGS, CLANS, type OptionDef } from '../content/index.ts';
 import { byId, living } from './characters.ts';
 import { applyClanEffect } from './clans.ts';
 import { capJudged, JUDGED_CAP } from './judged.ts';
@@ -11,7 +11,7 @@ import { log } from './log.ts';
 import { openParley } from './parley.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
-import type { GameState, JudgedEffects, Thread, ThreadEnd } from './types.ts';
+import type { GameState, JudgedEffects, Resolution, Thread, ThreadEnd } from './types.ts';
 
 /** Briefing id of a pending that is a thread come back. No content briefing has this id. */
 export const THREAD_BRIEFING = 'thread';
@@ -247,6 +247,19 @@ export function ignoreFiredThreads(state: GameState): void {
 }
 
 /**
+ * The unresolved tail a settlement leaves. An ordered option leaves its own. An own-words
+ * settlement leaves the tail of the listed option the judge said it amounts to; without one, a
+ * settlement that was not a clean success leaves the matter's first tail.
+ */
+function opensOf(r: Resolution): OptionDef['opens'] {
+  const options = BRIEFINGS.find((b) => b.id === r.briefingId)?.options ?? [];
+  if (r.executedOptionId !== 'own-way')
+    return options.find((o) => o.id === r.executedOptionId)?.opens;
+  if (r.nearestOptionId) return options.find((o) => o.id === r.nearestOptionId)?.opens;
+  return r.outcome === 'success' ? undefined : options.find((o) => o.opens)?.opens;
+}
+
+/**
  * Clan seeds settled in an unresolved way (a refused marriage, an unanswered insult, an unpaid
  * debt: the option's `opens`) get a thread about that clan, with the speaker as its `about`.
  * Player path only: bots never send this action, so they never open clan threads (decision
@@ -257,12 +270,7 @@ export function openClanThreads(state: GameState): boolean {
   const speaker = living(state).find((c) => c.office === 'speaker');
   for (const r of state.resolutions) {
     if (!r.clanId || r.threadOpened || r.standing || r.turn < state.turn - 2) continue;
-    const options = BRIEFINGS.find((b) => b.id === r.briefingId)?.options ?? [];
-    // Settled in the chief's own words and not cleanly: the matter's own unresolved tail stays open.
-    const ownWayLoose = r.executedOptionId === 'own-way' && r.outcome !== 'success';
-    const opens = ownWayLoose
-      ? options.find((o) => o.opens)?.opens
-      : options.find((o) => o.id === r.executedOptionId)?.opens;
+    const opens = opensOf(r);
     if (!opens) continue;
     r.threadOpened = true;
     const name = CLANS.find((c) => c.id === r.clanId)?.name ?? 'a neighbouring clan';

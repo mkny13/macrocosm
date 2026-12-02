@@ -55,3 +55,8 @@ combinations of factors with clocks, not a deck of single scenarios (#170, #171)
   Spoken parley verdicts (#238) are already capped by the judge and are not doctrine-scaled.
 - Merged with #238 (parley): `Thread.clanId` (the clan a lead is with, fires as a parley) and
   `Thread.clan` (a clan-seed tail, fires as an ordinary matter with offline amends) stay separate.
+- Own-words settlements of clan matters: the judge also names the listed option the words amount
+  to (`nearest_option`, kept only if it is on the matter's list). The engine stores it on the
+  resolution, applies that option's clan memory and, in `openClanThreads`, that option's `opens`,
+  so a successful own-words refusal still opens the bride thread. Without it the old rule holds.
+  Bots never go through this path, so the bands are unchanged.

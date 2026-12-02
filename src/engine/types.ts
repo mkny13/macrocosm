@@ -291,6 +291,8 @@ export interface Resolution {
   clanReport?: ClanReport;
   /** The clan a clan seed was about (#236). */
   clanId?: string;
+  /** Own-way settlements: the listed option the words amounted to (#236). */
+  nearestOptionId?: string;
   /** Set once this settlement has been given a thread by `openClanThreads`. */
   threadOpened?: boolean;
 }
@@ -624,6 +626,11 @@ export interface JudgedAction {
   report: string;
   /** Why the judge set the fortune roll aside, when it did. Kept for audit; never shown in play. */
   bent?: string;
+  /**
+   * Own-words settlement of a clan matter (not a parley): the listed option the chief's words
+   * amount to (#236). The engine applies that option's clan memory and unresolved tail.
+   */
+  nearestOptionId?: string;
   /** Parley only (#238): what the clan comes to remember. Applied to the parley's own clan. */
   clan?: { kind: ClanMemoryKind; weight: number };
   /** Parley only: a clan thread the meet ends, or one it opens (tagged to the parley's clan). */
