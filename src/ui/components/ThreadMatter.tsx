@@ -1,4 +1,5 @@
-import type { GameState, Pending } from '../../engine/index.ts';
+import type { Action, GameState, Pending } from '../../engine/index.ts';
+import { CLAN_AMENDS_FOOD } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
 import { matterPresenter, matterTitle, threadOf } from '../matterView.ts';
 import { Portrait } from './Portrait.tsx';
@@ -13,11 +14,13 @@ export function ThreadMatter({
   p,
   onSelect,
   onTalk,
+  dispatch,
 }: {
   state: GameState;
   p: Pending;
   onSelect: (id: string) => void;
   onTalk?: (advisorIds: string[]) => void;
+  dispatch?: (a: Action) => void;
 }) {
   const t = threadOf(state, p);
   const presenter = matterPresenter(state, p);
@@ -62,6 +65,15 @@ export function ThreadMatter({
             onClick={() => onTalk?.(presenter ? [presenter.id] : [])}
           >
             Settle it your own way: speak to {presenter?.name ?? 'the council'}
+          </button>
+        ) : t?.clan && dispatch ? (
+          <button
+            type="button"
+            className="primary"
+            data-testid="make-amends"
+            onClick={() => dispatch({ type: 'settleClanThread', id: t.id })}
+          >
+            Send word and meat to make it right ({CLAN_AMENDS_FOOD} food)
           </button>
         ) : (
           <p className="muted small" data-testid="own-way">

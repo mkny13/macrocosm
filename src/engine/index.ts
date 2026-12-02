@@ -39,13 +39,18 @@ export {
   CLAN_SIZE_MIN,
   clanContactStep,
   clanFeelingWords,
+  clanFits,
   clanReportRng,
   clanSeasonRng,
   clanStreamSeed,
   clansAt,
+  DOCTRINE_WEIGHTS,
+  doctrineScalePct,
+  fittingClans,
   initClans,
   moveClans,
   recordClanMemory,
+  rollDoctrine,
 } from './clans.ts';
 export {
   composedScalePct,
@@ -162,10 +167,13 @@ export {
 export { resolveStanding } from './standing.ts';
 export { deltaText, fill, RIVAL_NAME, reportText, scoutExposureText } from './text.ts';
 export {
+  CLAN_AMENDS_FOOD,
   type Closeness,
   DEFAULT_THREAD_PENALTY,
   fireThreads,
+  openClanThreads,
   openThreadLimit,
+  settleClanThread,
   THREAD_BRIEFING,
   THREAD_SIZE_MAX,
   THREAD_SIZE_MIN,

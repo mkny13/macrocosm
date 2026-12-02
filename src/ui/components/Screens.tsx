@@ -199,6 +199,14 @@ export function GameOver({
             })}
           </ul>
         )}
+        {state.neighbourDoctrine && (
+          <p data-testid="neighbour-doctrine">
+            The neighbouring clans{' '}
+            {state.neighbourDoctrine === 'generosity'
+              ? 'warmed to generosity and shrugged at shows of strength.'
+              : 'respected strength and thought little of gifts.'}
+          </p>
+        )}
         <h3>Who they really were</h3>
         <ul className="truth people">
           {state.characters.map((c) => {

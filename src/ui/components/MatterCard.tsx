@@ -70,7 +70,10 @@ export function MatterCard({
     }
   }, [orderKey]);
   if (!p) return null;
-  if (p.threadId) return <ThreadMatter state={state} p={p} onSelect={onSelect} onTalk={onTalk} />;
+  if (p.threadId)
+    return (
+      <ThreadMatter state={state} p={p} onSelect={onSelect} onTalk={onTalk} dispatch={dispatch} />
+    );
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;
   const presenter = presenterOf(state, b);
@@ -117,8 +120,8 @@ export function MatterCard({
             </>
           ) : (
             <>
-              <h3>{fill(b.title, state)}</h3>
-              <p>{fill(b.body, state, presenter)}</p>
+              <h3>{fill(b.title, state, undefined, p.clanId)}</h3>
+              <p>{fill(b.body, state, presenter, p.clanId)}</p>
               {leadNote}
             </>
           )}
@@ -221,7 +224,7 @@ export function MatterCard({
                 className={optionId === o.id ? 'choice chosen' : 'choice'}
                 onClick={() => choose(o.id)}
               >
-                {fill(o.label, state)}
+                {fill(o.label, state, undefined, p.clanId)}
               </button>
             ))}
           </div>
