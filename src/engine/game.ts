@@ -10,6 +10,7 @@ import {
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
+import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
 import {
@@ -277,6 +278,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       treat(state, rng, c, action.treatment);
       break;
     }
+    case 'inspect':
+      if (!inspect(state, rng, action.target)) return false;
+      break;
     case 'setPieceChoice': {
       const ok = reduceSetPieceChoice(state, rng, action);
       if (!ok) return false;
