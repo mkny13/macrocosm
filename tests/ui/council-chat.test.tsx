@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
-import { newGame, reduce, triggerSetPiece } from '../../src/engine/index.ts';
+import { newGame, openParley, reduce, triggerSetPiece } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import type { Action } from '../../src/engine/types.ts';
 import { AdvisorSheet } from '../../src/ui/components/AdvisorSheet.tsx';
@@ -451,5 +451,89 @@ describe('EndSeason set-piece cross-link', () => {
     fireEvent.click(screen.getByTestId('agenda-setpiece'));
     expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
     expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('EndSeason warning for thread-triggered parleys (#283)', () => {
+  const firstClan = (state: ReturnType<typeof newGame>) => Object.keys(state.clans.truth)[0]!;
+  const plainMatter = (state: ReturnType<typeof newGame>) =>
+    state.pending.find((p) => !p.candidates && !p.parley)!;
+  // openParley needs the clan met; a fresh game has met nobody yet.
+  const openTestParley = (
+    state: ReturnType<typeof newGame>,
+    cause: 'thread' | 'ordered',
+    threadId?: string,
+  ) => {
+    const clanId = firstClan(state);
+    if (!state.clans.met.includes(clanId)) state.clans.met.push(clanId);
+    expect(openParley(state, clanId, cause, threadId)).toBe(true);
+    return clanId;
+  };
+
+  it('treats an unanswered thread parley as a lead that will cost the player, not a plain matter', () => {
+    const state = newGame(42);
+    state.pending = [];
+    openTestParley(state, 'thread', 'thread-abc');
+    const parley = state.pending.find((p) => p.parley?.threadId === 'thread-abc')!;
+    expect(parley).toBeDefined();
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^End the season$/i }));
+
+    expect(
+      screen.getByText(/An old lead has come back\. Left unanswered, it will cost you\./i),
+    ).toBeDefined();
+    expect(screen.queryByText(/advisors will act on their own/i)).toBeNull();
+    expect(screen.queryByText(/gain standing/i)).toBeNull();
+
+    // The confirm button still shows because the parley is unanswered.
+    const confirmButton = screen.getByRole('button', {
+      name: /^Let them decide\. End the season\.$/i,
+    });
+    expect(confirmButton).toBeDefined();
+    expect(screen.getByTestId('end-season')).toBe(confirmButton);
+  });
+
+  it('keeps a non-thread parley and an ordinary matter as plain matters that advisors will act on', () => {
+    const state = newGame(42);
+    const ordinary = plainMatter(state);
+    expect(ordinary).toBeDefined();
+    state.pending = [ordinary!];
+    openTestParley(state, 'ordered');
+    const parley = state.pending.find((p) => p.parley && !p.parley.threadId)!;
+    expect(parley).toBeDefined();
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^End the season$/i }));
+
+    expect(
+      screen.getByText(
+        /2 matters still await your word\. Your advisors will act on their own, and gain standing for it\./i,
+      ),
+    ).toBeDefined();
+    expect(screen.queryByText(/will cost you/i)).toBeNull();
+  });
+
+  it('shows both lines with correct counts when a thread lead and a plain matter are both unanswered', () => {
+    const state = newGame(42);
+    const ordinary = plainMatter(state);
+    expect(ordinary).toBeDefined();
+    state.pending = [ordinary!];
+    openTestParley(state, 'thread', 'thread-xyz');
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^End the season$/i }));
+
+    expect(
+      screen.getByText(
+        /1 matter still await your word\. Your advisors will act on their own, and gain standing for it\. An old lead has come back\. Left unanswered, it will cost you\./i,
+      ),
+    ).toBeDefined();
   });
 });
