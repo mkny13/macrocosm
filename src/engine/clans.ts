@@ -262,7 +262,7 @@ export function clanFits(state: GameState, clanId: string, fit: ClanFit): boolea
     case 'kin':
       return has('marriage');
     case 'hungry': {
-      const def = CLANS.find((c) => c.id === clanId);
+      const def = clanIdentity(state, clanId);
       if (!def?.needs.some((n) => n === 'game' || n === 'water')) return false;
       const game = b?.placeId ? state.world.believed[b.placeId]?.traits.game : undefined;
       return state.turn % 4 === 3 || (game !== undefined && game < 45);

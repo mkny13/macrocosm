@@ -4,13 +4,12 @@
 // and memories, so nothing here decides an outcome. Deterministic: it draws only from its own
 // stream (`parleyRng`), never `state.rng`. Rules and caps: docs/decisions/2026-11-30-clan-chief-persona.md.
 
-import { CLANS } from '../content/index.ts';
 import { byId } from './characters.ts';
-import { clanFeelingWords, nearBand } from './clans.ts';
+import { clanFeelingWords, clanIdentity, nearBand } from './clans.ts';
 import { log } from './log.ts';
 import { clamp, Rng } from './rng.ts';
 import { biteThread } from './threads.ts';
-import type { Character, GameState, ParleyCause, Pending, Thread } from './types.ts';
+import type { Character, ClanIdentity, GameState, ParleyCause, Pending, Thread } from './types.ts';
 
 /** Seasons that must pass after a parley opens before the same clan can parley again. */
 export const PARLEY_COOLDOWN = 4;
@@ -42,7 +41,7 @@ export function parleyThread(state: GameState, p: Pending): Thread | undefined {
 /** A met clan with no parley pending and none opened within the cooldown. */
 export function parleyAllowed(state: GameState, clanId: string): boolean {
   if (!state.clans.truth[clanId] || !state.clans.met.includes(clanId)) return false;
-  if (!CLANS.some((c) => c.id === clanId)) return false;
+  if (!clanIdentity(state, clanId)) return false;
   if (state.pending.some((p) => p.parley?.clanId === clanId)) return false;
   const last = state.clans.parleyed?.[clanId];
   return last === undefined || state.turn - last >= PARLEY_COOLDOWN;
@@ -73,7 +72,7 @@ export function openParley(
   };
   state.pending.push(p);
   state.clans.parleyed = { ...(state.clans.parleyed ?? {}), [clanId]: state.turn };
-  const def = CLANS.find((c) => c.id === clanId);
+  const def = clanIdentity(state, clanId);
   if (def) {
     const why =
       cause === 'asked'
@@ -102,7 +101,7 @@ const sizeContradicted = (told: number, real: number): boolean =>
 function settleEmptyMeet(
   state: GameState,
   clanId: string,
-  def: NonNullable<ReturnType<typeof CLANS.find>>,
+  def: ClanIdentity,
   truth: GameState['clans']['truth'][string],
 ): void {
   log(
@@ -147,7 +146,7 @@ export function settleParley(
 ): void {
   const { clanId } = parley;
   settleThread(state, parley, spoke);
-  const def = CLANS.find((c) => c.id === clanId);
+  const def = clanIdentity(state, clanId);
   const truth = state.clans.truth[clanId];
   if (def && truth && parley.emptyMeet) {
     settleEmptyMeet(state, clanId, def, truth);

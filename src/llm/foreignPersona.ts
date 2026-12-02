@@ -5,8 +5,14 @@
 // as numbers, the rival strength, or any advisor's hidden state: words, not numbers. The model
 // phrases; the engine decides (DESIGN.md "Natural language").
 
-import { CLANS, getMotivator } from '../content/index.ts';
-import { clanFeelingWords, type GameState, type Pending, parleyThread } from '../engine/index.ts';
+import { getMotivator } from '../content/index.ts';
+import {
+  clanFeelingWords,
+  clanIdentity,
+  type GameState,
+  type Pending,
+  parleyThread,
+} from '../engine/index.ts';
 
 const TEMPERAMENT: Record<string, string> = {
   proud: 'proud: slights are remembered, and you will not be seen to beg',
@@ -46,7 +52,7 @@ export function buildClanPersona(
   clanId: string,
   matter?: { title: string; stakes: string },
 ): string {
-  const def = CLANS.find((c) => c.id === clanId);
+  const def = clanIdentity(state, clanId);
   const truth = state.clans.truth[clanId];
   if (!def || !truth) return '';
   const motive = getMotivator(def.chief.motivator);
@@ -76,7 +82,7 @@ HOW TO SPEAK
 /** The parley matter as the audience and the judge show it: who is across the fire, and how to voice them. */
 export function parleyBlock(state: GameState, p: Pending): string {
   if (!p.parley) return '';
-  const def = CLANS.find((c) => c.id === p.parley!.clanId);
+  const def = clanIdentity(state, p.parley!.clanId);
   if (!def) return '';
   const speaker = state.characters.find((c) => c.office === 'speaker' && c.alive);
   const lead = parleyThread(state, p);
@@ -85,7 +91,11 @@ export function parleyBlock(state: GameState, p: Pending): string {
     : '';
   return `  This is a face-to-face PARLEY with ${def.chief.name} of ${def.name}.${speaker ? ` ${speaker.name}, the speaker, stands by and translates, and may colour what is said.` : ''}${leadLine} Voice ${def.chief.name} from the persona below; the player is the chief. The words do not settle it: the matter is settled by give_order with this matter_id.
   --- persona of ${def.chief.name} ---
-${buildClanPersona(state, def.id, lead ? { title: lead.title, stakes: lead.stakes } : undefined)
+${buildClanPersona(
+  state,
+  p.parley.clanId,
+  lead ? { title: lead.title, stakes: lead.stakes } : undefined,
+)
   .split('\n')
   .map((l) => `  ${l}`)
   .join('\n')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLANS, getBriefing } from '../../src/content/index.ts';
+import { getBriefing, LEGACY_CLANS as CLANS } from '../../src/content/index.ts';
 import { eligible } from '../../src/engine/briefings.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
@@ -211,7 +211,7 @@ describe('parley triggers', () => {
 
 describe('parley cooldown', () => {
   it('records a clan-requested parley in its season and waits four seasons before another', () => {
-    let s = newGame(96, { clanCount: 4 });
+    let s = newGame(57, { clanCount: 4 });
     while (s.turn < 20 && s.status.kind === 'playing' && !parleys(s).length) {
       s = reduce(s, { type: 'endSeason' });
     }
