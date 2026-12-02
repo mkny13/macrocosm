@@ -65,6 +65,17 @@ describe('judge and parley (#238)', () => {
     expect(next.clans.truth[other]!.memories).toEqual([]);
   });
 
+  it('a negative weight on a memory kind still lands: the kind carries the direction', () => {
+    const { s, o } = parleyGame();
+    const [a] = parseJudgement(verdict({ clan: { kind: 'insult', weight: -99 } }), [o], s);
+    const next = reduce(s, a!);
+    expect(next.pending.some((p) => p.parley)).toBe(false);
+    const t = next.clans.truth[CLAN]!;
+    expect(t.memories.at(-1)).toMatchObject({ kind: 'insult', weight: PARLEY_CLAN_CAP });
+    expect(t.feeling).toBeLessThan(0);
+    expect(next.clans.truth[other]!.memories).toEqual([]);
+  });
+
   it('ignores a clan effect that arrives on an ordinary judged action', () => {
     const { s } = parleyGame();
     const next = reduce(s, {

@@ -163,9 +163,11 @@ function settleJudgedParley(
 ): void {
   const kinds = ['gift', 'debt', 'insult', 'raid', 'marriage'];
   if (a.clan && kinds.includes(a.clan.kind) && Number.isFinite(a.clan.weight)) {
+    // The memory kind carries the direction (an insult sours, a gift warms); the weight is how
+    // strongly it is remembered, so a verdict of -10 on an insult is a strong insult, not nothing.
     applyClanEffect(state, parley.clanId, {
       kind: a.clan.kind,
-      weight: clamp(Math.trunc(a.clan.weight), -PARLEY_CLAN_CAP, PARLEY_CLAN_CAP),
+      weight: clamp(Math.abs(Math.trunc(a.clan.weight)), 0, PARLEY_CLAN_CAP),
     });
   }
   const t = state.threads?.find((x) => x.id === a.endThreadId);
