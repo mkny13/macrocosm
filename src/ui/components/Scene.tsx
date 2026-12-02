@@ -334,15 +334,11 @@ function AdvisorMedallion({
 }) {
   const mood = c.favor > 20 ? 'warm' : c.favor < -20 ? 'cold' : c.fear > 40 ? 'afraid' : 'neutral';
   return (
-    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
-    <g
+    <SvgButton
       className={`advisor mood-${mood}${selected ? ' selected' : ''}`}
       transform={`translate(${x} ${y})`}
-      role="button"
-      tabIndex={0}
-      aria-label={`${c.name}, open dossier`}
-      onClick={() => onSelect(c.id)}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(c.id)}
+      label={`${c.name}, open dossier`}
+      onPress={() => onSelect(c.id)}
     >
       <circle r="34" className="medallion" />
       <image
@@ -357,7 +353,7 @@ function AdvisorMedallion({
       <text y="52" className="scene-name" textAnchor="middle">
         {c.name}
       </text>
-    </g>
+    </SvgButton>
   );
 }
 
@@ -381,17 +377,9 @@ function Lookable({
 }) {
   if (!onPick) return <g>{children}</g>;
   return (
-    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
-    <g
-      className="lookable"
-      role="button"
-      tabIndex={0}
-      aria-label={`Look at ${label}`}
-      onClick={() => onPick(target)}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(target)}
-    >
+    <SvgButton className="lookable" label={`Look at ${label}`} onPress={() => onPick(target)}>
       {children}
-    </g>
+    </SvgButton>
   );
 }
 
@@ -417,5 +405,35 @@ function LookPrompt({
         Never mind
       </button>
     </div>
+  );
+}
+
+/** An SVG group that acts as a button (the one place the scene needs a lint suppression). */
+function SvgButton({
+  className,
+  label,
+  onPress,
+  transform,
+  children,
+}: {
+  className: string;
+  label: string;
+  onPress: () => void;
+  transform?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
+    <g
+      className={className}
+      transform={transform}
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      onClick={onPress}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPress()}
+    >
+      {children}
+    </g>
   );
 }

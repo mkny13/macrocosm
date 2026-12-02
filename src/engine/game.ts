@@ -176,7 +176,11 @@ export function reduce(prev: GameState, action: Action): GameState {
   if (action.type === 'acknowledgeTriumph' && !prev.activeTriumph) return prev;
   const state = workingCopy(prev);
   const rng = Rng.fromState(state.rng);
-  if (!applyAction(state, rng, action)) return prev;
+  const ok =
+    action.type === 'inspect'
+      ? inspect(state, rng, action.target)
+      : applyAction(state, rng, action);
+  if (!ok) return prev;
   state.rng = rng.state();
   return state;
 }
@@ -278,9 +282,6 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       treat(state, rng, c, action.treatment);
       break;
     }
-    case 'inspect':
-      if (!inspect(state, rng, action.target)) return false;
-      break;
     case 'setPieceChoice': {
       const ok = reduceSetPieceChoice(state, rng, action);
       if (!ok) return false;
