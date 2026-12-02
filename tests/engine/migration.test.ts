@@ -313,6 +313,48 @@ describe('migration engine', () => {
     expect(arrivalEntry?.characterId).toBe(hunter.id);
   });
 
+  it('processTravel arrival marks the destination seen and appends it to the trail in order', () => {
+    let state = newGame(405);
+    const here0 = state.world.here;
+    expect(state.world.trail).toEqual([here0]);
+    expect(state.world.believed[here0]!.seenTurn).toBe(0);
+
+    const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
+    hunter.traits.competence = 100;
+    hunter.traits.loyalty = 100;
+
+    // First leg: cane-spring -> freshwater-sea (1 season on the road).
+    const first = 'freshwater-sea';
+    state.pending = [
+      {
+        briefingId: 'break-camp',
+        instanceId: 'trail-1',
+        turn: state.turn,
+        options: buildMigrationOptions(state),
+      },
+    ];
+    state = reduce(state, {
+      type: 'order',
+      order: { instanceId: 'trail-1', optionId: `move:${first}`, delegateId: hunter.id },
+    });
+    state = reduce(state, { type: 'endSeason' }); // departure season in camp
+    const arrivalTurn = state.turn; // processTravel runs at this turn, then endSeason increments
+    state = reduce(state, { type: 'endSeason' }); // arrival
+    expect(state.world.here).toBe(first);
+    expect(state.world.believed[first]!.seenTurn).toBe(arrivalTurn);
+    expect(state.world.trail).toEqual([here0, first]);
+
+    // Second leg: walk to oak-ridge; arrival appends it after the first.
+    const second = 'oak-ridge';
+    const departTurn = state.turn;
+    state.world.travel = { to: second, seasonsLeft: 1, startedTurn: departTurn - 1 };
+    const secondArrivalTurn = state.turn;
+    state = reduce(state, { type: 'endSeason' });
+    expect(state.world.here).toBe(second);
+    expect(state.world.believed[second]!.seenTurn).toBe(secondArrivalTurn);
+    expect(state.world.trail).toEqual([here0, first, second]);
+  });
+
   it('staying N seasons in a row lowers true game down to floor, and recovers while away', () => {
     let state = newGame(506);
     const startPlace = state.world.here;

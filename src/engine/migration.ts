@@ -206,7 +206,7 @@ export function processTravel(state: GameState, rng?: Rng): void {
       : undefined;
     state.world.here = destination;
     state.world.travel = undefined;
-    revealPlace(state, destination, undefined, rng);
+    revealPlace(state, destination, undefined, rng, true);
 
     const destBelief = state.world.believed[destination];
     const revealedTraits = destBelief?.traits ? { ...destBelief.traits } : undefined;

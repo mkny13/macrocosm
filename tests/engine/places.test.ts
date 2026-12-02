@@ -149,6 +149,53 @@ describe('places engine logic', () => {
     }
   });
 
+  it('newGame marks the starting place seen with seenTurn and a one-entry trail', () => {
+    const s = newGame(42);
+    const here = s.world.here;
+
+    expect(s.world.believed[here]!.seenTurn).toBe(s.turn);
+    expect(s.world.trail).toEqual([here]);
+
+    // Neighbours revealed at the start are reported-only: no seenTurn, not on the trail.
+    const neighbors = getNeighbors(here);
+    expect(neighbors.length).toBeGreaterThan(0);
+    for (const n of neighbors) {
+      expect(s.world.believed[n]!.seenTurn).toBeUndefined();
+      expect(s.world.trail).not.toContain(n);
+    }
+  });
+
+  it('a place revealed only by a scout has no seenTurn and never enters the trail', () => {
+    const s = newGame(10);
+    const unrevealedId = Object.keys(s.world.places).find((id) => !s.world.believed[id]);
+    expect(unrevealedId).toBeDefined();
+
+    revealPlace(s, unrevealedId!, 'scout-1');
+
+    const belief = s.world.believed[unrevealedId!];
+    expect(belief).toBeDefined();
+    expect(belief?.reportedBy).toBe('scout-1');
+    expect(belief?.seenTurn).toBeUndefined();
+    expect(s.world.trail ?? []).not.toContain(unrevealedId!);
+  });
+
+  it('revealPlace with seen appends to the trail in visit order, capped at the most recent 12', () => {
+    const s = newGame(7);
+    const ids = Object.keys(s.world.places);
+    const visits: string[] = [];
+    for (let i = 0; i < 15; i++) {
+      const id = ids[i % ids.length]!;
+      revealPlace(s, id, undefined, undefined, true);
+      visits.push(id);
+      // The just-visited place is marked seen at the current turn.
+      expect(s.world.believed[id]!.seenTurn).toBe(s.turn);
+    }
+
+    expect(s.world.trail!.length).toBe(12);
+    expect(s.world.trail).toEqual(visits.slice(-12));
+    expect(s.world.trail![s.world.trail!.length - 1]).toBe(visits[visits.length - 1]);
+  });
+
   it('getNeighbors returns alphabetically sorted unique neighbours', () => {
     const s = newGame(1);
     const neighbors = getNeighbors(s.world.here);
