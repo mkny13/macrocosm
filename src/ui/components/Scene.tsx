@@ -165,33 +165,29 @@ export function Scene({
             <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
             {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
             <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
-            <Lookable target="people" label="the people" onPick={onLook ? setLooking : undefined}>
-              {Array.from({ length: tents }, (_, i) => {
-                const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
-                return (
-                  <SceneIcon
-                    key={`tent${i}`}
-                    name="tipi"
-                    x={p.x}
-                    y={p.y}
-                    size={42}
-                    className="tent"
-                  />
-                );
-              })}
-            </Lookable>
-            <Lookable target="stores" label="the baskets" onPick={onLook ? setLooking : undefined}>
-              {Array.from({ length: stores }, (_, i) => (
+            {Array.from({ length: tents }, (_, i) => {
+              const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+              return (
                 <SceneIcon
-                  key={`f${i}`}
-                  name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
-                  x={300 + (i % 4) * 26}
-                  y={300 + Math.floor(i / 4) * 28}
-                  size={26}
-                  className="store"
+                  key={`tent${i}`}
+                  name="tipi"
+                  x={p.x}
+                  y={p.y}
+                  size={42}
+                  className="tent"
                 />
-              ))}
-            </Lookable>
+              );
+            })}
+            {Array.from({ length: stores }, (_, i) => (
+              <SceneIcon
+                key={`f${i}`}
+                name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
+                x={300 + (i % 4) * 26}
+                y={300 + Math.floor(i / 4) * 28}
+                size={26}
+                className="store"
+              />
+            ))}
             {Array.from({ length: lore }, (_, i) => (
               <SceneIcon
                 key={`l${i}`}
@@ -202,25 +198,17 @@ export function Scene({
                 className="lore"
               />
             ))}
-            <Lookable target="warriors" label="the spears" onPick={onLook ? setLooking : undefined}>
-              {Array.from({ length: spears }, (_, i) => (
-                <SceneIcon
-                  key={`w${i}`}
-                  name="stone-spear"
-                  x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
-                  y={CY + 215 + Math.floor(i / 9) * 24}
-                  size={30}
-                  className="warrior"
-                />
-              ))}
-            </Lookable>
-            <Lookable
-              target="sick"
-              label="the fire and the sick"
-              onPick={onLook ? setLooking : undefined}
-            >
-              <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
-            </Lookable>
+            {Array.from({ length: spears }, (_, i) => (
+              <SceneIcon
+                key={`w${i}`}
+                name="stone-spear"
+                x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
+                y={CY + 215 + Math.floor(i / 9) * 24}
+                size={30}
+                className="warrior"
+              />
+            ))}
+            <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
 
             {/* The council around the fire */}
             {council.map((c, i) => {
@@ -238,6 +226,31 @@ export function Scene({
                 />
               );
             })}
+
+            {/* Tappable spots, drawn last so they sit on top: go and look at one thing */}
+            {onLook && (
+              <g className="lookables">
+                <Lookable target="people" label="the people" onPick={setLooking}>
+                  <ellipse cx={CX} cy={CY} rx="214" ry="133" className="look-spot look-ring" />
+                </Lookable>
+                <Lookable target="stores" label="the baskets" onPick={setLooking}>
+                  <rect x="288" y="284" width="126" height="92" rx="10" className="look-spot" />
+                </Lookable>
+                <Lookable target="warriors" label="the spears" onPick={setLooking}>
+                  <rect
+                    x={CX - 120}
+                    y={CY + 196}
+                    width="240"
+                    height="64"
+                    rx="10"
+                    className="look-spot"
+                  />
+                </Lookable>
+                <Lookable target="sick" label="the fire and the sick" onPick={setLooking}>
+                  <circle cx={CX} cy={CY} r="36" className="look-spot" />
+                </Lookable>
+              </g>
+            )}
 
             {/* Believed current camp place name */}
             <text x={CX} y={CY + 185} className="scene-label camp-name" textAnchor="middle">
@@ -377,7 +390,7 @@ function Lookable({
 }) {
   if (!onPick) return <g>{children}</g>;
   return (
-    <SvgButton className="lookable" label={`Look at ${label}`} onPress={() => onPick(target)}>
+    <SvgButton className="lookable" label={`Inspect ${label}`} onPress={() => onPick(target)}>
       {children}
     </SvgButton>
   );
