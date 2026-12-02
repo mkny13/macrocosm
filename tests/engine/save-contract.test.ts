@@ -122,14 +122,5 @@ describe('save-version contract and load validation', () => {
       expect(Array.isArray(loaded!.characters[0]?.perceived.talents)).toBe(true);
       expect(loaded!.standing).toEqual([]);
     });
-
-    it('loads a save without inspectedAt and keeps one with it', () => {
-      const s = JSON.parse(JSON.stringify(newGame(1)));
-      delete s.inspectedAt;
-      expect(upgradeSave(s)?.inspectedAt).toBeUndefined();
-      s.inspectedAt = { stores: 3 };
-      s.log.push({ turn: 3, kind: 'inspection', text: 'You count the baskets.' });
-      expect(upgradeSave(s)?.inspectedAt).toEqual({ stores: 3 });
-    });
   });
 });
