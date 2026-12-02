@@ -29,6 +29,7 @@ import {
   WIN_POPULATION,
   yearOf,
 } from './log.ts';
+import { openParley } from './parley.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
@@ -237,6 +238,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'openThread':
       if (!openThread(state, action)) return false;
+      break;
+    case 'meetClan':
+      if (!openParley(state, action.clanId, 'ordered')) return false;
       break;
     case 'tickThread':
       if (!tickThread(state, action.id, action.by)) return false;

@@ -93,6 +93,8 @@ export interface ClanState {
   believed: Record<string, ClanBelief | undefined>;
   /** Clan ids the band has met. */
   met: string[];
+  /** Turn each clan's last parley opened, for the per-clan cooldown (#238). */
+  parleyed?: Record<string, number>;
 }
 
 export interface Traits {
@@ -222,7 +224,11 @@ export interface Pending {
   threadText?: { presenterId?: string; situation: string; ways: string[] };
   /** True when the thread broke into the season's talk early, as an interruption (#172). */
   interrupted?: boolean;
+  /** A face-to-face meet with a clan's chief (#238). Briefing id is `parley-<clan>`. */
+  parley?: { clanId: string; cause: ParleyCause; threadId?: string };
 }
+
+export type ParleyCause = 'thread' | 'asked' | 'ordered';
 
 /** An interruption planned for this season: a thread that will break into the talk (#172). */
 export interface Interruption {
@@ -496,7 +502,10 @@ export type Action =
       size: number;
       about: string[];
       penalty?: JudgedEffects;
+      /** The clan this lead is with; only a met clan is kept (#238). */
+      clanId?: string;
     }
+  | { type: 'meetClan'; clanId: string }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
   /** The season's planned interruption breaks into the talk (#172). */
@@ -537,6 +546,8 @@ export interface Thread {
   status: ThreadStatus;
   penalty: JudgedEffects;
   escalations: number;
+  /** The met clan this lead is with; when it fires, the come-back is a parley (#238). */
+  clanId?: string;
   /** Season its come-back matter was answered or ignored. It may still escalate just after. */
   ended?: number;
 }
@@ -592,4 +603,8 @@ export interface JudgedAction {
   report: string;
   /** Why the judge set the fortune roll aside, when it did. Kept for audit; never shown in play. */
   bent?: string;
+  /** Parley only (#238): what the clan comes to remember. Applied to the parley's own clan. */
+  clan?: { kind: ClanMemoryKind; weight: number };
+  /** Parley only: a clan thread the meet ends, or one it opens (tagged to the parley's clan). */
+  endThreadId?: string;
 }

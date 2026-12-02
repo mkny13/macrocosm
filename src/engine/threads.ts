@@ -6,6 +6,7 @@
 import { byId, living } from './characters.ts';
 import { capJudged, JUDGED_CAP } from './judged.ts';
 import { log } from './log.ts';
+import { openParley } from './parley.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import type { GameState, JudgedEffects, Thread, ThreadEnd } from './types.ts';
@@ -61,7 +62,14 @@ const size = (n: unknown) =>
 
 export function openThread(
   state: GameState,
-  a: { title: string; stakes: string; size: number; about: string[]; penalty?: JudgedEffects },
+  a: {
+    title: string;
+    stakes: string;
+    size: number;
+    about: string[];
+    penalty?: JudgedEffects;
+    clanId?: string;
+  },
 ): boolean {
   const title = clip(a.title, 80);
   const stakes = clip(a.stakes, 300);
@@ -81,6 +89,8 @@ export function openThread(
     status: 'open',
     penalty: Object.keys(penalty).length ? penalty : DEFAULT_THREAD_PENALTY,
     escalations: 0,
+    // Only a clan the band has met can be a lead's other party (#238).
+    ...(a.clanId && state.clans.met.includes(a.clanId) ? { clanId: a.clanId } : {}),
   };
   state.threads = keep([...(state.threads ?? []), t]);
   return true;
@@ -179,7 +189,10 @@ export function tickThreads(state: GameState, rng: Rng): void {
 export function fireThreads(state: GameState): void {
   for (const t of open(state)) {
     if (t.clock.filled < t.clock.size) continue;
+    // A lead with a clan comes back as a face-to-face meet when one can be held (#238).
+    // The thread stays fired until the meet is answered; ignoring the meet costs its penalty.
     t.status = 'fired';
+    if (t.clanId && openParley(state, t.clanId, 'thread', t.id)) continue;
     state.pending.push({
       briefingId: THREAD_BRIEFING,
       instanceId: `b${state.nextId++}`,
@@ -189,23 +202,36 @@ export function fireThreads(state: GameState): void {
   }
 }
 
-/** A fired thread whose matter is still unsettled at season's end bites, then is resolved. */
+/** What neglecting a fired thread costs: its penalty lands, the thread ends, the chief hears. */
+export function biteThread(state: GameState, t: Thread): void {
+  const fx = capJudged(t.penalty, JUDGED_CAP);
+  const who = t.about.map((id) => byId(state, id)).find((c) => c?.alive);
+  if (who) applyTrueEffects(state, who, fx);
+  else {
+    applyResources(state.resources, fx.resources);
+    state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
+  }
+  // The chief hears of the loss: it happens in plain sight.
+  applyResources(state.believed, fx.resources);
+  t.status = 'resolved';
+  t.ended = state.turn;
+  log(state, 'court', `Left unanswered, it came to cost you: ${t.title}.`, who?.id);
+}
+
+/**
+ * A fired thread whose matter is still unsettled at season's end bites, then is resolved. A
+ * clan meet counts as answered only if the chief ordered something other than leaving (#238).
+ */
 export function ignoreFiredThreads(state: GameState): void {
   for (const t of state.threads ?? []) {
     if (t.status !== 'fired') continue;
-    if (!state.pending.some((p) => p.threadId === t.id)) continue;
-    const fx = capJudged(t.penalty, JUDGED_CAP);
-    const who = t.about.map((id) => byId(state, id)).find((c) => c?.alive);
-    if (who) applyTrueEffects(state, who, fx);
-    else {
-      applyResources(state.resources, fx.resources);
-      state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
-    }
-    // The chief hears of the loss: it happens in plain sight.
-    applyResources(state.believed, fx.resources);
-    state.pending = state.pending.filter((p) => p.threadId !== t.id);
-    t.status = 'resolved';
-    t.ended = state.turn;
-    log(state, 'court', `Left unanswered, it came to cost you: ${t.title}.`, who?.id);
+    const matter = (p: { threadId?: string; parley?: { threadId?: string } }) =>
+      p.threadId === t.id || p.parley?.threadId === t.id;
+    if (!state.pending.some(matter)) continue;
+    const meet = state.pending.find((p) => p.parley?.threadId === t.id);
+    const order = meet ? state.orders.find((o) => o.instanceId === meet.instanceId) : undefined;
+    if (order && order.optionId !== 'leave') continue;
+    state.pending = state.pending.filter((p) => !matter(p));
+    biteThread(state, t);
   }
 }

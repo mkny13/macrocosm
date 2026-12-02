@@ -4,6 +4,7 @@ import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts'
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
+import { PARLEY_BRIEFINGS } from './parley.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type ArrivalDef,
@@ -39,6 +40,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
   ...CLAN_BRIEFINGS,
+  ...PARLEY_BRIEFINGS,
 ].map((b) => briefingSchema.parse(b));
 export const FACTORS: readonly FactorDef[] = RAW_FACTORS.map((f) => factorSchema.parse(f));
 export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
