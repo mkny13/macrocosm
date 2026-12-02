@@ -32,6 +32,10 @@ function run(seed: number, seasons: number, keep: (s: GameState) => Thread[]) {
   for (let i = 0; i < seasons && s.status.kind === 'playing'; i++) {
     s = { ...s, threads: keep(s) };
     s = reduce(s, { type: 'endSeason' });
+    // A coup now stops the clock until the chief answers it (#259); this harness always bargains.
+    const crisis = s.pending.find((p) => p.crisis);
+    if (crisis)
+      s = reduce(s, { type: 'answerCrisis', instanceId: crisis.instanceId, choice: 'bargain' });
     if (s.interruption) {
       planned.push(s.interruption);
       s = reduce(s, { type: 'interrupt' });

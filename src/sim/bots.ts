@@ -1,4 +1,5 @@
 import { BRIEFINGS, getSetPiece, getStandingDirective } from '../content/index.ts';
+import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { reduce } from '../engine/game.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
@@ -84,7 +85,36 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
 }
 
 /** Gives random orders to random council members; never treats anyone. */
+/** The coup crisis, answered by sight only (believed values), when the sensible bot plays. */
+function sensibleCrisisAnswer(state: GameState): Action {
+  const p = crisisPending(state)!;
+  const plotter = state.characters.find((c) => c.id === p.crisis?.plotterId);
+  const others = state.characters.filter((c) => c.alive && c.id !== plotter?.id);
+  const loyalSide = others.filter((c) => c.perceived.loyalty >= 50 && c.plotting === 0).length;
+  const ours =
+    20 +
+    Math.floor(state.believed.cohesion / 4) +
+    Math.floor(state.believed.warriors / 5) +
+    loyalSide * 12;
+  const theirs = plotter?.power ?? 50;
+  return {
+    type: 'answerCrisis',
+    instanceId: p.instanceId,
+    choice: ours > theirs ? 'fight' : 'bargain',
+  };
+}
+
 export const randomBot: Bot = (state, rng) => {
+  const crisis = crisisPending(state);
+  if (crisis) {
+    return [
+      {
+        type: 'answerCrisis',
+        instanceId: crisis.instanceId,
+        choice: rng.pick(['fight', 'bargain', 'flee'] as const),
+      },
+    ];
+  }
   const council = state.characters.filter((c) => c.alive);
   const spActions = botSetPieceActions(state, rng, false);
   const pendingActions: Action[] = state.pending.flatMap((p): Action[] => {
@@ -184,6 +214,7 @@ function standingActions(
 
 /** Distributes tasks across eligible council members to avoid overloading any single advisor. */
 export const sensibleBot: Bot = (state, rng) => {
+  if (crisisPending(state)) return [sensibleCrisisAnswer(state)];
   const council = state.characters.filter((c) => c.alive);
   const assigned = new Map<string, number>(council.map((c) => [c.id, c.load]));
   const spActions = botSetPieceActions(state, rng, true);
@@ -294,6 +325,7 @@ export const sensibleBot: Bot = (state, rng) => {
 
 /** Always delegates to the highest-perceived-competence advisor, testing that over-reliance triggers burnout. */
 export const favouriteBot: Bot = (state, rng) => {
+  if (crisisPending(state)) return [sensibleCrisisAnswer(state)];
   const council = state.characters.filter((c) => c.alive);
   const spActions = botSetPieceActions(state, rng, false);
   const favourite = [...council].sort(
@@ -362,7 +394,7 @@ export function classifyLoss(state: GameState): LossClassification {
   if (state.status.kind !== 'lost') {
     throw new Error('classifyLoss called on a non-lost game');
   }
-  if (state.status.reason.includes('seized power')) {
+  if (isCoupLoss(state.status.reason)) {
     return 'coup';
   }
   // A raid caused loss if there was a recent unrepelled raid, whether reported truthfully ("could not hold")

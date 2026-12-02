@@ -127,6 +127,8 @@ export const briefingSchema = z
     clanFit: clanFitSchema.optional(),
     /** A face-to-face meet with that clan's chief (#238). Never drawn at random. */
     parley: z.boolean().optional(),
+    /** A coup the chief must answer (#259). Opened by the engine, never drawn at random. */
+    crisis: z.boolean().optional(),
   })
   .strict();
 

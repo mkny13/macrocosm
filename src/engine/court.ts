@@ -1,5 +1,6 @@
 import { getMemoryDecay, getMotivator, getQuirkModifiers, MEMORY_KINDS } from '../content/index.ts';
 import { byId, living } from './characters.ts';
+import { startCrisis } from './crisis.ts';
 import { removeCharacter } from './lifecycle.ts';
 import { log, seasonOf } from './log.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -159,16 +160,8 @@ export function court(state: GameState, rng: Rng): void {
       loyal.reduce((s, c) => s + Math.floor(c.power / 2), 0);
     const attack = plotter.power + rng.int(0, 30) + (plotter.office === 'warleader' ? 10 : 0);
     if (attack > defense) {
-      state.status = {
-        kind: 'lost',
-        reason: `${plotter.name} seized power. Your council did not save you.`,
-      };
-      log(
-        state,
-        'coup',
-        `${plotter.name} and their followers come for you in the night. You are overthrown.`,
-        plotter.id,
-      );
+      // The coup breaks, but the reign does not end: the chief answers it (#259).
+      startCrisis(state, rng, plotter, council);
       return;
     }
     removeCharacter(state, rng, plotter, 'coup', council);

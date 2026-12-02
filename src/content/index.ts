@@ -1,6 +1,7 @@
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
 import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLANS } from './clans.ts';
+import { COUP_CRISIS_BRIEFING } from './crisis.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
@@ -47,6 +48,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...CLAN_BRIEFINGS,
   ...CLAN_SEEDS,
   ...PARLEY_BRIEFINGS,
+  COUP_CRISIS_BRIEFING,
 ].map((b) => briefingSchema.parse(b));
 export const FACTORS: readonly FactorDef[] = RAW_FACTORS.map((f) => factorSchema.parse(f));
 export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
@@ -78,6 +80,7 @@ export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
 );
 
 export { ASH_CLAN_ID } from './clans.ts';
+export * from './crisis.ts';
 export * from './intro.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
