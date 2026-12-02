@@ -4,6 +4,7 @@ import { RAW_CLANS } from './clans.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
+import { INSPECTION_RULES, RAW_INSPECTIONS } from './inspections.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
 import { PARLEY_BRIEFINGS } from './parley.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
@@ -18,6 +19,9 @@ import {
   environmentEventSchema,
   type FactorDef,
   factorSchema,
+  type InspectionDef,
+  inspectionRulesSchema,
+  inspectionSchema,
   interruptionLineSchema,
   type PlaceDef,
   placeDefSchema,
@@ -65,6 +69,10 @@ export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMEN
 export const STANDING_DIRECTIVES: readonly StandingDirectiveDef[] = TRIBAL_STANDING.map((s) =>
   standingDirectiveSchema.parse(s),
 );
+export const INSPECTIONS: readonly InspectionDef[] = RAW_INSPECTIONS.map((i) =>
+  inspectionSchema.parse(i),
+);
+export const INSPECTION_CONFIG = inspectionRulesSchema.parse(INSPECTION_RULES);
 export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
   setPieceDefSchema.parse(sp),
 );

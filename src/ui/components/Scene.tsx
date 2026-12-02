@@ -1,5 +1,12 @@
-import { useMemo } from 'react';
-import { type Character, type GameState, RIVAL_NAME, seasonOf } from '../../engine/index.ts';
+import { useMemo, useState } from 'react';
+import {
+  type Character,
+  type GameState,
+  type InspectTarget,
+  inspectRefusal,
+  RIVAL_NAME,
+  seasonOf,
+} from '../../engine/index.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
 import './Scene.css';
@@ -42,11 +49,15 @@ export function Scene({
   state,
   onSelect,
   selectedId,
+  onLook,
 }: {
   state: GameState;
   onSelect: (id: string) => void;
   selectedId: string | null;
+  /** Go and look at one thing (costs 1 attention). Without it the scene is not tappable. */
+  onLook?: (target: InspectTarget) => void;
 }) {
+  const [looking, setLooking] = useState<InspectTarget | null>(null);
   const b = state.believed;
   const season = seasonOf(state.turn);
   const council = state.characters.filter((c) => c.alive);
@@ -216,6 +227,31 @@ export function Scene({
               );
             })}
 
+            {/* Tappable spots, drawn last so they sit on top: go and look at one thing */}
+            {onLook && (
+              <g className="lookables">
+                <Lookable target="people" label="the people" onPick={setLooking}>
+                  <ellipse cx={CX} cy={CY} rx="214" ry="133" className="look-spot look-ring" />
+                </Lookable>
+                <Lookable target="stores" label="the baskets" onPick={setLooking}>
+                  <rect x="288" y="284" width="126" height="92" rx="10" className="look-spot" />
+                </Lookable>
+                <Lookable target="warriors" label="the spears" onPick={setLooking}>
+                  <rect
+                    x={CX - 120}
+                    y={CY + 196}
+                    width="240"
+                    height="64"
+                    rx="10"
+                    className="look-spot"
+                  />
+                </Lookable>
+                <Lookable target="sick" label="the fire and the sick" onPick={setLooking}>
+                  <circle cx={CX} cy={CY} r="36" className="look-spot" />
+                </Lookable>
+              </g>
+            )}
+
             {/* Believed current camp place name */}
             <text x={CX} y={CY + 185} className="scene-label camp-name" textAnchor="middle">
               {hereName}
@@ -280,6 +316,17 @@ export function Scene({
         )}
       </svg>
 
+      {looking && onLook && (
+        <LookPrompt
+          target={looking}
+          refusal={inspectRefusal(state)}
+          onGo={() => {
+            onLook(looking);
+            setLooking(null);
+          }}
+          onClose={() => setLooking(null)}
+        />
+      )}
       <div className="hud-note">All numbers are what you've been told.</div>
     </div>
   );
@@ -300,15 +347,11 @@ function AdvisorMedallion({
 }) {
   const mood = c.favor > 20 ? 'warm' : c.favor < -20 ? 'cold' : c.fear > 40 ? 'afraid' : 'neutral';
   return (
-    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
-    <g
+    <SvgButton
       className={`advisor mood-${mood}${selected ? ' selected' : ''}`}
       transform={`translate(${x} ${y})`}
-      role="button"
-      tabIndex={0}
-      aria-label={`${c.name}, open dossier`}
-      onClick={() => onSelect(c.id)}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(c.id)}
+      label={`${c.name}, open dossier`}
+      onPress={() => onSelect(c.id)}
     >
       <circle r="34" className="medallion" />
       <image
@@ -323,6 +366,87 @@ function AdvisorMedallion({
       <text y="52" className="scene-name" textAnchor="middle">
         {c.name}
       </text>
+    </SvgButton>
+  );
+}
+
+const LOOK_WORDS: Record<InspectTarget, string> = {
+  stores: 'Count the baskets yourself',
+  warriors: 'Walk the line of spears',
+  people: 'Walk among the tents',
+  sick: 'Sit with the sick',
+};
+
+function Lookable({
+  target,
+  label,
+  onPick,
+  children,
+}: {
+  target: InspectTarget;
+  label: string;
+  onPick?: (t: InspectTarget) => void;
+  children: React.ReactNode;
+}) {
+  if (!onPick) return <g>{children}</g>;
+  return (
+    <SvgButton className="lookable" label={`Inspect ${label}`} onPress={() => onPick(target)}>
+      {children}
+    </SvgButton>
+  );
+}
+
+function LookPrompt({
+  target,
+  refusal,
+  onGo,
+  onClose,
+}: {
+  target: InspectTarget;
+  refusal: string | null;
+  onGo: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="look-prompt" role="dialog" aria-label="Go and look">
+      <strong>{LOOK_WORDS[target]}</strong>
+      <button type="button" className="look-go" disabled={refusal !== null} onClick={onGo}>
+        Go and look · 1 attention
+      </button>
+      {refusal && <span className="look-why">{refusal}</span>}
+      <button type="button" className="look-close" onClick={onClose}>
+        Never mind
+      </button>
+    </div>
+  );
+}
+
+/** An SVG group that acts as a button (the one place the scene needs a lint suppression). */
+function SvgButton({
+  className,
+  label,
+  onPress,
+  transform,
+  children,
+}: {
+  className: string;
+  label: string;
+  onPress: () => void;
+  transform?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
+    <g
+      className={className}
+      transform={transform}
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      onClick={onPress}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPress()}
+    >
+      {children}
     </g>
   );
 }

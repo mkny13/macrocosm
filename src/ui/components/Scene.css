@@ -273,3 +273,57 @@
   padding: 1px 6px;
   border-radius: 4px;
 }
+
+.lookable {
+  cursor: pointer;
+}
+.look-spot {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+.look-ring {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 56;
+  pointer-events: stroke;
+}
+.lookable:hover .look-spot,
+.lookable:focus-visible .look-spot {
+  stroke: rgba(255, 220, 140, 0.9);
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+}
+.lookable:focus-visible {
+  outline: none;
+}
+
+.look-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: center;
+  max-width: calc(100% - 20px);
+  padding: 8px 12px;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--scene-ink);
+  background: rgba(255, 248, 232, 0.96);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.look-prompt button {
+  min-height: 36px;
+  padding: 4px 12px;
+  font: inherit;
+}
+.look-why {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 0.75rem;
+}

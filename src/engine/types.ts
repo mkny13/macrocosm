@@ -337,7 +337,8 @@ export type LogKind =
   | 'coup'
   | 'era'
   | 'tech'
-  | 'threat';
+  | 'threat'
+  | 'inspection';
 
 export interface LogEntry {
   turn: number;
@@ -463,6 +464,8 @@ export interface GameState {
   lastInterruption?: number;
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
+  /** Turn each target was last inspected by the chief. Absent on old saves. */
+  inspectedAt?: Partial<Record<InspectTarget, number>>;
 }
 
 export interface SetPieceChoice {
@@ -487,6 +490,8 @@ export interface ActiveSetPiece {
   choices: Record<number, SetPieceChoice>;
   resolution?: SetPieceResolution;
 }
+
+export type InspectTarget = 'stores' | 'warriors' | 'people' | 'sick';
 
 export type Treatment = 'praise' | 'reward' | 'rebuke' | 'banish';
 
@@ -558,6 +563,8 @@ export type Action =
       ways: string[];
     }
   | { type: 'treat'; characterId: string; treatment: Treatment }
+  /** Go and look at one thing near at hand: costs 1 attention, learns its exact truth (#292). */
+  | { type: 'inspect'; target: InspectTarget }
   | { type: 'endSeason' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }

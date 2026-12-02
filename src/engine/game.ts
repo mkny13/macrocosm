@@ -10,6 +10,7 @@ import {
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
+import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
 import {
@@ -175,7 +176,11 @@ export function reduce(prev: GameState, action: Action): GameState {
   if (action.type === 'acknowledgeTriumph' && !prev.activeTriumph) return prev;
   const state = workingCopy(prev);
   const rng = Rng.fromState(state.rng);
-  if (!applyAction(state, rng, action)) return prev;
+  const ok =
+    action.type === 'inspect'
+      ? inspect(state, rng, action.target)
+      : applyAction(state, rng, action);
+  if (!ok) return prev;
   state.rng = rng.state();
   return state;
 }

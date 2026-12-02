@@ -336,6 +336,7 @@ export function App() {
                     <Scene
                       state={state}
                       selectedId={null}
+                      onLook={(target) => safeDispatch({ type: 'inspect', target })}
                       onSelect={(id) => {
                         setLooking(false);
                         openAdvisor(id);
@@ -380,7 +381,14 @@ export function App() {
         phone={isPhone}
         view={view}
         inert={showSummary}
-        camp={<Scene state={state} selectedId={selected} onSelect={openAdvisor} />}
+        camp={
+          <Scene
+            state={state}
+            selectedId={selected}
+            onSelect={openAdvisor}
+            onLook={(target) => safeDispatch({ type: 'inspect', target })}
+          />
+        }
         map={
           <MapOfReports
             believed={state.world.believed}
