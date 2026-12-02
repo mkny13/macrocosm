@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ASH_CLAN_ID, CLANS, PLACES } from '../../src/content/index.ts';
 import type { ClanSetting, GameState } from '../../src/engine/index.ts';
 import {
+  applyClanEffect,
   CLAN_FEELING_MAX,
   CLAN_FEELING_MIN,
   CLAN_SIZE_MAX,
@@ -124,6 +125,28 @@ describe('clan movement', () => {
 });
 
 describe('clan helpers', () => {
+  it.each([
+    ['gift', -5, -5],
+    ['insult', -10, 10],
+    ['gift', -30, -20],
+  ] as const)('applies a %s memory of weight %i with its sign and cap', (kind, weight, delta) => {
+    const s = newGame(2, { clanCount: 1 });
+    const t = s.clans.truth[ASH_CLAN_ID]!;
+    t.feeling = 0;
+    applyClanEffect(s, ASH_CLAN_ID, { kind, weight }, false);
+    expect(t.memories).toHaveLength(1);
+    expect(t.memories[0]).toMatchObject({ kind, weight: Math.max(-20, weight) });
+    expect(t.feeling).toBe(delta);
+    expect(Math.sign(t.feeling)).toBe(Math.sign(delta));
+  });
+
+  it('does not apply a zero-weight clan effect', () => {
+    const s = newGame(2, { clanCount: 1 });
+    const before = structuredClone(s.clans.truth[ASH_CLAN_ID]);
+    applyClanEffect(s, ASH_CLAN_ID, { kind: 'gift', weight: 0 });
+    expect(s.clans.truth[ASH_CLAN_ID]).toEqual(before);
+  });
+
   it('words, memories and clansAt', () => {
     const s = newGame(2, { clanCount: 2 });
     expect(clanFeelingWords(-90)).toBe('hostile');
