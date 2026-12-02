@@ -100,8 +100,15 @@ export function bargainRefusal(plotter: Character): number {
   );
 }
 
-function loseReign(state: GameState, reason: string): void {
-  state.status = { kind: 'lost', reason };
+/** The ending text carries the betrayal, since the game-over screen shows only the reason. */
+function loseReign(state: GameState, crisis: CoupCrisis, reason: string): void {
+  const turned = crisis.turnedId ? byId(state, crisis.turnedId) : undefined;
+  const plotter = byId(state, crisis.plotterId);
+  const reveal =
+    turned && plotter
+      ? ` ${fillLine(CRISIS_LINES.turned, { turned: turned.name, plotter: plotter.name })}`
+      : '';
+  state.status = { kind: 'lost', reason: `${reason}${reveal}` };
 }
 
 function fight(state: GameState, rng: Rng, p: Pending, crisis: CoupCrisis, worse: number): void {
@@ -111,7 +118,7 @@ function fight(state: GameState, rng: Rng, p: Pending, crisis: CoupCrisis, worse
   const vars = { plotter: plotter.name };
   if (!win) {
     log(state, 'coup', fillLine(CRISIS_LINES.fightLost, vars), plotter.id);
-    loseReign(state, fillLine(CRISIS_LINES.fightLost, vars));
+    loseReign(state, crisis, fillLine(CRISIS_LINES.fightLost, vars));
     return;
   }
   const loyal = crisis.loyalIds.map((id) => byId(state, id)).filter((c) => c?.alive);
@@ -189,7 +196,7 @@ export function answerCrisis(
   }
   if (choice === 'flee') {
     log(state, 'coup', fillLine(CRISIS_LINES.fled, { plotter: plotter.name }), plotter.id);
-    loseReign(state, fillLine(CRISIS_LINES.fled, { plotter: plotter.name }));
+    loseReign(state, crisis, fillLine(CRISIS_LINES.fled, { plotter: plotter.name }));
     return true;
   }
   if (choice === 'fight') fight(state, rng, p, crisis, 0);

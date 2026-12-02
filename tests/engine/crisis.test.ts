@@ -185,4 +185,17 @@ describe('coup crisis', () => {
     }
     throw new Error('no turned advisor in 100 seeds');
   });
+
+  it('a lost reign carries the betrayal in its ending text, which the game-over screen shows', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const s = coupState(seed);
+      const turnedId = crisisPending(s)!.crisis!.turnedId;
+      if (!turnedId) continue;
+      const turned = s.characters.find((c) => c.id === turnedId)!;
+      const after = answer(s, 'flee');
+      expect((after.status as { reason: string }).reason).toContain(turned.name);
+      return;
+    }
+    throw new Error('no turned advisor in 100 seeds');
+  });
 });
