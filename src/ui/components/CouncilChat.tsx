@@ -341,7 +341,12 @@ function EndSeason({
       'The Great Hunt requires your command. Resolve the hunt before the season can end.',
     );
   } else {
-    const plain = unansweredMatters.filter((p) => !p.threadId);
+    // A thread come-back is a lead whether it arrives as a thread matter or as a
+    // face-to-face parley carrying the thread (#283). Either way, leaving it
+    // unanswered applies the thread's penalty, so it must not be counted as plain.
+    const isLead = (p: (typeof unansweredMatters)[number]) =>
+      Boolean(p.threadId || p.parley?.threadId);
+    const plain = unansweredMatters.filter((p) => !isLead(p));
     const leads = unansweredMatters.length - plain.length;
     if (plain.length > 0) {
       warnParts.push(
