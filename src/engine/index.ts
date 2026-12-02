@@ -62,6 +62,14 @@ export {
   scaleEffects,
 } from './compose.ts';
 export { court } from './court.ts';
+export {
+  bargainRefusal,
+  COUP_LOSS_MARKER,
+  CRISIS_BRIEFING_ID,
+  crisisPending,
+  fightOdds,
+  isCoupLoss,
+} from './crisis.ts';
 export { describeMemories, describeQuirks, dossierOf } from './dossier.ts';
 export {
   matchesEnvironmentCondition,

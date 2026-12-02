@@ -11,6 +11,7 @@ import {
   presenterOf,
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
+import { CrisisMatter } from './CrisisMatter.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import { ThreadMatter } from './ThreadMatter.tsx';
 import './MatterCard.css';
@@ -70,6 +71,7 @@ export function MatterCard({
     }
   }, [orderKey]);
   if (!p) return null;
+  if (p.crisis) return <CrisisMatter state={state} p={p} dispatch={dispatch} />;
   if (p.threadId)
     return (
       <ThreadMatter state={state} p={p} onSelect={onSelect} onTalk={onTalk} dispatch={dispatch} />
