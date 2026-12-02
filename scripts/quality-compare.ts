@@ -58,3 +58,24 @@ export function compare(
 export function isSuppressionSource(name: string): boolean {
   return /\.(ts|tsx|js|jsx|mjs|cjs|css|json|jsonc)$/.test(name);
 }
+
+type BiomeDiagnostic = {
+  category?: string;
+  message?: string;
+  description?: string;
+  location: { path: string; start: { line: number } };
+};
+
+/** Complexity offenders from a parsed Biome JSON report, highest score first. The score is in
+ * `message` (Biome's JSON reporter); `description` is checked too in case another version moves it. */
+export function parseComplexity(report: { diagnostics: BiomeDiagnostic[] }): string[] {
+  const hits: { score: number; at: string }[] = [];
+  for (const d of report.diagnostics) {
+    if (d.category !== 'lint/complexity/noExcessiveCognitiveComplexity') continue;
+    const text = `${d.message ?? ''} ${d.description ?? ''}`;
+    const score = Number(/complexity of (\d+)/.exec(text)?.[1] ?? 0);
+    hits.push({ score, at: `${d.location.path}:${d.location.start.line} (score ${score})` });
+  }
+  hits.sort((a, b) => b.score - a.score);
+  return hits.map((h) => h.at);
+}
