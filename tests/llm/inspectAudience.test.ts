@@ -78,6 +78,49 @@ describe('inspection by talk', () => {
     expect(blocked.actions).toEqual([]);
   });
 
+  it('reports the sting of a repeat inspection rather than inventing a lift', () => {
+    const initial = newGame(7);
+    const first = reduce(initial, { type: 'inspect', target: 'stores' });
+    const h = harness(first);
+    const result = h.tool.execute({ target: 'stores' }, { signal: new AbortController().signal });
+    expect(result).toMatch(/distrust/);
+    expect(result).toMatch(/feels stung/);
+    expect(result).not.toMatch(/lifts spirits/);
+  });
+
+  it('reports the count actually seen during a cover-up, not the concealed truth', () => {
+    const initial = newGame(7);
+    initial.turn = 4;
+    initial.believed.food = initial.resources.food + 40;
+    const advisor = initial.characters.find((c) => c.office === 'huntmaster')!;
+    initial.resolutions.push({
+      turn: 3,
+      instanceId: 'x1',
+      briefingId: 'b',
+      orderedOptionId: 'o',
+      executedOptionId: 'o',
+      delegateId: advisor.id,
+      misunderstood: false,
+      diverted: false,
+      outcome: 'failure',
+      reportedOutcome: 'success',
+      lied: true,
+      trueEffects: { resources: { food: -5 } },
+      reportedEffects: { resources: { food: 5 } },
+      exposed: false,
+    });
+    const covered = Array.from({ length: 60 }, (_, i) => {
+      const state = { ...newGame(i + 1), ...initial, rng: newGame(i + 1).rng };
+      return { state, after: reduce(state, { type: 'inspect', target: 'stores' }) };
+    }).find(({ after }) => !after.resolutions[0]?.exposed)!;
+    expect(covered.after.believed.food).not.toBe(covered.state.resources.food);
+    const h = harness(covered.state);
+    const result = h.tool.execute({ target: 'stores' }, { signal: new AbortController().signal });
+    expect(result).toContain(String(covered.after.believed.food));
+    expect(result).not.toContain(String(covered.state.resources.food));
+    expect(result).toMatch(/quick to tidy/);
+  });
+
   it('briefs advisors to follow the inspection result without adding truth numbers', () => {
     const state = newGame(7);
     const brief = buildBrief(state, state.characters[0]!);
