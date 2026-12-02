@@ -236,3 +236,9 @@
     padding-bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* While the season replay plays in the scene behind, the summary waits (#294). */
+.season-summary-backdrop.waiting {
+  opacity: 0;
+  pointer-events: none;
+}

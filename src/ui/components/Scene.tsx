@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   type Character,
   type GameState,
   type InspectTarget,
   inspectRefusal,
+  type Observed,
   observe,
   RIVAL_NAME,
   seasonOf,
 } from '../../engine/index.ts';
+import { captionsFor, diffSeen, prefersReducedMotion, REPLAY_MS } from '../replay.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
 import { Tip } from './Tip.tsx';
@@ -53,8 +55,13 @@ export function Scene({
   onSelect,
   selectedId,
   onLook,
+  before,
+  onReplayDone,
 }: {
   state: GameState;
+  /** The previous season's observe(); when given, the scene replays what changed. UI state only. */
+  before?: Observed;
+  onReplayDone?: () => void;
   onSelect: (id: string) => void;
   selectedId: string | null;
   /** Go and look at one thing (costs 1 attention). Without it the scene is not tappable. */
@@ -67,6 +74,27 @@ export function Scene({
   const council = state.characters.filter((c) => c.alive);
   const rnd = useMemo(() => scatter(state.seed, 80), [state.seed]);
   const seen = useMemo(() => observe(state), [state]);
+  // Season replay: arriving items fade in, lost items fade out, a tap skips to the end.
+  const [skippedFor, setSkippedFor] = useState<Observed | null>(null);
+  const skipped = before !== undefined && skippedFor === before;
+  const skip = () => setSkippedFor(before ?? null);
+  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const diff = useMemo(() => (before ? diffSeen(before, seen) : null), [before, seen]);
+  const captions = useMemo(() => (before ? captionsFor(before, seen) : []), [before, seen]);
+  const playing = Boolean(diff) && !reduced && !skipped;
+  useEffect(() => {
+    if (!playing) return;
+    const t = setTimeout(() => setSkippedFor(before ?? null), REPLAY_MS);
+    return () => clearTimeout(t);
+  }, [playing, before]);
+  useEffect(() => {
+    if (before && !playing) onReplayDone?.();
+  }, [before, playing, onReplayDone]);
+  /** Class for item i of a category, and how many extra leaving items to draw. */
+  const arrive = (cat: 'tents' | 'people' | 'spears' | 'stores', i: number) =>
+    playing && diff && i >= diff[cat].from ? ' arriving' : '';
+  const leaving = (cat: 'tents' | 'people' | 'spears' | 'stores', now: number) =>
+    playing && diff && diff[cat].from > now ? diff[cat].from - now : 0;
   const tents = Math.min(24, Math.max(1, Math.ceil(seen.population.draw * 0.6)));
   const people = Math.min(30, seen.population.draw);
   const spears = Math.min(18, Math.ceil(seen.warriors.draw / 2));
@@ -175,8 +203,8 @@ export function Scene({
             <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
             {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
             <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
-            {Array.from({ length: tents }, (_, i) => {
-              const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+            {Array.from({ length: tents + leaving('tents', tents) }, (_, i) => {
+              const p = ring(i, Math.max(tents, diff?.tents.from ?? 0), i % 2 ? 228 : 200, 0.3);
               return (
                 <SceneIcon
                   key={`tent${i}`}
@@ -184,12 +212,12 @@ export function Scene({
                   x={p.x}
                   y={p.y}
                   size={42}
-                  className="tent"
+                  className={`tent${i >= tents ? ' leaving' : arrive('tents', i)}`}
                 />
               );
             })}
             {/* The crowd: figures stand close round the fire when the camp holds together */}
-            {Array.from({ length: people }, (_, i) => {
+            {Array.from({ length: people + leaving('people', people) }, (_, i) => {
               const a = (i / Math.max(1, people)) * Math.PI * 2 + (rnd[i % 80] ?? 0) * 0.4;
               const r = crowdR + ((rnd[(i * 7) % 80] ?? 0) - 0.5) * 24;
               return (
@@ -199,18 +227,18 @@ export function Scene({
                   x={CX + Math.cos(a) * r}
                   y={CY + Math.sin(a) * r * 0.62}
                   size={20}
-                  className="person"
+                  className={`person${i >= people ? ' leaving' : arrive('people', i)}`}
                 />
               );
             })}
-            {Array.from({ length: stores }, (_, i) => (
+            {Array.from({ length: stores + leaving('stores', stores) }, (_, i) => (
               <SceneIcon
                 key={`f${i}`}
                 name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
                 x={300 + (i % 4) * 26}
                 y={300 + Math.floor(i / 4) * 28}
                 size={26}
-                className="store"
+                className={`store${i >= stores ? ' leaving' : arrive('stores', i)}`}
               />
             ))}
             {Array.from({ length: lore }, (_, i) => (
@@ -223,14 +251,14 @@ export function Scene({
                 className="lore"
               />
             ))}
-            {Array.from({ length: spears }, (_, i) => (
+            {Array.from({ length: spears + leaving('spears', spears) }, (_, i) => (
               <SceneIcon
                 key={`w${i}`}
                 name="stone-spear"
                 x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
                 y={CY + 215 + Math.floor(i / 9) * 24}
                 size={30}
-                className="warrior"
+                className={`warrior${i >= spears ? ' leaving' : arrive('spears', i)}`}
               />
             ))}
             <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
@@ -379,6 +407,21 @@ export function Scene({
             setLooking(null);
           }}
           onClose={() => setLooking(null)}
+        />
+      )}
+      {captions.length > 0 && (
+        <ul className="replay-captions" aria-live="polite">
+          {captions.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      )}
+      {playing && (
+        <button
+          type="button"
+          className="replay-skip"
+          aria-label="Skip to how the camp stands now"
+          onClick={() => skip()}
         />
       )}
       <div className="hud-note">Numbers are what you've been told. The camp is what you see.</div>
