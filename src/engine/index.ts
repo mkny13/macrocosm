@@ -121,6 +121,19 @@ export {
   updatePlaceDepletion,
 } from './migration.ts';
 export {
+  askToMeetStep,
+  clanIsNear,
+  openParley,
+  PARLEY_ASK_PCT,
+  PARLEY_CLAN_CAP,
+  PARLEY_COOLDOWN,
+  parleyAllowed,
+  parleyBriefingId,
+  parleyRng,
+  parleyThread,
+  settleParley,
+} from './parley.ts';
+export {
   getNeighbors,
   getRoutes,
   initWorld,
@@ -157,6 +170,7 @@ export {
   CLAN_AMENDS_FOOD,
   type Closeness,
   DEFAULT_THREAD_PENALTY,
+  fireThreads,
   openClanThreads,
   openThreadLimit,
   settleClanThread,

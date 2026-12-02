@@ -125,6 +125,8 @@ export const briefingSchema = z
      * the text and labels is that clan's name.
      */
     clanFit: clanFitSchema.optional(),
+    /** A face-to-face meet with that clan's chief (#238). Never drawn at random. */
+    parley: z.boolean().optional(),
   })
   .strict();
 

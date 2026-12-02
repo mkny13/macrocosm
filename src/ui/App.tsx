@@ -214,7 +214,7 @@ export function App() {
         cache: false,
         ...(canTool ? { tools: [recallTool(() => state)] } : {}),
       });
-      for (const a of parseJudgement(raw, orders)) dispatch(a);
+      for (const a of parseJudgement(raw, orders, state)) dispatch(a);
       for (const a of parseRemembered(raw, orders)) dispatch(a);
       for (const a of parseThreadActions(raw, orders, state)) dispatch(a);
       const worse = await worsening;

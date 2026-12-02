@@ -137,6 +137,7 @@ export function recordClanMemory(
   kind: ClanMemoryKind,
   summary: string,
   weight = 5,
+  feelingPct = 100,
 ): void {
   const t = state.clans.truth[clanId];
   if (!t) return;
@@ -149,7 +150,9 @@ export function recordClanMemory(
     weight: w,
   };
   t.memories = [...t.memories, memory].slice(-CLAN_MEMORY_CAP);
-  t.feeling = clamp(t.feeling + MEMORY_FEELING[kind] * w, CLAN_FEELING_MIN, CLAN_FEELING_MAX);
+  // The memory keeps its weight; only how far it moves the feeling is scaled (the doctrine).
+  const move = Math.trunc((MEMORY_FEELING[kind] * w * feelingPct) / 100);
+  t.feeling = clamp(t.feeling + move, CLAN_FEELING_MIN, CLAN_FEELING_MAX);
 }
 
 /** Ids of clans truly at a place, sorted. Engine-side only: the player learns this by report. */
@@ -168,7 +171,7 @@ const MOOD_ORDER = ['hostile', 'cold', 'wary', 'warm', 'devoted'];
 /** Speakers with these motivators want a friendly clan to be a bigger friend than it is. */
 const WANTS_ALLIANCE = new Set(['kin', 'power', 'wealth']);
 
-const nearBand = (state: GameState, placeId: string): boolean =>
+export const nearBand = (state: GameState, placeId: string): boolean =>
   placeId === state.world.here || getNeighbors(state.world.here).includes(placeId);
 
 /**
@@ -346,14 +349,16 @@ export function applyClanEffect(
   state: GameState,
   clanId: string,
   fx: Effects['clan'] | undefined,
+  /** False for a spoken parley verdict, which the judge already capped: no doctrine scaling. */
+  doctrineScaled = true,
 ): void {
   if (!fx || fx.weight <= 0 || !state.clans.truth[clanId]) return;
-  const weight = Math.max(1, Math.trunc((fx.weight * doctrineScalePct(state, fx.kind)) / 100));
   recordClanMemory(
     state,
     clanId,
     fx.kind,
     `${CLAN_MEMORY_TEXT[fx.kind]} ${state.tribeName}.`,
-    weight,
+    fx.weight,
+    doctrineScaled ? doctrineScalePct(state, fx.kind) : 100,
   );
 }

@@ -18,11 +18,13 @@ import {
   OFFICE_TITLE,
   type Outcome,
   openThreadLimit,
+  PARLEY_CLAN_CAP,
   THREAD_SIZE_MAX,
   THREAD_SIZE_MIN,
   VENTURE_STEP,
 } from '../engine/index.ts';
 import type { FreeOrder } from './audience.ts';
+import { parleyBlock } from './foreignPersona.ts';
 import { voiceOf } from './persona.ts';
 import { threadsText } from './threadMatter.ts';
 
@@ -60,10 +62,13 @@ function matterBlock(state: GameState, order: FreeOrder): string {
   const b = getBriefing(p.briefingId);
   const options = p.options ?? b.options;
   const lim = matterLimits(options);
+  const parley = p.parley
+    ? `\n${parleyBlock(state, p)}\n  Judge how the meet went, as the other chief would truly feel it. Set "clan" to what their people come to remember: {"kind": "gift" | "debt" | "insult" | "raid" | "marriage", "weight": -${PARLEY_CLAN_CAP} to ${PARLEY_CLAN_CAP}}; it moves only this clan. Set "end_thread" to the id of an open thread with this clan if the meet settles it. The lead this very meet comes of (if one is named above) is settled by the game itself when the chief speaks with them, so never name it in end_thread. A thread you open from this order is with this clan.`
+    : '';
   return `The chief settled a whole matter THEIR OWN WAY, in place of the known ways. The matter: ${fill(b.title, state)}. ${fill(b.body, state)}
   For scale only, the known ways and what they bring (success / partial / failure):
 ${options.map((o) => `    - ${fill(o.label, state)}: ${fxText(o.success)} / ${fxText(o.partial)} / ${fxText(o.failure)}`).join('\n')}
-  Judge the whole outcome of the matter as the chief ordered it: what it gains, what it costs, and what doing nothing about the matter's own trouble would cost. A sound plan of the chief's own can do as well as the best known way; a poor one can do worse than the worst. Limits for this order: food ${lim.food}, people ${lim.population}, fighters ${lim.warriors}, cohesion ${lim.cohesion}, knowledge ${lim.knowledge}, rival ${lim.rivalStrength}, the advisor's loyalty, favor and power ${lim.delegate}.`;
+  Judge the whole outcome of the matter as the chief ordered it: what it gains, what it costs, and what doing nothing about the matter's own trouble would cost. A sound plan of the chief's own can do as well as the best known way; a poor one can do worse than the worst. Limits for this order: food ${lim.food}, people ${lim.population}, fighters ${lim.warriors}, cohesion ${lim.cohesion}, knowledge ${lim.knowledge}, rival ${lim.rivalStrength}, the advisor's loyalty, favor and power ${lim.delegate}.${parley}`;
 }
 
 /** A venture's season step: what it is, how far it has come, and how to judge this season. */
@@ -134,7 +139,7 @@ ${opts.recall ? '- If an order names a person, place, promise or past talk you c
 - thread_ticks (optional): [{"id": "<thread_id>", "by": -2 to 2}] only when this verdict truly touches an open thread: negative slows it (the trouble eased), positive hastens it. At most one entry per thread across all your answers.
 Reply with only a JSON array, one object per order, in this shape:
 [{"order_id": "...", "outcome": "success" | "partial" | "failure", "true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ...", "remember": "...", "bent": "..."}]
-Leave out any number that does not change. Ventures also take "progress" (a number) and may take "venture_end"; leave both out for every other order.`;
+Leave out any number that does not change. A parley (a face-to-face meet with another clan's chief) also takes "clan" and, optionally, "end_thread", as described with that order; leave them out for every other order. Ventures also take "progress" (a number) and may take "venture_end"; leave both out for every other order.`;
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0);
@@ -176,8 +181,10 @@ export function parseThreadActions(raw: unknown, orders: FreeOrder[], state: Gam
       const alive = (id: string) => state.characters.some((c) => c.id === id && c.alive);
       const named = Array.isArray(ot.about) ? ot.about.map(String).filter(alive) : [];
       const about = named.length ? named : [order.advisorId];
+      const parleyClan = state.pending.find((p) => p.instanceId === order.matterId)?.parley?.clanId;
       out.push({
         type: 'openThread',
+        ...(parleyClan ? { clanId: parleyClan } : {}),
         title: ot.title,
         stakes: ot.stakes,
         size: num(ot.size) || THREAD_SIZE_MIN,
@@ -211,8 +218,49 @@ export function parseRemembered(raw: unknown, orders: FreeOrder[]): Action[] {
   return out;
 }
 
+const CLAN_KINDS = ['gift', 'debt', 'insult', 'raid', 'marriage'] as const;
+
+function parleyOf(state: GameState | undefined, order: FreeOrder) {
+  if (!state || !order.ownCourse || !order.matterId) return undefined;
+  return state.pending.find((p) => p.instanceId === order.matterId)?.parley;
+}
+
+/**
+ * What a judged parley may say about its own clan (#238): one memory, clamped, and a clan thread
+ * to end. A clan other than the parley's, or an unknown one, is dropped; so is any kind that
+ * is not a clan memory. Orders that are not a parley never reach here.
+ */
+function parleyEffects(
+  j: Record<string, unknown>,
+  clanId: string,
+  state: GameState | undefined,
+): Pick<JudgedAction, 'clan' | 'endThreadId'> {
+  const out: Pick<JudgedAction, 'clan' | 'endThreadId'> = {};
+  const c = (j.clan && typeof j.clan === 'object' ? j.clan : null) as Record<
+    string,
+    unknown
+  > | null;
+  if (c && CLAN_KINDS.includes(c.kind as (typeof CLAN_KINDS)[number])) {
+    const about = c.id === undefined ? clanId : String(c.id);
+    const weight = Math.max(-PARLEY_CLAN_CAP, Math.min(PARLEY_CLAN_CAP, num(c.weight)));
+    if (about === clanId && weight)
+      out.clan = { kind: c.kind as (typeof CLAN_KINDS)[number], weight };
+  }
+  const end = typeof j.end_thread === 'string' ? j.end_thread : '';
+  if (
+    end &&
+    state?.threads?.some((t) => t.id === end && t.status === 'open' && t.clanId === clanId)
+  )
+    out.endThreadId = end;
+  return out;
+}
+
 /** Turns the judge's answer into engine actions. Anything malformed is dropped. */
-export function parseJudgement(raw: unknown, orders: FreeOrder[]): JudgedAction[] {
+export function parseJudgement(
+  raw: unknown,
+  orders: FreeOrder[],
+  state?: GameState,
+): JudgedAction[] {
   if (!Array.isArray(raw)) return [];
   const out: JudgedAction[] = [];
   for (const item of raw) {
@@ -224,8 +272,10 @@ export function parseJudgement(raw: unknown, orders: FreeOrder[]): JudgedAction[
     const report = typeof j.report === 'string' ? j.report.trim() : '';
     if (!report) continue;
     const bent = typeof j.bent === 'string' ? j.bent.trim() : '';
+    const parley = parleyOf(state, order);
     out.push({
       type: 'judged',
+      ...(parley ? parleyEffects(j, parley.clanId, state) : {}),
       characterId: order.advisorId,
       ...(order.ownCourse && order.matterId ? { matterId: order.matterId } : {}),
       ...(order.scoutPlaceId ? { scoutPlaceId: order.scoutPlaceId } : {}),

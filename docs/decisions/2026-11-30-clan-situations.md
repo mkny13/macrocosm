@@ -51,3 +51,7 @@ combinations of factors with clocks, not a deck of single scenarios (#170, #171)
 - A clan matter settled in the chief's own words (judged) is recorded as an `own-way` resolution
   against the clan: success writes a gift memory, failure an insult. A settlement that was not a
   clean success leaves the seed's unresolved tail (its `opens` thread) via `openClanThreads`.
+- The doctrine scales how far a memory moves the clan's feeling, not the stored memory weight.
+  Spoken parley verdicts (#238) are already capped by the judge and are not doctrine-scaled.
+- Merged with #238 (parley): `Thread.clanId` (the clan a lead is with, fires as a parley) and
+  `Thread.clan` (a clan-seed tail, fires as an ordinary matter with offline amends) stay separate.
