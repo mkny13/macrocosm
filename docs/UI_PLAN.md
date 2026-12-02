@@ -214,6 +214,26 @@ centre for offline play, and its per-advisor tabs are the same component B's adv
 C's best idea into A regardless: the pinned agenda. If, after playing A with conversation on, the camp
 picture feels like dead space, moving to B is mostly CSS and a list.
 
+## Watching it grow, and the chief's own eyes (decided 2026-12-01)
+
+Mike, 2026-12-01: control stays through orders and leadership, but the game must keep the Civ/SimCity
+feel of watching the settlement (micro) and the polity (macro) grow; and the chief is not cloistered:
+they have eyes, and later rulers have maps, statistics and news. Decision:
+`docs/decisions/2026-12-01-eyes-and-growth.md`.
+
+- **What is in sight is drawn from `observed`** (true, rough bands from the engine's `observe()`),
+  not from `believed`. The status bar keeps `believed` numbers. The two may disagree on purpose.
+- **Out of sight stays the map of reports.** The map marks what the chief has seen with their own
+  eyes differently from what was reported.
+- **Change is shown, not only stated.** When a season turns, the scene replays what changed (people
+  and tents arriving or leaving, baskets filling or emptying, the band moving along the map) in a few
+  seconds, skippable by tap, and off under `prefers-reduced-motion`.
+- **Parties are visible.** Hunters, scouts and war parties are drawn leaving and coming home; the
+  number who come home is seen, not reported.
+- **Every stage keeps it.** Fire: the camp. Hall: the settlement with buildings under construction and
+  fields at the edge. Court: the capital, with the realm on the map. Desk: the map, with borders and
+  campaigns drawn from reports and instrument quality shown as confidence.
+
 ## Sequencing
 
 1. Small fixes (filed): #156 abandon confirm, #157 tooltips, #158 sticky status bar on phones, #159 phone map.
