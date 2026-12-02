@@ -4,15 +4,18 @@ import {
   type GameState,
   type InspectTarget,
   inspectRefusal,
+  observe,
   RIVAL_NAME,
   seasonOf,
 } from '../../engine/index.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
+import { Tip } from './Tip.tsx';
 import './Scene.css';
 
-// The scene seen from above. Everything drawn comes from what the leader BELIEVES
-// (state.believed, state.world.believed), never truth: a lying Hunt Master shows you full stores.
+// The scene seen from above. What is in sight (tents, baskets, spears, people, mood) is drawn from
+// observe(state): true but rough, the chief's own eyes. What is out of sight (lore, places, the
+// rival) comes from what the leader BELIEVES, never truth.
 
 const W = 1000;
 const H = 620;
@@ -58,13 +61,20 @@ export function Scene({
   onLook?: (target: InspectTarget) => void;
 }) {
   const [looking, setLooking] = useState<InspectTarget | null>(null);
+  const pick = onLook ? setLooking : undefined;
   const b = state.believed;
   const season = seasonOf(state.turn);
   const council = state.characters.filter((c) => c.alive);
   const rnd = useMemo(() => scatter(state.seed, 80), [state.seed]);
-  const tents = Math.min(24, Math.max(1, Math.ceil(b.population / 8)));
-  const spears = Math.min(18, Math.ceil(b.warriors / 2));
-  const stores = Math.min(12, Math.ceil(b.food / 30));
+  const seen = useMemo(() => observe(state), [state]);
+  const tents = Math.min(24, Math.max(1, Math.ceil(seen.population.draw * 0.6)));
+  const people = Math.min(30, seen.population.draw);
+  const spears = Math.min(18, Math.ceil(seen.warriors.draw / 2));
+  const stores = Math.min(12, Math.ceil(seen.food.draw / 3));
+  // Closeness round the fire, 0 (apart) to 1 (close), from the cohesion the chief can see.
+  const closeness = Math.min(1, seen.cohesion.draw / 8);
+  const mood = closeness >= 0.6 ? 'close' : closeness <= 0.25 ? 'apart' : 'mixed';
+  const crowdR = 195 - closeness * 60;
   const lore = Math.min(6, Math.ceil(b.knowledge / 20));
   const rival = rivalRumor(state);
   const palisade = state.flags.includes('palisade');
@@ -161,7 +171,7 @@ export function Scene({
 
         {!isTravelling ? (
           /* Camp look */
-          <g className="camp-view">
+          <g className={`camp-view ${mood}`}>
             <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
             {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
             <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
@@ -175,6 +185,21 @@ export function Scene({
                   y={p.y}
                   size={42}
                   className="tent"
+                />
+              );
+            })}
+            {/* The crowd: figures stand close round the fire when the camp holds together */}
+            {Array.from({ length: people }, (_, i) => {
+              const a = (i / Math.max(1, people)) * Math.PI * 2 + (rnd[i % 80] ?? 0) * 0.4;
+              const r = crowdR + ((rnd[(i * 7) % 80] ?? 0) - 0.5) * 24;
+              return (
+                <SceneIcon
+                  key={`p${i}`}
+                  name="meeple"
+                  x={CX + Math.cos(a) * r}
+                  y={CY + Math.sin(a) * r * 0.62}
+                  size={20}
+                  className="person"
                 />
               );
             })}
@@ -227,30 +252,59 @@ export function Scene({
               );
             })}
 
-            {/* Tappable spots, drawn last so they sit on top: go and look at one thing */}
-            {onLook && (
-              <g className="lookables">
-                <Lookable target="people" label="the people" onPick={setLooking}>
-                  <ellipse cx={CX} cy={CY} rx="214" ry="133" className="look-spot look-ring" />
-                </Lookable>
-                <Lookable target="stores" label="the baskets" onPick={setLooking}>
-                  <rect x="288" y="284" width="126" height="92" rx="10" className="look-spot" />
-                </Lookable>
-                <Lookable target="warriors" label="the spears" onPick={setLooking}>
-                  <rect
-                    x={CX - 120}
-                    y={CY + 196}
-                    width="240"
-                    height="64"
-                    rx="10"
-                    className="look-spot"
-                  />
-                </Lookable>
-                <Lookable target="sick" label="the fire and the sick" onPick={setLooking}>
-                  <circle cx={CX} cy={CY} r="36" className="look-spot" />
-                </Lookable>
-              </g>
-            )}
+            {/* What you see, hover or tap for the words; with onLook they also open "go and look" */}
+            <g className="lookables">
+              <Lookable target="people" label="the people" onPick={pick}>
+                <ellipse cx={CX} cy={CY} rx="214" ry="133" className="look-spot look-ring" />
+                {Array.from({ length: tents }, (_, i) => {
+                  const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+                  return (
+                    <SightTip
+                      key={`tt${i}`}
+                      kind="tents"
+                      words={seen.population.words}
+                      x={p.x - 21}
+                      y={p.y - 21}
+                      w={42}
+                      h={42}
+                    />
+                  );
+                })}
+              </Lookable>
+              <Lookable target="stores" label="the baskets" onPick={pick}>
+                <rect x="288" y="284" width="126" height="92" rx="10" className="look-spot" />
+                <SightTip kind="food" words={seen.food.words} x={288} y={284} w={126} h={92} />
+              </Lookable>
+              <Lookable target="warriors" label="the spears" onPick={pick}>
+                <rect
+                  x={CX - 120}
+                  y={CY + 196}
+                  width="240"
+                  height="64"
+                  rx="10"
+                  className="look-spot"
+                />
+                <SightTip
+                  kind="spears"
+                  words={seen.warriors.words}
+                  x={CX - 120}
+                  y={CY + 196}
+                  w={240}
+                  h={64}
+                />
+              </Lookable>
+              <Lookable target="sick" label="the fire and the sick" onPick={pick}>
+                <circle cx={CX} cy={CY} r="36" className="look-spot" />
+                <SightTip
+                  kind="fire"
+                  words={seen.cohesion.words}
+                  x={CX - 36}
+                  y={CY - 36}
+                  w={72}
+                  h={72}
+                />
+              </Lookable>
+            </g>
 
             {/* Believed current camp place name */}
             <text x={CX} y={CY + 185} className="scene-label camp-name" textAnchor="middle">
@@ -327,7 +381,7 @@ export function Scene({
           onClose={() => setLooking(null)}
         />
       )}
-      <div className="hud-note">All numbers are what you've been told.</div>
+      <div className="hud-note">Numbers are what you've been told. The camp is what you see.</div>
     </div>
   );
 }
@@ -376,6 +430,31 @@ const LOOK_WORDS: Record<InspectTarget, string> = {
   people: 'Walk among the tents',
   sick: 'Sit with the sick',
 };
+
+/** Hover or tap for the words of what you see there, in the shared tooltip. */
+function SightTip({
+  kind,
+  words,
+  x,
+  y,
+  w,
+  h,
+}: {
+  kind: string;
+  words: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}) {
+  return (
+    <foreignObject x={x} y={y} width={w} height={h} className={`sight-tip sight-${kind}`}>
+      <Tip content={`You see: ${words}.`}>
+        <span className="sight-hit" style={{ width: w, height: h }} />
+      </Tip>
+    </foreignObject>
+  );
+}
 
 function Lookable({
   target,

@@ -52,6 +52,11 @@ export const CLAN_SEEDS: BriefingInput[] = [
         partial: { resources: { food: 4 }, clan: { kind: 'debt', weight: 5 } },
         failure: { clan: { kind: 'debt', weight: 3 } },
         done: 'asked {clan} for leave to hunt',
+        opens: {
+          title: 'The debt to {clan}',
+          stakes: 'They granted us leave, and the favour is owed. {clan} will come to collect it.',
+          size: 4,
+        },
       },
     ],
   },
