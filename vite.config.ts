@@ -1,8 +1,9 @@
 import { execSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { escapeTagLikeInHtml } from './scripts/single-file-safety';
 
 // Two build targets:
 //  - default: installable PWA (Mac + Android) with offline service worker.
@@ -21,6 +22,24 @@ function buildId(): string {
   }
 }
 
+// Runs after vite-plugin-singlefile has inlined everything (single build only).
+function singleFileSafety(): Plugin {
+  return {
+    name: 'macrocosm-single-file-safety',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_opts, bundle) {
+        for (const file of Object.values(bundle)) {
+          if (file.type === 'asset' && file.fileName.endsWith('.html')) {
+            file.source = escapeTagLikeInHtml(String(file.source));
+          }
+        }
+      },
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const single = mode === 'single';
   return {
@@ -29,7 +48,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       single
-        ? viteSingleFile()
+        ? [viteSingleFile(), singleFileSafety()]
         : VitePWA({
             registerType: 'autoUpdate',
             includeAssets: [

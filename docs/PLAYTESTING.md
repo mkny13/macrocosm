@@ -94,3 +94,15 @@ are different sites, so each only sees its own kept notes).
     to one long-running conversation with heavy compression and a memory graph the model can query.
   - 2026-11-29: Mike approved long-running advisor memory (#173): the current season word for word,
     past seasons compressed into per-advisor summaries, and a memory graph behind a `recall` tool.
+
+## Publishing the playtest artifact
+
+The artifact is the single-file build, published as a private claude.ai artifact ("Macrocosm Audiences").
+Publishing cuts the HTML as text, so the build keeps tag-like text (`<body`, `</head`, `<!DOCTYPE`...)
+out of inline JS (`scripts/single-file-safety.ts`; `tests/single-build.test.ts` checks it).
+
+1. `npm run build:single` (writes `dist-single/index.html`).
+2. Keep everything from `<link rel="icon"` to the last `</style>` before the final `</head>`.
+3. Add `<div id="root"></div>` after it, and set the title to "Macrocosm Audiences".
+4. Republish to the same artifact URL.
+5. Read it back and load it once to confirm the title screen renders.
