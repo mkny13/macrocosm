@@ -92,7 +92,16 @@ function getReportedAction(
   return optionId;
 }
 
-export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismiss: () => void }) {
+export function SeasonSummary({
+  state,
+  onDismiss,
+  waiting = false,
+}: {
+  state: GameState;
+  onDismiss: () => void;
+  /** The season replay is still playing in the scene behind; stay out of its way until it ends. */
+  waiting?: boolean;
+}) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const prevTurn = state.turn - 1;
   const prevSeasonName = SEASONS[seasonOf(prevTurn)];
@@ -174,7 +183,7 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
   );
 
   return (
-    <div className="season-summary-backdrop">
+    <div className={`season-summary-backdrop${waiting ? ' waiting' : ''}`}>
       <button
         type="button"
         className="sheet-dismiss"
