@@ -120,6 +120,7 @@ export {
   travelSeasons,
   updatePlaceDepletion,
 } from './migration.ts';
+export { bandOf, observe } from './observation.ts';
 export {
   askToMeetStep,
   clanIsNear,

@@ -184,6 +184,24 @@ export interface Resources {
 
 export type ResourceKey = keyof Resources;
 
+/** One thing the chief sees: true but rough (src/engine/observation.ts). */
+export interface ObservedSight {
+  /** Ordinal band index; higher is more. */
+  band: number;
+  /** Plain description of what is seen. */
+  words: string;
+  /** Representative count of tents / spears / baskets / figures to draw; a function of band only. */
+  draw: number;
+}
+
+/** The chief's own sight of the camp (or the band on the road). Knowledge is not visible. */
+export interface Observed {
+  population: ObservedSight;
+  warriors: ObservedSight;
+  food: ObservedSight;
+  cohesion: ObservedSight;
+}
+
 export type Outcome = 'success' | 'partial' | 'failure';
 
 /** A single numeric change, keyed by resource. */
