@@ -15,9 +15,9 @@ Pre-existing problems go in a separate "pre-existing" list, not the verdict.
 - Flag iteration over unordered data that could change the outcome (determinism and `tests/engine/golden.test.ts`).
 
 ## Hidden truth
-- The player sees `believed` and `perceived` only, never `resources` truth or `traits` (`src/engine/types.ts`).
+- The player sees `believed`, `perceived` and `observed` only, never `resources` truth or `traits` (`src/engine/types.ts`). `observed` comes only from the engine's `observe()` and holds bands, never exact numbers; UI code must not band truth itself (docs/decisions/2026-12-01-eyes-and-growth.md).
 - Check `src/ui`, `src/llm` and anything that builds text from state: no read of truth fields, and no wording that reveals them indirectly (exact numbers, a lie shown as fact).
-- Truth may appear only on the game-over screen and via the winter census.
+- Exact truth may appear only on the game-over screen, via the winter census, and via an inspection the chief chose (going to look).
 - Advisor reports must come from believed or perceived data, and a lying advisor must stay able to lie.
 
 ## State changes

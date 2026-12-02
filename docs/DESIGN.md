@@ -84,7 +84,12 @@ grants +2 power. Your impression of their skill follows what you were _told_.
 
 - The header shows **believed** resources. They drift from truth as lies accumulate.
 - The **camp scene** is drawn from belief too: tents, stores, spears and lore scale with what you
-  were told, so a lying Hunt Master shows you full stores. The rival appears only as a rumor bucket
+  were told, so a lying Hunt Master shows you full stores. **Changing (2026-12-01,
+  `docs/decisions/2026-12-01-eyes-and-growth.md`):** the chief has eyes. What is in sight (the camp)
+  will be drawn from `observe(state)`: true but rough bands, never exact numbers. The status bar
+  stays `believed`; a mismatch between what you see and what you are told is a clue. Out of sight
+  stays hearsay. Going to look at one thing costs time, gives its exact truth, and can lift spirits
+  (inspecting the warriors) or sting (checking an honest advisor's work too often). The rival appears only as a rumor bucket
   (few, growing, strong, a horde), turning red after a recent raid.
 - **Winter census:** belief snaps to truth, the discrepancy is announced, and each concealed
   lie/diversion has a 55% chance to be traced to its author (their perceived honesty/loyalty drops).
@@ -303,7 +308,11 @@ menu; it emerges from what you invest in and whom you empower.
 
 - **Channels grow by era:** rumour → scribes → spies → a press → polls → intelligence agencies.
   Each has its own bias. Truth comes from comparing sources.
-- **Certainty stays rare and costly:** the census, an audit, or seeing for yourself on a journey.
+- **The chief's own eyes** (2026-12-01): firsthand sight of the one community the ruler lives in,
+  true but rough, in every era. It never grows with the realm, so it is most of what you know as a
+  band chief and a sliver of it as an emperor. Later rulers add instruments (maps, statistics,
+  news) and tours that can be staged. See `docs/decisions/2026-12-01-eyes-and-growth.md`.
+- **Certainty stays rare and costly:** the census, an audit, going to look, or seeing for yourself on a journey.
   Personal journeys (settled eras on) reveal truth where you go, but someone rules while you're
   away: you choose the regent, reports reach you late and filtered, and a regent may decide they
   like the seat.
