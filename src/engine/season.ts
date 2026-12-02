@@ -1,4 +1,5 @@
 import { ARRIVALS, getBriefing, getSetPiece, SET_PIECES } from '../content/index.ts';
+import type { OptionDef } from '../content/schema.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
 import {
@@ -99,10 +100,18 @@ function arrivals(state: GameState, rng: Rng): void {
 }
 
 /** A clan seed's outcome lands on its clan, and the resolution remembers which clan. */
-function landClanEffect(state: GameState, r: Resolution, clanId: string | undefined): void {
+function landClanEffect(
+  state: GameState,
+  r: Resolution,
+  clanId: string | undefined,
+  options: OptionDef[],
+): void {
   if (!clanId) return;
   r.clanId = clanId;
-  applyClanEffect(state, clanId, r.trueEffects.clan);
+  const told = r.lied
+    ? (options.find((o) => o.id === r.executedOptionId)?.[r.reportedOutcome].clan ?? null)
+    : undefined;
+  applyClanEffect(state, clanId, r.trueEffects.clan, true, told);
 }
 
 function resolveOrders(state: GameState, rng: Rng): void {
@@ -140,7 +149,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     }
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
     state.resolutions.push(r);
-    if (!p.parley?.emptyMeet) landClanEffect(state, r, p.clanId ?? b.clanId);
+    if (!p.parley?.emptyMeet) landClanEffect(state, r, p.clanId ?? b.clanId, availableOptions);
     if (p.parley) settleParley(state, p.parley, r.executedOptionId !== 'leave');
     handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);

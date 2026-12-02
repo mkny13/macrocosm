@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CLANS } from '../../src/content/index.ts';
-import { newGame, recordClanMemory } from '../../src/engine/index.ts';
+import {
+  applyClanEffect,
+  clanContactStep,
+  newGame,
+  recordClanMemory,
+} from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
 import type { GameState, PlaceBelief } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
 import { metClanMarks } from '../../src/ui/clanView.ts';
@@ -164,5 +170,56 @@ describe('src/ui never reads clan truth', () => {
     };
     walk('src/ui');
     for (const f of files) expect(readFileSync(f, 'utf8'), f).not.toMatch(/clans\??\.truth/);
+  });
+});
+
+describe('review fixes', () => {
+  it('keeps the dossier when the speaker next reports the clan', () => {
+    const { state, id } = withMetClan();
+    recordClanMemory(state, id, 'gift', 'a gift', 5);
+    expect(state.clans.believed[id]?.remembered).toHaveLength(1);
+    state.world.here = 'salt-flats';
+    state.clans.truth[id]!.placeId = 'salt-flats';
+    const speaker = state.characters[0]!;
+    speaker.office = 'speaker';
+    state.turn = 5;
+    clanContactStep(state, Rng.fromSeed(7));
+    expect(state.clans.believed[id]?.lastHeard).toBe(5);
+    expect(state.clans.believed[id]?.remembered).toEqual([{ kind: 'gift', turn: 0 }]);
+  });
+
+  it('records in the dossier what the chief was told, not a concealed insult', () => {
+    const { state, id } = withMetClan();
+    applyClanEffect(state, id, { kind: 'insult', weight: 3 }, true, { kind: 'gift', weight: 3 });
+    applyClanEffect(state, id, { kind: 'insult', weight: 3 }, true, null);
+    expect(state.clans.believed[id]?.remembered).toEqual([{ kind: 'gift', turn: 0 }]);
+    expect(state.clans.truth[id]?.memories.map((m) => m.kind)).toEqual(['insult', 'insult']);
+    applyClanEffect(state, id, { kind: 'insult', weight: 3 });
+    expect(state.clans.believed[id]?.remembered?.at(-1)?.kind).toBe('insult');
+  });
+
+  it('keeps clan marks clear of the Camp badge', () => {
+    const { state, id } = withMetClan();
+    state.world.believed['cane-spring'] ??= place('cane-spring', 'the cane spring');
+    state.world.here = 'cane-spring';
+    state.clans.believed[id]!.placeId = 'cane-spring';
+    const { container } = render(
+      <MapOfReports
+        believed={state.world.believed}
+        here="cane-spring"
+        characters={state.characters}
+        turn={0}
+        clans={metClanMarks(state)}
+      />,
+    );
+    const text = container.querySelector(`[data-testid="clan-mark-${id}"] text`)!;
+    const badge = container.querySelector('.camp-marker')!;
+    const [, bx, by] = /translate\(([-\d.]+), ([-\d.]+)\)/.exec(badge.getAttribute('transform')!)!;
+    const rect = badge.querySelector('rect')!;
+    const y = Number(text.getAttribute('y'));
+    const top = Number(by);
+    const bottom = top + Number(rect.getAttribute('height'));
+    expect(y < top - 2 || y > bottom + 2).toBe(true);
+    void bx;
   });
 });

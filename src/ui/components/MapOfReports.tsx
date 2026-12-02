@@ -314,7 +314,13 @@ export function MapOfReports({ believed, here, characters, turn, clans }: MapOfR
                     // Opposite the place label, stacked away from the node.
                     const below = n.labelY <= n.y;
                     const rowH = 18 * k;
-                    const dy = layout.nodeR + 10 * k + i * rowH;
+                    // Clear of the Camp badge when it sits on the same side.
+                    const badgeBelow = cb ? cb.y + cb.h / 2 > n.y : false;
+                    const badgeEdge =
+                      isHere && cb && badgeBelow === below
+                        ? (below ? cb.y + cb.h - n.y : n.y - cb.y) + 4 * k
+                        : 0;
+                    const dy = Math.max(layout.nodeR + 10 * k, badgeEdge) + i * rowH;
                     const cy = below ? n.y + dy + rowH / 2 : n.y - dy - rowH / 2;
                     return (
                       <g
