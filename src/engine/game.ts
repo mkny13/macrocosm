@@ -119,7 +119,7 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     standing: [],
   };
 
-  revealPlace(state, state.world.here);
+  revealPlace(state, state.world.here, undefined, undefined, true);
   for (const n of getNeighbors(state.world.here)) {
     revealPlace(state, n);
   }
@@ -424,6 +424,18 @@ export function hashState(state: GameState): string {
   const s = JSON.stringify({
     ...state,
     talkMemory: undefined,
+    // `seenTurn` and `trail` are belief-side map metadata (#296): display only, so they add
+    // nothing to a replay hash and must not move the golden fixture.
+    world: {
+      ...state.world,
+      trail: undefined,
+      believed: Object.fromEntries(
+        Object.entries(state.world.believed).map(([id, b]) => [
+          id,
+          b && { ...b, seenTurn: undefined },
+        ]),
+      ),
+    },
     // `remembered` is the clans dossier (#235): display only, so it adds nothing to a replay hash.
     clans: {
       ...state.clans,

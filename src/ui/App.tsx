@@ -319,6 +319,17 @@ export function App() {
     </header>
   );
 
+  const mapPanel = (
+    <MapOfReports
+      believed={state.world.believed}
+      here={state.world.here}
+      characters={state.characters}
+      turn={state.turn}
+      trail={state.world.trail ?? []}
+      clans={metClanMarks(state)}
+    />
+  );
+
   return (
     <Shell
       className={`stage-${stage} ${
@@ -345,15 +356,7 @@ export function App() {
                     />
                   ),
                 }}
-                map={
-                  <MapOfReports
-                    believed={state.world.believed}
-                    here={state.world.here}
-                    characters={state.characters}
-                    turn={state.turn}
-                    clans={metClanMarks(state)}
-                  />
-                }
+                map={mapPanel}
               />
             )
           : undefined
@@ -391,15 +394,7 @@ export function App() {
             onLook={(target) => safeDispatch({ type: 'inspect', target })}
           />
         }
-        map={
-          <MapOfReports
-            believed={state.world.believed}
-            here={state.world.here}
-            characters={state.characters}
-            turn={state.turn}
-            clans={metClanMarks(state)}
-          />
-        }
+        map={mapPanel}
         councilRequest={councilRequest}
         council={
           <CouncilPane

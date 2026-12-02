@@ -401,6 +401,8 @@ export interface PlaceBelief {
   lied?: boolean;
   diverted?: boolean;
   exposed?: boolean;
+  /** Turn the band physically stood here (truth revealed on arrival). Absent for reported-only places. */
+  seenTurn?: number;
 }
 
 export interface WorldState {
@@ -408,6 +410,8 @@ export interface WorldState {
   travel?: TravelState;
   places: Record<string, PlaceTruth>;
   believed: Record<string, PlaceBelief | undefined>;
+  /** Place ids the band has visited, in visit order, most-recent last (capped). Absent on old saves. */
+  trail?: string[];
 }
 
 export interface GameState {

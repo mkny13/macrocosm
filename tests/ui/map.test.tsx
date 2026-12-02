@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { newGame } from '../../src/engine/index.ts';
+import { newGame, upgradeSave } from '../../src/engine/index.ts';
 import type { Character, PlaceBelief } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
 import { formatAttribution, MapOfReports } from '../../src/ui/components/MapOfReports.tsx';
@@ -247,6 +247,94 @@ describe('MapOfReports component', () => {
     expect(postMutationHtml).toBe(initialHtml);
     expect(screen.queryByText(/TRUTH_LEAK_SECRET_LAND/)).toBeNull();
     expect(screen.queryByText(/the secret oasis/)).toBeNull();
+  });
+
+  it('renders a seen place as seen and a scouted-only place as reported', () => {
+    const state = newGame(42);
+    const scout = state.characters.find((c) => c.office === 'huntmaster')!;
+    const believed: Record<string, PlaceBelief | undefined> = {
+      'cane-spring': {
+        id: 'cane-spring',
+        name: 'the cane spring',
+        kind: 'spring',
+        traits: { game: 75, water: 80, shelter: 65, danger: 15 },
+        reportedTurn: 0,
+        seenTurn: 0,
+      },
+      'gazelle-steppe': {
+        id: 'gazelle-steppe',
+        name: 'the gazelle steppe',
+        kind: 'steppe-edge',
+        traits: { game: 80, water: 15, shelter: 20, danger: 50 },
+        reportedTurn: 5,
+        reportedBy: scout.id,
+      },
+    };
+
+    render(
+      <MapOfReports
+        believed={believed}
+        here="cane-spring"
+        characters={state.characters}
+        turn={5}
+        trail={['cane-spring']}
+      />,
+    );
+
+    const seenNode = screen.getByRole('button', { name: /the cane spring/i });
+    const reportedNode = screen.getByRole('button', { name: /the gazelle steppe/i });
+    expect(seenNode.classList.contains('is-seen')).toBe(true);
+    expect(seenNode.classList.contains('is-reported')).toBe(false);
+    expect(reportedNode.classList.contains('is-reported')).toBe(true);
+    expect(reportedNode.classList.contains('is-seen')).toBe(false);
+  });
+
+  it('draws the trail as a path through the visited places in order, with a mark per stay', () => {
+    const state = newGame(42);
+    const trail = ['cane-spring', 'freshwater-sea', 'oak-ridge'];
+    const { container } = render(
+      <MapOfReports
+        believed={state.world.believed}
+        here="oak-ridge"
+        characters={state.characters}
+        turn={state.turn}
+        trail={trail}
+      />,
+    );
+
+    const path = container.querySelector('.map-trail');
+    expect(path).not.toBeNull();
+    const d = path!.getAttribute('d')!;
+    const pts = trail.map((id) => PLACE_COORDS[id]!);
+    const expected = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+    expect(d).toBe(expected);
+
+    const marks = container.querySelectorAll('.map-trail-mark');
+    expect(marks.length).toBe(trail.length);
+  });
+
+  it('loads a version-3 save with no seenTurn or trail through upgradeSave and renders', () => {
+    const state = newGame(42);
+    const raw = JSON.parse(JSON.stringify(state));
+    delete raw.world.trail;
+    for (const b of Object.values(raw.world.believed)) {
+      if (b) delete (b as Record<string, unknown>).seenTurn;
+    }
+
+    const loaded = upgradeSave(raw);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.world.trail).toBeUndefined();
+
+    render(
+      <MapOfReports
+        believed={loaded!.world.believed}
+        here={loaded!.world.here}
+        characters={loaded!.characters}
+        turn={loaded!.turn}
+        trail={loaded!.world.trail ?? []}
+      />,
+    );
+    expect(screen.getByText(/the cane spring/i)).toBeDefined();
   });
 });
 

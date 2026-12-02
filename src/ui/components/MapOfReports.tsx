@@ -88,9 +88,18 @@ export interface MapOfReportsProps {
   turn: number;
   /** Met clans with a believed place (see `metClanMarks`). */
   clans?: ClanMark[];
+  /** Place ids the band has visited, in visit order; drawn as the band's trail. */
+  trail?: string[];
 }
 
-export function MapOfReports({ believed, here, characters, turn, clans }: MapOfReportsProps) {
+export function MapOfReports({
+  believed,
+  here,
+  characters,
+  turn,
+  clans,
+  trail = [],
+}: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<MapSize>(DEFAULT_MAP_SIZE);
@@ -156,7 +165,23 @@ export function MapOfReports({ believed, here, characters, turn, clans }: MapOfR
     return { routes: fullRoutes, stubs: dashedStubs };
   }, [believed, layout.nodeR, k]);
 
+  // The band's trail: a point per stay, in visit order, through PLACE_COORDS.
+  const trailPoints = useMemo(
+    () =>
+      trail
+        .map((id, i) => {
+          const c = PLACE_COORDS[id];
+          return c ? { key: `${id}-${i}`, x: c.x, y: c.y } : null;
+        })
+        .filter((p): p is { key: string; x: number; y: number } => p !== null),
+    [trail],
+  );
+  const trailPath = trailPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+
   const selectedBelief = selectedPlaceId ? believed[selectedPlaceId] : undefined;
+  const selectedIsSeen =
+    selectedPlaceId !== null &&
+    (selectedPlaceId === here || believed[selectedPlaceId]?.seenTurn !== undefined);
 
   return (
     <div className="map-of-reports" ref={wrapRef}>
@@ -210,6 +235,14 @@ export function MapOfReports({ believed, here, characters, turn, clans }: MapOfR
               >
                 The Levant as spoken in council
               </text>
+              <text
+                x={vb.x + 20 * k}
+                y={vb.y + 58 * k}
+                className="map-subtitle map-key"
+                style={{ fontSize: 11 * k }}
+              >
+                ● Seen with your own eyes &#160;&#160; ◌ Reported
+              </text>
             </g>
             <g
               className="compass-rose"
@@ -256,6 +289,25 @@ export function MapOfReports({ believed, here, characters, turn, clans }: MapOfR
           ))}
         </g>
 
+        {/* The band's trail over the years */}
+        {trailPoints.length > 0 && (
+          <g className="trail">
+            {trailPoints.length > 1 && (
+              <path className="map-trail" d={trailPath} style={{ strokeWidth: 2.5 * k }} />
+            )}
+            {trailPoints.map((p) => (
+              <circle
+                key={p.key}
+                className="map-trail-mark"
+                cx={p.x}
+                cy={p.y}
+                r={3.5 * k}
+                style={{ strokeWidth: 1 * k }}
+              />
+            ))}
+          </g>
+        )}
+
         {/* Known places */}
         <g className="places">
           {layout.nodes.map((n) => {
@@ -263,13 +315,14 @@ export function MapOfReports({ believed, here, characters, turn, clans }: MapOfR
             const belief = believed[id]!;
             const isHere = id === here;
             const isSelected = id === selectedPlaceId;
+            const isSeen = isHere || belief.seenTurn !== undefined;
             const cb = n.campBox;
 
             return (
               // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the map
               <g
                 key={id}
-                className={`place-node ${isHere ? 'is-here' : ''} ${isSelected ? 'is-selected' : ''}`}
+                className={`place-node ${isSeen ? 'is-seen' : 'is-reported'} ${isHere ? 'is-here' : ''} ${isSelected ? 'is-selected' : ''}`}
                 role="button"
                 tabIndex={0}
                 aria-label={belief.name}
@@ -411,6 +464,9 @@ export function MapOfReports({ believed, here, characters, turn, clans }: MapOfR
               <span>{describeDanger(selectedBelief.traits.danger)}</span>
             </li>
           </ul>
+          <div className={`report-source ${selectedIsSeen ? 'is-seen' : 'is-reported'}`}>
+            {selectedIsSeen ? 'Seen with your own eyes' : 'Reported, not seen'}
+          </div>
           <div className="report-attribution muted small">
             {formatAttribution(selectedBelief, characters)}
           </div>

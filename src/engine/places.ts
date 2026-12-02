@@ -5,6 +5,9 @@ import type { GameState, PlaceBelief, PlaceTruth, WorldState } from './types.ts'
 
 export const STARTING_PLACE_ID = 'cane-spring';
 
+/** Most-recent stays kept in `WorldState.trail`, in visit order. */
+export const TRAIL_MAX = 12;
+
 function cloneSeasonalModifiers(mods?: SeasonalModifiers): SeasonalModifiers | undefined {
   if (!mods) return undefined;
   const cloned: SeasonalModifiers = {};
@@ -50,8 +53,19 @@ export function initWorld(_rng: Rng, startingPlaceId = STARTING_PLACE_ID): World
  * Reveals a place in the player's believed world state from ground truth.
  * Attaches report metadata without mutating ground truth or leaking other places.
  * Checks for exposing a lying scout who previously reported this place.
+ *
+ * When `seen` is true the chief has stood here: the belief is stamped with
+ * `seenTurn` and the place is appended to the band's `trail` (capped to the
+ * most-recent `TRAIL_MAX` stays). Only the two arrival call sites pass it; scout
+ * reports and neighbour reveals leave the place reported-only.
  */
-export function revealPlace(state: GameState, placeId: string, reporter?: string, rng?: Rng): void {
+export function revealPlace(
+  state: GameState,
+  placeId: string,
+  reporter?: string,
+  rng?: Rng,
+  seen = false,
+): void {
   const truth = state.world.places[placeId];
   if (!truth) return;
 
@@ -74,6 +88,13 @@ export function revealPlace(state: GameState, placeId: string, reporter?: string
 
   if (reporter !== undefined) {
     belief.reportedBy = reporter;
+  }
+
+  if (seen) {
+    belief.seenTurn = state.turn;
+    const trail = state.world.trail ?? [];
+    trail.push(placeId);
+    state.world.trail = trail.slice(-TRAIL_MAX);
   }
 
   state.world.believed[placeId] = belief;
