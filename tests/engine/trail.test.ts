@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { coupPlotterId, hindsightTrail, newGame } from '../../src/engine/index.ts';
+import { createMemory, addMemory } from '../../src/content/index.ts';
+import type { GameState, Resolution } from '../../src/engine/index.ts';
+
+function res(delegateId: string, turn: number, over: Partial<Resolution> = {}): Resolution {
+  return {
+    turn,
+    instanceId: `r${turn}${delegateId}`,
+    briefingId: 'x',
+    orderedOptionId: 'a',
+    executedOptionId: 'a',
+    delegateId,
+    misunderstood: false,
+    diverted: false,
+    outcome: 'failure',
+    reportedOutcome: 'success',
+    lied: false,
+    trueEffects: {},
+    reportedEffects: {},
+    exposed: false,
+    ...over,
+  };
+}
+
+function setup(): { s: GameState; p: string; o: string } {
+  const s = newGame(3);
+  const [a, b] = s.characters.filter((c) => c.alive);
+  return { s, p: a!.id, o: b!.id };
+}
+
+describe('hindsightTrail', () => {
+  it('lists a clue of each kind, in turn order', () => {
+    const { s, p, o } = setup();
+    const plotter = s.characters.find((c) => c.id === p)!;
+    s.log.push({ turn: 6, kind: 'whisper', text: 'whisper', characterId: o, targetCharacterId: p });
+    s.log.push({ turn: 2, kind: 'census', text: 'count off', characterId: p });
+    s.log.push({ turn: 9, kind: 'coup', text: 'armed men', characterId: p });
+    s.resolutions.push(res(p, 4, { lied: true }));
+    addMemory(
+      plotter,
+      createMemory(s, 'credit_taken', { targetId: o, targetName: 'x', summary: 'took credit' }),
+    );
+    plotter.memories[plotter.memories.length - 1]!.turn = 1;
+    const trail = hindsightTrail(s, p);
+    expect(new Set(trail.map((c) => c.kind))).toEqual(
+      new Set(['whisper', 'census', 'plot', 'misreport', 'grudge']),
+    );
+    expect(trail.map((c) => c.turn)).toEqual([...trail.map((c) => c.turn)].sort((a, b) => a - b));
+    expect(coupPlotterId(s)).toBe(p);
+  });
+
+  it('returns [] when nothing pointed at them, and skips clues about others', () => {
+    const { s, p, o } = setup();
+    s.log.push({ turn: 3, kind: 'whisper', text: 'other', characterId: o });
+    s.resolutions.push(res(o, 3, { lied: true }));
+    expect(hindsightTrail(s, p)).toEqual([]);
+  });
+});
