@@ -47,7 +47,7 @@ src/
     store.ts                UI state store: useGame hook, loadSave, localStorage persistence
     styles/base.css         Tokens, reset, shared primitives; styles/layout.css: page frame, top bar, menu
     components/*.css        One stylesheet per component, imported by its own .tsx
-    components/Scene.tsx    SVG camp seen from above, drawn only from `believed` and rumor
+    components/Scene.tsx    SVG camp seen from above, drawn from `believed` and rumor (moving to `observed` for what is in sight, docs/decisions/2026-12-01-eyes-and-growth.md)
     components/CouncilChat.tsx  Briefings as chat messages; choose, delegate, end the season
     components/AdvisorSheet.tsx Dossier: impressions, treatments, memory of their reports
     components/MatterCard.tsx One pending matter in the council; leads with talk when a model is present

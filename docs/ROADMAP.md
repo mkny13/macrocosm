@@ -61,6 +61,19 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 - [ ] No fixed Ash Clan: names, chiefs and tendencies mixed each game (#253)
 - [ ] Raiders are optional: a clan raids only if it is hostile or becomes so (#273)
 
+## M2c · Eyes and growth
+
+Mike, 2026-12-01: control through orders and leadership, but the Civ/SimCity feel of watching the
+people grow; and the chief has eyes of their own. Decision: docs/decisions/2026-12-01-eyes-and-growth.md.
+Goal #289.
+
+- [ ] The chief's own eyes: `observe()` gives rough, true sight of the camp (#290)
+- [ ] The camp scene draws what the chief sees, with people; the status bar stays reports (#291)
+- [ ] Go and look: exact truth of one thing, with a morale lift or a sting (#292); by talk (#293)
+- [ ] Season replay: watch the camp change when a season turns (#294)
+- [ ] Parties leave and come home, and you see how many returned (#295)
+- [ ] Map: places seen with your own eyes versus reported, and the band's trail (#296)
+
 ## M3 · Blood and succession
 
 - [ ] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017) (#254)
@@ -80,6 +93,7 @@ only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
 - [ ] Choose the first political system: council of elders, hereditary chief, or rule by the shrine (D-026)
 - [ ] Not everyone settles: a roll with a range of outcomes, from no one leaving to a bitter split (D-026)
 - [ ] Fields, herds, storage and a few lasting builds; the dangers of staying put (D-026)
+- [ ] Watching it grow, settled: buildings drawn under construction then finished, fields at the edge, the settlement seen but the far fields reported; land you hold on the map with borders that spread (2026-12-01 eyes-and-growth)
 - [ ] Chiefdom offices (Steward, Priest, Envoy, Champion); turns become years (D-014)
 - [ ] Personal journeys with a regent left behind (D-019); a scribe as the first biased channel
 
@@ -101,7 +115,9 @@ only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
 
 City-state → kingdom → empire/republic → nation → planet. Strategies that breed their own traitors
 (DESIGN.md 7.8), information channels and measures whose quality depends on institutions (7.9),
-political systems as institution bundles (7.10), save slots and cloud sync.
+political systems as institution bundles (7.10), save slots and cloud sync. Eyes and growth at scale
+(2026-12-01): the ruler sees only the capital; campaigns drawn on the map from reports; instruments
+(surveyors' maps, statistics, news) each with hidden quality; tours of provinces that can be staged.
 
 ## Open questions for Mike
 

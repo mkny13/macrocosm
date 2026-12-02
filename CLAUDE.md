@@ -32,8 +32,9 @@ No browser installed? `SKIP_E2E=1 npm run verify`, or set `PW_CHROMIUM_PATH` to 
   return the input unchanged. UI never mutates state.
 - **Content is data.** New briefings go in `src/content/*.ts`, validated by zod in
   `src/content/schema.ts`. Prefer adding data over adding `if` branches to the engine.
-- **The player sees `believed` and `perceived`, never `resources` truth or `traits`.** Hiding truth
-  is the game. Truth appears only on the game-over screen and via the winter census.
+- **The player sees `believed`, `perceived` and `observed`, never `resources` truth or `traits`.** Hiding truth
+  is the game. `observed` is the chief's own rough sight, computed only by the engine's `observe()`
+  (bands, never exact numbers). Exact truth appears only on the game-over screen, the winter census and inspections.
 - **Balance bands are a contract.** `tests/engine/simulation.test.ts` asserts bot win/coup rates. If a
   change moves them, either fix the change or update the band and log why in a dated file in `docs/decisions/`.
 - **Never edit an existing test to make it pass** without saying why in the PR body. CI blocks it without an explanation.
