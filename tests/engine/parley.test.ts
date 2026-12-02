@@ -5,7 +5,9 @@ import { makeCharacter } from '../../src/engine/characters.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import {
   askToMeetStep,
+  openParley,
   PARLEY_COOLDOWN,
+  parleyAllowed,
   parleyBriefingId,
   parleyRng,
   parleyThread,
@@ -64,10 +66,44 @@ describe('parley triggers', () => {
     expect(reduce(unknown, { type: 'meetClan', clanId: 'nobody' })).toBe(unknown);
   });
 
-  it('refuses a clan well away from the band', () => {
+  it('refuses a clan-initiated meet for a clan well away from the band', () => {
     const s = setup();
     s.clans.truth[CLAN.id]!.placeId = '__nowhere__';
-    expect(meet(s)).toBe(s);
+    expect(openParley(s, CLAN.id, 'asked')).toBe(false);
+    expect(parleys(s)).toHaveLength(0);
+  });
+
+  it('an ordered meet with a clan that moved away opens, then finds no one (#284)', () => {
+    const s = setup();
+    s.clans.truth[CLAN.id]!.placeId = '__nowhere__';
+    const opened = meet(s);
+    expect(opened).not.toBe(s);
+    expect(parleys(opened)[0]!.parley).toMatchObject({ clanId: CLAN.id, emptyMeet: true });
+    expect(opened.clans.parleyed?.[CLAN.id]).toBe(opened.turn);
+    expect(parleyAllowed(opened, CLAN.id)).toBe(false);
+  });
+
+  it('an empty meet logs the discovery, corrects belief, applies no clan effects (#284)', () => {
+    const s = setup(11);
+    s.clans.truth[CLAN.id]!.placeId = '__nowhere__';
+    s.clans.believed[CLAN.id] = {
+      placeId: s.world.here,
+      sizeGuess: 20,
+      mood: 'wary',
+      lastHeard: 0,
+    };
+    let t = meet(s);
+    const p = parleys(t)[0]!;
+    const speaker = t.characters.find((c) => c.office === 'speaker')!;
+    t = reduce(t, {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: 'demand', delegateId: speaker.id },
+    });
+    t = reduce(t, { type: 'endSeason' });
+    expect(t.log.some((e) => e.text.includes('found their camp empty'))).toBe(true);
+    expect(t.clans.believed[CLAN.id]!.placeId).toBe('__nowhere__');
+    expect(t.clans.truth[CLAN.id]!.memories).toEqual([]);
+    expect(parleys(t)).toHaveLength(0);
   });
 
   it('(a) a thread tagged with a clan fires into a parley', () => {
@@ -174,6 +210,37 @@ describe('parley triggers', () => {
 });
 
 describe('parley cooldown', () => {
+  it('records a clan-requested parley in its season and waits four seasons before another', () => {
+    let s = newGame(96, { clanCount: 4 });
+    while (s.turn < 20 && s.status.kind === 'playing' && !parleys(s).length) {
+      s = reduce(s, { type: 'endSeason' });
+    }
+    const first = parleys(s)[0];
+    expect(first?.parley?.cause).toBe('asked');
+    const clanId = first!.parley!.clanId;
+    const firstTurn = s.turn;
+    expect(first!.turn).toBe(firstTurn);
+    expect(s.clans.parleyed?.[clanId]).toBe(firstTurn);
+
+    for (let turn = firstTurn + 1; turn <= firstTurn + PARLEY_COOLDOWN; turn++) {
+      if (turn === firstTurn + PARLEY_COOLDOWN - 1) {
+        const withoutCooldown = structuredClone(s);
+        withoutCooldown.clans.parleyed![clanId] = firstTurn - 1;
+        const early = reduce(withoutCooldown, { type: 'endSeason' });
+        expect(parleys(early).some((p) => p.parley?.clanId === clanId)).toBe(true);
+      }
+      s = reduce(s, { type: 'endSeason' });
+      expect(s.turn).toBe(turn);
+      if (turn < firstTurn + PARLEY_COOLDOWN) {
+        expect(parleys(s).some((p) => p.parley?.clanId === clanId)).toBe(false);
+      } else {
+        expect(
+          parleys(s).some((p) => p.parley?.clanId === clanId && p.parley.cause === 'asked'),
+        ).toBe(true);
+      }
+    }
+  });
+
   it('does not open a second parley for one clan while one is pending or cooling', () => {
     const first = meet(setup());
     expect(meet(first)).toBe(first);

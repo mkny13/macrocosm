@@ -233,7 +233,7 @@ export interface Pending {
   /** True when the thread broke into the season's talk early, as an interruption (#172). */
   interrupted?: boolean;
   /** A face-to-face meet with a clan's chief (#238). Briefing id is `parley-<clan>`. */
-  parley?: { clanId: string; cause: ParleyCause; threadId?: string };
+  parley?: { clanId: string; cause: ParleyCause; threadId?: string; emptyMeet?: boolean };
 }
 
 export type ParleyCause = 'thread' | 'asked' | 'ordered';

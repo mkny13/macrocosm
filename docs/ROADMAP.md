@@ -49,12 +49,12 @@ Clans and culture: moved to **M2b · Neighbours** below.
 Chosen by Mike 2026-11-30 as the next phase, before settling (docs/decisions/2026-11-30-neighbouring-clans.md,
 DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 
-- [ ] Clans as real things: one to four clans (Random or chosen at the start, the Ash Clan always among them), true and believed, moving with the seasons, with remembered standing (#232)
+- [x] Clans as real things: one to four clans (Random or chosen at the start, the Ash Clan always among them), true and believed, moving with the seasons, with remembered standing (#232)
 - [ ] Clans on the map of reports, and what you've been told about each (#235)
 - [ ] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for (#233)
-- [ ] First contact and the speaker as your biased channel to each clan (#234)
+- [x] First contact and the speaker as your biased channel to each clan (#234)
 - [x] Clan situations (shared grounds, feuds, courtships, debts) as factors and open threads (#236)
-- [ ] The trading meet: a set piece with offer and counter-offer (#237)
+- [x] The trading meet: a set piece with offer and counter-offer (#237)
 - [x] Parley: talk face to face with another clan's chief at meets (model voices them; multiple choice offline) (#238)
 - [ ] A clan asks to join: their chief takes a council seat (#239)
 - [ ] The Gathering of Clans earned through these relationships (#240)
