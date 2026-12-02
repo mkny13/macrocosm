@@ -32,3 +32,11 @@ and that option included the voices.
 Moods start at 0 and only clan events move them, so the cohesion term is mostly 0 and at most +-2 a
 season. See the verification note in the PR for `npm run simulate -- 500 sensible` and the simulation
 bands.
+
+## Verification
+
+- `tests/engine/voices.test.ts`: drift direction per tag, range and settling, cohesion term, faction
+  mapping, old-save migration, determinism.
+- The golden replay fixture is regenerated because `voices` is now part of the hashed state and the
+  cohesion term shifts some bot runs. `tests/engine/simulation.test.ts` bands pass unchanged.
+- `scripts/quality-baseline.json` duplication lowered 73 -> 72 as the ratchet requires.
