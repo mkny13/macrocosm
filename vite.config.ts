@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import { escapeTagLikeInHtml } from './scripts/single-file-safety';
+import { escapeTagLikeInHtml } from './scripts/single-file-safety.ts';
 
 // Two build targets:
 //  - default: installable PWA (Mac + Android) with offline service worker.
