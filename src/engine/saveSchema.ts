@@ -239,6 +239,7 @@ export const placeBeliefSchema = z.object({
   lied: z.boolean().optional(),
   diverted: z.boolean().optional(),
   exposed: z.boolean().optional(),
+  seenTurn: z.number().int().optional(),
 });
 
 export const worldStateSchema = z.object({
@@ -246,6 +247,7 @@ export const worldStateSchema = z.object({
   travel: travelStateSchema.optional(),
   places: z.record(z.string(), placeTruthSchema),
   believed: z.record(z.string(), placeBeliefSchema.optional()),
+  trail: z.array(z.string()).optional(),
 });
 
 export const setPieceChoiceSchema = z.object({
