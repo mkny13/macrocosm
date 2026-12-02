@@ -313,6 +313,32 @@ describe('MapOfReports component', () => {
     expect(marks.length).toBe(trail.length);
   });
 
+  it('draws stay marks above the place circles so they are visible', () => {
+    const state = newGame(42);
+    const trail = ['cane-spring', 'freshwater-sea', 'oak-ridge'];
+    const { container } = render(
+      <MapOfReports
+        believed={state.world.believed}
+        here="oak-ridge"
+        characters={state.characters}
+        turn={state.turn}
+        trail={trail}
+      />,
+    );
+    const places = container.querySelector('.places')!;
+    const marks = container.querySelector('.trail-marks')!;
+    expect(marks).not.toBeNull();
+    // Later in document order = painted on top of the opaque node circles.
+    expect(places.compareDocumentPosition(marks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // And not buried at a node centre.
+    const centres = trail.map((id) => PLACE_COORDS[id]!);
+    for (const m of container.querySelectorAll('.map-trail-mark')) {
+      const cx = Number(m.getAttribute('cx'));
+      const cy = Number(m.getAttribute('cy'));
+      expect(centres.some((c) => c.x === cx && c.y === cy)).toBe(false);
+    }
+  });
+
   it('loads a version-3 save with no seenTurn or trail through upgradeSave and renders', () => {
     const state = newGame(42);
     const raw = JSON.parse(JSON.stringify(state));

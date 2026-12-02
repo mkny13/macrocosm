@@ -176,6 +176,21 @@ export function MapOfReports({
         .filter((p): p is { key: string; x: number; y: number } => p !== null),
     [trail],
   );
+  const stayMarks = useMemo(() => {
+    const seen = new Map<string, number>();
+    return trailPoints.map((p) => {
+      const id = p.key.slice(0, p.key.lastIndexOf('-'));
+      const n = seen.get(id) ?? 0;
+      seen.set(id, n + 1);
+      // First stay at upper-right of the rim; later stays step clockwise.
+      const a = -Math.PI / 4 + n * (Math.PI / 4);
+      return {
+        key: p.key,
+        x: p.x + Math.cos(a) * layout.nodeR,
+        y: p.y + Math.sin(a) * layout.nodeR,
+      };
+    });
+  }, [trailPoints, layout.nodeR]);
   const trailPath = trailPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
 
   const selectedBelief = selectedPlaceId ? believed[selectedPlaceId] : undefined;
@@ -295,16 +310,6 @@ export function MapOfReports({
             {trailPoints.length > 1 && (
               <path className="map-trail" d={trailPath} style={{ strokeWidth: 2.5 * k }} />
             )}
-            {trailPoints.map((p) => (
-              <circle
-                key={p.key}
-                className="map-trail-mark"
-                cx={p.x}
-                cy={p.y}
-                r={3.5 * k}
-                style={{ strokeWidth: 1 * k }}
-              />
-            ))}
           </g>
         )}
 
@@ -427,6 +432,23 @@ export function MapOfReports({
             );
           })}
         </g>
+
+        {/* Stay marks: painted over the opaque node circles, on each node's rim,
+            one per stay (repeat stays step around the rim). */}
+        {trailPoints.length > 0 && (
+          <g className="trail-marks" pointerEvents="none">
+            {stayMarks.map((m) => (
+              <circle
+                key={m.key}
+                className="map-trail-mark"
+                cx={m.x}
+                cy={m.y}
+                r={4 * k}
+                style={{ strokeWidth: 1.2 * k }}
+              />
+            ))}
+          </g>
+        )}
       </svg>
 
       {/* Report card inspector */}
