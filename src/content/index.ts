@@ -82,6 +82,7 @@ export * from './intro.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
 export * from './quirks.ts';
+export { VOICE_OF_FACTION, VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voices.ts';
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));

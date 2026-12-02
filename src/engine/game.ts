@@ -54,6 +54,7 @@ import type {
   Treatment,
 } from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
+import { initVoices } from './voices.ts';
 
 export {
   ATTENTION_PER_SEASON,
@@ -103,6 +104,7 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     world,
     clans: initClans(clanRng, opts?.clanCount ?? 'random'),
     neighbourDoctrine: rollDoctrine(clanRng),
+    voices: initVoices(),
     rivalStrength: 12,
     characters: [],
     techs: [],

@@ -380,6 +380,13 @@ export const gameStateSchema = z.object({
   world: worldStateSchema,
   clans: clanStateSchema,
   neighbourDoctrine: z.enum(['generosity', 'strength']).optional(),
+  voices: z.record(
+    z.string(),
+    z.object({
+      trueMood: z.number().int().min(-5).max(5),
+      believedMood: z.number().int().min(-5).max(5),
+    }),
+  ),
   rivalStrength: z.number().int(),
   characters: z.array(characterSchema),
   techs: z.array(z.string()),
