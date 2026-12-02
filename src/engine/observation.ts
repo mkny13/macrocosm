@@ -69,70 +69,66 @@ function representative(band: number): number {
 const DRAW_CAP = 80;
 const cap = (n: number) => Math.min(DRAW_CAP, n);
 
+/** Words by representative value: the first entry whose `below` exceeds it. */
+type Ladder = [below: number, words: string][];
+
+interface SightKind {
+  /** Representative value to number drawn. */
+  per: number;
+  zero: string;
+  ladder: Ladder;
+  top: string;
+}
+
+const KINDS: Record<VisibleKey, SightKind> = {
+  population: {
+    per: 5,
+    zero: 'an empty camp',
+    ladder: [
+      [25, 'a few huddled tents'],
+      [60, 'a modest camp'],
+      [120, 'a full camp'],
+    ],
+    top: 'a crowded camp',
+  },
+  warriors: {
+    per: 1,
+    zero: 'no spears to be seen',
+    ladder: [
+      [8, 'a handful of spears'],
+      [20, 'a band of spears'],
+      [50, 'a line of warriors'],
+    ],
+    top: 'a host of warriors',
+  },
+  food: {
+    per: 10,
+    zero: 'the baskets are empty',
+    ladder: [
+      [60, 'the baskets look thin'],
+      [200, 'the baskets are half full'],
+      [600, 'the baskets are full'],
+    ],
+    top: 'the stores overflow',
+  },
+  cohesion: {
+    per: 10,
+    zero: 'the camp is coming apart',
+    ladder: [
+      [25, 'families keep apart'],
+      [45, 'quarrels at the fires'],
+      [70, 'the fires are warm enough'],
+    ],
+    top: 'the fires are quiet and close',
+  },
+};
+
 function sight(key: VisibleKey, band: number): ObservedSight {
   const rep = representative(band);
-  switch (key) {
-    case 'population':
-      return {
-        band,
-        draw: cap(Math.round(rep / 5)),
-        words:
-          rep === 0
-            ? 'an empty camp'
-            : rep < 25
-              ? 'a few huddled tents'
-              : rep < 60
-                ? 'a modest camp'
-                : rep < 120
-                  ? 'a full camp'
-                  : 'a crowded camp',
-      };
-    case 'warriors':
-      return {
-        band,
-        draw: cap(rep),
-        words:
-          rep === 0
-            ? 'no spears to be seen'
-            : rep < 8
-              ? 'a handful of spears'
-              : rep < 20
-                ? 'a band of spears'
-                : rep < 50
-                  ? 'a line of warriors'
-                  : 'a host of warriors',
-      };
-    case 'food':
-      return {
-        band,
-        draw: cap(Math.round(rep / 10)),
-        words:
-          rep === 0
-            ? 'the baskets are empty'
-            : rep < 60
-              ? 'the baskets look thin'
-              : rep < 200
-                ? 'the baskets are half full'
-                : rep < 600
-                  ? 'the baskets are full'
-                  : 'the stores overflow',
-      };
-    case 'cohesion':
-      return {
-        band,
-        draw: cap(Math.round(rep / 10)),
-        words:
-          rep < 10
-            ? 'the camp is coming apart'
-            : rep < 25
-              ? 'families keep apart'
-              : rep < 45
-                ? 'quarrels at the fires'
-                : rep < 70
-                  ? 'the fires are warm enough'
-                  : 'the fires are quiet and close',
-      };
-  }
+  const kind = KINDS[key];
+  const rung = kind.ladder.find(([below]) => rep < below);
+  const words = rep === 0 ? kind.zero : (rung?.[1] ?? kind.top);
+  return { band, draw: cap(Math.round(rep / kind.per)), words };
 }
 
 /** What the chief sees with their own eyes: true but rough. Pure; never touches `rng`. */
