@@ -11,6 +11,7 @@ import {
   isSuppressionSource,
   type Metrics,
   type Offenders,
+  parseComplexity,
 } from './quality-compare.ts';
 
 // Built from pieces so this file never counts itself.
@@ -53,14 +54,8 @@ function measureDuplication(reports: string): { bp: number; where: string[] } {
 function measureComplexity(reports: string): { count: number; where: string[] } {
   const out = readFileSync(join(reports, 'biome.json'), 'utf8');
   const report = JSON.parse(out.slice(out.indexOf('{')));
-  const hits: { score: number; at: string }[] = [];
-  for (const d of report.diagnostics) {
-    if (d.category !== 'lint/complexity/noExcessiveCognitiveComplexity') continue;
-    const score = Number(/complexity of (\d+)/.exec(d.description)?.[1] ?? 0);
-    hits.push({ score, at: `${d.location.path}:${d.location.start.line} (score ${score})` });
-  }
-  hits.sort((a, b) => b.score - a.score);
-  return { count: hits.length, where: hits.map((h) => h.at) };
+  const where = parseComplexity(report);
+  return { count: where.length, where };
 }
 
 const reports = process.argv[2];

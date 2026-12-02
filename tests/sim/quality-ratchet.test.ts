@@ -4,6 +4,7 @@ import {
   isSuppressionSource,
   type Metrics,
   type Offenders,
+  parseComplexity,
 } from '../../scripts/quality-compare.ts';
 
 const base: Metrics = { suppressions: 16, duplication: 500, complexity: 4 };
@@ -79,4 +80,34 @@ describe('suppression scan file types', () => {
   it.each(['a.md', 'a.png', 'a.svg'])('skips %s', (name) =>
     expect(isSuppressionSource(name)).toBe(false),
   );
+});
+
+describe('quality ratchet parseComplexity', () => {
+  const diag = (path: string, line: number, text: Record<string, string>) => ({
+    category: 'lint/complexity/noExcessiveCognitiveComplexity',
+    location: { path, start: { line } },
+    ...text,
+  });
+
+  it('reads the score from message and sorts highest first', () => {
+    const where = parseComplexity({
+      diagnostics: [
+        diag('src/a.ts', 1, { message: 'Excessive complexity of 29 detected (max: 25).' }),
+        diag('src/new.ts', 7, { message: 'Excessive complexity of 80 detected (max: 25).' }),
+        {
+          category: 'lint/style/useTemplate',
+          message: 'x',
+          location: { path: 'z', start: { line: 1 } },
+        },
+      ],
+    });
+    expect(where).toEqual(['src/new.ts:7 (score 80)', 'src/a.ts:1 (score 29)']);
+  });
+
+  it('falls back to description', () => {
+    const where = parseComplexity({
+      diagnostics: [diag('src/a.ts', 2, { description: 'Excessive complexity of 31 detected' })],
+    });
+    expect(where).toEqual(['src/a.ts:2 (score 31)']);
+  });
 });
