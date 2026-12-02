@@ -18,6 +18,7 @@ import type {
   OptionDef,
   ResourceDelta,
   ResourceKey,
+  Thread,
   Venture,
 } from './types.ts';
 import { steppable, stepVenture } from './ventures.ts';
@@ -85,6 +86,13 @@ export function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Ef
   };
 }
 
+/** A fired thread answered in the chief's own words ends resolved; a clan remembers it. */
+function settleFiredThread(state: GameState, t: Thread): void {
+  t.status = 'resolved';
+  t.ended = state.turn;
+  if (t.clan) applyClanEffect(state, t.clan, { kind: 'gift', weight: 4 });
+}
+
 /** Applies a verdict. Returns false (state untouched) when it must be refused. */
 export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boolean {
   const c = byId(state, a.characterId);
@@ -111,12 +119,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     if (p.threadId) {
       // A thread come back (#178): no options to bound it, so the usual caps; it closes the thread.
       const t = state.threads?.find((x) => x.id === p.threadId);
-      if (t?.status === 'fired') {
-        t.status = 'resolved';
-        t.ended = state.turn;
-        // Settling a clan thread, however the chief does it, is remembered by that clan.
-        if (t.clan) applyClanEffect(state, t.clan, { kind: 'gift', weight: 4 });
-      }
+      if (t?.status === 'fired') settleFiredThread(state, t);
     } else {
       const b = getBriefing(p.briefingId);
       if (settledOnlyByOptions(b)) return false;

@@ -29,7 +29,7 @@ import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, RIVAL_NAME, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
-import type { GameState, Office, Pending, Resources } from './types.ts';
+import type { GameState, Office, Pending, Resolution, Resources } from './types.ts';
 import { tendVentures } from './ventures.ts';
 
 export function endSeason(state: GameState, rng: Rng): void {
@@ -96,6 +96,13 @@ function arrivals(state: GameState, rng: Rng): void {
   }
 }
 
+/** A clan seed's outcome lands on its clan, and the resolution remembers which clan. */
+function landClanEffect(state: GameState, r: Resolution, clanId: string | undefined): void {
+  if (!clanId) return;
+  r.clanId = clanId;
+  applyClanEffect(state, clanId, r.trueEffects.clan);
+}
+
 function resolveOrders(state: GameState, rng: Rng): void {
   const pending: Pending[] = [...state.pending];
   for (const p of pending) {
@@ -131,11 +138,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     }
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
     state.resolutions.push(r);
-    const clanId = p.clanId ?? b.clanId;
-    if (clanId) {
-      r.clanId = clanId;
-      applyClanEffect(state, clanId, r.trueEffects.clan);
-    }
+    landClanEffect(state, r, p.clanId ?? b.clanId);
     handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);
     log(state, 'report', reportText(state, r, delegate, availableOptions), delegate.id);
