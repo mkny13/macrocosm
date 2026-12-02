@@ -211,7 +211,7 @@ describe('parley triggers', () => {
 
 describe('parley cooldown', () => {
   it('records a clan-requested parley in its season and waits four seasons before another', () => {
-    let s = newGame(14, { clanCount: 4 });
+    let s = newGame(96, { clanCount: 4 });
     while (s.turn < 20 && s.status.kind === 'playing' && !parleys(s).length) {
       s = reduce(s, { type: 'endSeason' });
     }
@@ -223,10 +223,20 @@ describe('parley cooldown', () => {
     expect(s.clans.parleyed?.[clanId]).toBe(firstTurn);
 
     for (let turn = firstTurn + 1; turn <= firstTurn + PARLEY_COOLDOWN; turn++) {
+      if (turn === firstTurn + PARLEY_COOLDOWN - 1) {
+        const withoutCooldown = structuredClone(s);
+        withoutCooldown.clans.parleyed![clanId] = firstTurn - 1;
+        const early = reduce(withoutCooldown, { type: 'endSeason' });
+        expect(parleys(early).some((p) => p.parley?.clanId === clanId)).toBe(true);
+      }
       s = reduce(s, { type: 'endSeason' });
       expect(s.turn).toBe(turn);
       if (turn < firstTurn + PARLEY_COOLDOWN) {
         expect(parleys(s).some((p) => p.parley?.clanId === clanId)).toBe(false);
+      } else {
+        expect(parleys(s).some((p) => p.parley?.clanId === clanId && p.parley.cause === 'asked')).toBe(
+          true,
+        );
       }
     }
   });
