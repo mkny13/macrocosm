@@ -210,6 +210,27 @@ describe('parley triggers', () => {
 });
 
 describe('parley cooldown', () => {
+  it('records a clan-requested parley in its season and waits four seasons before another', () => {
+    let s = newGame(14, { clanCount: 4 });
+    while (s.turn < 20 && s.status.kind === 'playing' && !parleys(s).length) {
+      s = reduce(s, { type: 'endSeason' });
+    }
+    const first = parleys(s)[0];
+    expect(first?.parley?.cause).toBe('asked');
+    const clanId = first!.parley!.clanId;
+    const firstTurn = s.turn;
+    expect(first!.turn).toBe(firstTurn);
+    expect(s.clans.parleyed?.[clanId]).toBe(firstTurn);
+
+    for (let turn = firstTurn + 1; turn <= firstTurn + PARLEY_COOLDOWN; turn++) {
+      s = reduce(s, { type: 'endSeason' });
+      expect(s.turn).toBe(turn);
+      if (turn < firstTurn + PARLEY_COOLDOWN) {
+        expect(parleys(s).some((p) => p.parley?.clanId === clanId)).toBe(false);
+      }
+    }
+  });
+
   it('does not open a second parley for one clan while one is pending or cooling', () => {
     const first = meet(setup());
     expect(meet(first)).toBe(first);
