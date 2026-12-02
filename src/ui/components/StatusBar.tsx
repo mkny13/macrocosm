@@ -7,7 +7,7 @@ import './StatusBar.css';
 
 const SEASON_ICON: IconName[] = ['sprout', 'sun', 'falling-leaf', 'snowflake-1'];
 
-const ATTRIBUTION = ' As reported by your council, not the truth.';
+const ATTRIBUTION = ' As reported by your council (as you were told), not what you see.';
 
 export function StatusBar({
   state,

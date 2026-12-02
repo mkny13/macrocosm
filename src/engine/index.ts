@@ -87,6 +87,7 @@ export {
   WIN_POPULATION,
   yearOf,
 } from './game.ts';
+export { inspectRefusal } from './inspect.ts';
 export {
   INTERRUPTION_MIN_GAP,
   INTERRUPTION_PCT,

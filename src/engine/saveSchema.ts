@@ -31,6 +31,7 @@ const logKindSchema = z.enum([
   'era',
   'tech',
   'threat',
+  'inspection',
 ]);
 
 export const traitsSchema = z.object({
@@ -349,6 +350,14 @@ export const clanStateSchema = z.object({
         mood: z.string().optional(),
         lastHeard: z.number().int(),
         reporterId: z.string().optional(),
+        remembered: z
+          .array(
+            z.object({
+              kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+              turn: z.number().int(),
+            }),
+          )
+          .optional(),
       })
       .optional(),
   ),
@@ -392,4 +401,12 @@ export const gameStateSchema = z.object({
     .optional(),
   lastInterruption: z.number().int().optional(),
   setPiece: activeSetPieceSchema.optional(),
+  inspectedAt: z
+    .object({
+      stores: z.number().int().optional(),
+      warriors: z.number().int().optional(),
+      people: z.number().int().optional(),
+      sick: z.number().int().optional(),
+    })
+    .optional(),
 });

@@ -138,6 +138,8 @@ export function recordClanMemory(
   summary: string,
   weight = 5,
   feelingPct = 100,
+  /** What the chief was told happened: a kind, or null when he was told nothing of it. */
+  told?: ClanMemoryKind | null,
 ): void {
   const t = state.clans.truth[clanId];
   if (!t) return;
@@ -150,6 +152,14 @@ export function recordClanMemory(
     weight: w,
   };
   t.memories = [...t.memories, memory].slice(-CLAN_MEMORY_CAP);
+  // What the band itself did or was told, for the dossier; only for a clan already met.
+  const b = state.clans.believed[clanId];
+  const toldKind = told === undefined ? kind : told;
+  if (b && toldKind && state.clans.met.includes(clanId)) {
+    b.remembered = [...(b.remembered ?? []), { kind: toldKind, turn: state.turn }].slice(
+      -CLAN_MEMORY_CAP,
+    );
+  }
   // The memory keeps its weight; only how far it moves the feeling is scaled (the doctrine).
   const move = Math.trunc((MEMORY_FEELING[kind] * w * feelingPct) / 100);
   t.feeling = clamp(t.feeling + move, CLAN_FEELING_MIN, CLAN_FEELING_MAX);
@@ -263,6 +273,7 @@ function hear(
     mood: out.told.mood,
     lastHeard: state.turn,
     reporterId: teller.id,
+    ...(prior?.remembered ? { remembered: prior.remembered } : {}),
   };
   if (out.lied) {
     // Same shape as the raid entry, so the game-over screen and the census can show the trail.
@@ -351,6 +362,8 @@ export function applyClanEffect(
   fx: Effects['clan'] | undefined,
   /** False for a spoken parley verdict, which the judge already capped: no doctrine scaling. */
   doctrineScaled = true,
+  /** The effect the chief was told of when a delegate lied; null if it carried no clan effect. */
+  told?: Effects['clan'] | null,
 ): void {
   if (!fx || fx.weight <= 0 || !state.clans.truth[clanId]) return;
   recordClanMemory(
@@ -360,5 +373,6 @@ export function applyClanEffect(
     `${CLAN_MEMORY_TEXT[fx.kind]} ${state.tribeName}.`,
     fx.weight,
     doctrineScaled ? doctrineScalePct(state, fx.kind) : 100,
+    told === undefined ? undefined : (told?.kind ?? null),
   );
 }

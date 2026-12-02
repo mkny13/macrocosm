@@ -34,7 +34,7 @@ function settledWords(state: GameState, p: Pending): string | null {
   const b = getBriefing(p.composed!.seedId);
   const opt = b.options.find((o) => o.id === last.how);
   const how = opt
-    ? `"${fill(opt.label, state)}"`
+    ? `"${fill(opt.label, state, undefined, p.clanId)}"`
     : "in the chief's own way, outside the usual ways";
   const by = state.characters.find((c) => c.id === last.by)?.name ?? 'someone of the band';
   return `${when(last.turn)} the chief settled this way: ${how}. ${by} carried it out.`;
@@ -45,10 +45,10 @@ function matterBlock(state: GameState, p: Pending): string {
   const presenter = presenterOf(state, b);
   const lines: string[] = [];
   lines.push(`matter_id "${p.instanceId}"`);
-  lines.push(`  Plain card title: ${fill(b.title, state, presenter)}`);
-  lines.push(`  Plain card text: ${fill(b.body, state, presenter)}`);
+  lines.push(`  Plain card title: ${fill(b.title, state, presenter, p.clanId)}`);
+  lines.push(`  Plain card text: ${fill(b.body, state, presenter, p.clanId)}`);
   lines.push(
-    `  The ways the band knows (the scene must not offer or rank these): ${b.options.map((o) => `"${fill(o.label, state, presenter)}"`).join('; ')}`,
+    `  The ways the band knows (the scene must not offer or rank these): ${b.options.map((o) => `"${fill(o.label, state, presenter, p.clanId)}"`).join('; ')}`,
   );
   lines.push('  Factors (the scene must name every one):');
   for (const f of p.composed!.factors) {
