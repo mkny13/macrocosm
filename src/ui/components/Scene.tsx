@@ -1,5 +1,12 @@
-import { useMemo } from 'react';
-import { type Character, type GameState, RIVAL_NAME, seasonOf } from '../../engine/index.ts';
+import { useMemo, useState } from 'react';
+import {
+  type Character,
+  type GameState,
+  type InspectTarget,
+  inspectRefusal,
+  RIVAL_NAME,
+  seasonOf,
+} from '../../engine/index.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
 import './Scene.css';
@@ -42,11 +49,15 @@ export function Scene({
   state,
   onSelect,
   selectedId,
+  onLook,
 }: {
   state: GameState;
   onSelect: (id: string) => void;
   selectedId: string | null;
+  /** Go and look at one thing (costs 1 attention). Without it the scene is not tappable. */
+  onLook?: (target: InspectTarget) => void;
 }) {
+  const [looking, setLooking] = useState<InspectTarget | null>(null);
   const b = state.believed;
   const season = seasonOf(state.turn);
   const council = state.characters.filter((c) => c.alive);
@@ -154,29 +165,33 @@ export function Scene({
             <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
             {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
             <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
-            {Array.from({ length: tents }, (_, i) => {
-              const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
-              return (
+            <Lookable target="people" label="the people" onPick={onLook ? setLooking : undefined}>
+              {Array.from({ length: tents }, (_, i) => {
+                const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+                return (
+                  <SceneIcon
+                    key={`tent${i}`}
+                    name="tipi"
+                    x={p.x}
+                    y={p.y}
+                    size={42}
+                    className="tent"
+                  />
+                );
+              })}
+            </Lookable>
+            <Lookable target="stores" label="the baskets" onPick={onLook ? setLooking : undefined}>
+              {Array.from({ length: stores }, (_, i) => (
                 <SceneIcon
-                  key={`tent${i}`}
-                  name="tipi"
-                  x={p.x}
-                  y={p.y}
-                  size={42}
-                  className="tent"
+                  key={`f${i}`}
+                  name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
+                  x={300 + (i % 4) * 26}
+                  y={300 + Math.floor(i / 4) * 28}
+                  size={26}
+                  className="store"
                 />
-              );
-            })}
-            {Array.from({ length: stores }, (_, i) => (
-              <SceneIcon
-                key={`f${i}`}
-                name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
-                x={300 + (i % 4) * 26}
-                y={300 + Math.floor(i / 4) * 28}
-                size={26}
-                className="store"
-              />
-            ))}
+              ))}
+            </Lookable>
             {Array.from({ length: lore }, (_, i) => (
               <SceneIcon
                 key={`l${i}`}
@@ -187,17 +202,25 @@ export function Scene({
                 className="lore"
               />
             ))}
-            {Array.from({ length: spears }, (_, i) => (
-              <SceneIcon
-                key={`w${i}`}
-                name="stone-spear"
-                x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
-                y={CY + 215 + Math.floor(i / 9) * 24}
-                size={30}
-                className="warrior"
-              />
-            ))}
-            <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
+            <Lookable target="warriors" label="the spears" onPick={onLook ? setLooking : undefined}>
+              {Array.from({ length: spears }, (_, i) => (
+                <SceneIcon
+                  key={`w${i}`}
+                  name="stone-spear"
+                  x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
+                  y={CY + 215 + Math.floor(i / 9) * 24}
+                  size={30}
+                  className="warrior"
+                />
+              ))}
+            </Lookable>
+            <Lookable
+              target="sick"
+              label="the fire and the sick"
+              onPick={onLook ? setLooking : undefined}
+            >
+              <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
+            </Lookable>
 
             {/* The council around the fire */}
             {council.map((c, i) => {
@@ -280,6 +303,17 @@ export function Scene({
         )}
       </svg>
 
+      {looking && onLook && (
+        <LookPrompt
+          target={looking}
+          refusal={inspectRefusal(state)}
+          onGo={() => {
+            onLook(looking);
+            setLooking(null);
+          }}
+          onClose={() => setLooking(null)}
+        />
+      )}
       <div className="hud-note">All numbers are what you've been told.</div>
     </div>
   );
@@ -324,5 +358,64 @@ function AdvisorMedallion({
         {c.name}
       </text>
     </g>
+  );
+}
+
+const LOOK_WORDS: Record<InspectTarget, string> = {
+  stores: 'Count the baskets yourself',
+  warriors: 'Walk the line of spears',
+  people: 'Walk among the tents',
+  sick: 'Sit with the sick',
+};
+
+function Lookable({
+  target,
+  label,
+  onPick,
+  children,
+}: {
+  target: InspectTarget;
+  label: string;
+  onPick?: (t: InspectTarget) => void;
+  children: React.ReactNode;
+}) {
+  if (!onPick) return <g>{children}</g>;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
+    <g
+      className="lookable"
+      role="button"
+      tabIndex={0}
+      aria-label={`Look at ${label}`}
+      onClick={() => onPick(target)}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(target)}
+    >
+      {children}
+    </g>
+  );
+}
+
+function LookPrompt({
+  target,
+  refusal,
+  onGo,
+  onClose,
+}: {
+  target: InspectTarget;
+  refusal: string | null;
+  onGo: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="look-prompt" role="dialog" aria-label="Go and look">
+      <strong>{LOOK_WORDS[target]}</strong>
+      <button type="button" className="look-go" disabled={refusal !== null} onClick={onGo}>
+        Go and look · 1 attention
+      </button>
+      {refusal && <span className="look-why">{refusal}</span>}
+      <button type="button" className="look-close" onClick={onClose}>
+        Never mind
+      </button>
+    </div>
   );
 }
