@@ -131,6 +131,14 @@ export const pendingSchema = z.object({
     })
     .optional(),
   interrupted: z.boolean().optional(),
+  crisis: z
+    .object({
+      plotterId: z.string(),
+      plotIds: z.array(z.string()),
+      loyalIds: z.array(z.string()),
+      turnedId: z.string().optional(),
+    })
+    .optional(),
   parley: z
     .object({
       clanId: z.string(),

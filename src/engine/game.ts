@@ -10,6 +10,7 @@ import {
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
+import { answerCrisis } from './crisis.ts';
 import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
@@ -172,6 +173,13 @@ function workingCopy(prev: GameState): GameState {
   return out as unknown as GameState;
 }
 
+/** What the chief may still do while a coup crisis stands. */
+const CRISIS_OK: ReadonlySet<Action['type']> = new Set([
+  'answerCrisis',
+  'record',
+  'acknowledgeTriumph',
+]);
+
 /** Apply a player action. Pure: returns a new state; invalid actions return the input unchanged. */
 export function reduce(prev: GameState, action: Action): GameState {
   if (prev.status.kind !== 'playing') return prev;
@@ -189,6 +197,8 @@ export function reduce(prev: GameState, action: Action): GameState {
 
 /** Mutate `state` (a working copy) for one action. Returns false if the action is invalid. */
 function applyAction(state: GameState, rng: Rng, action: Action): boolean {
+  // A coup in the night comes first: nothing that spends time or settles other matters (#259).
+  if (state.pending.some((p) => p.crisis) && !CRISIS_OK.has(action.type)) return false;
   switch (action.type) {
     case 'order': {
       const { order } = action;
@@ -302,6 +312,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       };
       break;
     }
+    case 'answerCrisis':
+      if (!answerCrisis(state, rng, action.instanceId, action.choice)) return false;
+      break;
     case 'endSeason':
       endSeason(state, rng);
       break;

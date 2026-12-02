@@ -272,6 +272,7 @@ export function App() {
   const safeDispatch = (action: Action) => {
     if (showSummary && action.type === 'endSeason') return;
     if (state.setPiece && action.type === 'endSeason') return;
+    if (action.type === 'endSeason' && state.pending.some((x) => x.crisis)) return;
     if (action.type === 'endSeason') {
       setIntroPhase('done');
       if (hasModel() && (pendingFree().length || ignoredNow().length)) {

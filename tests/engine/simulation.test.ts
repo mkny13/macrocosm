@@ -17,7 +17,7 @@ function evaluateHorizon(bot: typeof sensibleBot, games: number) {
   for (let seed = 1; seed <= games; seed++) {
     const { state } = playGame(newGame(seed), bot, seed * 31, 80);
     if (state.triumphs.some((t) => t.id === TRIUMPH_GATHERING)) gathered++;
-    if (state.status.kind === 'lost' && state.status.reason.includes('seized power')) coups++;
+    if (state.status.kind === 'lost' && classifyLoss(state) === 'coup') coups++;
   }
   return { gathered: gathered / games, coups: coups / games };
 }

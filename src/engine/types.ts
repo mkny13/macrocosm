@@ -49,7 +49,8 @@ export type MemoryKind =
   | 'rewarded'
   | 'passed_over'
   | 'credit_taken'
-  | 'betrayed';
+  | 'betrayed'
+  | 'promised';
 
 export interface Memory {
   id: string;
@@ -269,9 +270,23 @@ export interface Pending {
   threadText?: { presenterId?: string; situation: string; ways: string[] };
   /** True when the thread broke into the season's talk early, as an interruption (#172). */
   interrupted?: boolean;
+  /** A successful coup the chief must answer (#259). Briefing id is `coup-crisis`. True state, never shown. */
+  crisis?: CoupCrisis;
   /** A face-to-face meet with a clan's chief (#238). Briefing id is `parley-<clan>`. */
   parley?: { clanId: string; cause: ParleyCause; threadId?: string; emptyMeet?: boolean };
 }
+
+export interface CoupCrisis {
+  plotterId: string;
+  /** Other advisors truly plotting with them. */
+  plotIds: string[];
+  /** Advisors truly at the chief's side (plotting 0, loyalty >= 50). */
+  loyalIds: string[];
+  /** A trusted advisor who turned: revealed in the log after the choice. */
+  turnedId?: string;
+}
+
+export type CrisisChoice = 'fight' | 'bargain' | 'flee';
 
 export type ParleyCause = 'thread' | 'asked' | 'ordered';
 
@@ -593,6 +608,7 @@ export type Action =
   /** Go and look at one thing near at hand: costs 1 attention, learns its exact truth (#292). */
   | { type: 'inspect'; target: InspectTarget }
   | { type: 'endSeason' }
+  | { type: 'answerCrisis'; instanceId: string; choice: CrisisChoice }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }

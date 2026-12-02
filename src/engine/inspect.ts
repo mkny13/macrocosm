@@ -22,7 +22,7 @@ export function inspectRefusal(state: GameState): string | null {
   if (state.status.kind !== 'playing') return 'The game is over.';
   if (state.attention <= 0) return 'No attention left this season.';
   if (state.setPiece || state.activeTriumph) return 'A matter is pressing; settle it first.';
-  if (state.pending.some((p) => p.interrupted || p.parley || p.candidates)) {
+  if (state.pending.some((p) => p.interrupted || p.parley || p.candidates || p.crisis)) {
     return 'A matter is pressing; settle it first.';
   }
   return null;
