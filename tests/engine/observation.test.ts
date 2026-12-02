@@ -124,3 +124,47 @@ describe('observe', () => {
     expect(observe(home)).toEqual(o);
   });
 });
+
+describe('observe().away (#295)', () => {
+  it('shows a party leaving for a hunt order, and none once the season has turned', () => {
+    let s = structuredClone(newGame(5));
+    const hm = s.characters.find((c) => c.office === 'huntmaster' && c.alive)!;
+    s.pending.push({ briefingId: 'great-hunt', instanceId: 'gh1', turn: s.turn });
+    s.orders.push({ instanceId: 'gh1', optionId: 'far', delegateId: hm.id });
+    expect(observe(s).away).toEqual([{ kind: 'hunt', leaderId: hm.id }]);
+    s = structuredClone(s);
+    s.orders = [];
+    expect(observe(s).away).toEqual([]);
+  });
+
+  it('shows a scouting trip toward the place ordered, and a war party', () => {
+    const s = structuredClone(newGame(5));
+    const wl = s.characters[0]!;
+    s.pending.push({ briefingId: 'scouts', instanceId: 'sc1', turn: s.turn });
+    s.pending.push({ briefingId: 'rival-raid-plan', instanceId: 'rr1', turn: s.turn });
+    s.orders.push({ instanceId: 'sc1', optionId: 'scout:river-ford', delegateId: wl.id });
+    s.orders.push({ instanceId: 'rr1', optionId: 'strike', delegateId: wl.id });
+    expect(observe(s).away).toEqual([
+      { kind: 'scout', leaderId: wl.id, toPlaceId: 'river-ford' },
+      { kind: 'war', leaderId: wl.id },
+    ]);
+  });
+
+  it('shows an active venture as an other party and leaks no truth', () => {
+    const s = structuredClone(newGame(5));
+    s.ventures = [
+      {
+        id: 'v1',
+        title: 't',
+        goal: 'g',
+        holderId: s.characters[0]!.id,
+        since: 0,
+        progress: 40,
+        status: 'active',
+      },
+    ];
+    const away = observe(s).away;
+    expect(away).toEqual([{ kind: 'other', leaderId: s.characters[0]!.id }]);
+    expect(JSON.stringify(away)).not.toContain('40');
+  });
+});

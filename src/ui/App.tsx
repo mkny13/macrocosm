@@ -366,6 +366,7 @@ export function App() {
       trail={state.world.trail ?? []}
       clans={metClanMarks(state)}
       band={replay?.band ?? null}
+      away={observe(state).away}
     />
   );
 

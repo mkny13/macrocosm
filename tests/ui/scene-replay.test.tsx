@@ -91,3 +91,49 @@ describe('season replay in the camp scene', () => {
     expect(count('.scene .arriving')).toBe(0);
   });
 });
+
+describe('parties away and coming home (#295)', () => {
+  function awayPair() {
+    const { prev, next } = pair();
+    prev.resources.warriors = 24;
+    next.resources.warriors = 10; // the raid cost spears
+    const hm = prev.characters.find((c) => c.alive)!;
+    prev.pending.push({ briefingId: 'rival-raid-plan', instanceId: 'rr1', turn: prev.turn });
+    prev.orders.push({ instanceId: 'rr1', optionId: 'strike', delegateId: hm.id });
+    return { prev, next };
+  }
+
+  it('draws a party with the leader leaving the camp while the order stands', () => {
+    stubMotion(true);
+    const { prev } = awayPair();
+    render(<Scene state={prev} onSelect={() => {}} selectedId={null} />);
+    expect(count('.scene .away-party')).toBe(1);
+    expect(count('.scene .away-party .away-leader')).toBe(1);
+  });
+
+  it('replay brings them home with fewer figures when the warriors band dropped, no numbers', () => {
+    stubMotion(false);
+    const { prev, next } = awayPair();
+    const noLoss = { ...awayPair() };
+    noLoss.next.resources.warriors = noLoss.prev.resources.warriors;
+    const a = observe(prev);
+    const { container, unmount } = render(
+      <Scene state={next} before={a} onSelect={() => {}} selectedId={null} />,
+    );
+    const home = count('.scene .returning .away-figure');
+    const gone = count('.scene .returning .away-gone');
+    expect(gone).toBeGreaterThan(0);
+    expect(container.querySelector('.replay-captions')?.textContent ?? '').not.toMatch(/\d/);
+    unmount();
+    render(
+      <Scene
+        state={noLoss.next}
+        before={observe(noLoss.prev)}
+        onSelect={() => {}}
+        selectedId={null}
+      />,
+    );
+    expect(count('.scene .returning .away-gone')).toBe(0);
+    expect(count('.scene .returning .away-figure')).toBeGreaterThan(home);
+  });
+});
