@@ -3,10 +3,10 @@ import { BRIEFINGS, CLANS } from '../../content/index.ts';
 import {
   type ClanSetting,
   coupPlotterId,
-  hindsightTrail,
-  isCoupLoss,
   type GameState,
   getMotivator,
+  hindsightTrail,
+  isCoupLoss,
   OFFICE_TITLE,
   SEASONS,
   seasonOf,
@@ -165,8 +165,8 @@ export function GameOver({
               <p>The signs were hidden well.</p>
             ) : (
               <ul className="truth trail">
-                {trail.map((c, i) => (
-                  <li key={`${c.turn}-${c.kind}-${i}`}>
+                {trail.map((c) => (
+                  <li key={`${c.turn}-${c.kind}-${c.text}`}>
                     <strong>
                       {SEASONS[seasonOf(c.turn)]} y{yearOf(c.turn)}:
                     </strong>{' '}

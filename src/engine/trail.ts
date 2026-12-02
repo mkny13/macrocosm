@@ -31,8 +31,7 @@ export function hindsightTrail(state: GameState, plotterId: string): TrailClue[]
     const involved = e.characterId === plotterId || e.targetCharacterId === plotterId;
     if (!involved) continue;
     if (e.kind === 'whisper') clues.push({ turn: e.turn, kind: 'whisper', text: e.text });
-    else if (e.kind === 'census')
-      clues.push({ turn: e.turn, kind: 'census', text: e.text });
+    else if (e.kind === 'census') clues.push({ turn: e.turn, kind: 'census', text: e.text });
     else if (e.kind === 'coup') clues.push({ turn: e.turn, kind: 'plot', text: e.text });
   }
   for (const r of state.resolutions) {
