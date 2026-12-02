@@ -150,6 +150,11 @@ export function recordClanMemory(
     weight: w,
   };
   t.memories = [...t.memories, memory].slice(-CLAN_MEMORY_CAP);
+  // What the band itself did or was told, for the dossier; only for a clan already met.
+  const b = state.clans.believed[clanId];
+  if (b && state.clans.met.includes(clanId)) {
+    b.remembered = [...(b.remembered ?? []), { kind, turn: state.turn }].slice(-CLAN_MEMORY_CAP);
+  }
   // The memory keeps its weight; only how far it moves the feeling is scaled (the doctrine).
   const move = Math.trunc((MEMORY_FEELING[kind] * w * feelingPct) / 100);
   t.feeling = clamp(t.feeling + move, CLAN_FEELING_MIN, CLAN_FEELING_MAX);

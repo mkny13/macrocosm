@@ -88,6 +88,8 @@ export interface ClanBelief {
   /** Turn the report arrived. */
   lastHeard: number;
   reporterId?: string;
+  /** What the band remembers of dealings with this clan; what the chief was told or did. */
+  remembered?: { kind: ClanMemoryKind; turn: number }[];
 }
 
 export type ClanSetting = 'random' | 1 | 2 | 3 | 4;

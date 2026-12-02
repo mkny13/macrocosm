@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES } from '../../content/index.ts';
 import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import type { Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
+import { type ClanMark, clanAge } from '../clanView.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
 import { computeMapLayout, DEFAULT_MAP_SIZE, type MapSize, PLACE_COORDS } from './mapLayout.ts';
@@ -85,9 +86,11 @@ export interface MapOfReportsProps {
   here: string;
   characters: Character[];
   turn: number;
+  /** Met clans with a believed place (see `metClanMarks`). */
+  clans?: ClanMark[];
 }
 
-export function MapOfReports({ believed, here, characters }: MapOfReportsProps) {
+export function MapOfReports({ believed, here, characters, turn, clans }: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<MapSize>(DEFAULT_MAP_SIZE);
@@ -304,6 +307,34 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
                   {n.label}
                   {n.label !== belief.name && <title>{belief.name}</title>}
                 </text>
+
+                {(clans ?? [])
+                  .filter((c) => c.placeId === id)
+                  .map((c, i) => {
+                    // Opposite the place label, stacked away from the node.
+                    const below = n.labelY <= n.y;
+                    const rowH = 18 * k;
+                    const dy = layout.nodeR + 10 * k + i * rowH;
+                    const cy = below ? n.y + dy + rowH / 2 : n.y - dy - rowH / 2;
+                    return (
+                      <g
+                        key={c.id}
+                        className={`clan-mark clan-age-${clanAge(turn, c.lastHeard)}`}
+                        data-testid={`clan-mark-${c.id}`}
+                      >
+                        <text
+                          x={n.x}
+                          y={cy}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          className="clan-mark-text"
+                          style={{ fontSize: 12 * k }}
+                        >
+                          ⚑ {c.name}
+                        </text>
+                      </g>
+                    );
+                  })}
 
                 {isHere && cb && (
                   <g className="camp-marker" transform={`translate(${cb.x}, ${cb.y})`}>
