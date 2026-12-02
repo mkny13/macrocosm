@@ -58,7 +58,6 @@ export function endSeason(state: GameState, rng: Rng): void {
   // After every rival change this season, so the Ash Clan's size mirrors rivalStrength.
   moveClans(state, clanSeasonRng(state.seed, state.turn));
   clanContactStep(state, clanReportRng(state.seed, state.turn));
-  askToMeetStep(state, parleyRng(state.seed, state.turn));
   checkEnd(state);
   if (state.status.kind !== 'playing') return;
   if (state.threads?.length) tickThreads(state, rng);
@@ -66,6 +65,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
+  askToMeetStep(state, parleyRng(state.seed, state.turn));
   checkSetPieces(state, rng);
   drawBriefings(state, rng);
   if (state.threads?.length) {
