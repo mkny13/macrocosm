@@ -482,7 +482,9 @@ describe('EndSeason warning for thread-triggered parleys (#283)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^End the season$/i }));
 
-    expect(screen.getByText(/An old lead has come back\. Left unanswered, it will cost you\./i)).toBeDefined();
+    expect(
+      screen.getByText(/An old lead has come back\. Left unanswered, it will cost you\./i),
+    ).toBeDefined();
     expect(screen.queryByText(/advisors will act on their own/i)).toBeNull();
     expect(screen.queryByText(/gain standing/i)).toBeNull();
 
