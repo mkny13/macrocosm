@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Regression for #324: under reduced motion the parent clearing `before` via onReplayDone
 // must not empty the captions. Scene is rendered inside a harness that mirrors App.
-import { useState } from 'react';
+
 import { cleanup, render } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newGame, type Observed, observe } from '../../src/engine/index.ts';
 import { Scene } from '../../src/ui/components/Scene.tsx';
