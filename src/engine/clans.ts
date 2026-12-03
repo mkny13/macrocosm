@@ -226,12 +226,20 @@ function isStarving(state: GameState, id: string, t: ClanTruth): boolean {
  * gap between the two lines keeps it from flip-flopping. The log speaks only in believed terms:
  * who saw it, and the clan's name once met, never its feeling. Draws only from `rng`.
  */
+/** True when the raider's true feeling is already past `RECOVER_FEELING` (or the clan is gone): it is standing down. */
+export function raiderRecovered(state: GameState): boolean {
+  const id = state.clans.rivalId;
+  if (!id) return false;
+  const t = state.clans.truth[id];
+  return !t || t.feeling > RECOVER_FEELING;
+}
+
 export function raiderStep(state: GameState, rng: Rng): void {
   const ids = Object.keys(state.clans.truth).sort();
   const raiderId = state.clans.rivalId;
   if (raiderId) {
     const t = state.clans.truth[raiderId];
-    if (!t || t.feeling > RECOVER_FEELING) {
+    if (raiderRecovered(state)) {
       if (t) log(state, 'season', `The ${rivalName(state)} have gone quiet. No smoke, no spears.`);
       delete state.clans.rivalId;
       state.rivalStrength = 0;

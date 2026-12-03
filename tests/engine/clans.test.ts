@@ -508,6 +508,21 @@ describe('raiders are optional (#273)', () => {
     expect(s.log.at(-1)!.text).toMatch(/gone quiet/);
   });
 
+  it('a raider already past the recovery line does not get one last raid in the season it stands down', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = newGame(seed, { clanCount: 2 });
+      withRaider(s);
+      const id = s.clans.rivalId!;
+      s.clans.truth[id]!.feeling = RECOVER_FEELING + 1;
+      s.rivalStrength = 30;
+      s.resources.warriors = 0;
+      s.flags = s.flags.filter((f) => f !== 'rival-threat');
+      const next = reduce({ ...s, standing: [] }, { type: 'endSeason' });
+      expect(next.flags, `seed ${seed}`).not.toContain('rival-threat');
+      expect(next.clans.rivalId, `seed ${seed}`).toBeUndefined();
+    }
+  });
+
   it('the hostile and recovery lines leave room, so it cannot flip-flop', () => {
     expect(RECOVER_FEELING - HOSTILE_FEELING).toBeGreaterThanOrEqual(40);
   });

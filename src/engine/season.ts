@@ -9,6 +9,7 @@ import {
   clanSeasonRng,
   hasRaider,
   moveClans,
+  raiderRecovered,
   raiderRng,
   raiderStep,
   rivalName,
@@ -227,7 +228,8 @@ function upkeep(state: GameState, rng: Rng): void {
 
 function threats(state: GameState, rng: Rng): void {
   // No raider, no growth and no raids (#273); one may turn up later in `raiderStep`.
-  if (!hasRaider(state)) return;
+  // A raider that has already recovered stands down in `raiderStep` this season and does not raid first.
+  if (!hasRaider(state) || raiderRecovered(state)) return;
   state.rivalStrength = clamp(state.rivalStrength + rng.int(0, 3), 0, 999);
   const r = state.resources;
   const defense =
