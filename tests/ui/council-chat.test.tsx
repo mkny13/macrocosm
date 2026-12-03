@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
-import { newGame, openParley, reduce, triggerSetPiece } from '../../src/engine/index.ts';
+import { court, crisisPending, newGame, openParley, reduce, triggerSetPiece } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import type { Action } from '../../src/engine/types.ts';
 import { AdvisorSheet } from '../../src/ui/components/AdvisorSheet.tsx';
@@ -451,6 +451,51 @@ describe('EndSeason set-piece cross-link', () => {
     fireEvent.click(screen.getByTestId('agenda-setpiece'));
     expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
     expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('EndSeason coup crisis', () => {
+  it('blocks ending the season and links to the coup even if confirmation was already open', () => {
+    const calls: HTMLElement[] = [];
+    window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      calls.push(this);
+    };
+    const state = newGame(1);
+    const dispatch = vi.fn<(action: Action) => void>();
+    const { rerender } = render(
+      <CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^End the season$/i }));
+    expect(screen.getByRole('button', { name: /Let them decide\. End the season\./i })).toBeDefined();
+
+    const [plotter, ...rest] = state.characters.filter((c) => c.alive);
+    plotter!.motivator = 'power';
+    plotter!.plotting = 4;
+    plotter!.power = 70;
+    plotter!.traits.ambition = 100;
+    plotter!.traits.loyalty = 0;
+    for (const c of rest) {
+      c.plotting = 0;
+      c.power = 0;
+    }
+    court(state, Rng.fromSeed(1));
+    const crisis = crisisPending(state);
+    expect(crisis).toBeDefined();
+    rerender(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    const endButton = screen.getByRole('button', { name: /^End the season$/i }) as HTMLButtonElement;
+    expect(endButton.disabled).toBe(true);
+    expect(endButton.title).toMatch(/coup.*answer/i);
+    expect(screen.getByText(/coup.*answer.*before.*season/i)).toBeDefined();
+    expect(screen.queryByText(/Let them decide/i)).toBeNull();
+    expect(screen.queryByText(/advisors will act on their own/i)).toBeNull();
+    fireEvent.click(endButton);
+    expect(dispatch).not.toHaveBeenCalledWith({ type: 'endSeason' });
+
+    calls.length = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Answer the coup' }));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.getAttribute('data-matter')).toBe(crisis!.instanceId);
   });
 });
 
