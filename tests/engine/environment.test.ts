@@ -9,6 +9,7 @@ import { environmentEventSchema } from '../../src/content/schema.ts';
 import { matchesEnvironmentCondition, resolveEnvironment } from '../../src/engine/environment.ts';
 import { hashState, newGame, presenterOf, reduce } from '../../src/engine/game.ts';
 import { Rng } from '../../src/engine/rng.ts';
+import { withRaider } from './withRaider.ts';
 
 describe('environment events schema & content', () => {
   it('authors 8 to 12 environment events', () => {
@@ -233,8 +234,8 @@ describe('environment resolution in engine', () => {
   });
 
   it('replays a season with an environment event deterministically', () => {
-    const s1 = newGame(5);
-    const s2 = newGame(5);
+    const s1 = withRaider(newGame(5));
+    const s2 = withRaider(newGame(5));
 
     const next1 = reduce(s1, { type: 'endSeason' });
     const next2 = reduce(s2, { type: 'endSeason' });
@@ -340,7 +341,7 @@ describe('environment resolution in engine', () => {
   });
 
   it('regression: seed 5 spring-melt logs as report from a living advisor without placeholder', () => {
-    const state = newGame(5);
+    const state = withRaider(newGame(5));
     const livingCouncil = state.characters.filter((c) => c.alive);
     const next = reduce(state, { type: 'endSeason' });
 

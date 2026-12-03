@@ -92,6 +92,7 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
   const rng = Rng.fromSeed(seed);
   const world = initWorld(rng);
   const clanRng = Rng.fromSeed(clanStreamSeed(seed));
+  const clans = initClans(clanRng, opts?.clanCount ?? 'random');
   const state: GameState = {
     version: 3,
     seed,
@@ -103,11 +104,11 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     resources: { ...START },
     believed: { ...START },
     world,
-    clans: initClans(clanRng, opts?.clanCount ?? 'random'),
+    clans,
     neighbourDoctrine: rollDoctrine(clanRng),
     voices: initVoices(),
     claims: {},
-    rivalStrength: 12,
+    rivalStrength: clans.rivalId ? 12 : 0,
     characters: [],
     techs: [],
     flags: [],

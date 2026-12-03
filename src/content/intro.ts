@@ -22,6 +22,10 @@ const RAW_INTRO_CONTENT = {
       id: 'land-and-rival',
       title: 'The Land and the Rival',
       body: 'Spring breathes life into {here}, and game trails wind toward the watering shallows. Yet beyond the eastern hills, the {rival} watch your campfires rise. They are fierce, proud, and quick to test whether the new leader of {tribe} has the spine to hold this land.',
+      calm: {
+        title: 'The Land and Its Neighbours',
+        body: 'Spring breathes life into {here}, and game trails wind toward the watering shallows. The hills around are quiet, and no strange fires burn on the ridges. But other peoples walk this country, and a new leader of {tribe} is watched by all of them. How you treat them will decide what they become.',
+      },
     },
     {
       id: 'rule-through-advisors',

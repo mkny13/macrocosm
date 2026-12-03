@@ -11,6 +11,7 @@ import {
 } from '../content/index.ts';
 
 import { byId, effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
+import { addRivalStrength } from './clans.ts';
 import { composedScalePct, scaleEffects } from './compose.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';
@@ -126,7 +127,7 @@ export function applyResources(target: Resources, delta: Effects['resources']): 
 /** Apply true effects to the world (techs, flags, rival, delegate stats). Mutates state. */
 export function applyTrueEffects(state: GameState, delegate: Character, fx: Effects): void {
   applyResources(state.resources, fx.resources);
-  state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
+  addRivalStrength(state, fx.rivalStrength);
   for (const f of fx.flags ?? []) {
     if (f.startsWith('!')) state.flags = state.flags.filter((x) => x !== f.slice(1));
     else if (!state.flags.includes(f)) state.flags.push(f);

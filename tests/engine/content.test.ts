@@ -3,6 +3,8 @@ import {
   ARRIVALS,
   BRIEFINGS,
   ENVIRONMENT_EVENTS,
+  FACTORS,
+  getBriefing,
   INTRO_BEATS,
   INTRO_CONTENT,
   PLACES,
@@ -22,6 +24,8 @@ import {
 } from '../../src/content/schema.ts';
 
 import { BACKSTORY_FLAGS } from '../../src/engine/game.ts';
+import type { GameState } from '../../src/engine/index.ts';
+import { fill, introSlideText, newGame, reduce } from '../../src/engine/index.ts';
 
 const techIds = new Set(TECHS.map((t) => t.id));
 const flagsSet = new Set([
@@ -310,3 +314,57 @@ describe('environment content', () => {
     });
   });
 });
+
+describe('raider-free text (#273)', () => {
+  const raiderFree = () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = newGame(seed);
+      if (!g.clans.rivalId) return g;
+    }
+    throw new Error('no raider-free game');
+  };
+  const leaks = (text: string) => /raider|\{rival\}|\{[a-z:-]*\}/i.test(text);
+
+  it('everything that names {rival} waits for a raider', () => {
+    const named = (t: string) => t.includes('{rival}');
+    for (const b of BRIEFINGS) {
+      const texts = [b.title, b.body, ...b.options.flatMap((o) => [o.label, o.done ?? ''])];
+      if (texts.some(named)) expect(b.when?.hasRaider, b.id).toBe(true);
+    }
+    for (const a of ARRIVALS) {
+      if (named(a.logText)) expect(a.when?.hasRaider, a.title).toBe(true);
+    }
+    for (const f of FACTORS) {
+      if (/rival|raid/i.test(f.text)) expect(f.when?.hasRaider, f.id).toBe(true);
+    }
+  });
+
+  it('the intro never mentions raiders or a rival name in a raider-free game', () => {
+    const s = raiderFree();
+    for (const beat of INTRO_BEATS) {
+      const t = introSlideText(s, beat);
+      expect(leaks(`${t.title} ${t.body}`), beat.id).toBe(false);
+    }
+  });
+
+  it('no briefing, arrival or log line shows raiders while a game stays raider-free', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = newGame(seed);
+      if (!s.clans.rivalId) expectNoRaiderText(s);
+    }
+  });
+});
+
+/** Plays a raider-free game calm for 24 seasons; nothing the player reads mentions raiders. */
+function expectNoRaiderText(start: GameState): void {
+  let s = start;
+  for (let i = 0; i < 24 && s.status.kind === 'playing'; i++) {
+    for (const t of Object.values(s.clans.truth)) t.feeling = 0;
+    s = reduce(s, { type: 'endSeason' });
+    for (const p of s.pending.filter((x) => !x.candidates)) {
+      const b = getBriefing(p.briefingId);
+      expect(/raider|\{[a-z:-]*\}/i.test(fill(`${b.title} ${b.body}`, s)), b.id).toBe(false);
+    }
+    for (const l of s.log) expect(/raider|\{[a-z:-]*\}/i.test(l.text), l.text).toBe(false);
+  }
+}

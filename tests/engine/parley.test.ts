@@ -17,6 +17,7 @@ import {
 import { Rng } from '../../src/engine/rng.ts';
 import { fireThreads } from '../../src/engine/threads.ts';
 import type { Action, GameState, Pending } from '../../src/engine/types.ts';
+import { withRaider } from './withRaider.ts';
 
 const CLAN = CLANS.find((c) => c.id !== 'ash')!;
 
@@ -213,7 +214,7 @@ describe('parley triggers', () => {
 
 describe('parley cooldown', () => {
   it('records a clan-requested parley in its season and waits four seasons before another', () => {
-    let s = newGame(57, { clanCount: 4 });
+    let s = withRaider(newGame(57, { clanCount: 4 }));
     while (s.turn < 20 && s.status.kind === 'playing' && !parleys(s).length) {
       s = reduce(s, { type: 'endSeason' });
     }

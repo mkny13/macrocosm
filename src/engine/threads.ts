@@ -5,7 +5,7 @@
 
 import { BRIEFINGS, type OptionDef } from '../content/index.ts';
 import { byId, living } from './characters.ts';
-import { applyClanEffect, clanIdentity } from './clans.ts';
+import { addRivalStrength, applyClanEffect, clanIdentity } from './clans.ts';
 import { capJudged, JUDGED_CAP } from './judged.ts';
 import { log } from './log.ts';
 import { openParley } from './parley.ts';
@@ -217,7 +217,7 @@ export function biteThread(state: GameState, t: Thread): void {
   if (who) applyTrueEffects(state, who, fx);
   else {
     applyResources(state.resources, fx.resources);
-    state.rivalStrength = clamp(state.rivalStrength + (fx.rivalStrength ?? 0), 0, 999);
+    addRivalStrength(state, fx.rivalStrength);
   }
   // The chief hears of the loss: it happens in plain sight.
   applyResources(state.believed, fx.resources);

@@ -376,7 +376,7 @@ export const clanStateSchema = z.object({
       lastMeet: z.number().int().optional(),
     }),
   ),
-  rivalId: z.string(),
+  rivalId: z.string().optional(),
   believed: z.record(
     z.string(),
     z

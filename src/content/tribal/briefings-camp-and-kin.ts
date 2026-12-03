@@ -81,7 +81,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
     title: 'A marriage offered',
     presenter: 'speaker',
     weight: 4,
-    when: { minTurn: 4, rivalAbove: 10 },
+    when: { minTurn: 4, hasRaider: true, rivalAbove: 10 },
     body: '{presenter} smiles too broadly. "The {rival} offer a daughter of their headman, if we send one of ours in return. Peace, for a time. Or a knife sleeping in our camp."',
     options: [
       {
