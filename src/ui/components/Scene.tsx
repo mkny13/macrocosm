@@ -100,8 +100,10 @@ export function Scene({
     return () => clearTimeout(t);
   }, [showing, before]);
   useEffect(() => {
-    if (before && !showing) onReplayDone?.();
-  }, [before, showing, onReplayDone]);
+    // Not under reduced motion: there is nothing to finish or skip, and clearing `before`
+    // early would drop the captions. App's own timer clears the replay.
+    if (before && !showing && !reduced) onReplayDone?.();
+  }, [before, showing, reduced, onReplayDone]);
   /** Class for item i of a category, and how many extra leaving items to draw. */
   const arrive = (cat: 'tents' | 'people' | 'spears' | 'stores', i: number) =>
     playing && diff && i >= diff[cat].from ? ' arriving' : '';
