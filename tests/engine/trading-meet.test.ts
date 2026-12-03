@@ -142,7 +142,10 @@ describe('a meet end to end', () => {
       choose(s, offer);
       choose(s, 'accept');
       expect(s.clans.truth[CLAN.id]!.memories.length, offer).toBeGreaterThan(0);
-      expect(s.log.some((l) => l.trade === true && l.turn === s.turn), offer).toBe(true);
+      expect(
+        s.log.some((l) => l.trade === true && l.turn === s.turn),
+        offer,
+      ).toBe(true);
     }
     const w = setup();
     start(w);

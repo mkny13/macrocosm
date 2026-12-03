@@ -179,7 +179,8 @@ export function SeasonSummary({
   );
   const seasonalEvents = state.log.filter(
     (e) =>
-      e.turn === prevTurn && (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census' || e.trade),
+      e.turn === prevTurn &&
+      (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census' || e.trade),
   );
 
   return (
