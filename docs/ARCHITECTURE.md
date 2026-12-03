@@ -52,6 +52,7 @@ src/
     components/AdvisorSheet.tsx Dossier: impressions, treatments, memory of their reports
     components/MatterCard.tsx One pending matter in the council; leads with talk when a model is present
     components/AttentionMeter.tsx Attention dots in the council header
+    components/StatusBar.tsx Status chips, plus three voice mood marks (believed only; tip names who last spoke)
     components/Audience.tsx Talk with one advisor or the council (model only; transcript in localStorage)
     components/SetPiece.tsx Interactive set-piece decision modals
     components/SeasonSummary.tsx Season transition overview
@@ -74,6 +75,7 @@ src/
                   sample.ts    wrapper over window.claude.sample; hasModel() availability check
                   persona.ts   a fixed manner of speech per advisor
                   audience.ts  director's brief, [[id]] speech splitting, the give_order and treat tools, talk()
+                  (brief carries THE PEOPLE: believed voice moods and advisor claims, via engine/voices.ts voiceMarks)
 tests/
   engine/       Unit, property (fast-check), determinism/replay, balance bands
     golden.test.ts  Golden determinism guard replaying fixed seeds against committed fixture

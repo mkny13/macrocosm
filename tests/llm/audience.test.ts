@@ -717,3 +717,18 @@ describe('big spoken plans (#166)', () => {
     expect(brief).toContain('Never speak of the council being full');
   });
 });
+
+describe('the people in the brief (#248)', () => {
+  it('carries believed voice moods and each advisor claim, never the true mood', () => {
+    const s = newGame(7);
+    const c = s.characters[0]!;
+    s.voices.mothers = { trueMood: -5, believedMood: 3 };
+    s.claims.mothers = { advisorId: c.id, season: s.turn, claimedMood: 3 };
+    const brief = buildBrief(s, c);
+    expect(brief).toContain('THE PEOPLE');
+    expect(brief).toContain('the mothers');
+    expect(brief).toContain('in good heart');
+    expect(brief).toContain(`${c.name} last spoke for the mothers`);
+    expect(brief).not.toContain('close to open defiance');
+  });
+});
