@@ -150,7 +150,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     .slice(0, 200);
   let lim: JudgedLimits = JUDGED_CAP;
   let venture: Venture | undefined;
-  let parley: Pending['parley'];
+  let parleyMatter: Pending | undefined;
   if (a.ventureId) {
     // One season's step of a venture: once per venture per season, outside the free orders.
     venture = steppable(state, a);
@@ -160,7 +160,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     // bounded by them, and does not use up the season's free orders.
     const p = state.pending.find((x) => x.instanceId === a.matterId);
     if (!p || p.candidates) return false;
-    parley = p.parley;
+    parleyMatter = p;
     if (p.threadId) {
       // A thread come back (#178): no options to bound it, so the usual caps; it closes the thread.
       const t = state.threads?.find((x) => x.id === p.threadId);
@@ -191,7 +191,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
     ...(bent ? { bent } : {}),
     ...(venture ? { venture: venture.id } : {}),
   });
-  if (parley) settleJudgedParley(state, parley, a);
+  if (parleyMatter?.parley) settleJudgedParley(state, parleyMatter, parleyMatter.parley, a);
   if (venture) stepVenture(state, venture, a);
   if (a.scoutPlaceId && rng) scoutBySpokenOrder(state, rng, c, a);
   return true;
@@ -204,6 +204,7 @@ export function applyJudged(state: GameState, a: JudgedAction, rng?: Rng): boole
  */
 function settleJudgedParley(
   state: GameState,
+  pending: Pending,
   parley: NonNullable<Pending['parley']>,
   a: JudgedAction,
 ): void {
@@ -211,15 +212,30 @@ function settleJudgedParley(
   if (a.clan && kinds.includes(a.clan.kind) && Number.isFinite(a.clan.weight)) {
     // The memory kind carries the direction (an insult sours, a gift warms); the weight is how
     // strongly it is remembered, so a verdict of -10 on an insult is a strong insult, not nothing.
-    applyClanEffect(
-      state,
-      parley.clanId,
-      {
-        kind: a.clan.kind,
-        weight: clamp(Math.abs(Math.trunc(a.clan.weight)), 0, PARLEY_CLAN_CAP),
-      },
-      false,
-    );
+    const clan = {
+      kind: a.clan.kind,
+      weight: clamp(Math.abs(Math.trunc(a.clan.weight)), 0, PARLEY_CLAN_CAP),
+    };
+    applyClanEffect(state, parley.clanId, clan, false);
+    if (clan.weight > 0 && state.clans.truth[parley.clanId]) {
+      state.resolutions.push({
+        turn: state.turn,
+        instanceId: pending.instanceId,
+        briefingId: pending.briefingId,
+        orderedOptionId: 'own-way',
+        executedOptionId: 'own-way',
+        delegateId: a.characterId,
+        misunderstood: false,
+        diverted: false,
+        outcome: a.outcome,
+        reportedOutcome: a.outcome,
+        lied: false,
+        trueEffects: { clan },
+        reportedEffects: {},
+        exposed: false,
+        clanId: parley.clanId,
+      });
+    }
   }
   const t = state.threads?.find((x) => x.id === a.endThreadId);
   // Walking away answers nothing: the thread is left to bite (#262).

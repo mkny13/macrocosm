@@ -34,25 +34,28 @@ describe('spoken parley verdicts stir the voices', () => {
     { kind: 'gift', tag: 'gift', mothers: 1, elders: 1, hunters: -1 },
     { kind: 'insult', tag: 'feud', mothers: -1, elders: -1, hunters: 1 },
     { kind: 'raid', tag: 'raid', mothers: -1, elders: 0, hunters: 1 },
-  ] as const)('$kind records the event and stirs $tag', ({ kind, tag, mothers, elders, hunters }) => {
-    const { state, pending, advisorId } = spokenParley(kind, 4);
-    expect(state.clans.truth.heron!.memories.at(-1)).toMatchObject({ kind, weight: 4 });
-    expect(state.resolutions).toContainEqual(
-      expect.objectContaining({
-        turn: state.turn,
-        instanceId: pending.instanceId,
-        briefingId: pending.briefingId,
-        delegateId: advisorId,
-        clanId: 'heron',
-        trueEffects: { clan: { kind, weight: 4 } },
-      }),
-    );
-    expect(seasonTags(state)).toEqual([tag]);
-    voicesStep(state, Rng.fromSeed(1));
-    expect(state.voices.mothers!.trueMood).toBe(mothers);
-    expect(state.voices.elders!.trueMood).toBe(elders);
-    expect(state.voices['young-hunters']!.trueMood).toBe(hunters);
-  });
+  ] as const)(
+    '$kind records the event and stirs $tag',
+    ({ kind, tag, mothers, elders, hunters }) => {
+      const { state, pending, advisorId } = spokenParley(kind, 4);
+      expect(state.clans.truth.heron!.memories.at(-1)).toMatchObject({ kind, weight: 4 });
+      expect(state.resolutions).toContainEqual(
+        expect.objectContaining({
+          turn: state.turn,
+          instanceId: pending.instanceId,
+          briefingId: pending.briefingId,
+          delegateId: advisorId,
+          clanId: 'heron',
+          trueEffects: { clan: { kind, weight: 4 } },
+        }),
+      );
+      expect(seasonTags(state)).toEqual([tag]);
+      voicesStep(state, Rng.fromSeed(1));
+      expect(state.voices.mothers!.trueMood).toBe(mothers);
+      expect(state.voices.elders!.trueMood).toBe(elders);
+      expect(state.voices['young-hunters']!.trueMood).toBe(hunters);
+    },
+  );
 
   it('uses the magnitude of a negative marriage weight, capped like its memory', () => {
     const { state } = spokenParley('marriage', -99);
