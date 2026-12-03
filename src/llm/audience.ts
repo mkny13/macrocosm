@@ -7,10 +7,11 @@
 // the model may pull. Every lever builds an engine Action and runs it through `reduce`, so an
 // order the engine would refuse is refused. The player never sees the brief, only the performance.
 
-import { CLANS, getBriefing, INSPECTIONS } from '../content/index.ts';
+import { getBriefing, INSPECTIONS } from '../content/index.ts';
 import {
   type Action,
   type Character,
+  clanIdentity,
   dossierOf,
   fill,
   type GameState,
@@ -287,7 +288,7 @@ function placesText(state: GameState): string {
  */
 function clansText(state: GameState): string {
   const lines = state.clans.met.flatMap((id) => {
-    const def = CLANS.find((c) => c.id === id);
+    const def = clanIdentity(state, id);
     const b = state.clans.believed[id];
     if (!def || !b) return [];
     const by = state.characters.find((c) => c.id === b.reporterId)?.name ?? 'someone';
@@ -310,7 +311,7 @@ function chronicleText(state: GameState): string {
 /** At a parley the other chief speaks too, under their own marker, and the speaker translates. */
 function parleyRule(state: GameState): string {
   const lines = state.pending.flatMap((p) => {
-    const def = p.parley ? CLANS.find((c) => c.id === p.parley!.clanId) : undefined;
+    const def = p.parley ? clanIdentity(state, p.parley!.clanId) : undefined;
     return p.parley && def
       ? [
           `- A PARLEY is under way with ${def.chief.name} of ${def.name}. When the chief speaks to ${def.chief.name}, or ${def.chief.name} would answer, write their words under the marker [[${clanSpeakerId(p.parley.clanId)}]] (this is the one marker that is not an advisor's id), using the persona given with the matter. Any advisor present may translate or add their own word, each under their own marker; a translator may colour the words, and ${def.chief.name} may notice.\n`,

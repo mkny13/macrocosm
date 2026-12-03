@@ -1,9 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { BRIEFINGS, CLANS, getBriefing, getFactor } from '../../src/content/index.ts';
+import { BRIEFINGS, getBriefing, getFactor } from '../../src/content/index.ts';
 import {
   applyClanEffect,
   clanFits,
+  clanIdentity,
   fill,
   fittingClans,
   newGame,
@@ -285,7 +286,7 @@ describe('clan threads', () => {
     expect(t.threads).toHaveLength(1);
     expect(t.threads![0]!.clan).toBe(id);
     expect(t.threads![0]!.about).toEqual([speaker.id]);
-    const clanName = CLANS.find((clan) => clan.id === id)!.name;
+    const clanName = clanIdentity(t, id)!.name;
     expect(t.threads![0]!.title).toContain(clanName);
     expect(t.threads![0]!.title).not.toContain('{clan}');
 

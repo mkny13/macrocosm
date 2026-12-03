@@ -345,12 +345,22 @@ export const clanStateSchema = z.object({
   truth: z.record(
     z.string(),
     z.object({
+      identity: z
+        .object({
+          name: z.string(),
+          chief: z.object({ name: z.string(), motivator: motivatorSchema }),
+          temperament: z.enum(['proud', 'wary', 'generous', 'grasping', 'hot-headed']),
+          needs: z.array(z.string()),
+          range: z.array(z.string()),
+        })
+        .optional(),
       placeId: z.string(),
       size: z.number().int(),
       feeling: z.number().int(),
       memories: z.array(clanMemorySchema),
     }),
   ),
+  rivalId: z.string(),
   believed: z.record(
     z.string(),
     z

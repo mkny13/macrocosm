@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CLANS, getStandingDirective, STANDING_DIRECTIVES } from '../../content/index.ts';
+import { getStandingDirective, STANDING_DIRECTIVES } from '../../content/index.ts';
 import {
   type Action,
   type Character,
+  clanIdentity,
+  clanName,
   describeFatigue,
   describeLevel,
   dossierOf,
@@ -263,9 +265,7 @@ export function AdvisorDossier({
                   const target = order.target
                     ? state.characters.find((ch) => ch.id === order.target)
                     : undefined;
-                  const clanTarget = order.target
-                    ? CLANS.find((cl) => cl.id === order.target)
-                    : undefined;
+                  const clanTarget = order.target ? clanIdentity(state, order.target) : undefined;
                   return (
                     <li
                       key={order.id}
@@ -357,7 +357,7 @@ export function AdvisorDossier({
                               setPendingDirectiveId('');
                             }}
                           >
-                            {CLANS.find((cl) => cl.id === id)?.name ?? id}
+                            {clanName(state, id)}
                           </button>
                         ))}
                         <button
