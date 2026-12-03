@@ -79,6 +79,8 @@ export interface ClanTruth {
   /** -100..100. How the clan truly feels about the band. */
   feeling: number;
   memories: ClanMemory[];
+  /** The season the band last sat down with this clan at a trading meet. */
+  lastMeet?: number;
 }
 
 /** What the player has heard of a clan. */
@@ -512,6 +514,26 @@ export interface SetPieceResolution {
   diverted: boolean;
   lied: boolean;
   chiefInjured?: boolean;
+  /** How a trading meet ended. */
+  trade?: 'accepted' | 'walked' | 'lapsed';
+}
+
+/** A trading meet's table: what the chief offered and what the clan said back. Never the clan's truth. */
+export interface Negotiation {
+  offerId: string;
+  /** Who stood beside the chief to read the clan, if anyone. */
+  speakerId?: string;
+  give: { resource: 'food' | 'knowledge'; amount: number };
+  /** The reader's account of what the clan wants (honest or not). */
+  reading: string;
+  /** The huntmaster's word on the price of goods offered. */
+  priceNote?: string;
+  /** Pushes made (max 2); a push may sour the clan instead of raising the counter. */
+  pushes: number;
+  /** Pushes that actually raised the counter. */
+  raised: number;
+  /** The last push soured the clan. */
+  stiffened?: boolean;
 }
 
 export interface ActiveSetPiece {
@@ -519,6 +541,9 @@ export interface ActiveSetPiece {
   stepIndex: number;
   choices: Record<number, SetPieceChoice>;
   resolution?: SetPieceResolution;
+  /** The clan across the table, for a trading meet. */
+  clanId?: string;
+  negotiation?: Negotiation;
 }
 
 export type InspectTarget = 'stores' | 'warriors' | 'people' | 'sick';

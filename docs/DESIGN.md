@@ -388,6 +388,8 @@ Set piece engine mechanics (D-024, D-040):
     - *Step 3 (Resolution sequence):* Displays dramatic outcome banner, narrative report, reported spoils (meat, warriors, wounds), and a conclusion button returning the player to the normal council view.
   - **Strict information hiding:** The scene UI strictly consumes believed resources and perceived traits, never exposing true harvest numbers or hidden character traits.
 
+- **The trading meet (`trading-meet`, #237, decisions/2026-11-30-trading-meet.md):** a negotiation, not a one-shot briefing. A met clan nearby that feels tolerably toward you (and has not sat down with you in 4 seasons) sends envoys in spring or winter. You offer goods (food), a story or rite, or a promise (a remembered debt); the clan's counter comes from its true needs but reaches you through whoever reads the envoys beside you (an unskilled or dishonest speaker names the wrong needs; the huntmaster judges the price of goods). Then accept, push (up to 2 times, each may sour the clan) or walk away (small feeling cost). The result changes food or knowledge, the clan's feeling and memories, and adds a line to the season summary. Ending the season lapses an unfinished meet. Bots do not haggle.
+
 Rules that hold for every domain:
 
 - **No reflexes.** Every domain mechanic is a decision under uncertainty, never a skill test.

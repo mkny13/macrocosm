@@ -34,13 +34,23 @@ export function SetPiece({
     <div ref={ref} className="setpiece-scene" data-testid="setpiece">
       <div className="setpiece-header">
         <div className="setpiece-badge">
-          <Icon name="hunting-horn" size={16} />
+          <Icon name={def.clanMeet ? 'campfire' : 'hunting-horn'} size={16} />
           <span>Set Piece · {def.title}</span>
         </div>
         <h3>{step.title}</h3>
       </div>
 
-      {step.id === 'quarry' && (
+      {def.clanMeet && (
+        <MeetStep
+          key={stepIndex}
+          state={state}
+          step={step}
+          stepIndex={stepIndex}
+          dispatch={dispatch}
+        />
+      )}
+
+      {!def.clanMeet && step.id === 'quarry' && (
         <QuarryStep
           key={stepIndex}
           state={state}
@@ -51,7 +61,7 @@ export function SetPiece({
         />
       )}
 
-      {step.id === 'plan' && (
+      {!def.clanMeet && step.id === 'plan' && (
         <PlanStep
           key={stepIndex}
           state={state}
@@ -61,7 +71,7 @@ export function SetPiece({
         />
       )}
 
-      {step.id === 'resolution' && (
+      {!def.clanMeet && step.id === 'resolution' && (
         <ResolutionStep
           key={stepIndex}
           state={state}
@@ -355,6 +365,124 @@ function ResolutionStep({
           }}
         >
           Conclude hunt
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The trading meet: offer, then accept, push or walk. Shows only what the reader told the chief. */
+function MeetStep({
+  state,
+  step,
+  stepIndex,
+  dispatch,
+}: {
+  state: GameState;
+  step: NonNullable<ReturnType<typeof getSetPieceStep>>;
+  stepIndex: number;
+  dispatch: (a: Action) => void;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [readerId, setReaderId] = useState<string>(
+    state.characters.find((c) => c.alive && c.office === 'speaker')?.id ?? 'chief',
+  );
+  const isOffer = step.id === 'offer';
+  const isEnd = step.id === 'resolution';
+  const council = state.characters.filter((c) => c.alive);
+  const res = state.setPiece?.resolution;
+  const lastReport = [...state.log].reverse().find((l) => l.kind === 'report');
+
+  return (
+    <div className="setpiece-step" data-testid={`setpiece-meet-${step.id}`}>
+      <div className="msg from-advisor briefing setpiece-prompt-block">
+        <div className="bubble">
+          <div className="speaker">The trading ground</div>
+          <p data-testid="setpiece-prompt">{step.prompt}</p>
+          {isEnd && res && lastReport && <p className="muted">{lastReport.text}</p>}
+        </div>
+      </div>
+
+      <div className="reply">
+        <div className="choices">
+          {step.options.map((o) => (
+            <button
+              type="button"
+              key={o.id}
+              aria-pressed={selected === o.id}
+              className={`choice setpiece-choice ${selected === o.id ? 'chosen' : ''}`}
+              data-testid={`meet-option-${o.id}`}
+              onClick={() => (isEnd ? undefined : setSelected(o.id))}
+              disabled={isEnd}
+            >
+              <div className="choice-header">
+                <strong>{o.label}</strong>
+              </div>
+              {o.trade && o.trade.cost > 0 && (
+                <div className="choice-sub muted">Costs {o.trade.cost} food</div>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {isOffer && (
+          <>
+            <div className="reply-label" style={{ marginTop: '0.5rem' }}>
+              Who reads the envoys beside you
+            </div>
+            <div className="delegates setpiece-roles">
+              {[{ id: 'chief', label: `${state.leaderName}, alone` }].map((r) => (
+                <button
+                  type="button"
+                  key={r.id}
+                  aria-pressed={readerId === r.id}
+                  className={`delegate setpiece-role ${readerId === r.id ? 'chosen' : ''}`}
+                  onClick={() => setReaderId(r.id)}
+                >
+                  <LeaderPortrait seed={state.leaderName} size={32} />
+                  <span>
+                    <strong>{r.label}</strong>
+                  </span>
+                </button>
+              ))}
+              {council.map((c) => (
+                <button
+                  type="button"
+                  key={c.id}
+                  aria-pressed={readerId === c.id}
+                  className={`delegate setpiece-role ${readerId === c.id ? 'chosen' : ''}`}
+                  onClick={() => setReaderId(c.id)}
+                >
+                  <Portrait c={c} size={32} />
+                  <span>
+                    <strong>
+                      {c.name} · <span className="muted">{OFFICE_TITLE[c.office]}</span>
+                    </strong>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        <button
+          type="button"
+          className="primary setpiece-action-btn"
+          data-testid="meet-confirm"
+          disabled={!isEnd && !selected}
+          onClick={() => {
+            const optionId = isEnd ? (step.options[0]?.id ?? 'conclude') : selected;
+            if (!optionId) return;
+            dispatch({
+              type: 'setPieceChoice',
+              stepIndex,
+              optionId,
+              roleCharacterId: isOffer ? readerId : undefined,
+            });
+            setSelected(null);
+          }}
+        >
+          {isEnd ? 'Let them go' : isOffer ? 'Lay it down' : 'Answer the envoys'}
         </button>
       </div>
     </div>
