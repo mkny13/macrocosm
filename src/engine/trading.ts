@@ -1,5 +1,4 @@
 import {
-  CLANS,
   type ClanDef,
   getSetPiece,
   type SetPieceDef,
@@ -7,7 +6,7 @@ import {
   type SetPieceStepDef,
 } from '../content/index.ts';
 import { byId, living } from './characters.ts';
-import { clanStreamSeed, nearBand, recordClanMemory } from './clans.ts';
+import { clanIdentity, clanStreamSeed, nearBand, recordClanMemory } from './clans.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
 import { Rng } from './rng.ts';
@@ -48,8 +47,6 @@ export function clanMeetRng(seed: number, turn: number, round = 0): Rng {
   );
 }
 
-const clanDef = (id: string): ClanDef | undefined => CLANS.find((c) => c.id === id);
-
 /** Met clans near the band that feel tolerably toward it and have not sat down with it lately. */
 export function meetCandidates(state: GameState, def: SetPieceDef): string[] {
   const rule = def.clanMeet;
@@ -69,7 +66,7 @@ export function meetCandidates(state: GameState, def: SetPieceDef): string[] {
 
 export function startMeet(state: GameState, def: SetPieceDef, rng: Rng): void {
   const id = rng.pick(meetCandidates(state, def));
-  const clan = id ? clanDef(id) : undefined;
+  const clan = id ? clanIdentity(state, id) : undefined;
   if (!id || !clan) return;
   state.clans.truth[id]!.lastMeet = state.turn;
   state.setPiece = { defId: def.id, stepIndex: 0, choices: {}, clanId: id };
@@ -81,9 +78,9 @@ export function startMeet(state: GameState, def: SetPieceDef, rng: Rng): void {
 }
 
 /** Points the clan puts on an offer: doubled when it answers one of their TRUE needs. */
-function trueValue(clanId: string, offer: SetPieceOptionDef): number {
+function trueValue(state: GameState, clanId: string, offer: SetPieceOptionDef): number {
   const trade = offer.trade;
-  const needs = clanDef(clanId)?.needs ?? [];
+  const needs = clanIdentity(state, clanId)?.needs ?? [];
   if (!trade) return 0;
   return trade.fits.some((n) => needs.includes(n)) ? trade.value * 2 : trade.value;
 }
@@ -96,7 +93,7 @@ function counterFor(
 ): Negotiation['give'] {
   const feeling = state.clans.truth[clanId]?.feeling ?? 0;
   const pct = 80 + Math.floor(feeling / 2) + raised * 12;
-  const worth = Math.max(0, Math.round((trueValue(clanId, offer) * pct) / 100));
+  const worth = Math.max(0, Math.round((trueValue(state, clanId, offer) * pct) / 100));
   // Goods buy lore; a rite or a promise is repaid in meat.
   return offer.trade?.kind === 'goods'
     ? { resource: 'knowledge', amount: Math.max(1, Math.round(worth / 5)) }
@@ -111,12 +108,13 @@ function misread(needs: readonly Need[]): Need[] {
   return wrong.slice(0, needs.length);
 }
 
-function readClan(clanId: string, reader: Character | undefined): string {
-  const clan = clanDef(clanId);
+function readClan(state: GameState, clanId: string, reader: Character | undefined): string {
+  const clan = clanIdentity(state, clanId);
   if (!clan) return '';
   if (!reader) return 'With no one to read them, you cannot tell what they truly want.';
   const sound = reader.traits.honesty >= 45 && reader.traits.competence >= 35;
-  const shown = sound ? clan.needs : misread(clan.needs);
+  const needs = clan.needs as Need[];
+  const shown = sound ? needs : misread(needs);
   if (reader.traits.honesty < 45) {
     return `${reader.name} smiles easily. "I know their kind, chief. They hunger for ${needsText(shown)}. Press them and they will pay."`;
   }
@@ -130,7 +128,7 @@ function priceNote(state: GameState, clanId: string, offer: SetPieceOptionDef): 
   const hunter = living(state).find((c) => c.office === 'huntmaster');
   const cost = offer.trade?.cost ?? 0;
   if (!hunter || offer.trade?.kind !== 'goods' || cost === 0) return undefined;
-  const worth = trueValue(clanId, offer);
+  const worth = trueValue(state, clanId, offer);
   const verdict = worth >= cost * 2 ? 'a bargain' : worth >= cost ? 'a fair price' : 'dear';
   const said = hunter.traits.honesty < 45 ? 'a bargain' : verdict;
   return `${hunter.name} weighs the meat in their hands: "That is ${said}."`;
@@ -152,7 +150,7 @@ export function negotiationStep(
   step: SetPieceStepDef,
   active: ActiveSetPiece,
 ): SetPieceStepDef {
-  const clan = clanDef(active.clanId ?? '');
+  const clan = clanIdentity(state, active.clanId ?? '');
   const name = clan?.name ?? 'The envoys';
   const neg = active.negotiation;
   const fill = (s: string) => s.replace('{clan}', name);
@@ -225,7 +223,7 @@ function finish(
 
 function walk(state: GameState, active: ActiveSetPiece, how: 'walked' | 'lapsed'): void {
   const id = active.clanId ?? '';
-  const name = clanDef(id)?.name ?? 'The envoys';
+  const name = clanIdentity(state, id)?.name ?? 'The envoys';
   recordClanMemory(
     state,
     id,
@@ -246,7 +244,7 @@ function walk(state: GameState, active: ActiveSetPiece, how: 'walked' | 'lapsed'
 
 function accept(state: GameState, active: ActiveSetPiece, neg: Negotiation): void {
   const id = active.clanId ?? '';
-  const name = clanDef(id)?.name ?? 'The envoys';
+  const name = clanIdentity(state, id)?.name ?? 'The envoys';
   const offer = byOffer(active.defId, neg.offerId);
   const trade = offer?.trade;
   const cost = trade?.kind === 'goods' ? trade.cost : 0;
@@ -255,7 +253,7 @@ function accept(state: GameState, active: ActiveSetPiece, neg: Negotiation): voi
   const fx: Effects = {
     resources: { ...(food ? { food } : {}), ...(knowledge ? { knowledge } : {}) },
   };
-  const fit = offer ? trueValue(id, offer) > (trade?.value ?? 0) : false;
+  const fit = offer ? trueValue(state, id, offer) > (trade?.value ?? 0) : false;
   if (trade?.kind === 'promise') {
     recordClanMemory(state, id, 'debt', `${state.tribeName} promised them aid, and owes it.`, 5);
   } else if (fit) {
@@ -304,7 +302,7 @@ function chooseOffer(
     offerId: optionId,
     speakerId: reader?.id,
     give: counterFor(state, clanId, offer, 0),
-    reading: readClan(clanId, reader),
+    reading: readClan(state, clanId, reader),
     priceNote: priceNote(state, clanId, offer),
     pushes: 0,
     raised: 0,
@@ -316,7 +314,7 @@ function chooseOffer(
 
 /** A push: the counter rises, or the clan stiffens and remembers the haggling. */
 function pushCounter(state: GameState, def: SetPieceDef, clanId: string, neg: Negotiation): void {
-  const clan = clanDef(clanId);
+  const clan = clanIdentity(state, clanId);
   const offer = byOffer(def.id, neg.offerId)!;
   const odds = 20 + (clan && TOUCHY.has(clan.temperament) ? 20 : 0) + neg.pushes * 15;
   const sours = clanMeetRng(state.seed, state.turn, neg.pushes + 1).chance(odds);

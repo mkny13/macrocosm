@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLANS } from '../../src/content/index.ts';
+import { LEGACY_CLANS as CLANS } from '../../src/content/index.ts';
 import { fireThreads, type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import { buildBrief } from '../../src/llm/audience.ts';
 import { buildClanPersona, parleyBlock } from '../../src/llm/foreignPersona.ts';

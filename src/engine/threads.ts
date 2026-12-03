@@ -3,9 +3,9 @@
 // that matter costs its stored penalty. All numbers are integers; ticking draws from the engine
 // Rng only when threads exist, so games without threads replay exactly as before.
 
-import { BRIEFINGS, CLANS, type OptionDef } from '../content/index.ts';
+import { BRIEFINGS, type OptionDef } from '../content/index.ts';
 import { byId, living } from './characters.ts';
-import { applyClanEffect } from './clans.ts';
+import { applyClanEffect, clanIdentity } from './clans.ts';
 import { capJudged, JUDGED_CAP } from './judged.ts';
 import { log } from './log.ts';
 import { openParley } from './parley.ts';
@@ -273,7 +273,7 @@ export function openClanThreads(state: GameState): boolean {
     const opens = opensOf(r);
     if (!opens) continue;
     r.threadOpened = true;
-    const name = CLANS.find((c) => c.id === r.clanId)?.name ?? 'a neighbouring clan';
+    const name = clanIdentity(state, r.clanId)?.name ?? 'a neighbouring clan';
     const said = (s: string) => s.replaceAll('{clan}', name);
     const ok = openThread(state, {
       title: said(opens.title),

@@ -360,6 +360,15 @@ export const clanStateSchema = z.object({
   truth: z.record(
     z.string(),
     z.object({
+      identity: z
+        .object({
+          name: z.string(),
+          chief: z.object({ name: z.string(), motivator: motivatorSchema }),
+          temperament: z.enum(['proud', 'wary', 'generous', 'grasping', 'hot-headed']),
+          needs: z.array(z.string()),
+          range: z.array(z.string()),
+        })
+        .optional(),
       placeId: z.string(),
       size: z.number().int(),
       feeling: z.number().int(),
@@ -367,6 +376,7 @@ export const clanStateSchema = z.object({
       lastMeet: z.number().int().optional(),
     }),
   ),
+  rivalId: z.string(),
   believed: z.record(
     z.string(),
     z
@@ -411,6 +421,14 @@ export const gameStateSchema = z.object({
       believedMood: z.number().int().min(-5).max(5),
     }),
   ),
+  claims: z.record(
+    z.string(),
+    z.object({
+      advisorId: z.string(),
+      season: z.number().int(),
+      claimedMood: z.number().int().min(-5).max(5),
+    }),
+  ),
   rivalStrength: z.number().int(),
   characters: z.array(characterSchema),
   techs: z.array(z.string()),
@@ -442,4 +460,5 @@ export const gameStateSchema = z.object({
       sick: z.number().int().optional(),
     })
     .optional(),
+  huntParty: z.object({ leaderId: z.string(), turn: z.number().int() }).optional(),
 });

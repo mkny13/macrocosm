@@ -27,7 +27,7 @@ gains standing for it. Neglect empowers subordinates.
 
 New games open with a dramatic preamble and guided walkthrough before handing off to unguided seasonal play:
 
-1. **Narration slides:** 3–5 slides establishing the leader's inheritance, the state of the band, the geography of the Levant (`{here}`), and the threat of the rival Ash Clan (`{rival}`). Previous/Continue controls allow paging back and forth.
+1. **Narration slides:** 3–5 slides establishing the leader's inheritance, the state of the band, the geography of the Levant (`{here}`), and the threat of the rival clan (`{rival}`, "raiders" until you meet them). Previous/Continue controls allow paging back and forth.
 2. **Council introduction:** The initial council (Keeper of Lore and Hunt Master) greet the new leader with in-character dialogue. Players can inspect each advisor's dossier (`AdvisorSheet`) directly from the greeting cards.
 3. **Voice detection:** When running inside `claude.ai` with active voices (`window.claude`), the council introduction explains that talking to advisors is the default way to deal with them (D-044); when outside or voices are inactive, this is cleanly omitted and the game is the plain multiple-choice game.
 4. **Coached matter:** In season 0, a docked walkthrough card explains executive orders, delegation clarity/difficulty, court attention points, and doubtful reports, providing glowing focus highlights on the real UI controls (options, delegates, attention, and end-season button).
@@ -41,7 +41,7 @@ reflecting their shared history (e.g. `predecessor_favoured_hunter`, `elder_owed
 `elder_resented_predecessor`), which unlocks early character-defining briefings.
 
 New offices arrive dynamically as needs arise:
-- The **War Leader** arrives when hostile stranger threats appear (e.g. Ash Clan raids or rival strength exceeds 14).
+- The **War Leader** arrives when hostile stranger threats appear (e.g. rival clan raids or rival strength exceeds 14).
 - The **Speaker to Strangers** arrives when contact, trade, or parley becomes possible (year 1 summer thaw or foreign contact).
 
 Each advisor holds one office (tribal era: Keeper of Lore, War Leader, Hunt Master, Speaker to
@@ -124,7 +124,7 @@ everyone's fear rises; a powerful exile may fight on the way out).
 Food production per season = population × (6, 7, 8, 2)/10 for spring..winter, plus tech bonuses;
 consumption = population/2 + warriors×0.3. Surplus beyond 2× population rots; winter spoils 1/8
 without Pottery. Growth when food exceeds population (not in winter). Starvation kills people and
-cohesion. The Ash Clan grows 0-4 strength per season and raids when stronger than your defense.
+cohesion. The rival clan grows 0-4 strength per season and raids when stronger than your defense.
 
 **Triumph:** host or force the Gathering of Clans (needs Oral Law and 100+ people) and reach 110 people. Reaching it is a milestone you play past.
 **Lose:** fewer than 15 people, cohesion 0, or a successful coup. There is no turn limit (D-013). (Coups become playable crises in M3, see 7.1 and 7.6.)
@@ -526,8 +526,11 @@ more rope than you meant to give). This applies everywhere, including war (7.7):
 _Agreed with Mike 2026-11-30 (docs/decisions/2026-11-30-neighbouring-clans.md). Built before settling._
 
 - **Clans are real things in the world.** One to four clans around the band (Random or a number
-  chosen on the new-game screen), with names, chiefs and tendencies mixed each game. Not every
-  game has raiders: a clan raids only if it starts or turns hostile. Each has a
+  chosen on the new-game screen). No clan is fixed: each game draws its clans' names, chiefs and
+  tendencies (temperament) from pools in content, so every game's neighbours differ, and one drawn
+  clan, the one with the lowest starting feeling, is the rival and carries the raids (a raid still
+  needs the band to be weak enough to tempt it). Before first contact the raiders
+  are only "raiders"; after, the text uses the clan's name. Each has a
   name, a chief with a motivator, a size, needs (game, water, wives, allies) and a hidden feeling
   toward the band. Like places, the chief sees only the believed version: what scouts and the
   speaker have said. The map of reports shows where each clan was last said to be.

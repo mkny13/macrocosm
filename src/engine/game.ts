@@ -106,6 +106,7 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     clans: initClans(clanRng, opts?.clanCount ?? 'random'),
     neighbourDoctrine: rollDoctrine(clanRng),
     voices: initVoices(),
+    claims: {},
     rivalStrength: 12,
     characters: [],
     techs: [],
@@ -439,6 +440,8 @@ export function hashState(state: GameState): string {
   const s = JSON.stringify({
     ...state,
     talkMemory: undefined,
+    // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
+    huntParty: undefined,
     // `seenTurn` and `trail` are belief-side map metadata (#296): display only, so they add
     // nothing to a replay hash and must not move the golden fixture.
     world: {

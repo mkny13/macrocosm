@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { CLANS, getBriefing } from '../../src/content/index.ts';
+import { getBriefing } from '../../src/content/index.ts';
 import { eligible } from '../../src/engine/briefings.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
-import { clanContactStep, clanFeelingWords, clanReportRng } from '../../src/engine/clans.ts';
+import {
+  clanContactStep,
+  clanFeelingWords,
+  clanName,
+  clanReportRng,
+} from '../../src/engine/clans.ts';
 import { pickFactors } from '../../src/engine/compose.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
+import { fill } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { resolveStanding } from '../../src/engine/standing.ts';
 import type { Character, GameState } from '../../src/engine/types.ts';
 
-const OTHER = CLANS.find((c) => c.id !== 'ash')!.id;
+// A drawn clan slot that is not necessarily the rival; names are rolled, so look them up in state.
+const OTHER = 'clan-2';
 
 /** A game with a speaker of chosen honesty/fear and one non-Ash clan at the band's own place. */
 function setup(seed: number, honesty: number, fear: number, clanId = OTHER): GameState {
@@ -62,15 +69,11 @@ describe('first contact', () => {
     expect(s.clans.met).toEqual([OTHER]);
     expect(s.flags.filter((f) => f === 'stranger-contact')).toHaveLength(1);
     expect(s.clans.believed[OTHER]?.lastHeard).toBe(s.turn);
-    const lines = s.log
-      .slice(before)
-      .filter((e) => e.text.includes(CLANS.find((c) => c.id === OTHER)!.name));
+    const lines = s.log.slice(before).filter((e) => e.text.includes(clanName(s, OTHER)));
     expect(lines).toHaveLength(1);
     clanContactStep(s, clanReportRng(s.seed, 1));
     expect(s.flags.filter((f) => f === 'stranger-contact')).toHaveLength(1);
-    expect(
-      s.log.slice(before).filter((e) => e.text.includes(CLANS.find((c) => c.id === OTHER)!.name)),
-    ).toHaveLength(1);
+    expect(s.log.slice(before).filter((e) => e.text.includes(clanName(s, OTHER)))).toHaveLength(1);
   });
 
   it('does not meet a clan that is far away', () => {
@@ -152,7 +155,7 @@ describe('send word', () => {
   it('is offered only once the clan is met, and only with a speaker', () => {
     const s = setup(2, 80, 10);
     const b = getBriefing(`send-word-${OTHER}`);
-    expect(b.title).toContain(CLANS.find((c) => c.id === OTHER)!.name);
+    expect(fill(b.title, s)).toContain(clanName(s, OTHER));
     expect(b.options.map((o) => o.id).sort()).toEqual(['gift', 'marriage', 'nothing', 'warning']);
     expect(eligible(s, b)).toBe(true);
     s.clans.met = [];

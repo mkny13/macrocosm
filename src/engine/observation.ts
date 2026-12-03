@@ -2,9 +2,9 @@
 // What is in sight (the camp, or the band on the road) is true but rough: ordinal bands, plain
 // words, and a representative count to draw, never an exact number. Pure; draws no rng.
 
-import type { GameState, Observed, ObservedSight, Resources } from './types.ts';
+import type { AwayParty, GameState, Observed, ObservedSight, Resources } from './types.ts';
 
-export type VisibleKey = keyof Observed;
+export type VisibleKey = 'population' | 'warriors' | 'food' | 'cohesion';
 
 const KEYS: VisibleKey[] = ['population', 'warriors', 'food', 'cohesion'];
 
@@ -131,10 +131,47 @@ function sight(key: VisibleKey, band: number): ObservedSight {
   return { band, draw: cap(Math.round(rep / kind.per)), words };
 }
 
+const WAR_OPTIONS = new Set(['strike', 'raid']);
+
+/** What kind of party an order sends out, judged by what was ordered (what the chief saw leave). */
+function partyOfOrder(
+  briefingId: string,
+  optionId: string,
+  leaderId: string,
+): AwayParty | undefined {
+  if (optionId.startsWith('scout:'))
+    return { kind: 'scout', leaderId, toPlaceId: optionId.slice(6) };
+  if (WAR_OPTIONS.has(optionId)) return { kind: 'war', leaderId };
+  if (briefingId.includes('hunt')) return { kind: 'hunt', leaderId };
+  return undefined;
+}
+
+/** Parties the chief saw go out: this season's orders, open ventures, a set piece under way. */
+function awayParties(state: GameState): AwayParty[] {
+  const out: AwayParty[] = [];
+  for (const o of state.orders) {
+    const p = state.pending.find((x) => x.instanceId === o.instanceId);
+    const party = partyOfOrder(p?.briefingId ?? '', o.optionId, o.delegateId);
+    if (party) out.push(party);
+  }
+  for (const v of state.ventures ?? [])
+    if (v.status === 'active') out.push({ kind: 'other', leaderId: v.holderId });
+  const sp = state.setPiece;
+  const lead = Object.values(sp?.choices ?? {}).find((c) => c.roleCharacterId)?.roleCharacterId;
+  const huntLeader =
+    sp && sp.defId.includes('hunt')
+      ? (lead ?? state.characters.find((c) => c.alive && c.office === 'huntmaster')?.id)
+      : state.huntParty?.turn === state.turn
+        ? state.huntParty.leaderId
+        : undefined;
+  if (huntLeader) out.push({ kind: 'hunt', leaderId: huntLeader });
+  return out;
+}
+
 /** What the chief sees with their own eyes: true but rough. Pure; never touches `rng`. */
 export function observe(state: GameState): Observed {
   const r: Resources = state.resources;
-  const out = {} as Observed;
+  const out = { away: awayParties(state) } as Observed;
   for (const key of KEYS) out[key] = sight(key, bandOf(state.seed, key, r[key]));
   return out;
 }

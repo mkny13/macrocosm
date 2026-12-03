@@ -72,8 +72,22 @@ export type NeighbourDoctrine = 'generosity' | 'strength';
 /** A clan's memory of the band; the `Memory` shape with the clan kinds. */
 export type ClanMemory = Omit<Memory, 'kind' | 'targetId'> & { kind: ClanMemoryKind };
 
+export type ClanTemperament = 'proud' | 'wary' | 'generous' | 'grasping' | 'hot-headed';
+
+/** Who a clan is: drawn per game by `initClans`. Engine-side truth, never shown directly. */
+export interface ClanIdentity {
+  name: string;
+  chief: { name: string; motivator: Motivator };
+  temperament: ClanTemperament;
+  needs: string[];
+  /** Place ids the clan roams. */
+  range: string[];
+}
+
 /** What is true of a neighbouring clan. Never shown to the player. */
 export interface ClanTruth {
+  /** Absent in saves from before #253; those clans are the fixed `LEGACY_CLANS`. */
+  identity?: ClanIdentity;
   placeId: string;
   size: number;
   /** -100..100. How the clan truly feels about the band. */
@@ -102,12 +116,23 @@ export interface VoiceMood {
 }
 export type VoiceState = Record<string, VoiceMood>;
 
+/** What an advisor last said about a voice: shaded by their honesty and motive, never the truth. */
+export interface VoiceClaim {
+  advisorId: string;
+  /** The turn the claim was made. */
+  season: number;
+  claimedMood: number;
+}
+export type VoiceClaims = Record<string, VoiceClaim>;
+
 export type ClanSetting = 'random' | 1 | 2 | 3 | 4;
 
 export interface ClanState {
   /** The new-game choice, stored so saves replay. */
   setting: ClanSetting;
   truth: Record<string, ClanTruth>;
+  /** The clan that carries the raids (`rivalStrength` is mirrored into its size). */
+  rivalId: string;
   believed: Record<string, ClanBelief | undefined>;
   /** Clan ids the band has met. */
   met: string[];
@@ -212,6 +237,16 @@ export interface Observed {
   warriors: ObservedSight;
   food: ObservedSight;
   cohesion: ObservedSight;
+  /** Parties the chief saw leave and has not seen return (#295). Never where they truly are. */
+  away: AwayParty[];
+}
+
+/** A party the chief watched leave: figures led by an advisor. No count; no truth about outcome. */
+export interface AwayParty {
+  kind: 'hunt' | 'scout' | 'war' | 'other';
+  leaderId: string;
+  /** Where the order said they were going, when it named a place. */
+  toPlaceId?: string;
 }
 
 export type Outcome = 'success' | 'partial' | 'failure';
@@ -461,6 +496,8 @@ export interface GameState {
   neighbourDoctrine?: NeighbourDoctrine;
   /** Elders, young hunters, mothers (#233). Old saves get all-zero voices on load. */
   voices: VoiceState;
+  /** Latest advisor claim per voice (#246). Old saves load with none. */
+  claims: VoiceClaims;
   rivalStrength: number;
   characters: Character[];
   techs: string[];
@@ -500,6 +537,8 @@ export interface GameState {
   setPiece?: ActiveSetPiece;
   /** Turn each target was last inspected by the chief. Absent on old saves. */
   inspectedAt?: Partial<Record<InspectTarget, number>>;
+  /** The hunters the chief saw ride out this season; they come home when it turns (#295). */
+  huntParty?: { leaderId: string; turn: number };
 }
 
 export interface SetPieceChoice {

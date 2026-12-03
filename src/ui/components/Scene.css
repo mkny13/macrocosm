@@ -360,6 +360,43 @@
   transform-origin: center;
 }
 
+.scene .away-party .away-figure {
+  fill: #5a3d22;
+}
+.scene .away-party .away-gone {
+  fill: none;
+  stroke: #5a3d22;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+  opacity: 0.6;
+}
+.scene .away-party.walking-out {
+  animation: party-out 2.4s ease-out both;
+}
+.scene .away-party.returning {
+  animation: party-home 2.4s ease-out both;
+}
+@keyframes party-out {
+  from {
+    opacity: 0;
+    translate: 60px -30px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes party-home {
+  from {
+    opacity: 0;
+    translate: -60px 30px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
 @keyframes replay-in {
   from {
     opacity: 0;
@@ -407,7 +444,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scene .arriving,
-  .scene .leaving {
+  .scene .leaving,
+  .scene .away-party {
     animation: none;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLANS, getSetPiece } from '../../src/content/index.ts';
+import { LEGACY_CLANS as CLANS, getSetPiece } from '../../src/content/index.ts';
 import { setPieceDefSchema } from '../../src/content/schema.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';

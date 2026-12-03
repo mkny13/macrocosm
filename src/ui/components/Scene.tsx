@@ -1,15 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  type AwayParty,
   type Character,
   type GameState,
   type InspectTarget,
   inspectRefusal,
   type Observed,
   observe,
-  RIVAL_NAME,
+  rivalName,
   seasonOf,
 } from '../../engine/index.ts';
-import { captionsFor, diffSeen, prefersReducedMotion, REPLAY_MS } from '../replay.ts';
+import {
+  captionsFor,
+  diffSeen,
+  figuresLost,
+  homecomings,
+  PARTY_FIGURES,
+  prefersReducedMotion,
+  REPLAY_MS,
+} from '../replay.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
 import { Tip } from './Tip.tsx';
@@ -42,6 +51,8 @@ const ring = (i: number, n: number, r: number, offset = 0) => {
   const a = offset + (i / Math.max(1, n)) * Math.PI * 2;
   return { x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r * 0.62 };
 };
+
+const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 function rivalRumor(state: GameState): { label: string; size: number; recent: boolean } {
   const s = state.rivalStrength;
@@ -81,20 +92,29 @@ export function Scene({
   const reduced = useMemo(() => prefersReducedMotion(), []);
   const diff = useMemo(() => (before ? diffSeen(before, seen) : null), [before, seen]);
   const captions = useMemo(() => (before ? captionsFor(before, seen) : []), [before, seen]);
-  const playing = Boolean(diff) && !reduced && !skipped;
+  // `showing` holds the replay (returning parties included) for a while even under reduced
+  // motion; `playing` is the animated part only.
+  const showing = Boolean(diff) && !skipped;
+  const playing = showing && !reduced;
   useEffect(() => {
-    if (!playing) return;
+    if (!showing) return;
     const t = setTimeout(() => setSkippedFor(before ?? null), REPLAY_MS);
     return () => clearTimeout(t);
-  }, [playing, before]);
+  }, [showing, before]);
   useEffect(() => {
-    if (before && !playing) onReplayDone?.();
-  }, [before, playing, onReplayDone]);
+    // Not under reduced motion: there is nothing to finish or skip, and clearing `before`
+    // early would drop the captions. App's own timer clears the replay.
+    if (before && !showing && !reduced) onReplayDone?.();
+  }, [before, showing, reduced, onReplayDone]);
   /** Class for item i of a category, and how many extra leaving items to draw. */
   const arrive = (cat: 'tents' | 'people' | 'spears' | 'stores', i: number) =>
     playing && diff && i >= diff[cat].from ? ' arriving' : '';
   const leaving = (cat: 'tents' | 'people' | 'spears' | 'stores', now: number) =>
     playing && diff && diff[cat].from > now ? diff[cat].from - now : 0;
+  // Parties out of the camp (#295): leaving now, or coming home while the season replays.
+  const home = useMemo(() => (before ? homecomings(before, seen) : []), [before, seen]);
+  const comingHome = showing ? home : [];
+  const partyFor = (p: AwayParty) => state.characters.find((c) => c.id === p.leaderId);
   const tents = Math.min(24, Math.max(1, Math.ceil(seen.population.draw * 0.6)));
   const people = Math.min(30, seen.population.draw);
   const spears = Math.min(18, Math.ceil(seen.warriors.draw / 2));
@@ -193,7 +213,7 @@ export function Scene({
           <SceneIcon name="fog" x={110} y={170} size={rival.size + 60} className="rival-fog" />
           <SceneIcon name="barbarian" x={110} y={170} size={rival.size} />
           <text x={110} y={170 + rival.size / 2 + 20} className="scene-label" textAnchor="middle">
-            {RIVAL_NAME}: {rival.label}
+            {capitalize(rivalName(state))}: {rival.label}
           </text>
         </g>
 
@@ -396,6 +416,26 @@ export function Scene({
             </text>
           </g>
         )}
+        {seen.away.map((p, slot) => (
+          <PartyFigures
+            key={`away-${p.kind}-${p.leaderId}-${p.toPlaceId ?? slot}`}
+            party={p}
+            leader={partyFor(p)}
+            slot={slot}
+            mode="away"
+            lost={0}
+          />
+        ))}
+        {comingHome.map((p, k) => (
+          <PartyFigures
+            key={`home-${p.kind}-${p.leaderId}-${p.toPlaceId ?? k}`}
+            party={p}
+            leader={partyFor(p)}
+            slot={seen.away.length + k}
+            mode="returning"
+            lost={before ? figuresLost(p, before, seen) : 0}
+          />
+        ))}
       </svg>
 
       {looking && onLook && (
@@ -416,7 +456,7 @@ export function Scene({
           ))}
         </ul>
       )}
-      {playing && (
+      {showing && (
         <button
           type="button"
           className="replay-skip"
@@ -426,6 +466,68 @@ export function Scene({
       )}
       <div className="hud-note">Numbers are what you've been told. The camp is what you see.</div>
     </div>
+  );
+}
+
+const PARTY_LABEL: Record<AwayParty['kind'], string> = {
+  hunt: 'hunters',
+  scout: 'scouts',
+  war: 'a war party',
+  other: 'a party',
+};
+
+/** A small group led by the advisor's portrait at the camp's edge: walking out, or coming home. */
+function PartyFigures({
+  party,
+  leader,
+  slot,
+  mode,
+  lost,
+}: {
+  party: AwayParty;
+  leader: Character | undefined;
+  slot: number;
+  mode: 'away' | 'returning';
+  /** Empty places among those coming home. */
+  lost: number;
+}) {
+  const x = 90 + slot * 150;
+  const y = 575;
+  const home = PARTY_FIGURES - lost;
+  const name = leader?.name ?? 'An advisor';
+  const label =
+    mode === 'away'
+      ? `${name} has led ${PARTY_LABEL[party.kind]} out of the camp`
+      : `${name}'s ${PARTY_LABEL[party.kind]} come home`;
+  return (
+    <g
+      className={`away-party ${mode === 'away' ? 'walking-out' : 'returning'} kind-${party.kind}`}
+      transform={`translate(${x} ${y})`}
+    >
+      <title>{label}</title>
+      {leader && (
+        <g className="away-leader" transform="scale(0.5)">
+          <circle r="32" className="medallion" />
+          <image
+            href={portraitUri(`${leader.id}:${leader.name}`)}
+            x="-30"
+            y="-30"
+            width="60"
+            height="60"
+            clipPath={`url(#clip-${leader.id})`}
+            className="face"
+          />
+        </g>
+      )}
+      {Array.from({ length: PARTY_FIGURES }, (_, i) => {
+        const cx = 28 + i * 16;
+        return mode === 'returning' && i >= home ? (
+          <circle key={cx} cx={cx} cy={4} r="5" className="away-gone" />
+        ) : (
+          <circle key={cx} cx={cx} cy={4} r="5" className="away-figure person" />
+        );
+      })}
+    </g>
   );
 }
 

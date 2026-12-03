@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { BRIEFINGS, CLANS } from '../../content/index.ts';
+import { BRIEFINGS } from '../../content/index.ts';
 import {
   type ClanSetting,
+  clanIdentity,
   coupPlotterId,
   type GameState,
   getMotivator,
@@ -184,7 +185,7 @@ export function GameOver({
           <ul className="truth">
             {notable.map((r) => {
               if (r.clanReport) {
-                const clan = CLANS.find((x) => x.id === r.clanReport?.clanId);
+                const clan = clanIdentity(state, r.clanReport.clanId);
                 const { truth, told } = r.clanReport;
                 const said = [
                   told.mood !== truth.mood && `they were ${told.mood}, but they were ${truth.mood}`,

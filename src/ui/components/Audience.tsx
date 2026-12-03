@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { CLANS } from '../../content/index.ts';
 import {
   type Action,
+  clanIdentity,
   type GameState,
   interruptionDue,
   OFFICE_TITLE,
@@ -56,7 +56,7 @@ export function Audience({
   const here = council.filter((c) => present.includes(c.id));
   const nameOf = (id?: string) =>
     state.characters.find((c) => c.id === id)?.name ??
-    CLANS.find((c) => id === `clan:${c.id}`)?.chief.name ??
+    (id?.startsWith('clan:') ? clanIdentity(state, id.slice(5))?.chief.name : undefined) ??
     '';
 
   useEffect(() => {

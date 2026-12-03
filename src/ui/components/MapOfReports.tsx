@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES } from '../../content/index.ts';
 import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
-import type { Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
+import type { AwayParty, Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
 import { type ClanMark, clanAge } from '../clanView.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
@@ -92,6 +92,8 @@ export interface MapOfReportsProps {
   trail?: string[];
   /** A season replay: the band marker moves along the path from one fraction to another. */
   band?: BandMove | null;
+  /** Parties the chief saw leave (observe().away); those with a target are drawn on the route. */
+  away?: AwayParty[];
 }
 
 /** The band's move over a season turn: `from` to `to`, `f0` to `f1` of the way along. */
@@ -143,6 +145,7 @@ export function MapOfReports({
   clans,
   trail = [],
   band = null,
+  away = [],
 }: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -357,6 +360,22 @@ export function MapOfReports({
           </g>
         )}
 
+        {away.map((p) => {
+          const a = PLACE_COORDS[here];
+          const b = p.toPlaceId ? PLACE_COORDS[p.toPlaceId] : undefined;
+          if (!a || !b) return null;
+          const who = characters.find((c) => c.id === p.leaderId)?.name ?? 'An advisor';
+          return (
+            <g
+              key={`away-${p.kind}-${p.leaderId}-${p.toPlaceId}`}
+              className="away-marker"
+              transform={`translate(${a.x + (b.x - a.x) * 0.45}, ${a.y + (b.y - a.y) * 0.45})`}
+            >
+              <title>{`${who}'s scouts are on the way to ${believed[p.toPlaceId ?? '']?.name ?? 'a place'}`}</title>
+              <circle r={nodeRMarker(layout.nodeR) * 0.7} className="away-dot" />
+            </g>
+          );
+        })}
         {band && <BandMarker move={band} r={nodeRMarker(layout.nodeR)} />}
 
         {/* Known places */}
