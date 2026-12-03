@@ -330,19 +330,24 @@ function EndSeason({
   onJump: (target: string) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const coup = state.pending.find((p) => p.crisis);
   const unansweredMatters = state.pending.filter(
-    (p) => !p.candidates && !state.orders.some((o) => o.instanceId === p.instanceId),
+    (p) => !p.crisis && !p.candidates && !state.orders.some((o) => o.instanceId === p.instanceId),
   );
   const pendingAppointments = state.pending.filter((p) => p.candidates && p.candidates.length > 0);
   const needsConfirm = unansweredMatters.length > 0 || pendingAppointments.length > 0;
   const isSetPieceActive = Boolean(state.setPiece);
+  const locked = Boolean(coup) || isSetPieceActive;
 
   const warnParts: string[] = [];
+  if (coup) {
+    warnParts.push('The coup must be answered before the season can end.');
+  }
   if (isSetPieceActive) {
     warnParts.push(
       'The Great Hunt requires your command. Resolve the hunt before the season can end.',
     );
-  } else {
+  } else if (!coup) {
     // A thread come-back is a lead whether it arrives as a thread matter or as a
     // face-to-face parley carrying the thread (#283). Either way, leaving it
     // unanswered applies the thread's penalty, so it must not be counted as plain.
@@ -369,9 +374,14 @@ function EndSeason({
 
   return (
     <footer className="chat-foot">
-      {(isSetPieceActive || (needsConfirm && confirm)) && (
+      {(locked || (needsConfirm && confirm)) && (
         <p className="warn">
           {warnParts.join(' ')}
+          {coup && (
+            <button type="button" className="link" onClick={() => onJump(coup.instanceId)}>
+              Answer the coup
+            </button>
+          )}
           {isSetPieceActive && (
             <button
               type="button"
@@ -386,20 +396,24 @@ function EndSeason({
       )}
       <button
         type="button"
-        className={needsConfirm && !confirm && !isSetPieceActive ? 'secondary' : 'primary'}
+        className={needsConfirm && !confirm && !locked ? 'secondary' : 'primary'}
         data-testid={needsConfirm && !confirm ? undefined : 'end-season'}
-        disabled={isSetPieceActive}
+        disabled={locked}
         title={
-          isSetPieceActive ? 'Resolve the active set piece before ending the season.' : undefined
+          coup
+            ? 'The coup must be answered before ending the season.'
+            : isSetPieceActive
+              ? 'Resolve the active set piece before ending the season.'
+              : undefined
         }
         onClick={() => {
-          if (isSetPieceActive) return;
+          if (locked) return;
           if (needsConfirm && !confirm) return setConfirm(true);
           setConfirm(false);
           onEnd();
         }}
       >
-        {needsConfirm && confirm
+        {!locked && needsConfirm && confirm
           ? unansweredMatters.length > 0
             ? 'Let them decide. End the season.'
             : 'Leave vacant. End the season.'

@@ -2,7 +2,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
-import { court, crisisPending, newGame, openParley, reduce, triggerSetPiece } from '../../src/engine/index.ts';
+import {
+  court,
+  crisisPending,
+  newGame,
+  openParley,
+  reduce,
+  triggerSetPiece,
+} from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import type { Action } from '../../src/engine/types.ts';
 import { AdvisorSheet } from '../../src/ui/components/AdvisorSheet.tsx';
@@ -466,7 +473,9 @@ describe('EndSeason coup crisis', () => {
       <CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />,
     );
     fireEvent.click(screen.getByRole('button', { name: /^End the season$/i }));
-    expect(screen.getByRole('button', { name: /Let them decide\. End the season\./i })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: /Let them decide\. End the season\./i }),
+    ).toBeDefined();
 
     const [plotter, ...rest] = state.characters.filter((c) => c.alive);
     plotter!.motivator = 'power';
@@ -483,7 +492,9 @@ describe('EndSeason coup crisis', () => {
     expect(crisis).toBeDefined();
     rerender(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
 
-    const endButton = screen.getByRole('button', { name: /^End the season$/i }) as HTMLButtonElement;
+    const endButton = screen.getByRole('button', {
+      name: /^End the season$/i,
+    }) as HTMLButtonElement;
     expect(endButton.disabled).toBe(true);
     expect(endButton.title).toMatch(/coup.*answer/i);
     expect(screen.getByText(/coup.*answer.*before.*season/i)).toBeDefined();
