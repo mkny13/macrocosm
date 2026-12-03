@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type GameState, newGame, observe } from '../../src/engine/index.ts';
+import { type GameState, newGame, type Observed, observe } from '../../src/engine/index.ts';
 import { Scene } from '../../src/ui/components/Scene.tsx';
 
 afterEach(() => {
@@ -35,6 +36,20 @@ function stubMotion(reduce: boolean) {
   }));
 }
 
+/** Mirrors App: owns `before` and clears it when the scene says the replay is done. */
+function Harness({ state, initial }: { state: GameState; initial: Observed }) {
+  const [before, setBefore] = useState<Observed | undefined>(initial);
+  return (
+    <Scene
+      state={state}
+      before={before}
+      onReplayDone={() => setBefore(undefined)}
+      onSelect={() => {}}
+      selectedId={null}
+    />
+  );
+}
+
 describe('season replay in the camp scene', () => {
   it('draws arriving and leaving items with captions in the chief’s words', () => {
     stubMotion(false);
@@ -64,6 +79,13 @@ describe('season replay in the camp scene', () => {
     expect(count('.scene .leaving')).toBe(0);
     expect(container.querySelector('.replay-captions')?.textContent).toMatch(/more fires/i);
     expect(count('.scene .store')).toBe(Math.min(12, Math.ceil(observe(next).food.draw / 3)));
+  });
+
+  it('under reduced motion the captions survive an App-like onReplayDone that clears `before`', () => {
+    stubMotion(true);
+    const { prev, next } = pair();
+    const { container } = render(<Harness state={next} initial={observe(prev)} />);
+    expect(container.querySelector('.replay-captions')?.textContent).toMatch(/more fires/i);
   });
 
   it('a tap skips to the end state', () => {
