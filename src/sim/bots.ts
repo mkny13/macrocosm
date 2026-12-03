@@ -90,7 +90,7 @@ function sensibleCrisisAnswer(state: GameState): Action {
   const p = crisisPending(state)!;
   const plotter = state.characters.find((c) => c.id === p.crisis?.plotterId);
   const others = state.characters.filter((c) => c.alive && c.id !== plotter?.id);
-  const loyalSide = others.filter((c) => c.perceived.loyalty >= 50 && c.plotting === 0).length;
+  const loyalSide = others.filter((c) => c.perceived.loyalty >= 50).length;
   const ours =
     20 +
     Math.floor(state.believed.cohesion / 4) +
