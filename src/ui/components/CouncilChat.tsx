@@ -14,6 +14,7 @@ import { hasModel } from '../../llm/sample.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Agenda } from './Agenda.tsx';
 import { AttentionMeter } from './AttentionMeter.tsx';
+import { ClanList } from './ClanList.tsx';
 import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
 import { Meets } from './Meets.tsx';
@@ -96,6 +97,7 @@ export function CouncilChat({
       <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
       <Meets state={state} dispatch={dispatch} />
       <ThreadList state={state} />
+      <ClanList state={state} />
       <div className="feed" ref={feedRef}>
         {groups.map((g) => {
           const folded = g.turn < state.turn - 1 && !open.has(g.turn);
@@ -341,7 +343,12 @@ function EndSeason({
       'The Great Hunt requires your command. Resolve the hunt before the season can end.',
     );
   } else {
-    const plain = unansweredMatters.filter((p) => !p.threadId);
+    // A thread come-back is a lead whether it arrives as a thread matter or as a
+    // face-to-face parley carrying the thread (#283). Either way, leaving it
+    // unanswered applies the thread's penalty, so it must not be counted as plain.
+    const isLead = (p: (typeof unansweredMatters)[number]) =>
+      Boolean(p.threadId || p.parley?.threadId);
+    const plain = unansweredMatters.filter((p) => !isLead(p));
     const leads = unansweredMatters.length - plain.length;
     if (plain.length > 0) {
       warnParts.push(

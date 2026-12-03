@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CLAN_POOLS, LEGACY_CLANS, PLACES } from '../../src/content/index.ts';
 import type { ClanSetting, GameState } from '../../src/engine/index.ts';
 import {
+  applyClanEffect,
   CLAN_FEELING_MAX,
   CLAN_FEELING_MIN,
   CLAN_SIZE_MAX,
@@ -207,6 +208,28 @@ describe('clan movement', () => {
 });
 
 describe('clan helpers', () => {
+  it.each([
+    ['gift', -5, -5],
+    ['insult', -10, 10],
+    ['gift', -30, -20],
+  ] as const)('applies a %s memory of weight %i with its sign and cap', (kind, weight, delta) => {
+    const s = newGame(2, { clanCount: 1 });
+    const t = s.clans.truth[s.clans.rivalId]!;
+    t.feeling = 0;
+    applyClanEffect(s, s.clans.rivalId, { kind, weight }, false);
+    expect(t.memories).toHaveLength(1);
+    expect(t.memories[0]).toMatchObject({ kind, weight: Math.max(-20, weight) });
+    expect(t.feeling).toBe(delta);
+    expect(Math.sign(t.feeling)).toBe(Math.sign(delta));
+  });
+
+  it('does not apply a zero-weight clan effect', () => {
+    const s = newGame(2, { clanCount: 1 });
+    const before = structuredClone(s.clans.truth[s.clans.rivalId]);
+    applyClanEffect(s, s.clans.rivalId, { kind: 'gift', weight: 0 });
+    expect(s.clans.truth[s.clans.rivalId]).toEqual(before);
+  });
+
   it('words, memories and clansAt', () => {
     const s = newGame(2, { clanCount: 2 });
     expect(clanFeelingWords(-90)).toBe('hostile');
@@ -223,6 +246,116 @@ describe('clan helpers', () => {
   });
   it('initClans is a pure function of its rng', () => {
     expect(initClans(Rng.fromSeed(3), 'random')).toEqual(initClans(Rng.fromSeed(3), 'random'));
+  });
+});
+
+describe('a lie about a clan effect that never happened', () => {
+  /** A met neighbour with a believed entry and nothing remembered yet. */
+  function metClan(): { s: GameState; id: string } {
+    const s = newGame(5, { clanCount: 4 });
+    const id = Object.keys(s.clans.truth).find((k) => k !== s.clans.rivalId)!;
+    s.clans.met = [id];
+    s.clans.believed[id] = {
+      placeId: s.world.here,
+      sizeGuess: 12,
+      mood: 'warm',
+      lastHeard: s.turn,
+    };
+    return { s, id };
+  }
+
+  it('shows the told gift in the dossier while truth memories and feeling stay unchanged', () => {
+    const { s, id } = metClan();
+    const turn = s.turn;
+    const t = s.clans.truth[id]!;
+    const beforeFeeling = t.feeling;
+    const beforeMemories = t.memories.length;
+    applyClanEffect(s, id, undefined, true, { kind: 'gift', weight: 5 });
+    expect(s.clans.believed[id]!.remembered).toEqual([{ kind: 'gift', turn }]);
+    expect(t.memories).toHaveLength(beforeMemories);
+    expect(t.feeling).toBe(beforeFeeling);
+  });
+
+  it('records nothing when told is null', () => {
+    const { s, id } = metClan();
+    applyClanEffect(s, id, undefined, true, null);
+    expect(s.clans.believed[id]!.remembered).toBeUndefined();
+    expect(s.clans.truth[id]!.memories).toEqual([]);
+  });
+
+  it('records nothing when told is undefined', () => {
+    const { s, id } = metClan();
+    applyClanEffect(s, id, undefined, true, undefined);
+    expect(s.clans.believed[id]!.remembered).toBeUndefined();
+    expect(s.clans.truth[id]!.memories).toEqual([]);
+  });
+
+  it('records nothing for an unmet clan', () => {
+    const { s, id } = metClan();
+    s.clans.met = [];
+    applyClanEffect(s, id, undefined, true, { kind: 'gift', weight: 5 });
+    expect(s.clans.believed[id]!.remembered).toBeUndefined();
+    expect(s.clans.truth[id]!.memories).toEqual([]);
+  });
+
+  it('keeps the dossier within the memory cap', () => {
+    const { s, id } = metClan();
+    for (let i = 0; i < 15; i++)
+      applyClanEffect(s, id, undefined, true, { kind: 'gift', weight: 5 });
+    expect(s.clans.believed[id]!.remembered).toHaveLength(12);
+  });
+
+  it('still records the told kind when a true effect is present', () => {
+    const { s, id } = metClan();
+    const turn = s.turn;
+    applyClanEffect(s, id, { kind: 'insult', weight: 4 }, true, { kind: 'gift', weight: 5 });
+    expect(s.clans.believed[id]!.remembered).toEqual([{ kind: 'gift', turn }]);
+    expect(s.clans.truth[id]!.memories).toHaveLength(1);
+    expect(s.clans.truth[id]!.memories[0]!.kind).toBe('insult');
+  });
+
+  it('told null records the true memory but no dossier entry', () => {
+    const { s, id } = metClan();
+    applyClanEffect(s, id, { kind: 'insult', weight: 4 }, true, null);
+    expect(s.clans.believed[id]!.remembered).toBeUndefined();
+    expect(s.clans.truth[id]!.memories).toHaveLength(1);
+    expect(s.clans.truth[id]!.memories[0]!.kind).toBe('insult');
+  });
+
+  it('resolves the stolen-hunt gift lie end to end: dossier has the gift, truth has none', () => {
+    const { s, id } = metClan();
+    const elder = s.characters.find((c) => c.office === 'elder')!;
+    elder.traits.honesty = 0;
+    elder.fear = 100;
+    elder.favor = 0;
+    elder.traits.competence = 0;
+    elder.traits.ambition = 50;
+    elder.traits.loyalty = 50;
+    elder.motivator = 'duty';
+    s.pending = [{ briefingId: 'clan-stolen-hunt', instanceId: 'bx', turn: s.turn, clanId: id }];
+    s.orders = [{ instanceId: 'bx', optionId: 'gift', delegateId: elder.id }];
+    const turn = s.turn;
+    let done: GameState | undefined;
+    for (let seed = 1; seed <= 80 && !done; seed++) {
+      const g = structuredClone(s);
+      g.seed = seed;
+      g.rng = Rng.fromSeed(seed).state();
+      const r = reduce(g, { type: 'endSeason' });
+      const res = r.resolutions.find(
+        (x) =>
+          x.briefingId === 'clan-stolen-hunt' &&
+          x.orderedOptionId === 'gift' &&
+          x.executedOptionId === 'gift' &&
+          x.outcome === 'failure' &&
+          x.reportedOutcome === 'success' &&
+          x.lied,
+      );
+      if (res) done = r;
+    }
+    expect(done).toBeDefined();
+    const t = done!.clans.truth[id]!;
+    expect(t.memories.some((m) => m.kind === 'gift')).toBe(false);
+    expect(done!.clans.believed[id]!.remembered).toEqual([{ kind: 'gift', turn }]);
   });
 });
 

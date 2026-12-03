@@ -194,6 +194,14 @@ const MEMORY_FEELING: Record<ClanMemoryKind, number> = {
   marriage: 1,
 };
 
+/** Appends what the chief was told (or did) to a met clan's dossier, capped at CLAN_MEMORY_CAP. */
+function appendClanDossier(state: GameState, clanId: string, kind: ClanMemoryKind | null): void {
+  const b = state.clans.believed[clanId];
+  if (b && kind && state.clans.met.includes(clanId)) {
+    b.remembered = [...(b.remembered ?? []), { kind, turn: state.turn }].slice(-CLAN_MEMORY_CAP);
+  }
+}
+
 /** Remembers a gift, debt, insult, raid or marriage; the clan's feeling moves with its weight. */
 export function recordClanMemory(
   state: GameState,
@@ -202,10 +210,12 @@ export function recordClanMemory(
   summary: string,
   weight = 5,
   feelingPct = 100,
+  /** What the chief was told happened: a kind, or null when he was told nothing of it. */
+  told?: ClanMemoryKind | null,
 ): void {
   const t = state.clans.truth[clanId];
   if (!t) return;
-  const w = clamp(weight, 1, 20);
+  const w = clamp(weight, -20, 20);
   const memory: ClanMemory = {
     id: `${clanId}-${state.turn}-${t.memories.length}`,
     kind,
@@ -214,6 +224,8 @@ export function recordClanMemory(
     weight: w,
   };
   t.memories = [...t.memories, memory].slice(-CLAN_MEMORY_CAP);
+  // What the band itself did or was told, for the dossier; only for a clan already met.
+  appendClanDossier(state, clanId, told === undefined ? kind : told);
   // The memory keeps its weight; only how far it moves the feeling is scaled (the doctrine).
   const move = Math.trunc((MEMORY_FEELING[kind] * w * feelingPct) / 100);
   t.feeling = clamp(t.feeling + move, CLAN_FEELING_MIN, CLAN_FEELING_MAX);
@@ -327,6 +339,7 @@ function hear(
     mood: out.told.mood,
     lastHeard: state.turn,
     reporterId: teller.id,
+    ...(prior?.remembered ? { remembered: prior.remembered } : {}),
   };
   if (out.lied) {
     // Same shape as the raid entry, so the game-over screen and the census can show the trail.
@@ -407,7 +420,7 @@ const CLAN_MEMORY_TEXT: Record<ClanMemoryKind, string> = {
 
 /**
  * Lands a delegate's word on a clan's true feeling and memories, scaled by the hidden doctrine.
- * A weight of 0 or less does nothing.
+ * A weight of 0 does nothing.
  */
 export function applyClanEffect(
   state: GameState,
@@ -415,8 +428,19 @@ export function applyClanEffect(
   fx: Effects['clan'] | undefined,
   /** False for a spoken parley verdict, which the judge already capped: no doctrine scaling. */
   doctrineScaled = true,
+  /** The effect the chief was told of when a delegate lied; null if it carried no clan effect. */
+  told?: Effects['clan'] | null,
 ): void {
-  if (!fx || fx.weight <= 0 || !state.clans.truth[clanId]) return;
+  if (!state.clans.truth[clanId]) return;
+  const toldKind = told === undefined ? undefined : (told?.kind ?? null);
+  // The true effect is absent (or carries no weight) but the chief was told of a clan effect:
+  // a lie about a clan effect. Record only what he was told, for the dossier; nothing to
+  // truth.memories or truth.feeling.
+  if ((!fx || fx.weight === 0) && toldKind) {
+    appendClanDossier(state, clanId, toldKind);
+    return;
+  }
+  if (!fx || fx.weight === 0) return;
   recordClanMemory(
     state,
     clanId,
@@ -424,5 +448,6 @@ export function applyClanEffect(
     `${CLAN_MEMORY_TEXT[fx.kind]} ${state.tribeName}.`,
     fx.weight,
     doctrineScaled ? doctrineScalePct(state, fx.kind) : 100,
+    toldKind,
   );
 }

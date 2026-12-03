@@ -3,6 +3,7 @@ import { clanStreamSeed, initClans } from './clans.ts';
 import { Rng } from './rng.ts';
 import { gameStateSchema } from './saveSchema.ts';
 import type { Character, GameState, Motivator, Office } from './types.ts';
+import { initVoices } from './voices.ts';
 
 export const SAVE_VERSION = 3 as const;
 
@@ -119,7 +120,29 @@ function migrateRival(raw: unknown): unknown {
   return g;
 }
 
-export const MIGRATIONS: readonly SaveMigration[] = [migrateV3Defaults, migrateClans, migrateRival];
+/** Saves from before the voices of the people: all at rest. Deterministic, no Rng. */
+function migrateVoices(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g || g.voices) return g;
+  g.voices = initVoices();
+  return g;
+}
+
+/** Saves from before advisor claims: none made yet. */
+function migrateClaims(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g || g.claims) return g;
+  g.claims = {};
+  return g;
+}
+
+export const MIGRATIONS: readonly SaveMigration[] = [
+  migrateV3Defaults,
+  migrateClans,
+  migrateRival,
+  migrateVoices,
+  migrateClaims,
+];
 
 /**
  * Upgrades and validates a saved game state against the SAVE_VERSION contract and full schema.

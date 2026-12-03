@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BRIEFINGS, getStandingDirective, type OptionDef } from '../../content/index.ts';
+import { BRIEFINGS, getStandingDirective, type OptionDef, VOICES } from '../../content/index.ts';
 import {
   type Character,
   deltaText,
@@ -13,6 +13,7 @@ import {
 } from '../../engine/index.ts';
 import { buildMigrationOptions } from '../../engine/migration.ts';
 import { generateScoutOptions } from '../../engine/scouting.ts';
+import { claimLine } from '../../engine/voices.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -92,7 +93,16 @@ function getReportedAction(
   return optionId;
 }
 
-export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismiss: () => void }) {
+export function SeasonSummary({
+  state,
+  onDismiss,
+  waiting = false,
+}: {
+  state: GameState;
+  onDismiss: () => void;
+  /** The season replay is still playing in the scene behind; stay out of its way until it ends. */
+  waiting?: boolean;
+}) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const prevTurn = state.turn - 1;
   const prevSeasonName = SEASONS[seasonOf(prevTurn)];
@@ -173,8 +183,16 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
       e.turn === prevTurn && (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census'),
   );
 
+  const claimLines = Object.entries(state.claims ?? {})
+    .filter(([, c]) => c.season === prevTurn)
+    .flatMap(([voiceId, c]) => {
+      const advisor = state.characters.find((x) => x.id === c.advisorId);
+      const voice = VOICES.find((v) => v.id === voiceId);
+      return advisor && voice ? [claimLine(advisor.name, voice.name, c.claimedMood)] : [];
+    });
+
   return (
-    <div className="season-summary-backdrop">
+    <div className={`season-summary-backdrop${waiting ? ' waiting' : ''}`}>
       <button
         type="button"
         className="sheet-dismiss"
@@ -270,6 +288,15 @@ export function SeasonSummary({ state, onDismiss }: { state: GameState; onDismis
                 );
               })}
             </div>
+          </section>
+        )}
+
+        {claimLines.length > 0 && (
+          <section className="season-summary-voices" data-testid="season-summary-voices">
+            <h3>The people</h3>
+            {claimLines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
           </section>
         )}
 

@@ -44,6 +44,13 @@ export const MEMORY_KINDS: Record<MemoryKind, MemoryKindDef> = {
     decayPerYear: 1,
     defaultSummary: '{target} took credit for my domain',
   },
+  promised: {
+    kind: 'promised',
+    polarity: 'debt',
+    baseWeight: 4,
+    decayPerYear: 1,
+    defaultSummary: 'You bought your seat with a promise',
+  },
   betrayed: {
     kind: 'betrayed',
     polarity: 'grudge',

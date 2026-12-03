@@ -1,4 +1,5 @@
 import { ARRIVALS, getBriefing, getSetPiece, SET_PIECES } from '../content/index.ts';
+import type { OptionDef } from '../content/schema.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
 import {
@@ -33,6 +34,13 @@ import { exposureText, fill, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
 import type { GameState, Office, Pending, Resolution, Resources } from './types.ts';
 import { tendVentures } from './ventures.ts';
+import {
+  claimsStep,
+  syncBelievedMoods,
+  voiceClaimRng,
+  voiceSeasonRng,
+  voicesStep,
+} from './voices.ts';
 
 export function endSeason(state: GameState, rng: Rng): void {
   if (state.setPiece && !state.setPiece.resolution) {
@@ -57,6 +65,8 @@ export function endSeason(state: GameState, rng: Rng): void {
   if (seasonOf(state.turn) === 3) census(state, rng);
   court(state, rng);
   // After every rival change this season, so the rival clan's size mirrors rivalStrength.
+  voicesStep(state, voiceSeasonRng(state.seed, state.turn));
+  claimsStep(state, voiceClaimRng(state.seed, state.turn));
   moveClans(state, clanSeasonRng(state.seed, state.turn));
   clanContactStep(state, clanReportRng(state.seed, state.turn));
   checkEnd(state);
@@ -100,10 +110,18 @@ function arrivals(state: GameState, rng: Rng): void {
 }
 
 /** A clan seed's outcome lands on its clan, and the resolution remembers which clan. */
-function landClanEffect(state: GameState, r: Resolution, clanId: string | undefined): void {
+function landClanEffect(
+  state: GameState,
+  r: Resolution,
+  clanId: string | undefined,
+  options: OptionDef[],
+): void {
   if (!clanId) return;
   r.clanId = clanId;
-  applyClanEffect(state, clanId, r.trueEffects.clan);
+  const told = r.lied
+    ? (options.find((o) => o.id === r.executedOptionId)?.[r.reportedOutcome].clan ?? null)
+    : undefined;
+  applyClanEffect(state, clanId, r.trueEffects.clan, true, told);
 }
 
 function resolveOrders(state: GameState, rng: Rng): void {
@@ -141,7 +159,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
     }
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
     state.resolutions.push(r);
-    if (!p.parley?.emptyMeet) landClanEffect(state, r, p.clanId ?? b.clanId);
+    if (!p.parley?.emptyMeet) landClanEffect(state, r, p.clanId ?? b.clanId, availableOptions);
     if (p.parley) settleParley(state, p.parley, r.executedOptionId !== 'leave');
     handleMigrationOrder(state, r, delegate, rng);
     handleScoutOrder(state, rng, r, delegate, p, availableOptions);
@@ -268,6 +286,7 @@ function census(state: GameState, rng: Rng): void {
     log(state, 'census', 'The winter count matches what you were told.');
   }
   state.believed = { ...state.resources };
+  syncBelievedMoods(state);
   for (const r of state.resolutions) {
     if (r.exposed || !(r.lied || r.diverted)) continue;
     if (!rng.chance(55)) continue;

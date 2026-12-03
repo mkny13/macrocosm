@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Action } from '../engine/index.ts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type Action, type GameState, type Observed, observe } from '../engine/index.ts';
 import { ventureOrders } from '../llm/audience.ts';
 import {
   buildJudgePrompt,
@@ -10,11 +10,12 @@ import {
 import { getSample, hasModel, sampleErrorText } from '../llm/sample.ts';
 import { recallTool } from '../llm/talkMemory.ts';
 import { ignoredThreads, judgeIgnored } from '../llm/threadMatter.ts';
+import { metClanMarks } from './clanView.ts';
 import { ConfirmDialog } from './components/ConfirmDialog.tsx';
 import { COUNCIL_TAB, CouncilPane, TALK_TAB } from './components/CouncilPane.tsx';
 import { NoteButton } from './components/FeedbackButton.tsx';
 import { Intro } from './components/Intro.tsx';
-import { MapOfReports } from './components/MapOfReports.tsx';
+import { type BandMove, MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
 import { GameOver, Title, Triumph } from './components/Screens.tsx';
@@ -25,6 +26,7 @@ import { FireLayout } from './layout/FireLayout.tsx';
 import { EyeIcon, LookView } from './layout/LookView.tsx';
 import { Shell } from './layout/Shell.tsx';
 import { stageOf } from './layout/stage.ts';
+import { REPLAY_MS } from './replay.ts';
 import { useGame } from './store.ts';
 
 export function App() {
@@ -108,6 +110,43 @@ export function App() {
     if (typeof window === 'undefined') return false;
     return window.matchMedia?.(query)?.matches ?? false;
   }
+
+  // Season replay (#294): the previous season's observe() lives here, in UI state, never in
+  // GameState. When a season turns, the camp and the band marker replay what changed.
+  const [replay, setReplay] = useState<{ before: Observed; band: BandMove } | null>(null);
+  const prevRef = useRef<{ seed: number; turn: number; seen: Observed; state: GameState } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    if (!state) {
+      prevRef.current = null;
+      return;
+    }
+    const p = prevRef.current;
+    if (p && p.seed === state.seed && state.turn === p.turn + 1) {
+      const before = p.seen;
+      const sl = (s: GameState) => s.world.travel?.seasonsLeft;
+      const f = (n: number | undefined) => (n === undefined ? 1 : 1 / (n + 1));
+      const prevTravel = p.state.world.travel;
+      setReplay({
+        before,
+        band: {
+          from: p.state.world.here,
+          to: state.world.travel?.to ?? state.world.here,
+          f0: prevTravel ? f(sl(p.state)) : 0,
+          f1: state.world.travel ? f(sl(state)) : 1,
+        },
+      });
+    } else if (!p || p.seed !== state.seed || state.turn !== p.turn) {
+      setReplay(null);
+    }
+    prevRef.current = { seed: state.seed, turn: state.turn, seen: observe(state), state };
+  }, [state]);
+  useEffect(() => {
+    if (!replay) return;
+    const t = setTimeout(() => setReplay(null), REPLAY_MS + 200);
+    return () => clearTimeout(t);
+  }, [replay]);
 
   if (state && state.seed !== lastSeed) {
     setLastSeed(state.seed);
@@ -233,6 +272,7 @@ export function App() {
   const safeDispatch = (action: Action) => {
     if (showSummary && action.type === 'endSeason') return;
     if (state.setPiece && action.type === 'endSeason') return;
+    if (action.type === 'endSeason' && state.pending.some((x) => x.crisis)) return;
     if (action.type === 'endSeason') {
       setIntroPhase('done');
       if (hasModel() && (pendingFree().length || ignoredNow().length)) {
@@ -318,6 +358,19 @@ export function App() {
     </header>
   );
 
+  const mapPanel = (
+    <MapOfReports
+      believed={state.world.believed}
+      here={state.world.here}
+      characters={state.characters}
+      turn={state.turn}
+      trail={state.world.trail ?? []}
+      clans={metClanMarks(state)}
+      band={replay?.band ?? null}
+      away={observe(state).away}
+    />
+  );
+
   return (
     <Shell
       className={`stage-${stage} ${
@@ -336,6 +389,7 @@ export function App() {
                     <Scene
                       state={state}
                       selectedId={null}
+                      onLook={(target) => safeDispatch({ type: 'inspect', target })}
                       onSelect={(id) => {
                         setLooking(false);
                         openAdvisor(id);
@@ -343,14 +397,7 @@ export function App() {
                     />
                   ),
                 }}
-                map={
-                  <MapOfReports
-                    believed={state.world.believed}
-                    here={state.world.here}
-                    characters={state.characters}
-                    turn={state.turn}
-                  />
-                }
+                map={mapPanel}
               />
             )
           : undefined
@@ -380,15 +427,18 @@ export function App() {
         phone={isPhone}
         view={view}
         inert={showSummary}
-        camp={<Scene state={state} selectedId={selected} onSelect={openAdvisor} />}
-        map={
-          <MapOfReports
-            believed={state.world.believed}
-            here={state.world.here}
-            characters={state.characters}
-            turn={state.turn}
+        replaying={replay !== null}
+        camp={
+          <Scene
+            state={state}
+            before={replay?.before}
+            onReplayDone={() => setReplay(null)}
+            selectedId={selected}
+            onSelect={openAdvisor}
+            onLook={(target) => safeDispatch({ type: 'inspect', target })}
           />
         }
+        map={mapPanel}
         councilRequest={councilRequest}
         council={
           <CouncilPane
@@ -446,7 +496,11 @@ export function App() {
         </div>
       )}
       {showSummary && (
-        <SeasonSummary state={state} onDismiss={() => setDismissedTurn(state.turn)} />
+        <SeasonSummary
+          state={state}
+          waiting={replay !== null}
+          onDismiss={() => setDismissedTurn(state.turn)}
+        />
       )}
     </Shell>
   );

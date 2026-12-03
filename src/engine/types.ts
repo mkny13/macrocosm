@@ -49,7 +49,8 @@ export type MemoryKind =
   | 'rewarded'
   | 'passed_over'
   | 'credit_taken'
-  | 'betrayed';
+  | 'betrayed'
+  | 'promised';
 
 export interface Memory {
   id: string;
@@ -102,7 +103,25 @@ export interface ClanBelief {
   /** Turn the report arrived. */
   lastHeard: number;
   reporterId?: string;
+  /** What the band remembers of dealings with this clan; what the chief was told or did. */
+  remembered?: { kind: ClanMemoryKind; turn: number }[];
 }
+
+/** One voice of the people. `trueMood` is hidden truth (-5..5); the UI never reads it. */
+export interface VoiceMood {
+  trueMood: number;
+  believedMood: number;
+}
+export type VoiceState = Record<string, VoiceMood>;
+
+/** What an advisor last said about a voice: shaded by their honesty and motive, never the truth. */
+export interface VoiceClaim {
+  advisorId: string;
+  /** The turn the claim was made. */
+  season: number;
+  claimedMood: number;
+}
+export type VoiceClaims = Record<string, VoiceClaim>;
 
 export type ClanSetting = 'random' | 1 | 2 | 3 | 4;
 
@@ -200,6 +219,34 @@ export interface Resources {
 
 export type ResourceKey = keyof Resources;
 
+/** One thing the chief sees: true but rough (src/engine/observation.ts). */
+export interface ObservedSight {
+  /** Ordinal band index; higher is more. */
+  band: number;
+  /** Plain description of what is seen. */
+  words: string;
+  /** Representative count of tents / spears / baskets / figures to draw; a function of band only. */
+  draw: number;
+}
+
+/** The chief's own sight of the camp (or the band on the road). Knowledge is not visible. */
+export interface Observed {
+  population: ObservedSight;
+  warriors: ObservedSight;
+  food: ObservedSight;
+  cohesion: ObservedSight;
+  /** Parties the chief saw leave and has not seen return (#295). Never where they truly are. */
+  away: AwayParty[];
+}
+
+/** A party the chief watched leave: figures led by an advisor. No count; no truth about outcome. */
+export interface AwayParty {
+  kind: 'hunt' | 'scout' | 'war' | 'other';
+  leaderId: string;
+  /** Where the order said they were going, when it named a place. */
+  toPlaceId?: string;
+}
+
 export type Outcome = 'success' | 'partial' | 'failure';
 
 /** A single numeric change, keyed by resource. */
@@ -248,9 +295,23 @@ export interface Pending {
   threadText?: { presenterId?: string; situation: string; ways: string[] };
   /** True when the thread broke into the season's talk early, as an interruption (#172). */
   interrupted?: boolean;
+  /** A successful coup the chief must answer (#259). Briefing id is `coup-crisis`. True state, never shown. */
+  crisis?: CoupCrisis;
   /** A face-to-face meet with a clan's chief (#238). Briefing id is `parley-<clan>`. */
   parley?: { clanId: string; cause: ParleyCause; threadId?: string; emptyMeet?: boolean };
 }
+
+export interface CoupCrisis {
+  plotterId: string;
+  /** Other advisors truly plotting with them. */
+  plotIds: string[];
+  /** Advisors truly at the chief's side (plotting 0, loyalty >= 50). */
+  loyalIds: string[];
+  /** A trusted advisor who turned: revealed in the log after the choice. */
+  turnedId?: string;
+}
+
+export type CrisisChoice = 'fight' | 'bargain' | 'flee';
 
 export type ParleyCause = 'thread' | 'asked' | 'ordered';
 
@@ -335,7 +396,8 @@ export type LogKind =
   | 'coup'
   | 'era'
   | 'tech'
-  | 'threat';
+  | 'threat'
+  | 'inspection';
 
 export interface LogEntry {
   turn: number;
@@ -396,6 +458,8 @@ export interface PlaceBelief {
   lied?: boolean;
   diverted?: boolean;
   exposed?: boolean;
+  /** Turn the band physically stood here (truth revealed on arrival). Absent for reported-only places. */
+  seenTurn?: number;
 }
 
 export interface WorldState {
@@ -403,6 +467,8 @@ export interface WorldState {
   travel?: TravelState;
   places: Record<string, PlaceTruth>;
   believed: Record<string, PlaceBelief | undefined>;
+  /** Place ids the band has visited, in visit order, most-recent last (capped). Absent on old saves. */
+  trail?: string[];
 }
 
 export interface GameState {
@@ -424,6 +490,10 @@ export interface GameState {
   clans: ClanState;
   /** How the neighbours judge the band (#236). Hidden until game over. */
   neighbourDoctrine?: NeighbourDoctrine;
+  /** Elders, young hunters, mothers (#233). Old saves get all-zero voices on load. */
+  voices: VoiceState;
+  /** Latest advisor claim per voice (#246). Old saves load with none. */
+  claims: VoiceClaims;
   rivalStrength: number;
   characters: Character[];
   techs: string[];
@@ -461,6 +531,10 @@ export interface GameState {
   lastInterruption?: number;
   /** Active multi-step set piece (such as the Great Hunt), if one is currently in progress. */
   setPiece?: ActiveSetPiece;
+  /** Turn each target was last inspected by the chief. Absent on old saves. */
+  inspectedAt?: Partial<Record<InspectTarget, number>>;
+  /** The hunters the chief saw ride out this season; they come home when it turns (#295). */
+  huntParty?: { leaderId: string; turn: number };
 }
 
 export interface SetPieceChoice {
@@ -485,6 +559,8 @@ export interface ActiveSetPiece {
   choices: Record<number, SetPieceChoice>;
   resolution?: SetPieceResolution;
 }
+
+export type InspectTarget = 'stores' | 'warriors' | 'people' | 'sick';
 
 export type Treatment = 'praise' | 'reward' | 'rebuke' | 'banish';
 
@@ -556,7 +632,10 @@ export type Action =
       ways: string[];
     }
   | { type: 'treat'; characterId: string; treatment: Treatment }
+  /** Go and look at one thing near at hand: costs 1 attention, learns its exact truth (#292). */
+  | { type: 'inspect'; target: InspectTarget }
   | { type: 'endSeason' }
+  | { type: 'answerCrisis'; instanceId: string; choice: CrisisChoice }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }
@@ -651,4 +730,6 @@ export interface JudgedAction {
   clan?: { kind: ClanMemoryKind; weight: number };
   /** Parley only: a clan thread the meet ends, or one it opens (tagged to the parley's clan). */
   endThreadId?: string;
+  /** Parley only (#262): the chief rose to leave without speaking with the other chief. */
+  left?: boolean;
 }

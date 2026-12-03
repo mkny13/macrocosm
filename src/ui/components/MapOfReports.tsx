@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES } from '../../content/index.ts';
 import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
-import type { Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
+import type { AwayParty, Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
+import { type ClanMark, clanAge } from '../clanView.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
 import { computeMapLayout, DEFAULT_MAP_SIZE, type MapSize, PLACE_COORDS } from './mapLayout.ts';
@@ -85,9 +86,67 @@ export interface MapOfReportsProps {
   here: string;
   characters: Character[];
   turn: number;
+  /** Met clans with a believed place (see `metClanMarks`). */
+  clans?: ClanMark[];
+  /** Place ids the band has visited, in visit order; drawn as the band's trail. */
+  trail?: string[];
+  /** A season replay: the band marker moves along the path from one fraction to another. */
+  band?: BandMove | null;
+  /** Parties the chief saw leave (observe().away); those with a target are drawn on the route. */
+  away?: AwayParty[];
 }
 
-export function MapOfReports({ believed, here, characters }: MapOfReportsProps) {
+/** The band's move over a season turn: `from` to `to`, `f0` to `f1` of the way along. */
+export interface BandMove {
+  from: string;
+  to: string;
+  f0: number;
+  f1: number;
+}
+
+const nodeRMarker = (r: number) => r * 0.6;
+
+const lerpPlace = (m: BandMove, f: number) => {
+  const a = PLACE_COORDS[m.from] ?? { x: 500, y: 310 };
+  const b = PLACE_COORDS[m.to] ?? a;
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+};
+
+/** The marker glides along the path (CSS transition); under reduced motion it just stands at the end. */
+function BandMarker({ move, r }: { move: BandMove; r: number }) {
+  const reduce = useMemo(
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false,
+    [],
+  );
+  const [arrived, setArrived] = useState(reduce);
+  useEffect(() => {
+    if (reduce) return;
+    const id = requestAnimationFrame(() => setArrived(true));
+    return () => cancelAnimationFrame(id);
+  }, [reduce]);
+  const p = lerpPlace(move, arrived ? move.f1 : move.f0);
+  return (
+    <circle
+      className="band-marker"
+      data-arrived={arrived ? 'true' : 'false'}
+      cx={0}
+      cy={0}
+      r={r}
+      style={{ transform: `translate(${p.x}px, ${p.y}px)` }}
+    />
+  );
+}
+
+export function MapOfReports({
+  believed,
+  here,
+  characters,
+  turn,
+  clans,
+  trail = [],
+  band = null,
+  away = [],
+}: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<MapSize>(DEFAULT_MAP_SIZE);
@@ -153,7 +212,38 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
     return { routes: fullRoutes, stubs: dashedStubs };
   }, [believed, layout.nodeR, k]);
 
+  // The band's trail: a point per stay, in visit order, through PLACE_COORDS.
+  const trailPoints = useMemo(
+    () =>
+      trail
+        .map((id, i) => {
+          const c = PLACE_COORDS[id];
+          return c ? { key: `${id}-${i}`, x: c.x, y: c.y } : null;
+        })
+        .filter((p): p is { key: string; x: number; y: number } => p !== null),
+    [trail],
+  );
+  const stayMarks = useMemo(() => {
+    const seen = new Map<string, number>();
+    return trailPoints.map((p) => {
+      const id = p.key.slice(0, p.key.lastIndexOf('-'));
+      const n = seen.get(id) ?? 0;
+      seen.set(id, n + 1);
+      // First stay at upper-right of the rim; later stays step clockwise.
+      const a = -Math.PI / 4 + n * (Math.PI / 4);
+      return {
+        key: p.key,
+        x: p.x + Math.cos(a) * layout.nodeR,
+        y: p.y + Math.sin(a) * layout.nodeR,
+      };
+    });
+  }, [trailPoints, layout.nodeR]);
+  const trailPath = trailPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+
   const selectedBelief = selectedPlaceId ? believed[selectedPlaceId] : undefined;
+  const selectedIsSeen =
+    selectedPlaceId !== null &&
+    (selectedPlaceId === here || believed[selectedPlaceId]?.seenTurn !== undefined);
 
   return (
     <div className="map-of-reports" ref={wrapRef}>
@@ -207,6 +297,14 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
               >
                 The Levant as spoken in council
               </text>
+              <text
+                x={vb.x + 20 * k}
+                y={vb.y + 58 * k}
+                className="map-subtitle map-key"
+                style={{ fontSize: 11 * k }}
+              >
+                ● Seen with your own eyes &#160;&#160; ◌ Reported
+              </text>
             </g>
             <g
               className="compass-rose"
@@ -253,6 +351,33 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
           ))}
         </g>
 
+        {/* The band's trail over the years */}
+        {trailPoints.length > 0 && (
+          <g className="trail">
+            {trailPoints.length > 1 && (
+              <path className="map-trail" d={trailPath} style={{ strokeWidth: 2.5 * k }} />
+            )}
+          </g>
+        )}
+
+        {away.map((p) => {
+          const a = PLACE_COORDS[here];
+          const b = p.toPlaceId ? PLACE_COORDS[p.toPlaceId] : undefined;
+          if (!a || !b) return null;
+          const who = characters.find((c) => c.id === p.leaderId)?.name ?? 'An advisor';
+          return (
+            <g
+              key={`away-${p.kind}-${p.leaderId}-${p.toPlaceId}`}
+              className="away-marker"
+              transform={`translate(${a.x + (b.x - a.x) * 0.45}, ${a.y + (b.y - a.y) * 0.45})`}
+            >
+              <title>{`${who}'s scouts are on the way to ${believed[p.toPlaceId ?? '']?.name ?? 'a place'}`}</title>
+              <circle r={nodeRMarker(layout.nodeR) * 0.7} className="away-dot" />
+            </g>
+          );
+        })}
+        {band && <BandMarker move={band} r={nodeRMarker(layout.nodeR)} />}
+
         {/* Known places */}
         <g className="places">
           {layout.nodes.map((n) => {
@@ -260,13 +385,14 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
             const belief = believed[id]!;
             const isHere = id === here;
             const isSelected = id === selectedPlaceId;
+            const isSeen = isHere || belief.seenTurn !== undefined;
             const cb = n.campBox;
 
             return (
               // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the map
               <g
                 key={id}
-                className={`place-node ${isHere ? 'is-here' : ''} ${isSelected ? 'is-selected' : ''}`}
+                className={`place-node ${isSeen ? 'is-seen' : 'is-reported'} ${isHere ? 'is-here' : ''} ${isSelected ? 'is-selected' : ''}`}
                 role="button"
                 tabIndex={0}
                 aria-label={belief.name}
@@ -305,6 +431,40 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
                   {n.label !== belief.name && <title>{belief.name}</title>}
                 </text>
 
+                {(clans ?? [])
+                  .filter((c) => c.placeId === id)
+                  .map((c, i) => {
+                    // Opposite the place label, stacked away from the node.
+                    const below = n.labelY <= n.y;
+                    const rowH = 18 * k;
+                    // Clear of the Camp badge when it sits on the same side.
+                    const badgeBelow = cb ? cb.y + cb.h / 2 > n.y : false;
+                    const badgeEdge =
+                      isHere && cb && badgeBelow === below
+                        ? (below ? cb.y + cb.h - n.y : n.y - cb.y) + 4 * k
+                        : 0;
+                    const dy = Math.max(layout.nodeR + 10 * k, badgeEdge) + i * rowH;
+                    const cy = below ? n.y + dy + rowH / 2 : n.y - dy - rowH / 2;
+                    return (
+                      <g
+                        key={c.id}
+                        className={`clan-mark clan-age-${clanAge(turn, c.lastHeard)}`}
+                        data-testid={`clan-mark-${c.id}`}
+                      >
+                        <text
+                          x={n.x}
+                          y={cy}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          className="clan-mark-text"
+                          style={{ fontSize: 12 * k }}
+                        >
+                          ⚑ {c.name}
+                        </text>
+                      </g>
+                    );
+                  })}
+
                 {isHere && cb && (
                   <g className="camp-marker" transform={`translate(${cb.x}, ${cb.y})`}>
                     <rect
@@ -337,6 +497,23 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
             );
           })}
         </g>
+
+        {/* Stay marks: painted over the opaque node circles, on each node's rim,
+            one per stay (repeat stays step around the rim). */}
+        {trailPoints.length > 0 && (
+          <g className="trail-marks" pointerEvents="none">
+            {stayMarks.map((m) => (
+              <circle
+                key={m.key}
+                className="map-trail-mark"
+                cx={m.x}
+                cy={m.y}
+                r={4 * k}
+                style={{ strokeWidth: 1.2 * k }}
+              />
+            ))}
+          </g>
+        )}
       </svg>
 
       {/* Report card inspector */}
@@ -374,6 +551,9 @@ export function MapOfReports({ believed, here, characters }: MapOfReportsProps) 
               <span>{describeDanger(selectedBelief.traits.danger)}</span>
             </li>
           </ul>
+          <div className={`report-source ${selectedIsSeen ? 'is-seen' : 'is-reported'}`}>
+            {selectedIsSeen ? 'Seen with your own eyes' : 'Reported, not seen'}
+          </div>
           <div className="report-attribution muted small">
             {formatAttribution(selectedBelief, characters)}
           </div>

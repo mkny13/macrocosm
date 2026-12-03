@@ -31,6 +31,7 @@ const logKindSchema = z.enum([
   'era',
   'tech',
   'threat',
+  'inspection',
 ]);
 
 export const traitsSchema = z.object({
@@ -130,6 +131,14 @@ export const pendingSchema = z.object({
     })
     .optional(),
   interrupted: z.boolean().optional(),
+  crisis: z
+    .object({
+      plotterId: z.string(),
+      plotIds: z.array(z.string()),
+      loyalIds: z.array(z.string()),
+      turnedId: z.string().optional(),
+    })
+    .optional(),
   parley: z
     .object({
       clanId: z.string(),
@@ -238,6 +247,7 @@ export const placeBeliefSchema = z.object({
   lied: z.boolean().optional(),
   diverted: z.boolean().optional(),
   exposed: z.boolean().optional(),
+  seenTurn: z.number().int().optional(),
 });
 
 export const worldStateSchema = z.object({
@@ -245,6 +255,7 @@ export const worldStateSchema = z.object({
   travel: travelStateSchema.optional(),
   places: z.record(z.string(), placeTruthSchema),
   believed: z.record(z.string(), placeBeliefSchema.optional()),
+  trail: z.array(z.string()).optional(),
 });
 
 export const setPieceChoiceSchema = z.object({
@@ -359,6 +370,14 @@ export const clanStateSchema = z.object({
         mood: z.string().optional(),
         lastHeard: z.number().int(),
         reporterId: z.string().optional(),
+        remembered: z
+          .array(
+            z.object({
+              kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+              turn: z.number().int(),
+            }),
+          )
+          .optional(),
       })
       .optional(),
   ),
@@ -379,6 +398,21 @@ export const gameStateSchema = z.object({
   world: worldStateSchema,
   clans: clanStateSchema,
   neighbourDoctrine: z.enum(['generosity', 'strength']).optional(),
+  voices: z.record(
+    z.string(),
+    z.object({
+      trueMood: z.number().int().min(-5).max(5),
+      believedMood: z.number().int().min(-5).max(5),
+    }),
+  ),
+  claims: z.record(
+    z.string(),
+    z.object({
+      advisorId: z.string(),
+      season: z.number().int(),
+      claimedMood: z.number().int().min(-5).max(5),
+    }),
+  ),
   rivalStrength: z.number().int(),
   characters: z.array(characterSchema),
   techs: z.array(z.string()),
@@ -402,4 +436,13 @@ export const gameStateSchema = z.object({
     .optional(),
   lastInterruption: z.number().int().optional(),
   setPiece: activeSetPieceSchema.optional(),
+  inspectedAt: z
+    .object({
+      stores: z.number().int().optional(),
+      warriors: z.number().int().optional(),
+      people: z.number().int().optional(),
+      sick: z.number().int().optional(),
+    })
+    .optional(),
+  huntParty: z.object({ leaderId: z.string(), turn: z.number().int() }).optional(),
 });

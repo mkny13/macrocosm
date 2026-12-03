@@ -46,3 +46,6 @@ No browser installed? `SKIP_E2E=1 npm run verify`, or set `PW_CHROMIUM_PATH` to 
 Work comes from GitHub issues (Mahler drives them; see [docs/agents/MAHLER_SETUP.md](docs/agents/MAHLER_SETUP.md)).
 One issue, one branch, one PR. Run `npm run verify` before you say done. Update ROADMAP.md when a
 milestone item lands. Escalate only product taste, money, credentials, data policy, or irreversible steps.
+
+## Finishing a task
+When you finish a build or any multi-step task, end your final message with a "Manual steps for the owner" section: a numbered list of anything Mike still has to do (commit, push, deploy, decide, test), or "None".

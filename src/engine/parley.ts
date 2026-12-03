@@ -134,10 +134,10 @@ function settleThread(
 
 /**
  * A parley is settled (#238). If the chief spoke (anything but leaving), they have seen the
- * other chief with their own eyes: each un-exposed speaker report on this clan whose words
- * still contradict how the clan is NOW (its mood, or a size far off) is exposed with one line
- * naming the speaker, whose standing drops, and the chief's belief is refreshed. A report the
- * clan has since grown out of is not a contradiction. A clan thread this meet came from ends.
+ * other chief with their own eyes: each un-exposed speaker report on this clan whose false
+ * mood or size still contradicts how the clan is NOW is exposed with one line naming the
+ * speaker, whose standing drops, and the chief's belief is refreshed. A report the clan has
+ * since grown out of is not a contradiction. A clan thread this meet came from ends.
  */
 export function settleParley(
   state: GameState,
@@ -156,9 +156,10 @@ export function settleParley(
   const mood = clanFeelingWords(truth.feeling);
   for (const r of state.resolutions) {
     if (!r.lied || r.exposed || r.clanReport?.clanId !== clanId) continue;
-    const { told } = r.clanReport;
-    const byMood = told.mood !== mood;
-    if (!byMood && !sizeContradicted(told.size, truth.size)) continue;
+    const { told, truth: reportedTruth } = r.clanReport;
+    const byMood = told.mood !== reportedTruth.mood && told.mood !== mood;
+    const bySize = told.size !== reportedTruth.size && sizeContradicted(told.size, truth.size);
+    if (!byMood && !bySize) continue;
     r.exposed = true;
     const speaker: Character | undefined = byId(state, r.delegateId);
     const what = byMood

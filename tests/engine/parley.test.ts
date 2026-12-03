@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LEGACY_CLANS as CLANS, getBriefing } from '../../src/content/index.ts';
 import { eligible } from '../../src/engine/briefings.ts';
 import { makeCharacter } from '../../src/engine/characters.ts';
+import { clanFeelingWords } from '../../src/engine/clans.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
 import {
   askToMeetStep,
@@ -11,6 +12,7 @@ import {
   parleyBriefingId,
   parleyRng,
   parleyThread,
+  settleParley,
 } from '../../src/engine/parley.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { fireThreads } from '../../src/engine/threads.ts';
@@ -322,6 +324,74 @@ function lieAbout(s: GameState, delegateId: string, toldMood: string) {
 }
 
 describe('gap reveal', () => {
+  it('does not blame a truthful mood when the meet changes it and only the place was false', () => {
+    let s = setup(11);
+    s.clans.truth[CLAN.id]!.feeling = -20;
+    const speaker = s.characters.find((c) => c.office === 'speaker')!;
+    speaker.perceived.honesty = 80;
+    const report = lieAbout(s, speaker.id, 'wary');
+    report.clanReport.truth.mood = 'wary';
+    report.clanReport.told.placeId = '__elsewhere__';
+    s.resolutions.push(report);
+    s = meet(s);
+    const p = parleys(s)[0]!;
+    s = reduce(s, {
+      type: 'order',
+      order: { instanceId: p.instanceId, optionId: 'demand', delegateId: speaker.id },
+    });
+    s = reduce(s, { type: 'endSeason' });
+    const meeting = s.resolutions.find((r) => r.instanceId === p.instanceId)!;
+    expect(meeting.trueEffects.clan?.kind).toBe('insult');
+    expect(clanFeelingWords(s.clans.truth[CLAN.id]!.feeling)).toBe('cold');
+    expect(s.resolutions.find((r) => r.instanceId === report.instanceId)!.exposed).toBe(false);
+    expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBe(80);
+    expect(
+      s.log.some((e) => e.kind === 'census' && e.text.includes('had told you otherwise')),
+    ).toBe(false);
+    expect(s.clans.believed[CLAN.id]!.mood).toBe('cold');
+  });
+
+  it('does not blame a truthful size after the clan changes size and only the place was false', () => {
+    const s = setup();
+    const speaker = s.characters.find((c) => c.office === 'speaker')!;
+    speaker.perceived.honesty = 80;
+    const report = lieAbout(s, speaker.id, 'cold');
+    report.clanReport.truth.mood = 'cold';
+    report.clanReport.told.placeId = '__elsewhere__';
+    s.resolutions.push(report);
+    s.clans.truth[CLAN.id]!.size = 10;
+
+    settleParley(s, { clanId: CLAN.id, cause: 'ordered' });
+
+    expect(report.exposed).toBe(false);
+    expect(speaker.perceived.honesty).toBe(80);
+    expect(
+      s.log.some((e) => e.kind === 'census' && e.text.includes('had told you otherwise')),
+    ).toBe(false);
+    expect(s.clans.believed[CLAN.id]!.sizeGuess).toBe(10);
+  });
+
+  it.each(['mood', 'size'] as const)(
+    'still exposes a false %s when it contradicts the clan now',
+    (field) => {
+      const s = setup();
+      const speaker = s.characters.find((c) => c.office === 'speaker')!;
+      speaker.perceived.honesty = 80;
+      const report = lieAbout(s, speaker.id, field === 'mood' ? 'wary' : 'cold');
+      report.clanReport.truth.mood = 'cold';
+      if (field === 'size') report.clanReport.told.size = 40;
+      s.resolutions.push(report);
+
+      settleParley(s, { clanId: CLAN.id, cause: 'ordered' });
+
+      expect(report.exposed).toBe(true);
+      expect(speaker.perceived.honesty).toBe(65);
+      expect(
+        s.log.some((e) => e.kind === 'census' && e.text.includes('had told you otherwise')),
+      ).toBe(true);
+    },
+  );
+
   it('names the speaker when the chief heard what their past report hid', () => {
     let s = setup(21);
     const speaker = s.characters.find((c) => c.office === 'speaker')!;
@@ -374,6 +444,75 @@ describe('gap reveal', () => {
     s = reduce(s, { type: 'endSeason' });
     expect(s.log.some((e) => e.kind === 'census' && e.text.includes(CLAN.chief.name))).toBe(false);
     expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(false);
+  });
+
+  describe('judged own-way order (#262)', () => {
+    const judgedOrder = (s: GameState, left?: boolean): GameState => {
+      const p = parleys(s)[0]!;
+      const speaker = s.characters.find((c) => c.office === 'speaker')!;
+      return reduce(s, {
+        type: 'judged',
+        characterId: speaker.id,
+        matterId: p.instanceId,
+        order: 'Rise and walk out without a word.',
+        outcome: 'success',
+        trueEffects: {},
+        reportedEffects: {},
+        report: 'You walked out.',
+        ...(left === undefined ? {} : { left }),
+      } as Action);
+    };
+    const lyingSetup = (seed: number) => {
+      let s = setup(seed);
+      const speaker = s.characters.find((c) => c.office === 'speaker')!;
+      speaker.perceived.honesty = 80;
+      s.resolutions.push(lieAbout(s, speaker.id, 'wary'));
+      s = meet(s);
+      return { s, speaker };
+    };
+
+    it('walking away does not expose the speaker or refresh belief', () => {
+      const { s: s0, speaker } = lyingSetup(31);
+      const believedBefore = JSON.stringify(s0.clans.believed[CLAN.id]);
+      const s = judgedOrder(s0, true);
+      expect(s.pending.some((q) => q.parley)).toBe(false);
+      expect(s.log.some((e) => e.kind === 'census' && e.text.includes(CLAN.chief.name))).toBe(
+        false,
+      );
+      expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(false);
+      expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBe(80);
+      expect(JSON.stringify(s.clans.believed[CLAN.id])).toBe(believedBefore);
+    });
+
+    it('speaking without the flag still exposes the lie', () => {
+      const { s: s0, speaker } = lyingSetup(32);
+      const s = judgedOrder(s0);
+      expect(s.resolutions.find((r) => r.instanceId === 'clanrep0-x')!.exposed).toBe(true);
+      expect(s.characters.find((c) => c.id === speaker.id)!.perceived.honesty).toBeLessThan(80);
+    });
+
+    it('walking away bites a fired clan thread instead of resolving it', () => {
+      let s = setup();
+      s.resources.food = 100;
+      s.believed.food = 100;
+      s = reduce(s, {
+        type: 'openThread',
+        title: 'Hostages at their fire',
+        stakes: 'They may grow angry.',
+        size: 4,
+        about: [s.characters[0]!.id],
+        clanId: CLAN.id,
+        penalty: { resources: { food: -7 } },
+      } as Action);
+      s.threads![0]!.clock.filled = s.threads![0]!.clock.size;
+      fireThreads(s);
+      const threadId = s.threads![0]!.id;
+      const left = reduce(judgedOrder(s, true), { type: 'endSeason' });
+      expect(left.log.some((e) => e.text.includes('Left unanswered'))).toBe(true);
+      const spoke = reduce(judgedOrder(s), { type: 'endSeason' });
+      expect(spoke.log.some((e) => e.text.includes('Left unanswered'))).toBe(false);
+      expect(threadId).toBeTruthy();
+    });
   });
 
   it('does not invent a contradiction when the clan has since come round to what was told', () => {

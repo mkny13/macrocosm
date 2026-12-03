@@ -55,3 +55,21 @@ action bots do not take, so the bands in `tests/engine/simulation.test.ts` shoul
 sensible bot is later taught to look, that is its own change with its own decision file.
 
 **By:** Mike (direction, 2026-12-01; chose rough, true sight of what is near and the upsides of inspection), Claude (proposal).
+
+## Numbers chosen for "go and look" (#292)
+
+Data lives in `src/content/inspections.ts`; the engine is `src/engine/inspect.ts`. The action is
+`{ type: 'inspect', target: 'stores' | 'warriors' | 'people' | 'sick' }`. Bots never send it.
+
+- **Cost:** 1 attention (the same pool as treating advisors). Refused with 0 attention, when not playing,
+  or while a set piece, triumph, interruption, parley or appointment is waiting. Ordinary matters do not block it.
+- **Result:** a log entry of kind `inspection` with the exact number, and that one `believed` field set to truth
+  (stores: food; warriors: warriors; people and sick: population, the count of who is in camp). Nothing else is touched.
+  There is no sick count in the model, so "sick" reads the camp's headcount.
+- **Responsible office:** stores Hunt Master; warriors War Leader; people Elder; sick Elder (nobody holds healing).
+- **Lift** (first look in the window): warriors cohesion +2 and War Leader favour +2; people +2 cohesion; sick +2 cohesion; stores none.
+- **Sting:** same target looked at again within **2 seasons**: no lift; the responsible advisor's favour -2, or -4 if their true honesty is 65 or more.
+- **Guilty** (an unexposed lie or diversion by that advisor in the last 4 seasons that touched that quantity):
+  **50% caught** (exposed, perceived honesty -15 for a lie, loyalty -12 for a diversion, as at the census) or
+  **50% cover-up** (belief ends halfway between the told number and truth, a whisper hints at haste, no lift).
+- Simulation bands and golden fixtures are unchanged (bots never inspect).

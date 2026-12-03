@@ -273,3 +273,179 @@
   padding: 1px 6px;
   border-radius: 4px;
 }
+
+.lookable {
+  cursor: pointer;
+}
+.look-spot {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+.look-ring {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 56;
+  pointer-events: stroke;
+}
+.lookable:hover .look-spot,
+.lookable:focus-visible .look-spot {
+  stroke: rgba(255, 220, 140, 0.9);
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+}
+.lookable:focus-visible {
+  outline: none;
+}
+
+.look-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: center;
+  max-width: calc(100% - 20px);
+  padding: 8px 12px;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--scene-ink);
+  background: rgba(255, 248, 232, 0.96);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.look-prompt button {
+  min-height: 36px;
+  padding: 4px 12px;
+  font: inherit;
+}
+.look-why {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.scene .person {
+  fill: #5a3d22;
+  transition: transform 0.6s ease;
+}
+.scene .sight-tip .tip-trigger,
+.scene .sight-hit {
+  display: block;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene foreignObject.sight-tip {
+  overflow: visible;
+}
+
+/* ---------- Season replay (#294): the camp changes while you watch ---------- */
+
+.scene .arriving {
+  animation: replay-in 1.6s ease-out both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.scene .leaving {
+  animation: replay-out 2s ease-in forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.scene .away-party .away-figure {
+  fill: #5a3d22;
+}
+.scene .away-party .away-gone {
+  fill: none;
+  stroke: #5a3d22;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+  opacity: 0.6;
+}
+.scene .away-party.walking-out {
+  animation: party-out 2.4s ease-out both;
+}
+.scene .away-party.returning {
+  animation: party-home 2.4s ease-out both;
+}
+@keyframes party-out {
+  from {
+    opacity: 0;
+    translate: 60px -30px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes party-home {
+  from {
+    opacity: 0;
+    translate: -60px 30px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes replay-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes replay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.scene .replay-captions {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 2.25rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  list-style: none;
+  border-radius: 8px;
+  background: rgba(30, 24, 16, 0.62);
+  color: #f6ecd6;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.scene .replay-skip {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene .arriving,
+  .scene .leaving,
+  .scene .away-party {
+    animation: none;
+  }
+}

@@ -1,11 +1,32 @@
-import { useMemo } from 'react';
-import { type Character, type GameState, rivalName, seasonOf } from '../../engine/index.ts';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  type AwayParty,
+  type Character,
+  type GameState,
+  type InspectTarget,
+  inspectRefusal,
+  type Observed,
+  observe,
+  rivalName,
+  seasonOf,
+} from '../../engine/index.ts';
+import {
+  captionsFor,
+  diffSeen,
+  figuresLost,
+  homecomings,
+  PARTY_FIGURES,
+  prefersReducedMotion,
+  REPLAY_MS,
+} from '../replay.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
+import { Tip } from './Tip.tsx';
 import './Scene.css';
 
-// The scene seen from above. Everything drawn comes from what the leader BELIEVES
-// (state.believed, state.world.believed), never truth: a lying Hunt Master shows you full stores.
+// The scene seen from above. What is in sight (tents, baskets, spears, people, mood) is drawn from
+// observe(state): true but rough, the chief's own eyes. What is out of sight (lore, places, the
+// rival) comes from what the leader BELIEVES, never truth.
 
 const W = 1000;
 const H = 620;
@@ -44,18 +65,64 @@ export function Scene({
   state,
   onSelect,
   selectedId,
+  onLook,
+  before,
+  onReplayDone,
 }: {
   state: GameState;
+  /** The previous season's observe(); when given, the scene replays what changed. UI state only. */
+  before?: Observed;
+  onReplayDone?: () => void;
   onSelect: (id: string) => void;
   selectedId: string | null;
+  /** Go and look at one thing (costs 1 attention). Without it the scene is not tappable. */
+  onLook?: (target: InspectTarget) => void;
 }) {
+  const [looking, setLooking] = useState<InspectTarget | null>(null);
+  const pick = onLook ? setLooking : undefined;
   const b = state.believed;
   const season = seasonOf(state.turn);
   const council = state.characters.filter((c) => c.alive);
   const rnd = useMemo(() => scatter(state.seed, 80), [state.seed]);
-  const tents = Math.min(24, Math.max(1, Math.ceil(b.population / 8)));
-  const spears = Math.min(18, Math.ceil(b.warriors / 2));
-  const stores = Math.min(12, Math.ceil(b.food / 30));
+  const seen = useMemo(() => observe(state), [state]);
+  // Season replay: arriving items fade in, lost items fade out, a tap skips to the end.
+  const [skippedFor, setSkippedFor] = useState<Observed | null>(null);
+  const skipped = before !== undefined && skippedFor === before;
+  const skip = () => setSkippedFor(before ?? null);
+  const reduced = useMemo(() => prefersReducedMotion(), []);
+  const diff = useMemo(() => (before ? diffSeen(before, seen) : null), [before, seen]);
+  const captions = useMemo(() => (before ? captionsFor(before, seen) : []), [before, seen]);
+  // `showing` holds the replay (returning parties included) for a while even under reduced
+  // motion; `playing` is the animated part only.
+  const showing = Boolean(diff) && !skipped;
+  const playing = showing && !reduced;
+  useEffect(() => {
+    if (!showing) return;
+    const t = setTimeout(() => setSkippedFor(before ?? null), REPLAY_MS);
+    return () => clearTimeout(t);
+  }, [showing, before]);
+  useEffect(() => {
+    // Not under reduced motion: there is nothing to finish or skip, and clearing `before`
+    // early would drop the captions. App's own timer clears the replay.
+    if (before && !showing && !reduced) onReplayDone?.();
+  }, [before, showing, reduced, onReplayDone]);
+  /** Class for item i of a category, and how many extra leaving items to draw. */
+  const arrive = (cat: 'tents' | 'people' | 'spears' | 'stores', i: number) =>
+    playing && diff && i >= diff[cat].from ? ' arriving' : '';
+  const leaving = (cat: 'tents' | 'people' | 'spears' | 'stores', now: number) =>
+    playing && diff && diff[cat].from > now ? diff[cat].from - now : 0;
+  // Parties out of the camp (#295): leaving now, or coming home while the season replays.
+  const home = useMemo(() => (before ? homecomings(before, seen) : []), [before, seen]);
+  const comingHome = showing ? home : [];
+  const partyFor = (p: AwayParty) => state.characters.find((c) => c.id === p.leaderId);
+  const tents = Math.min(24, Math.max(1, Math.ceil(seen.population.draw * 0.6)));
+  const people = Math.min(30, seen.population.draw);
+  const spears = Math.min(18, Math.ceil(seen.warriors.draw / 2));
+  const stores = Math.min(12, Math.ceil(seen.food.draw / 3));
+  // Closeness round the fire, 0 (apart) to 1 (close), from the cohesion the chief can see.
+  const closeness = Math.min(1, seen.cohesion.draw / 8);
+  const mood = closeness >= 0.6 ? 'close' : closeness <= 0.25 ? 'apart' : 'mixed';
+  const crowdR = 195 - closeness * 60;
   const lore = Math.min(6, Math.ceil(b.knowledge / 20));
   const rival = rivalRumor(state);
   const palisade = state.flags.includes('palisade');
@@ -152,12 +219,12 @@ export function Scene({
 
         {!isTravelling ? (
           /* Camp look */
-          <g className="camp-view">
+          <g className={`camp-view ${mood}`}>
             <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
             {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
             <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
-            {Array.from({ length: tents }, (_, i) => {
-              const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+            {Array.from({ length: tents + leaving('tents', tents) }, (_, i) => {
+              const p = ring(i, Math.max(tents, diff?.tents.from ?? 0), i % 2 ? 228 : 200, 0.3);
               return (
                 <SceneIcon
                   key={`tent${i}`}
@@ -165,18 +232,33 @@ export function Scene({
                   x={p.x}
                   y={p.y}
                   size={42}
-                  className="tent"
+                  className={`tent${i >= tents ? ' leaving' : arrive('tents', i)}`}
                 />
               );
             })}
-            {Array.from({ length: stores }, (_, i) => (
+            {/* The crowd: figures stand close round the fire when the camp holds together */}
+            {Array.from({ length: people + leaving('people', people) }, (_, i) => {
+              const a = (i / Math.max(1, people)) * Math.PI * 2 + (rnd[i % 80] ?? 0) * 0.4;
+              const r = crowdR + ((rnd[(i * 7) % 80] ?? 0) - 0.5) * 24;
+              return (
+                <SceneIcon
+                  key={`p${i}`}
+                  name="meeple"
+                  x={CX + Math.cos(a) * r}
+                  y={CY + Math.sin(a) * r * 0.62}
+                  size={20}
+                  className={`person${i >= people ? ' leaving' : arrive('people', i)}`}
+                />
+              );
+            })}
+            {Array.from({ length: stores + leaving('stores', stores) }, (_, i) => (
               <SceneIcon
                 key={`f${i}`}
                 name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
                 x={300 + (i % 4) * 26}
                 y={300 + Math.floor(i / 4) * 28}
                 size={26}
-                className="store"
+                className={`store${i >= stores ? ' leaving' : arrive('stores', i)}`}
               />
             ))}
             {Array.from({ length: lore }, (_, i) => (
@@ -189,14 +271,14 @@ export function Scene({
                 className="lore"
               />
             ))}
-            {Array.from({ length: spears }, (_, i) => (
+            {Array.from({ length: spears + leaving('spears', spears) }, (_, i) => (
               <SceneIcon
                 key={`w${i}`}
                 name="stone-spear"
                 x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
                 y={CY + 215 + Math.floor(i / 9) * 24}
                 size={30}
-                className="warrior"
+                className={`warrior${i >= spears ? ' leaving' : arrive('spears', i)}`}
               />
             ))}
             <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
@@ -217,6 +299,60 @@ export function Scene({
                 />
               );
             })}
+
+            {/* What you see, hover or tap for the words; with onLook they also open "go and look" */}
+            <g className="lookables">
+              <Lookable target="people" label="the people" onPick={pick}>
+                <ellipse cx={CX} cy={CY} rx="214" ry="133" className="look-spot look-ring" />
+                {Array.from({ length: tents }, (_, i) => {
+                  const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+                  return (
+                    <SightTip
+                      key={`tt${i}`}
+                      kind="tents"
+                      words={seen.population.words}
+                      x={p.x - 21}
+                      y={p.y - 21}
+                      w={42}
+                      h={42}
+                    />
+                  );
+                })}
+              </Lookable>
+              <Lookable target="stores" label="the baskets" onPick={pick}>
+                <rect x="288" y="284" width="126" height="92" rx="10" className="look-spot" />
+                <SightTip kind="food" words={seen.food.words} x={288} y={284} w={126} h={92} />
+              </Lookable>
+              <Lookable target="warriors" label="the spears" onPick={pick}>
+                <rect
+                  x={CX - 120}
+                  y={CY + 196}
+                  width="240"
+                  height="64"
+                  rx="10"
+                  className="look-spot"
+                />
+                <SightTip
+                  kind="spears"
+                  words={seen.warriors.words}
+                  x={CX - 120}
+                  y={CY + 196}
+                  w={240}
+                  h={64}
+                />
+              </Lookable>
+              <Lookable target="sick" label="the fire and the sick" onPick={pick}>
+                <circle cx={CX} cy={CY} r="36" className="look-spot" />
+                <SightTip
+                  kind="fire"
+                  words={seen.cohesion.words}
+                  x={CX - 36}
+                  y={CY - 36}
+                  w={72}
+                  h={72}
+                />
+              </Lookable>
+            </g>
 
             {/* Believed current camp place name */}
             <text x={CX} y={CY + 185} className="scene-label camp-name" textAnchor="middle">
@@ -280,10 +416,118 @@ export function Scene({
             </text>
           </g>
         )}
+        {seen.away.map((p, slot) => (
+          <PartyFigures
+            key={`away-${p.kind}-${p.leaderId}-${p.toPlaceId ?? slot}`}
+            party={p}
+            leader={partyFor(p)}
+            slot={slot}
+            mode="away"
+            lost={0}
+          />
+        ))}
+        {comingHome.map((p, k) => (
+          <PartyFigures
+            key={`home-${p.kind}-${p.leaderId}-${p.toPlaceId ?? k}`}
+            party={p}
+            leader={partyFor(p)}
+            slot={seen.away.length + k}
+            mode="returning"
+            lost={before ? figuresLost(p, before, seen) : 0}
+          />
+        ))}
       </svg>
 
-      <div className="hud-note">All numbers are what you've been told.</div>
+      {looking && onLook && (
+        <LookPrompt
+          target={looking}
+          refusal={inspectRefusal(state)}
+          onGo={() => {
+            onLook(looking);
+            setLooking(null);
+          }}
+          onClose={() => setLooking(null)}
+        />
+      )}
+      {captions.length > 0 && (
+        <ul className="replay-captions" aria-live="polite">
+          {captions.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      )}
+      {showing && (
+        <button
+          type="button"
+          className="replay-skip"
+          aria-label="Skip to how the camp stands now"
+          onClick={() => skip()}
+        />
+      )}
+      <div className="hud-note">Numbers are what you've been told. The camp is what you see.</div>
     </div>
+  );
+}
+
+const PARTY_LABEL: Record<AwayParty['kind'], string> = {
+  hunt: 'hunters',
+  scout: 'scouts',
+  war: 'a war party',
+  other: 'a party',
+};
+
+/** A small group led by the advisor's portrait at the camp's edge: walking out, or coming home. */
+function PartyFigures({
+  party,
+  leader,
+  slot,
+  mode,
+  lost,
+}: {
+  party: AwayParty;
+  leader: Character | undefined;
+  slot: number;
+  mode: 'away' | 'returning';
+  /** Empty places among those coming home. */
+  lost: number;
+}) {
+  const x = 90 + slot * 150;
+  const y = 575;
+  const home = PARTY_FIGURES - lost;
+  const name = leader?.name ?? 'An advisor';
+  const label =
+    mode === 'away'
+      ? `${name} has led ${PARTY_LABEL[party.kind]} out of the camp`
+      : `${name}'s ${PARTY_LABEL[party.kind]} come home`;
+  return (
+    <g
+      className={`away-party ${mode === 'away' ? 'walking-out' : 'returning'} kind-${party.kind}`}
+      transform={`translate(${x} ${y})`}
+    >
+      <title>{label}</title>
+      {leader && (
+        <g className="away-leader" transform="scale(0.5)">
+          <circle r="32" className="medallion" />
+          <image
+            href={portraitUri(`${leader.id}:${leader.name}`)}
+            x="-30"
+            y="-30"
+            width="60"
+            height="60"
+            clipPath={`url(#clip-${leader.id})`}
+            className="face"
+          />
+        </g>
+      )}
+      {Array.from({ length: PARTY_FIGURES }, (_, i) => {
+        const cx = 28 + i * 16;
+        return mode === 'returning' && i >= home ? (
+          <circle key={cx} cx={cx} cy={4} r="5" className="away-gone" />
+        ) : (
+          <circle key={cx} cx={cx} cy={4} r="5" className="away-figure person" />
+        );
+      })}
+    </g>
   );
 }
 
@@ -302,15 +546,11 @@ function AdvisorMedallion({
 }) {
   const mood = c.favor > 20 ? 'warm' : c.favor < -20 ? 'cold' : c.fear > 40 ? 'afraid' : 'neutral';
   return (
-    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
-    <g
+    <SvgButton
       className={`advisor mood-${mood}${selected ? ' selected' : ''}`}
       transform={`translate(${x} ${y})`}
-      role="button"
-      tabIndex={0}
-      aria-label={`${c.name}, open dossier`}
-      onClick={() => onSelect(c.id)}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(c.id)}
+      label={`${c.name}, open dossier`}
+      onPress={() => onSelect(c.id)}
     >
       <circle r="34" className="medallion" />
       <image
@@ -325,6 +565,112 @@ function AdvisorMedallion({
       <text y="52" className="scene-name" textAnchor="middle">
         {c.name}
       </text>
+    </SvgButton>
+  );
+}
+
+const LOOK_WORDS: Record<InspectTarget, string> = {
+  stores: 'Count the baskets yourself',
+  warriors: 'Walk the line of spears',
+  people: 'Walk among the tents',
+  sick: 'Sit with the sick',
+};
+
+/** Hover or tap for the words of what you see there, in the shared tooltip. */
+function SightTip({
+  kind,
+  words,
+  x,
+  y,
+  w,
+  h,
+}: {
+  kind: string;
+  words: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}) {
+  return (
+    <foreignObject x={x} y={y} width={w} height={h} className={`sight-tip sight-${kind}`}>
+      <Tip content={`You see: ${words}.`}>
+        <span className="sight-hit" style={{ width: w, height: h }} />
+      </Tip>
+    </foreignObject>
+  );
+}
+
+function Lookable({
+  target,
+  label,
+  onPick,
+  children,
+}: {
+  target: InspectTarget;
+  label: string;
+  onPick?: (t: InspectTarget) => void;
+  children: React.ReactNode;
+}) {
+  if (!onPick) return <g>{children}</g>;
+  return (
+    <SvgButton className="lookable" label={`Inspect ${label}`} onPress={() => onPick(target)}>
+      {children}
+    </SvgButton>
+  );
+}
+
+function LookPrompt({
+  target,
+  refusal,
+  onGo,
+  onClose,
+}: {
+  target: InspectTarget;
+  refusal: string | null;
+  onGo: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="look-prompt" role="dialog" aria-label="Go and look">
+      <strong>{LOOK_WORDS[target]}</strong>
+      <button type="button" className="look-go" disabled={refusal !== null} onClick={onGo}>
+        Go and look · 1 attention
+      </button>
+      {refusal && <span className="look-why">{refusal}</span>}
+      <button type="button" className="look-close" onClick={onClose}>
+        Never mind
+      </button>
+    </div>
+  );
+}
+
+/** An SVG group that acts as a button (the one place the scene needs a lint suppression). */
+function SvgButton({
+  className,
+  label,
+  onPress,
+  transform,
+  children,
+}: {
+  className: string;
+  label: string;
+  onPress: () => void;
+  transform?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: SVG group acting as a button inside the scene
+    <g
+      className={className}
+      transform={transform}
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      onClick={onPress}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPress()}
+    >
+      {children}
     </g>
   );
 }

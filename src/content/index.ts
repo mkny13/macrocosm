@@ -1,9 +1,11 @@
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
 import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLAN_POOLS } from './clans.ts';
+import { COUP_CRISIS_BRIEFING } from './crisis.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
+import { INSPECTION_RULES, RAW_INSPECTIONS } from './inspections.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
 import { LEGACY_CLANS as RAW_LEGACY_CLANS } from './legacy-clans.ts';
 import { PARLEY_BRIEFINGS } from './parley.ts';
@@ -21,6 +23,9 @@ import {
   environmentEventSchema,
   type FactorDef,
   factorSchema,
+  type InspectionDef,
+  inspectionRulesSchema,
+  inspectionSchema,
   interruptionLineSchema,
   type PlaceDef,
   placeDefSchema,
@@ -46,6 +51,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...CLAN_BRIEFINGS,
   ...CLAN_SEEDS,
   ...PARLEY_BRIEFINGS,
+  COUP_CRISIS_BRIEFING,
 ].map((b) => briefingSchema.parse(b));
 export const FACTORS: readonly FactorDef[] = RAW_FACTORS.map((f) => factorSchema.parse(f));
 export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
@@ -70,16 +76,22 @@ export const ENVIRONMENT_EVENTS: readonly EnvironmentEventDef[] = RAW_ENVIRONMEN
 export const STANDING_DIRECTIVES: readonly StandingDirectiveDef[] = TRIBAL_STANDING.map((s) =>
   standingDirectiveSchema.parse(s),
 );
+export const INSPECTIONS: readonly InspectionDef[] = RAW_INSPECTIONS.map((i) =>
+  inspectionSchema.parse(i),
+);
+export const INSPECTION_CONFIG = inspectionRulesSchema.parse(INSPECTION_RULES);
 export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
   setPieceDefSchema.parse(sp),
 );
 
 export { CLAN_SLOT_IDS } from './clans.ts';
+export * from './crisis.ts';
 export * from './intro.ts';
 export { LEGACY_RIVAL_ID } from './legacy-clans.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
 export * from './quirks.ts';
+export { VOICE_OF_FACTION, VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voices.ts';
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));

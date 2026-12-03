@@ -83,13 +83,15 @@ grants +2 power. Your impression of their skill follows what you were _told_.
 ## 4. Fog and truth [built]
 
 - The header shows **believed** resources. They drift from truth as lies accumulate.
-- The **camp scene** is drawn from belief too: tents, stores, spears and lore scale with what you
-  were told, so a lying Hunt Master shows you full stores. **Changing (2026-12-01,
-  `docs/decisions/2026-12-01-eyes-and-growth.md`):** the chief has eyes. What is in sight (the camp)
-  will be drawn from `observe(state)`: true but rough bands, never exact numbers. The status bar
-  stays `believed`; a mismatch between what you see and what you are told is a clue. Out of sight
-  stays hearsay. Going to look at one thing costs time, gives its exact truth, and can lift spirits
-  (inspecting the warriors) or sting (checking an honest advisor's work too often). The rival appears only as a rumor bucket
+- The **camp scene is drawn from what the chief sees** (`observe(state)`, decision
+  `docs/decisions/2026-12-01-eyes-and-growth.md`): tents, baskets, spears and a crowd of small
+  people use the true but rough `draw` counts, never exact numbers. The crowd stands close round the
+  fire or apart with observed cohesion. Hover or tap shows the `words` ("The baskets look thin").
+  Lore stones, place names and the rival stay hearsay (`believed`). The status bar stays `believed`
+  and its tooltips say the numbers are reported; a mismatch between what you see and what you are
+  told is a clue, and a big lie shows in the baskets. Going to look at one thing costs time, gives
+  its exact truth, and can lift spirits (inspecting the warriors) or sting (checking an honest
+  advisor's work too often). The rival appears only as a rumor bucket
   (few, growing, strong, a horde), turning red after a recent raid.
 - **Winter census:** belief snaps to truth, the discrepancy is announced, and each concealed
   lie/diversion has a 55% chance to be traced to its author (their perceived honesty/loyalty drops).

@@ -10,6 +10,8 @@ import {
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
 import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
+import { answerCrisis } from './crisis.ts';
+import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
 import {
@@ -53,6 +55,7 @@ import type {
   Treatment,
 } from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
+import { initVoices } from './voices.ts';
 
 export {
   ATTENTION_PER_SEASON,
@@ -102,6 +105,8 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     world,
     clans: initClans(clanRng, opts?.clanCount ?? 'random'),
     neighbourDoctrine: rollDoctrine(clanRng),
+    voices: initVoices(),
+    claims: {},
     rivalStrength: 12,
     characters: [],
     techs: [],
@@ -118,7 +123,7 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     standing: [],
   };
 
-  revealPlace(state, state.world.here);
+  revealPlace(state, state.world.here, undefined, undefined, true);
   for (const n of getNeighbors(state.world.here)) {
     revealPlace(state, n);
   }
@@ -169,19 +174,32 @@ function workingCopy(prev: GameState): GameState {
   return out as unknown as GameState;
 }
 
+/** What the chief may still do while a coup crisis stands. */
+const CRISIS_OK: ReadonlySet<Action['type']> = new Set([
+  'answerCrisis',
+  'record',
+  'acknowledgeTriumph',
+]);
+
 /** Apply a player action. Pure: returns a new state; invalid actions return the input unchanged. */
 export function reduce(prev: GameState, action: Action): GameState {
   if (prev.status.kind !== 'playing') return prev;
   if (action.type === 'acknowledgeTriumph' && !prev.activeTriumph) return prev;
   const state = workingCopy(prev);
   const rng = Rng.fromState(state.rng);
-  if (!applyAction(state, rng, action)) return prev;
+  const ok =
+    action.type === 'inspect'
+      ? inspect(state, rng, action.target)
+      : applyAction(state, rng, action);
+  if (!ok) return prev;
   state.rng = rng.state();
   return state;
 }
 
 /** Mutate `state` (a working copy) for one action. Returns false if the action is invalid. */
 function applyAction(state: GameState, rng: Rng, action: Action): boolean {
+  // A coup in the night comes first: nothing that spends time or settles other matters (#259).
+  if (state.pending.some((p) => p.crisis) && !CRISIS_OK.has(action.type)) return false;
   switch (action.type) {
     case 'order': {
       const { order } = action;
@@ -295,6 +313,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       };
       break;
     }
+    case 'answerCrisis':
+      if (!answerCrisis(state, rng, action.instanceId, action.choice)) return false;
+      break;
     case 'endSeason':
       endSeason(state, rng);
       break;
@@ -419,6 +440,30 @@ export function hashState(state: GameState): string {
   const s = JSON.stringify({
     ...state,
     talkMemory: undefined,
+    // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
+    huntParty: undefined,
+    // `seenTurn` and `trail` are belief-side map metadata (#296): display only, so they add
+    // nothing to a replay hash and must not move the golden fixture.
+    world: {
+      ...state.world,
+      trail: undefined,
+      believed: Object.fromEntries(
+        Object.entries(state.world.believed).map(([id, b]) => [
+          id,
+          b && { ...b, seenTurn: undefined },
+        ]),
+      ),
+    },
+    // `remembered` is the clans dossier (#235): display only, so it adds nothing to a replay hash.
+    clans: {
+      ...state.clans,
+      believed: Object.fromEntries(
+        Object.entries(state.clans.believed).map(([id, b]) => [
+          id,
+          b && { ...b, remembered: undefined },
+        ]),
+      ),
+    },
     pending: state.pending.map((p) => ({ ...p, opinions: undefined })),
   });
   let h = 0x811c9dc5;

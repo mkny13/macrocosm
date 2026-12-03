@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import * as content from '../../src/content/index.ts';
 import { getBriefing, getFactor } from '../../src/content/index.ts';
 import { type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import { buildComposePrompt, composeMatters, needsText } from '../../src/llm/composeMatter.ts';
@@ -46,6 +47,50 @@ const reply = (s: GameState, ids = s.pending.filter((p) => p.composed).map((p) =
   );
 
 describe('composeMatters', () => {
+  it('names the bound clan in the plain clan seed title and text', () => {
+    const s = composedState();
+    const p = s.pending[0]!;
+    p.clanId = 'heron';
+    p.composed = { seedId: 'clan-shared-grounds', factors: [] };
+    for (const other of s.pending.slice(1)) delete other.composed;
+
+    const prompt = buildComposePrompt(s);
+    expect(prompt).toContain('Plain card title: The ground we share with the Heron Folk');
+    expect(prompt).toMatch(/Plain card text: .*the Heron Folk hunt where we hunt/);
+    expect(prompt).not.toContain('a neighbouring clan');
+  });
+
+  it('names the bound clan in a prior settlement and option labels', () => {
+    const s = composedState();
+    const p = s.pending[0]!;
+    const seed = getBriefing('clan-shared-grounds');
+    const option = { ...seed.options[0]!, label: 'Share the hunt with {clan}.' };
+    const originalGetBriefing = getBriefing;
+    const getBriefingSpy = vi
+      .spyOn(content, 'getBriefing')
+      .mockImplementation((id) =>
+        id === seed.id ? { ...seed, options: [option] } : originalGetBriefing(id),
+      );
+    p.clanId = 'heron';
+    p.composed = {
+      seedId: seed.id,
+      factors: [],
+      lastSettled: { turn: 0, how: option.id, by: s.characters[0]!.id },
+    };
+    for (const other of s.pending.slice(1)) delete other.composed;
+
+    try {
+      const prompt = buildComposePrompt(s);
+      expect(prompt).toContain('the chief settled this way: "Share the hunt with the Heron Folk."');
+      expect(prompt).toContain(
+        'The ways the band knows (the scene must not offer or rank these): "Share the hunt with the Heron Folk."',
+      );
+      expect(prompt).not.toContain('a neighbouring clan');
+    } finally {
+      getBriefingSpy.mockRestore();
+    }
+  });
+
   it('(a) the prompt names every matter, factor and last settlement, and leaks no truth or traits', () => {
     const s = composedState();
     const prompt = buildComposePrompt(s);

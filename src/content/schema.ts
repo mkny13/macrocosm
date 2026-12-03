@@ -127,6 +127,8 @@ export const briefingSchema = z
     clanFit: clanFitSchema.optional(),
     /** A face-to-face meet with that clan's chief (#238). Never drawn at random. */
     parley: z.boolean().optional(),
+    /** A coup the chief must answer (#259). Opened by the engine, never drawn at random. */
+    crisis: z.boolean().optional(),
   })
   .strict();
 
@@ -418,6 +420,19 @@ export type PlaceTraits = z.infer<typeof placeTraitsSchema>;
 export type TraitDelta = z.infer<typeof traitDeltaSchema>;
 export type SeasonalModifiers = z.infer<typeof seasonalModifiersSchema>;
 export type PlaceDef = z.infer<typeof placeDefSchema>;
+export const voiceDefSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    likes: z.array(z.enum(['marriage', 'feud', 'gift', 'raid', 'hunt', 'tradition'])),
+    dislikes: z.array(z.enum(['marriage', 'feud', 'gift', 'raid', 'hunt', 'tradition'])),
+  })
+  .strict()
+  .refine(
+    (v) => !v.likes.some((t) => v.dislikes.includes(t)),
+    'a tag cannot be liked and disliked',
+  );
+export type VoiceDef = z.infer<typeof voiceDefSchema>;
 export type ClanDef = z.infer<typeof clanDefSchema>;
 export type ClanInput = z.input<typeof clanDefSchema>;
 export type ClanPools = z.infer<typeof clanPoolsSchema>;
@@ -448,3 +463,37 @@ export type SetPieceDef = z.infer<typeof setPieceDefSchema>;
 export type SetPieceOptionInput = z.input<typeof setPieceOptionSchema>;
 export type SetPieceStepInput = z.input<typeof setPieceStepSchema>;
 export type SetPieceInput = z.input<typeof setPieceDefSchema>;
+
+// Going to look (docs/decisions/2026-12-01-eyes-and-growth.md): what each inspection targets,
+// whose office answers for it, and how people take being looked at.
+export const inspectionSchema = z.object({
+  target: z.enum(['stores', 'warriors', 'people', 'sick']),
+  /** The quantity set to truth in `believed`. */
+  resource: z.enum(['food', 'warriors', 'population']),
+  office,
+  /** Used when nobody holds `office`. */
+  fallbackOffice: office.optional(),
+  label: z.string().min(1),
+  /** {truth} and {told} are filled in; `matchText` is used when they agree. */
+  differText: z.string().min(1),
+  matchText: z.string().min(1),
+  lift: z.object({ cohesion: z.number().int(), favor: z.number().int() }),
+  sting: z.object({ favor: z.number().int(), favorHonest: z.number().int() }),
+});
+export const inspectionRulesSchema = z.object({
+  /** A second look of the same thing within this many seasons stings instead of lifting. */
+  windowSeasons: z.number().int().min(1),
+  /** True honesty at or above this counts as "honest": they feel distrusted. */
+  honestAt: pct,
+  /** Chance a guilty advisor is caught; otherwise they cover up. */
+  catchPct: pct,
+  /** On a cover-up, this share of the gap between belief and truth stays. */
+  coverUpKeepPct: pct,
+  /** Perceived honesty lost when caught lying. */
+  caughtHonestyHit: z.number().int(),
+  /** Perceived loyalty lost when caught diverting. */
+  caughtLoyaltyHit: z.number().int(),
+});
+export type InspectionDef = z.infer<typeof inspectionSchema>;
+export type InspectionRules = z.infer<typeof inspectionRulesSchema>;
+export type InspectionInput = z.input<typeof inspectionSchema>;
