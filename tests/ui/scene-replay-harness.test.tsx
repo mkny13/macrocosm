@@ -7,9 +7,11 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newGame, type Observed, observe } from '../../src/engine/index.ts';
 import { Scene } from '../../src/ui/components/Scene.tsx';
+import { REPLAY_MS } from '../../src/ui/replay.ts';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -27,7 +29,8 @@ function Harness({ state, initial }: { state: ReturnType<typeof newGame>; initia
 }
 
 describe('reduced-motion replay with an App-like parent (#324)', () => {
-  it('keeps the captions after onReplayDone is wired to clear `before`', () => {
+  function setup() {
+    vi.useFakeTimers();
     vi.stubGlobal('matchMedia', (q: string) => ({
       matches: q.includes('prefers-reduced-motion'),
       media: q,
@@ -42,8 +45,31 @@ describe('reduced-motion replay with an App-like parent (#324)', () => {
     next.turn = prev.turn + 1;
     next.resources.population = 60;
     next.resources.food = 4;
-    const { container } = render(<Harness state={next} initial={observe(prev)} />);
-    expect(container.querySelector('.replay-captions')?.textContent).toMatch(/more fires/i);
+    return render(<Harness state={next} initial={observe(prev)} />).container;
+  }
+  const caps = (c: HTMLElement) => c.querySelector('.replay-captions')?.textContent;
+
+  it('keeps the captions after the replay time with a parent that clears `before`', () => {
+    const container = setup();
+    expect(caps(container)).toMatch(/more fires/i);
+    act(() => {
+      vi.advanceTimersByTime(REPLAY_MS + 500);
+    });
+    expect(caps(container)).toMatch(/more fires/i);
+  });
+
+  it('keeps the captions after a skip tap with a parent that clears `before`', () => {
+    const container = setup();
+    const skipBtn = container.querySelector('.replay-skip');
+    expect(skipBtn).not.toBeNull();
+    act(() => {
+      fireEvent.click(skipBtn as Element);
+    });
+    expect(caps(container)).toMatch(/more fires/i);
+    act(() => {
+      vi.advanceTimersByTime(REPLAY_MS + 500);
+    });
+    expect(caps(container)).toMatch(/more fires/i);
   });
 
   it('never calls onReplayDone under reduced motion, on tap or after the replay time', () => {
@@ -76,6 +102,5 @@ describe('reduced-motion replay with an App-like parent (#324)', () => {
     });
     expect(done).not.toHaveBeenCalled();
     expect(container.querySelector('.replay-captions')?.textContent).toMatch(/more fires/i);
-    vi.useRealTimers();
   });
 });
