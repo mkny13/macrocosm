@@ -133,21 +133,55 @@ export function claimsStep(state: GameState, rng: Rng): void {
   log(state, 'court', claimLine(advisor.name, voice.name, claimedMood), advisor.id);
 }
 
+/** How a mood is said aloud. */
+export function moodWords(mood: number): string {
+  return mood <= -4
+    ? 'close to open defiance'
+    : mood <= -2
+      ? 'restless'
+      : mood === -1
+        ? 'uneasy'
+        : mood === 0
+          ? 'quiet, giving nothing away'
+          : mood === 1
+            ? 'content enough'
+            : mood <= 3
+              ? 'in good heart'
+              : 'singing your name at the fires';
+}
+
 /** How a claimed mood is said aloud. */
 export function claimLine(advisorName: string, voiceName: string, mood: number): string {
-  const words =
-    mood <= -4
-      ? 'close to open defiance'
-      : mood <= -2
-        ? 'restless'
-        : mood === -1
-          ? 'uneasy'
-          : mood === 0
-            ? 'quiet, giving nothing away'
-            : mood === 1
-              ? 'content enough'
-              : mood <= 3
-                ? 'in good heart'
-                : 'singing your name at the fires';
-  return `${advisorName} says ${voiceName} are ${words}.`;
+  return `${advisorName} says ${voiceName} are ${moodWords(mood)}.`;
+}
+
+/** What the chief believes of one voice, and who last spoke for it. Never reads `trueMood`. */
+export interface VoiceMark {
+  id: string;
+  name: string;
+  believedMood: number;
+  words: string;
+  claim?: { advisorName: string; season: number; words: string };
+}
+
+/** The three voices as the chief believes them (UI and model-talk brief). */
+export function voiceMarks(state: GameState): VoiceMark[] {
+  return VOICES.flatMap((v) => {
+    const mood = state.voices?.[v.id];
+    if (!mood) return [];
+    const c = state.claims?.[v.id];
+    const who = c && state.characters.find((x) => x.id === c.advisorId);
+    return [
+      {
+        id: v.id,
+        name: v.name,
+        believedMood: mood.believedMood,
+        words: moodWords(mood.believedMood),
+        claim:
+          c && who
+            ? { advisorName: who.name, season: c.season, words: moodWords(c.claimedMood) }
+            : undefined,
+      },
+    ];
+  });
 }

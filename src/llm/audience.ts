@@ -28,6 +28,7 @@ import {
   yearOf,
 } from '../engine/index.ts';
 import { memoryBriefSection } from '../engine/memory.ts';
+import { voiceMarks } from '../engine/voices.ts';
 import { parleyBlock } from './foreignPersona.ts';
 import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
 import type { Sample, SampleMessage, SampleTool } from './sample.ts';
@@ -301,6 +302,15 @@ function clansText(state: GameState): string {
   return lines.length ? lines.join('\n') : '- None met yet.';
 }
 
+/** The three voices as the chief believes them, and who last spoke for each. Never the truth. */
+function peopleText(state: GameState): string {
+  const lines = voiceMarks(state).map(
+    (m) =>
+      `- ${m.name}: the chief believes they are ${m.words}.${m.claim ? ` ${m.claim.advisorName} last spoke for ${m.name} (${when(m.claim.season)}) and called them ${m.claim.words}.` : ''}`,
+  );
+  return lines.length ? lines.join('\n') : '- Nothing known.';
+}
+
 function chronicleText(state: GameState): string {
   const entries = state.chronicle ?? [];
   if (!entries.length) return '- Nothing yet.';
@@ -368,6 +378,9 @@ ${placesText(state)}
 
 NEIGHBOURING CLANS (only what the speaker has told the chief; nobody here knows more, and a report may be shaded)
 ${clansText(state)}
+
+THE PEOPLE (elders, young hunters, mothers: only how the chief believes them to be, and what advisors have claimed on their behalf. An advisor may invoke "the mothers" in talk, in their own voice, shaded by their own motive; nobody here may name a truth beyond this, and the people's moods decide nothing)
+${peopleText(state)}
 
 OPEN THREADS (leads the chief started that will come back; how near, in words only)
 ${threadsText(state)}
