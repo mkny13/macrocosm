@@ -1,5 +1,10 @@
-import { CLANS } from '../../content/index.ts';
-import { type Action, type GameState, getNeighbors, PARLEY_COOLDOWN } from '../../engine/index.ts';
+import {
+  type Action,
+  clanIdentity,
+  type GameState,
+  getNeighbors,
+  PARLEY_COOLDOWN,
+} from '../../engine/index.ts';
 import './Ventures.css';
 
 /**
@@ -11,13 +16,13 @@ export function Meets({ state, dispatch }: { state: GameState; dispatch: (a: Act
   if (state.world.travel) return null;
   const near = new Set([state.world.here, ...getNeighbors(state.world.here)]);
   const list = state.clans.met.flatMap((id) => {
-    const def = CLANS.find((c) => c.id === id);
+    const def = clanIdentity(state, id);
     const place = state.clans.believed[id]?.placeId;
     if (!def || !place || !near.has(place)) return [];
     if (state.pending.some((p) => p.parley?.clanId === id)) return [];
     const last = state.clans.parleyed?.[id];
     if (last !== undefined && state.turn - last < PARLEY_COOLDOWN) return [];
-    return [def];
+    return [{ id, ...def }];
   });
   if (!list.length) return null;
   return (

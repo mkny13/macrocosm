@@ -7,7 +7,7 @@ import {
   inspectRefusal,
   type Observed,
   observe,
-  RIVAL_NAME,
+  rivalName,
   seasonOf,
 } from '../../engine/index.ts';
 import {
@@ -51,6 +51,8 @@ const ring = (i: number, n: number, r: number, offset = 0) => {
   const a = offset + (i / Math.max(1, n)) * Math.PI * 2;
   return { x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r * 0.62 };
 };
+
+const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 function rivalRumor(state: GameState): { label: string; size: number; recent: boolean } {
   const s = state.rivalStrength;
@@ -211,7 +213,7 @@ export function Scene({
           <SceneIcon name="fog" x={110} y={170} size={rival.size + 60} className="rival-fog" />
           <SceneIcon name="barbarian" x={110} y={170} size={rival.size} />
           <text x={110} y={170 + rival.size / 2 + 20} className="scene-label" textAnchor="middle">
-            {RIVAL_NAME}: {rival.label}
+            {capitalize(rivalName(state))}: {rival.label}
           </text>
         </g>
 

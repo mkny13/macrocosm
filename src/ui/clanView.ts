@@ -1,4 +1,4 @@
-import { CLANS } from '../content/index.ts';
+import { clanIdentity } from '../engine/index.ts';
 import type { GameState } from '../engine/types.ts';
 
 /** A met clan as the chief believes it. Built from `clans.met` and `clans.believed` only. */
@@ -13,7 +13,7 @@ export interface ClanMark {
 export function metClanMarks(state: GameState): ClanMark[] {
   const marks: ClanMark[] = [];
   for (const id of state.clans.met) {
-    const def = CLANS.find((c) => c.id === id);
+    const def = clanIdentity(state, id);
     const b = state.clans.believed[id];
     if (!def || !b?.placeId || !state.world.believed[b.placeId]) continue;
     marks.push({ id, name: def.name, placeId: b.placeId, lastHeard: b.lastHeard });

@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { CLANS } from '../../content/index.ts';
-import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
+import { clanIdentity, SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import type { GameState } from '../../engine/types.ts';
 import { clanAge, REMEMBERED_WORDS, sizeWords } from '../clanView.ts';
 import './ClanList.css';
@@ -13,7 +12,7 @@ function seasonYear(turn: number): string {
 export function ClanList({ state }: { state: GameState }) {
   const [open, setOpen] = useState<string | null>(null);
   const rows = state.clans.met.flatMap((id) => {
-    const def = CLANS.find((c) => c.id === id);
+    const def = clanIdentity(state, id);
     const b = state.clans.believed[id];
     return def && b ? [{ id, def, b }] : [];
   });

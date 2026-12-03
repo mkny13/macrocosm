@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { ASH_CLAN_ID, CLANS, PLACES } from '../../src/content/index.ts';
+import { CLAN_POOLS, LEGACY_CLANS, PLACES } from '../../src/content/index.ts';
 import type { ClanSetting, GameState } from '../../src/engine/index.ts';
 import {
   applyClanEffect,
@@ -11,12 +11,15 @@ import {
   CLAN_SIZE_MAX,
   CLAN_SIZE_MIN,
   clanFeelingWords,
+  clanName,
   clansAt,
+  fill,
   hashState,
   initClans,
   newGame,
   recordClanMemory,
   reduce,
+  rivalName,
   upgradeSave,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
@@ -28,26 +31,29 @@ function seasons(state: GameState, n: number): GameState {
 }
 
 describe('clan content', () => {
-  it('has the Ash Clan plus at least five neighbours, ranging over real places', () => {
-    expect(CLANS.length).toBeGreaterThanOrEqual(6);
-    expect(CLANS.some((c) => c.id === ASH_CLAN_ID)).toBe(true);
+  it('has pools big enough to mix: names, chiefs, every temperament, ranges over real places', () => {
+    expect(CLAN_POOLS.names.length).toBeGreaterThanOrEqual(10);
+    expect(CLAN_POOLS.chiefs.length).toBeGreaterThanOrEqual(12);
+    expect(new Set(CLAN_POOLS.temperaments).size).toBe(5);
     const places = new Set(PLACES.map((p) => p.id));
-    for (const c of CLANS) {
-      expect(c.range.length).toBeGreaterThanOrEqual(3);
-      for (const p of c.range) expect(places.has(p)).toBe(true);
+    for (const range of CLAN_POOLS.ranges) {
+      expect(range.length).toBeGreaterThanOrEqual(3);
+      for (const p of range) expect(places.has(p)).toBe(true);
     }
-    expect(new Set(CLANS.map((c) => c.id)).size).toBe(CLANS.length);
+    expect(new Set(LEGACY_CLANS.map((c) => c.id)).size).toBe(LEGACY_CLANS.length);
   });
 });
 
 describe('clan setup', () => {
-  it('1 gives only the Ash Clan', () => {
-    expect(Object.keys(newGame(5, { clanCount: 1 }).clans.truth)).toEqual([ASH_CLAN_ID]);
+  it('1 gives one clan, and it is the rival', () => {
+    const c = newGame(5, { clanCount: 1 }).clans;
+    expect(Object.keys(c.truth)).toEqual(['clan-1']);
+    expect(c.rivalId).toBe('clan-1');
   });
-  it.each([2, 3, 4] as const)('%i gives that many, Ash included', (n) => {
-    const ids = Object.keys(newGame(5, { clanCount: n }).clans.truth);
-    expect(ids).toHaveLength(n);
-    expect(ids).toContain(ASH_CLAN_ID);
+  it.each([2, 3, 4] as const)('%i gives that many slots and a rival among them', (n) => {
+    const c = newGame(5, { clanCount: n }).clans;
+    expect(Object.keys(c.truth)).toEqual(['clan-1', 'clan-2', 'clan-3', 'clan-4'].slice(0, n));
+    expect(Object.keys(c.truth)).toContain(c.rivalId);
   });
   it('Random gives 1-4, stable per seed, and varies across seeds', () => {
     const counts = new Set<number>();
@@ -58,7 +64,7 @@ describe('clan setup', () => {
       const n = Object.keys(a.truth).length;
       expect(n).toBeGreaterThanOrEqual(1);
       expect(n).toBeLessThanOrEqual(4);
-      expect(Object.keys(a.truth)).toContain(ASH_CLAN_ID);
+      expect(Object.keys(a.truth)).toContain(a.rivalId);
       counts.add(n);
     }
     expect(counts.size).toBeGreaterThan(1);
@@ -74,6 +80,85 @@ describe('clan setup', () => {
   });
 });
 
+describe('clans are mixed each game (#253)', () => {
+  const games = Array.from({ length: 60 }, (_, i) => newGame(i + 1, { clanCount: 4 }));
+  const idents = (g: GameState) => Object.values(g.clans.truth).map((t) => t.identity!);
+
+  it('different seeds give different names, chiefs and temperaments; same seed the same', () => {
+    const sig = (g: GameState) => JSON.stringify(idents(g));
+    expect(sig(newGame(1, { clanCount: 4 }))).toBe(sig(newGame(1, { clanCount: 4 })));
+    expect(new Set(games.map(sig)).size).toBeGreaterThan(50);
+    expect(new Set(games.flatMap((g) => idents(g).map((i) => i.chief.name))).size).toBeGreaterThan(
+      8,
+    );
+    expect(new Set(games.flatMap((g) => idents(g).map((i) => i.temperament))).size).toBe(5);
+  });
+  it('never repeats a clan name or chief inside a game', () => {
+    for (const g of games) {
+      expect(new Set(idents(g).map((i) => i.name)).size).toBe(4);
+      expect(new Set(idents(g).map((i) => i.chief.name)).size).toBe(4);
+    }
+  });
+  it('no single clan name appears in every game', () => {
+    for (const name of CLAN_POOLS.names) {
+      expect(games.every((g) => idents(g).some((i) => i.name === name))).toBe(false);
+    }
+  });
+  it('the rival is a lowest-feeling clan', () => {
+    for (const g of games) {
+      const lowest = Math.min(...Object.values(g.clans.truth).map((t) => t.feeling));
+      expect(g.clans.truth[g.clans.rivalId]?.feeling).toBe(lowest);
+    }
+  });
+});
+
+describe('text names the rival from state, never "Ash Clan" (#253)', () => {
+  it('says raiders before first contact and the clan name after', () => {
+    const s = newGame(7, { clanCount: 3 });
+    const name = clanName(s, s.clans.rivalId).replace(/^the /i, '');
+    expect(rivalName(s)).toBe('raiders');
+    expect(fill('The {rival} watch.', s)).toBe('The raiders watch.');
+    s.clans.met = [s.clans.rivalId];
+    expect(rivalName(s)).toBe(name);
+    expect(fill('The {rival} watch.', s)).toBe(`The ${name} watch.`);
+  });
+  it('fills {clan:ID} and {chief:ID} from state', () => {
+    const s = newGame(7, { clanCount: 2 });
+    const id = fill('{clan:clan-2}', s);
+    expect(id).toBe(s.clans.truth['clan-2']?.identity?.name);
+    expect(fill('{chief:clan-2}', s)).toBe(s.clans.truth['clan-2']?.identity?.chief.name);
+  });
+  it('the raid log line uses the rival name from state', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = newGame(seed, { clanCount: 2 });
+      s.clans.met = [s.clans.rivalId];
+      s.rivalStrength = 90;
+      for (let i = 0; i < 6 && s.status.kind === 'playing'; i++)
+        s = reduce(s, { type: 'endSeason' });
+      const raid = s.log.find((e) => e.kind === 'threat' && /raided at dawn/.test(e.text));
+      if (!raid) continue;
+      expect(raid.text).toContain(`The ${rivalName(s)} raided`);
+      expect(raid.text).not.toContain('Ash Clan');
+      return;
+    }
+    throw new Error('no raid seen in 12 games');
+  });
+  it('src/ holds no literal "Ash Clan" outside the legacy-save content and comments', () => {
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = join(d, f);
+        return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : [];
+      });
+    for (const f of walk('src')) {
+      if (f.endsWith('legacy-clans.ts')) continue;
+      const code = readFileSync(f, 'utf8')
+        .split('\n')
+        .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
+      expect(code.join('\n'), f).not.toMatch(/Ash Clan/);
+    }
+  });
+});
+
 describe('clan movement', () => {
   it('same seed gives the same clan positions after N seasons', () => {
     const a = seasons(newGame(11, { clanCount: 4 }), 12);
@@ -86,18 +171,16 @@ describe('clan movement', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 16 && s.status.kind === 'playing'; i++) {
       s = reduce(s, { type: 'endSeason' });
-      for (const def of CLANS) {
-        const t = s.clans.truth[def.id];
-        if (!t) continue;
-        expect(def.range).toContain(t.placeId);
-        seen.add(`${def.id}:${t.placeId}`);
+      for (const [id, t] of Object.entries(s.clans.truth)) {
+        expect(t.identity?.range).toContain(t.placeId);
+        seen.add(`${id}:${t.placeId}`);
       }
     }
     expect(seen.size).toBeGreaterThan(4);
   });
-  it('the Ash Clan size follows rivalStrength', () => {
+  it('the rival clan size follows rivalStrength', () => {
     const s = seasons(newGame(4, { clanCount: 1 }), 3);
-    expect(s.clans.truth[ASH_CLAN_ID]?.size).toBe(Math.max(1, s.rivalStrength));
+    expect(s.clans.truth[s.clans.rivalId]?.size).toBe(Math.max(1, s.rivalStrength));
   });
   it('keeps feeling and size integers in bounds (property)', () => {
     fc.assert(
@@ -131,9 +214,9 @@ describe('clan helpers', () => {
     ['gift', -30, -20],
   ] as const)('applies a %s memory of weight %i with its sign and cap', (kind, weight, delta) => {
     const s = newGame(2, { clanCount: 1 });
-    const t = s.clans.truth[ASH_CLAN_ID]!;
+    const t = s.clans.truth[s.clans.rivalId]!;
     t.feeling = 0;
-    applyClanEffect(s, ASH_CLAN_ID, { kind, weight }, false);
+    applyClanEffect(s, s.clans.rivalId, { kind, weight }, false);
     expect(t.memories).toHaveLength(1);
     expect(t.memories[0]).toMatchObject({ kind, weight: Math.max(-20, weight) });
     expect(t.feeling).toBe(delta);
@@ -142,9 +225,9 @@ describe('clan helpers', () => {
 
   it('does not apply a zero-weight clan effect', () => {
     const s = newGame(2, { clanCount: 1 });
-    const before = structuredClone(s.clans.truth[ASH_CLAN_ID]);
-    applyClanEffect(s, ASH_CLAN_ID, { kind: 'gift', weight: 0 });
-    expect(s.clans.truth[ASH_CLAN_ID]).toEqual(before);
+    const before = structuredClone(s.clans.truth[s.clans.rivalId]);
+    applyClanEffect(s, s.clans.rivalId, { kind: 'gift', weight: 0 });
+    expect(s.clans.truth[s.clans.rivalId]).toEqual(before);
   });
 
   it('words, memories and clansAt', () => {
@@ -170,7 +253,7 @@ describe('a lie about a clan effect that never happened', () => {
   /** A met neighbour with a believed entry and nothing remembered yet. */
   function metClan(): { s: GameState; id: string } {
     const s = newGame(5, { clanCount: 4 });
-    const id = Object.keys(s.clans.truth).find((k) => k !== ASH_CLAN_ID)!;
+    const id = Object.keys(s.clans.truth).find((k) => k !== s.clans.rivalId)!;
     s.clans.met = [id];
     s.clans.believed[id] = {
       placeId: s.world.here,
@@ -277,7 +360,7 @@ describe('a lie about a clan effect that never happened', () => {
 });
 
 describe('saves', () => {
-  it('a save without clans loads, deterministically, with Ash present', () => {
+  it('a save without clans loads, deterministically, with a rival', () => {
     const raw = JSON.parse(JSON.stringify(newGame(21)));
     delete raw.clans;
     const a = upgradeSave(JSON.parse(JSON.stringify(raw)));
@@ -285,8 +368,31 @@ describe('saves', () => {
     expect(a).not.toBeNull();
     expect(a?.clans).toEqual(b?.clans);
     expect(a?.clans.setting).toBe('random');
-    expect(Object.keys(a?.clans.truth ?? {})).toContain(ASH_CLAN_ID);
+    expect(Object.keys(a?.clans.truth ?? {})).toContain(a?.clans.rivalId);
     expect(a?.rng).toEqual(raw.rng);
+  });
+  it('an old save with the fixed Ash Clan keeps it as rival and still says "Ash Clan"', () => {
+    const raw = JSON.parse(JSON.stringify(newGame(21, { clanCount: 2 })));
+    raw.clans = {
+      setting: 2,
+      truth: {
+        ash: { placeId: 'oak-ridge', size: 12, feeling: -10, memories: [] },
+        heron: { placeId: 'cane-spring', size: 18, feeling: 10, memories: [] },
+      },
+      believed: {},
+      met: [],
+    };
+    const loaded = upgradeSave(raw);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.clans.rivalId).toBe('ash');
+    expect(clanName(loaded as GameState, 'heron')).toBe('the Heron Folk');
+    expect(rivalName(loaded as GameState)).toBe('Ash Clan');
+    expect(fill('The {rival} watch.', loaded as GameState)).toBe('The Ash Clan watch.');
+    let s = loaded as GameState;
+    s.rivalStrength = 90;
+    for (let i = 0; i < 6 && s.status.kind === 'playing'; i++) s = reduce(s, { type: 'endSeason' });
+    const raid = s.log.find((e) => /raided at dawn/.test(e.text));
+    expect(raid?.text).toContain('The Ash Clan raided');
   });
   it('a current save keeps its clans', () => {
     const g = newGame(8, { clanCount: 3 });

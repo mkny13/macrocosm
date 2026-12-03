@@ -1,3 +1,4 @@
+import { LEGACY_RIVAL_ID } from '../content/index.ts';
 import { clanStreamSeed, initClans } from './clans.ts';
 import { Rng } from './rng.ts';
 import { gameStateSchema } from './saveSchema.ts';
@@ -94,14 +95,28 @@ function migrateV3Defaults(raw: unknown): unknown {
 
 /**
  * Saves from before clans: draw them from a fresh stream of the seed (never `state.rng`), so the
- * same save always loads to the same clans. The Ash Clan's size follows `rivalStrength`.
+ * same save always loads to the same clans. The rival's size follows `rivalStrength`.
  */
 function migrateClans(raw: unknown): unknown {
   const g = raw as GameState | null;
   if (!g || g.clans) return g;
   g.clans = initClans(Rng.fromSeed(clanStreamSeed(g.seed)), 'random');
-  const ash = g.clans.truth.ash;
-  if (ash && Number.isFinite(g.rivalStrength)) ash.size = Math.max(1, Math.round(g.rivalStrength));
+  const rival = g.clans.truth[g.clans.rivalId];
+  if (rival && Number.isFinite(g.rivalStrength)) {
+    rival.size = Math.max(1, Math.round(g.rivalStrength));
+  }
+  return g;
+}
+
+/**
+ * Saves from before #253 have fixed clans and no `rivalId`: their rival is the Ash Clan (`ash`),
+ * or, if somehow absent, the first clan by id. Nothing else about them changes.
+ */
+function migrateRival(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g?.clans || g.clans.rivalId) return g;
+  const ids = Object.keys(g.clans.truth).sort();
+  g.clans.rivalId = g.clans.truth[LEGACY_RIVAL_ID] ? LEGACY_RIVAL_ID : (ids[0] ?? '');
   return g;
 }
 
@@ -124,6 +139,7 @@ function migrateClaims(raw: unknown): unknown {
 export const MIGRATIONS: readonly SaveMigration[] = [
   migrateV3Defaults,
   migrateClans,
+  migrateRival,
   migrateVoices,
   migrateClaims,
 ];

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { CLANS, getBriefing } from '../../content/index.ts';
+import { getBriefing } from '../../content/index.ts';
 import {
   type Action,
+  clanIdentity,
   describeLevel,
   fill,
   type GameState,
@@ -32,10 +33,10 @@ function ParleyLead({ state, p }: { state: GameState; p: Pending }) {
   );
 }
 
-function speakLabel(p: Pending, presenterName?: string): string {
+function speakLabel(state: GameState, p: Pending, presenterName?: string): string {
   if (!p.parley) return `Speak to ${presenterName ?? 'the council'}`;
   const clanId = p.parley.clanId;
-  return `Face ${CLANS.find((c) => c.id === clanId)?.chief.name ?? 'their chief'}`;
+  return `Face ${clanIdentity(state, clanId)?.chief.name ?? 'their chief'}`;
 }
 
 export function MatterCard({
@@ -208,7 +209,7 @@ export function MatterCard({
             className="primary"
             onClick={() => onTalk?.(presenter ? [presenter.id] : [])}
           >
-            {speakLabel(p, presenter?.name)}
+            {speakLabel(state, p, presenter?.name)}
           </button>
           <button type="button" className="link" onClick={() => setPlain(true)}>
             Give a plain order instead

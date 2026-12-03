@@ -4,10 +4,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CLANS } from '../../src/content/index.ts';
 import {
   applyClanEffect,
   clanContactStep,
+  clanIdentity,
   newGame,
   recordClanMemory,
 } from '../../src/engine/index.ts';
@@ -39,7 +39,7 @@ const place = (id: string, name: string): PlaceBelief => ({
 function withMetClan(lastHeard = 0, turn = 0) {
   const state: GameState = newGame(42);
   const id = Object.keys(state.clans.truth)[0] as string;
-  const def = CLANS.find((c) => c.id === id)!;
+  const def = clanIdentity(state, id)!;
   state.clans.truth[id]!.placeId = 'cane-spring';
   state.world.believed['salt-flats'] = place('salt-flats', 'the salt flats');
   state.clans.met = [id];
@@ -150,9 +150,9 @@ describe('unmet clans stay hidden', () => {
     const { container } = render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: /map of reports/i }));
     // The met clan does show (so the render is real) and no unmet one does.
-    expect(container.textContent).toContain(CLANS.find((c) => c.id === id)!.name);
+    expect(container.textContent).toContain(clanIdentity(state, id)!.name);
     for (const u of unmet) {
-      const name = CLANS.find((c) => c.id === u)!.name;
+      const name = clanIdentity(state, u)!.name;
       expect(container.textContent).not.toContain(name);
     }
   });
