@@ -113,10 +113,19 @@ function migrateVoices(raw: unknown): unknown {
   return g;
 }
 
+/** Saves from before advisor claims: none made yet. */
+function migrateClaims(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g || g.claims) return g;
+  g.claims = {};
+  return g;
+}
+
 export const MIGRATIONS: readonly SaveMigration[] = [
   migrateV3Defaults,
   migrateClans,
   migrateVoices,
+  migrateClaims,
 ];
 
 /**

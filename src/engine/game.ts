@@ -106,6 +106,7 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     clans: initClans(clanRng, opts?.clanCount ?? 'random'),
     neighbourDoctrine: rollDoctrine(clanRng),
     voices: initVoices(),
+    claims: {},
     rivalStrength: 12,
     characters: [],
     techs: [],

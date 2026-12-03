@@ -395,6 +395,14 @@ export const gameStateSchema = z.object({
       believedMood: z.number().int().min(-5).max(5),
     }),
   ),
+  claims: z.record(
+    z.string(),
+    z.object({
+      advisorId: z.string(),
+      season: z.number().int(),
+      claimedMood: z.number().int().min(-5).max(5),
+    }),
+  ),
   rivalStrength: z.number().int(),
   characters: z.array(characterSchema),
   techs: z.array(z.string()),
