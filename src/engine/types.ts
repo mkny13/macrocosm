@@ -100,6 +100,15 @@ export interface VoiceMood {
 }
 export type VoiceState = Record<string, VoiceMood>;
 
+/** What an advisor last said about a voice: shaded by their honesty and motive, never the truth. */
+export interface VoiceClaim {
+  advisorId: string;
+  /** The turn the claim was made. */
+  season: number;
+  claimedMood: number;
+}
+export type VoiceClaims = Record<string, VoiceClaim>;
+
 export type ClanSetting = 'random' | 1 | 2 | 3 | 4;
 
 export interface ClanState {
@@ -467,6 +476,8 @@ export interface GameState {
   neighbourDoctrine?: NeighbourDoctrine;
   /** Elders, young hunters, mothers (#233). Old saves get all-zero voices on load. */
   voices: VoiceState;
+  /** Latest advisor claim per voice (#246). Old saves load with none. */
+  claims: VoiceClaims;
   rivalStrength: number;
   characters: Character[];
   techs: string[];
