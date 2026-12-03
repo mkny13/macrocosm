@@ -1,6 +1,6 @@
 import { byId } from './characters.ts';
 import { crisisPending } from './crisis.ts';
-import type { GameState } from './types.ts';
+import type { GameState, Resolution } from './types.ts';
 
 export type TrailClueKind = 'whisper' | 'misreport' | 'census' | 'grudge' | 'plot';
 
@@ -22,6 +22,18 @@ export function coupPlotterId(state: GameState): string | undefined {
   return undefined;
 }
 
+/** What a plotter told of a neighbouring clan against the truth, or undefined for other lies. */
+function clanMisreport(r: Resolution): string | undefined {
+  if (!r.clanReport) return undefined;
+  const { truth, told } = r.clanReport;
+  const said = [
+    told.mood !== truth.mood && `said the clan was ${told.mood} when it was ${truth.mood}`,
+    told.size !== truth.size &&
+      `said it numbered about ${told.size} when it numbered ${truth.size}`,
+  ].filter(Boolean);
+  return said.length > 0 ? said.join(' and ') : 'misreported a neighbouring clan';
+}
+
 /** The clues that pointed at one advisor, in turn order, from the log, resolutions and memories. */
 export function hindsightTrail(state: GameState, plotterId: string): TrailClue[] {
   const plotter = byId(state, plotterId);
@@ -39,7 +51,7 @@ export function hindsightTrail(state: GameState, plotterId: string): TrailClue[]
     const parts = [
       r.misunderstood && 'misread what you asked',
       r.diverted && 'bent the order to serve themselves',
-      r.lied && `reported a ${r.reportedOutcome} when it was a ${r.outcome}`,
+      r.lied && (clanMisreport(r) ?? `reported a ${r.reportedOutcome} when it was a ${r.outcome}`),
     ].filter(Boolean);
     if (parts.length === 0) continue;
     clues.push({

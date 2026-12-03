@@ -56,4 +56,24 @@ describe('hindsightTrail', () => {
     s.resolutions.push(res(o, 3, { lied: true }));
     expect(hindsightTrail(s, p)).toEqual([]);
   });
+
+  it('describes a clan misreport by the real mood and size, not a synthetic outcome', () => {
+    const { s, p } = setup();
+    s.resolutions.push(
+      res(p, 5, {
+        lied: true,
+        clanReport: {
+          clanId: 'c1',
+          truth: { mood: 'hostile', size: 40, placeId: 'x' },
+          told: { mood: 'wary', size: 25, placeId: 'x' },
+        },
+      }),
+    );
+    const clue = hindsightTrail(s, p).find((c) => c.kind === 'misreport')!;
+    expect(clue.text).toContain('wary');
+    expect(clue.text).toContain('hostile');
+    expect(clue.text).toContain('25');
+    expect(clue.text).toContain('40');
+    expect(clue.text).not.toMatch(/success|failure/);
+  });
 });
