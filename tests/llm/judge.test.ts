@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type GameState, newGame, reduce } from '../../src/engine/index.ts';
+import { parleyBriefingId } from '../../src/engine/parley.ts';
 import type { FreeOrder } from '../../src/llm/audience.ts';
 import { buildJudgePrompt, parseJudgement, parseThreadActions } from '../../src/llm/judge.ts';
 
@@ -140,5 +141,51 @@ describe('nearest option on a clan matter (#236)', () => {
     const prompt = buildJudgePrompt(s, [{ order: o, fortune: 50 }]);
     expect(prompt).toContain('nearest_option');
     expect(prompt).toContain('refuse');
+  });
+});
+
+describe('left on a parley own-way order (#262)', () => {
+  function parleyGame() {
+    const s = newGame(7, { clanCount: 4 });
+    const id = Object.keys(s.clans.truth).find((c) => c !== 'ash')!;
+    s.pending = [
+      {
+        briefingId: parleyBriefingId(id),
+        instanceId: 'pm',
+        turn: s.turn,
+        clanId: id,
+        parley: { clanId: id, cause: 'ordered' },
+      } as unknown as GameState['pending'][number],
+    ];
+    const o: FreeOrder = {
+      id: 'fo1',
+      turn: s.turn,
+      advisorId: s.characters[0]!.id,
+      matterId: 'pm',
+      ownCourse: true,
+      instructions: 'Stand and walk out without a word.',
+    };
+    return { s, o };
+  }
+  const v = (extra: Record<string, unknown>) => [
+    { order_id: 'fo1', outcome: 'success', report: 'X: done.', ...extra },
+  ];
+
+  it('carries left: true for a parley order and not otherwise', () => {
+    const { s, o } = parleyGame();
+    expect(parseJudgement(v({ left: true }), [o], s)[0]!.left).toBe(true);
+    expect(parseJudgement(v({ left: 'yes' }), [o], s)[0]!.left).toBeUndefined();
+    expect(parseJudgement(v({}), [o], s)[0]!.left).toBeUndefined();
+  });
+
+  it('drops it on an order that is not a parley', () => {
+    const { s, o } = parleyGame();
+    const plain = { ...o, ownCourse: undefined, matterId: undefined };
+    expect(parseJudgement(v({ left: true }), [plain], s)[0]!.left).toBeUndefined();
+  });
+
+  it('asks for it in the prompt', () => {
+    const { s, o } = parleyGame();
+    expect(buildJudgePrompt(s, [{ order: o, fortune: 50 }])).toContain('"left"');
   });
 });
