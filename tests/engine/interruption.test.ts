@@ -10,6 +10,7 @@ import {
   upgradeSave,
 } from '../../src/engine/index.ts';
 import type { GameState, Thread } from '../../src/engine/types.ts';
+import { withRaider } from './withRaider.ts';
 
 // Mid-season interruptions (#172): a thread near its end breaks into the talk.
 
@@ -106,7 +107,7 @@ describe('interruptions (#172)', () => {
   });
 
   it('breaking in brings the thread back now as a matter, logged, to answer this season', () => {
-    let g: GameState = { ...newGame(3) };
+    let g: GameState = { ...withRaider(newGame(3)) };
     for (let i = 0; i < 60 && !g.interruption; i++)
       g = reduce({ ...g, threads: stirring() }, { type: 'endSeason' });
     expect(g.interruption).toBeDefined();
@@ -129,7 +130,7 @@ describe('interruptions (#172)', () => {
   });
 
   it('the first order of a season lets it break in', () => {
-    let g: GameState = { ...newGame(3) };
+    let g: GameState = { ...withRaider(newGame(3)) };
     for (let i = 0; i < 60 && !g.interruption; i++)
       g = reduce({ ...g, threads: stirring() }, { type: 'endSeason' });
     const p = g.pending.find((x) => !x.threadId && !x.candidates)!;
@@ -145,7 +146,7 @@ describe('interruptions (#172)', () => {
   });
 
   it('an interruption that never broke in is forgotten at the season end', () => {
-    let g: GameState = { ...newGame(3) };
+    let g: GameState = { ...withRaider(newGame(3)) };
     for (let i = 0; i < 60 && !g.interruption; i++)
       g = reduce({ ...g, threads: stirring() }, { type: 'endSeason' });
     const turn = g.turn;
@@ -165,7 +166,7 @@ describe('interruptions (#172)', () => {
   });
 
   it('old saves load, and saves with an interruption round-trip', () => {
-    let g: GameState = { ...newGame(3) };
+    let g: GameState = { ...withRaider(newGame(3)) };
     for (let i = 0; i < 60 && !g.interruption; i++)
       g = reduce({ ...g, threads: stirring() }, { type: 'endSeason' });
     const back = upgradeSave(JSON.parse(JSON.stringify(g)));

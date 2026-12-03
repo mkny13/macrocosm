@@ -9,6 +9,7 @@ import {
 import { Rng } from '../../src/engine/rng.ts';
 import type { Action } from '../../src/engine/types.ts';
 import { favouriteBot, playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
+import { withRaider } from './withRaider.ts';
 
 describe('Political appointments (issue #41)', () => {
   describe('generateCandidates', () => {
@@ -115,7 +116,7 @@ describe('Political appointments (issue #41)', () => {
 
   describe('vacancy lifecycle on dynamic office arrival', () => {
     it('creates an appointment briefing and leaves office vacant when an office arrives', () => {
-      let state = newGame(3);
+      let state = withRaider(newGame(3));
       expect(state.characters.some((c) => c.office === 'warleader')).toBe(false);
 
       // Trigger threat threshold for warleader arrival

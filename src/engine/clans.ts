@@ -45,6 +45,37 @@ const TEMPERAMENT_FEELING: Record<ClanTemperament, number> = {
   generous: 10,
 };
 
+/** Temperaments whose lowest-feeling clan can start as the raider (#273). */
+const RAIDER_TEMPERAMENTS: readonly ClanTemperament[] = ['hot-headed', 'grasping', 'proud'];
+/** Percent chance the drawn clan, if of a raiding temperament, raids from the start. */
+export const START_RAIDER_PCT = 75;
+/** A clan whose true feeling is at or below this turns raider (#273). */
+export const HOSTILE_FEELING = -40;
+/** A raider whose true feeling climbs above this stops raiding: well past the hostile line. */
+export const RECOVER_FEELING = 20;
+/** Percent chance per season that an eligible clan turns raider, so it is not instant. */
+export const TURN_RAIDER_PCT = 50;
+
+/** Whether a clan is raiding the band right now. At most one clan ever is. */
+export function hasRaider(state: GameState): boolean {
+  const id = state.clans?.rivalId;
+  return id !== undefined && state.clans.truth[id] !== undefined;
+}
+
+/** Moves the raider's strength; with no raider there is nothing to move (stays 0). */
+export function addRivalStrength(state: GameState, delta: number | undefined): void {
+  if (hasRaider(state)) state.rivalStrength = clamp(state.rivalStrength + (delta ?? 0), 0, 999);
+}
+
+/** A briefing condition on the raider: whether one exists, and how strong it is. */
+export function raiderMatches(
+  state: GameState,
+  w: { hasRaider?: boolean; rivalAbove?: number },
+): boolean {
+  if (w.hasRaider !== undefined && hasRaider(state) !== w.hasRaider) return false;
+  return w.rivalAbove === undefined || state.rivalStrength > w.rivalAbove;
+}
+
 /** Takes one item out of `pool` (mutating it), so a game never repeats a name or chief. */
 function drawOut<T>(rng: Rng, pool: T[]): T {
   return pool.splice(rng.int(0, pool.length - 1), 1)[0] as T;
@@ -53,7 +84,9 @@ function drawOut<T>(rng: Rng, pool: T[]): T {
 /**
  * Draws the neighbouring clans for a new game: slot ids `clan-1`..`clan-N`, each with a name,
  * chief, temperament, motivator, needs and range from the content pools (no repeated name or
- * chief). The rival is the clan with the lowest starting feeling (ties by `rng`); every game has one.
+ * chief). The clan with the lowest starting feeling (ties by `rng`) is drawn as the raider, but it
+ * raids from the start only if it is hot-headed or grasping and `START_RAIDER_PCT` comes up;
+ * otherwise the game starts raider-free (#273). Never more than one.
  */
 export function initClans(rng: Rng, setting: ClanSetting = 'random'): ClanState {
   const count = Math.min(setting === 'random' ? rng.int(1, 4) : setting, CLAN_SLOT_IDS.length);
@@ -82,8 +115,10 @@ export function initClans(rng: Rng, setting: ClanSetting = 'random'): ClanState 
   const ids = Object.keys(truth);
   const lowest = Math.min(...ids.map((id) => truth[id]!.feeling));
   const rivals = ids.filter((id) => truth[id]!.feeling === lowest);
-  const rivalId = rivals.length > 1 ? rng.pick(rivals) : (rivals[0] as string);
-  return { setting, truth, rivalId, believed: {}, met: [] };
+  const drawn = rivals.length > 1 ? rng.pick(rivals) : (rivals[0] as string);
+  const fit = RAIDER_TEMPERAMENTS.includes(truth[drawn]!.identity!.temperament);
+  const raids = fit && rng.chance(START_RAIDER_PCT);
+  return { setting, truth, ...(raids ? { rivalId: drawn } : {}), believed: {}, met: [] };
 }
 
 /** Who a clan is: drawn identity, or the fixed legacy clan in saves from before #253. */
@@ -170,6 +205,59 @@ export function moveClans(state: GameState, rng: Rng): void {
     }
     t.feeling = clamp(t.feeling + rng.int(-1, 1), CLAN_FEELING_MIN, CLAN_FEELING_MAX);
   }
+}
+
+/** The stream for who turns raider or stands down in one season; apart from every other stream. */
+export function raiderRng(seed: number, turn: number): Rng {
+  return Rng.fromSeed((clanStreamSeed(seed) ^ 0x72616964 ^ Math.imul(turn + 1, 0xc2b2ae35)) | 0);
+}
+
+/** A clan that is hungry and already sour: its place has thin game and it needs game. */
+function isStarving(state: GameState, id: string, t: ClanTruth): boolean {
+  if (t.feeling >= -15) return false;
+  if (!clanIdentity(state, id)?.needs.includes('game')) return false;
+  return seasonGame(state, t.placeId, (state.turn % 4) as 0 | 1 | 2 | 3) <= 35;
+}
+
+/**
+ * Once per season (#273): with no raider, a clan whose true feeling is at or below
+ * `HOSTILE_FEELING`, or that is starving, may turn raider (`TURN_RAIDER_PCT`); the lowest feeling
+ * goes first. A raider whose true feeling has climbed above `RECOVER_FEELING` stands down. The
+ * gap between the two lines keeps it from flip-flopping. The log speaks only in believed terms:
+ * who saw it, and the clan's name once met, never its feeling. Draws only from `rng`.
+ */
+export function raiderStep(state: GameState, rng: Rng): void {
+  const ids = Object.keys(state.clans.truth).sort();
+  const raiderId = state.clans.rivalId;
+  if (raiderId) {
+    const t = state.clans.truth[raiderId];
+    if (!t || t.feeling > RECOVER_FEELING) {
+      if (t) log(state, 'season', `The ${rivalName(state)} have gone quiet. No smoke, no spears.`);
+      delete state.clans.rivalId;
+      state.rivalStrength = 0;
+    }
+    return;
+  }
+  const candidates = ids.filter((id) => {
+    const t = state.clans.truth[id]!;
+    return t.feeling <= HOSTILE_FEELING || isStarving(state, id, t);
+  });
+  if (!candidates.length) return;
+  const lowest = Math.min(...candidates.map((id) => state.clans.truth[id]!.feeling));
+  const pool = candidates.filter((id) => state.clans.truth[id]!.feeling === lowest);
+  const id = pool.length > 1 ? rng.pick(pool) : (pool[0] as string);
+  if (!rng.chance(TURN_RAIDER_PCT)) return;
+  const t = state.clans.truth[id]!;
+  state.clans.rivalId = id;
+  state.rivalStrength = clamp(t.size, CLAN_SIZE_MIN, CLAN_SIZE_MAX);
+  const seer = whoSaw(state);
+  const who = seer ? `${seer.name} says` : 'Word comes that';
+  log(
+    state,
+    'season',
+    `${who} the ${rivalName(state)} are painting their faces and sharpening spears along the border.`,
+    seer?.id,
+  );
 }
 
 const FEELING_WORDS: readonly [number, string][] = [

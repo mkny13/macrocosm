@@ -101,7 +101,13 @@ function migrateClans(raw: unknown): unknown {
   const g = raw as GameState | null;
   if (!g || g.clans) return g;
   g.clans = initClans(Rng.fromSeed(clanStreamSeed(g.seed)), 'random');
-  const rival = g.clans.truth[g.clans.rivalId];
+  // These saves had a rival band: keep one (the lowest-feeling clan) so they play as before.
+  const ids = Object.keys(g.clans.truth);
+  const lowest = ids.reduce((a, b) =>
+    g.clans.truth[b]!.feeling < g.clans.truth[a]!.feeling ? b : a,
+  );
+  g.clans.rivalId = lowest;
+  const rival = g.clans.truth[lowest];
   if (rival && Number.isFinite(g.rivalStrength)) {
     rival.size = Math.max(1, Math.round(g.rivalStrength));
   }
@@ -115,6 +121,9 @@ function migrateClans(raw: unknown): unknown {
 function migrateRival(raw: unknown): unknown {
   const g = raw as GameState | null;
   if (!g?.clans || g.clans.rivalId) return g;
+  // Only saves from before #253 (fixed clans, no drawn identity) lack a rival by accident; a
+  // newer save without one is a raider-free game (#273) and stays so.
+  if (Object.values(g.clans.truth).some((t) => t.identity)) return g;
   const ids = Object.keys(g.clans.truth).sort();
   g.clans.rivalId = g.clans.truth[LEGACY_RIVAL_ID] ? LEGACY_RIVAL_ID : (ids[0] ?? '');
   return g;

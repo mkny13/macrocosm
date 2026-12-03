@@ -27,7 +27,7 @@ gains standing for it. Neglect empowers subordinates.
 
 New games open with a dramatic preamble and guided walkthrough before handing off to unguided seasonal play:
 
-1. **Narration slides:** 3–5 slides establishing the leader's inheritance, the state of the band, the geography of the Levant (`{here}`), and the threat of the rival clan (`{rival}`, "raiders" until you meet them). Previous/Continue controls allow paging back and forth.
+1. **Narration slides:** 3–5 slides establishing the leader's inheritance, the state of the band, the geography of the Levant (`{here}`), and either the threat of the rival clan (`{rival}`, "raiders" until you meet them) or, in a raider-free game, a calm telling that the neighbours' temper is yours to shape. Previous/Continue controls allow paging back and forth.
 2. **Council introduction:** The initial council (Keeper of Lore and Hunt Master) greet the new leader with in-character dialogue. Players can inspect each advisor's dossier (`AdvisorSheet`) directly from the greeting cards.
 3. **Voice detection:** When running inside `claude.ai` with active voices (`window.claude`), the council introduction explains that talking to advisors is the default way to deal with them (D-044); when outside or voices are inactive, this is cleanly omitted and the game is the plain multiple-choice game.
 4. **Coached matter:** In season 0, a docked walkthrough card explains executive orders, delegation clarity/difficulty, court attention points, and doubtful reports, providing glowing focus highlights on the real UI controls (options, delegates, attention, and end-season button).
@@ -525,10 +525,16 @@ _Agreed with Mike 2026-11-30 (docs/decisions/2026-11-30-neighbouring-clans.md). 
 
 - **Clans are real things in the world.** One to four clans around the band (Random or a number
   chosen on the new-game screen). No clan is fixed: each game draws its clans' names, chiefs and
-  tendencies (temperament) from pools in content, so every game's neighbours differ, and one drawn
-  clan, the one with the lowest starting feeling, is the rival and carries the raids (a raid still
-  needs the band to be weak enough to tempt it). Before first contact the raiders
-  are only "raiders"; after, the text uses the clan's name. Each has a
+  tendencies (temperament) from pools in content, so every game's neighbours differ. **Raiders are
+  optional (#273):** the lowest-feeling clan carries the raids from the start only if it is
+  hot-headed, grasping or proud and a roll comes up (about a third of games start raider-free). With
+  no raider there is no rival growth and no raid. A raider-free game can still get one: a clan whose
+  true feeling falls to the hostile line (insults, refused marriages, feuds, failed meets), or that
+  is starving and already sour, may turn raider, announced through whoever saw it. A raider whose
+  feeling climbs well past a higher line stands down. At most one raider at a time. A raid still
+  needs the band to be weak enough to tempt it. Before first contact the raiders
+  are only "raiders"; after, the text uses the clan's name. With no raider, the intro, arrivals and
+  briefings say nothing of one. Each has a
   name, a chief with a motivator, a size, needs (game, water, wives, allies) and a hidden feeling
   toward the band. Like places, the chief sees only the believed version: what scouts and the
   speaker have said. The map of reports shows where each clan was last said to be.

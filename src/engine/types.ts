@@ -129,8 +129,11 @@ export interface ClanState {
   /** The new-game choice, stored so saves replay. */
   setting: ClanSetting;
   truth: Record<string, ClanTruth>;
-  /** The clan that carries the raids (`rivalStrength` is mirrored into its size). */
-  rivalId: string;
+  /**
+   * The clan that carries the raids (`rivalStrength` is mirrored into its size). Absent when no
+   * clan raids (#273); then `rivalStrength` is 0. At most one raider at a time.
+   */
+  rivalId?: string;
   believed: Record<string, ClanBelief | undefined>;
   /** Clan ids the band has met. */
   met: string[];

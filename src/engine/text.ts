@@ -7,7 +7,7 @@ import {
   type OptionDef,
   SET_PIECES,
 } from '../content/index.ts';
-import { clanIdentity, clanName, rivalName } from './clans.ts';
+import { clanIdentity, clanName, hasRaider, rivalName } from './clans.ts';
 import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta } from './types.ts';
 
 // Deterministic text templates. A future LLM layer may rephrase these, but it
@@ -29,6 +29,15 @@ export function fill(
     .replaceAll('{clan}', clanId ? clanName(state, clanId) : 'a neighbouring clan')
     .replace(/\{clan:([\w-]+)\}/g, (_, id: string) => clanName(state, id))
     .replace(/\{chief:([\w-]+)\}/g, (_, id: string) => clanIdentity(state, id)?.chief.name ?? id);
+}
+
+/** An intro slide as the player reads it: the calm telling when no clan raids at the start. */
+export function introSlideText(
+  state: GameState,
+  slide: { title: string; body: string; calm?: { title: string; body: string } },
+): { title: string; body: string } {
+  const s = !hasRaider(state) && slide.calm ? slide.calm : slide;
+  return { title: fill(s.title, state), body: fill(s.body, state) };
 }
 
 const OUTCOME_WORDS: Record<Outcome, string> = {

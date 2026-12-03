@@ -360,7 +360,7 @@ export const clanStateSchema = z.object({
       memories: z.array(clanMemorySchema),
     }),
   ),
-  rivalId: z.string(),
+  rivalId: z.string().optional(),
   believed: z.record(
     z.string(),
     z

@@ -27,7 +27,7 @@
       "appoint-huntmaster",
       "appoint-speaker"
     ],
-    "length": 23343
+    "length": 23377
   },
   "ROAD_BRIEFINGS": {
     "ids": [
@@ -60,6 +60,6 @@
       "Council requires a Speaker to Strangers",
       "Speaker to Strangers office opens"
     ],
-    "length": 861
+    "length": 895
   }
 }

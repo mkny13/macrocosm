@@ -7,7 +7,10 @@ import {
   clanContactStep,
   clanReportRng,
   clanSeasonRng,
+  hasRaider,
   moveClans,
+  raiderRng,
+  raiderStep,
   rivalName,
 } from './clans.ts';
 import { court } from './court.ts';
@@ -60,11 +63,12 @@ export function endSeason(state: GameState, rng: Rng): void {
   updatePlaceDepletion(state);
   processTravel(state, rng);
   threats(state, rng);
+  raiderStep(state, raiderRng(state.seed, state.turn));
   resolveEnvironment(state, rng);
   arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
   court(state, rng);
-  // After every rival change this season, so the rival clan's size mirrors rivalStrength.
+  // After every rival change this season (raiderStep included), so the rival clan's size mirrors rivalStrength.
   voicesStep(state, voiceSeasonRng(state.seed, state.turn));
   claimsStep(state, voiceClaimRng(state.seed, state.turn));
   moveClans(state, clanSeasonRng(state.seed, state.turn));
@@ -221,6 +225,8 @@ function upkeep(state: GameState, rng: Rng): void {
 }
 
 function threats(state: GameState, rng: Rng): void {
+  // No raider, no growth and no raids (#273); one may turn up later in `raiderStep`.
+  if (!hasRaider(state)) return;
   state.rivalStrength = clamp(state.rivalStrength + rng.int(0, 3), 0, 999);
   const r = state.resources;
   const defense =

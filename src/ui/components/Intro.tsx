@@ -10,6 +10,7 @@ import {
   type Character,
   fill,
   type GameState,
+  introSlideText,
   OFFICE_TITLE,
 } from '../../engine/index.ts';
 import { AdvisorSheet } from './AdvisorSheet.tsx';
@@ -59,6 +60,7 @@ export function Intro({
 
   const startingAdvisors = state.characters.filter((c) => c.alive);
   const currentSlide = INTRO_BEATS[slideIdx] ?? INTRO_BEATS[0]!;
+  const slideText = introSlideText(state, currentSlide);
 
   return (
     <div
@@ -79,8 +81,8 @@ export function Intro({
           </div>
 
           <div className="paper intro-slide-paper" data-testid="intro-slide">
-            <h2>{fill(currentSlide.title, state)}</h2>
-            <p className="intro-body">{fill(currentSlide.body, state)}</p>
+            <h2>{slideText.title}</h2>
+            <p className="intro-body">{slideText.body}</p>
 
             <div className="intro-controls">
               <button
