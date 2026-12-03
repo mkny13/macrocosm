@@ -11,6 +11,13 @@ import { yearOf } from './log.ts';
 import { applyResources, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';
+import {
+  lapseMeet,
+  meetCandidates,
+  negotiationStep,
+  reduceMeetChoice,
+  startMeet,
+} from './trading.ts';
 import type {
   Action,
   ActiveSetPiece,
@@ -25,13 +32,21 @@ export function canTriggerSetPiece(state: GameState, def: SetPieceDef): boolean 
   if (state.setPiece) return false;
   if (def.era !== state.era) return false;
   if (state.world?.travel) return false;
+  if (def.clanMeet) {
+    return matchesCondition(state, def.when) && meetCandidates(state, def).length > 0;
+  }
   const year = yearOf(state.turn);
   const flag = `setpiece:${def.id}:${year}`;
   if (state.flags.includes(flag)) return false;
   return matchesCondition(state, def.when);
 }
 
-export function triggerSetPiece(state: GameState, _rng: Rng, defId = 'the-great-hunt'): void {
+export function triggerSetPiece(state: GameState, rng: Rng, defId = 'the-great-hunt'): void {
+  const meet = getSetPiece(defId);
+  if (meet?.clanMeet) {
+    startMeet(state, meet, rng);
+    return;
+  }
   const year = yearOf(state.turn);
   const flag = `setpiece:${defId}:${year}`;
   if (!state.flags.includes(flag)) {
@@ -68,6 +83,9 @@ export function getSetPieceStep(
 ): SetPieceStepDef | undefined {
   const step = def.steps[stepIndex];
   if (!step) return undefined;
+  if (def.clanMeet && state.setPiece?.defId === def.id) {
+    return negotiationStep(state, step, state.setPiece);
+  }
   const hunter = living(state).find((c) => c.office === 'huntmaster');
   const hunterName = hunter?.name ?? 'The huntmaster';
 
@@ -126,6 +144,10 @@ export function resolveSetPiece(
   def: SetPieceDef,
   active: ActiveSetPiece,
 ): SetPieceResolution {
+  if (def.clanMeet) {
+    lapseMeet(state, active);
+    return active.resolution!;
+  }
   // Generic option extraction across all steps
   const chosenOptions: SetPieceOptionDef[] = [];
   for (let i = 0; i < def.steps.length; i++) {
@@ -363,6 +385,17 @@ export function reduceSetPieceChoice(
   if (!step) return false;
   const option = step.options.find((o) => o.id === action.optionId);
   if (!option) return false;
+
+  if (def.clanMeet) {
+    return reduceMeetChoice(
+      state,
+      def,
+      state.setPiece,
+      action.stepIndex,
+      action.optionId,
+      action.roleCharacterId,
+    );
+  }
 
   // Validate roleCharacterId if specified
   if (action.roleCharacterId !== undefined && action.roleCharacterId !== 'chief') {

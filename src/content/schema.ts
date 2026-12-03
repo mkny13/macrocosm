@@ -389,6 +389,16 @@ export const setPieceOptionSchema = z
     partial: effectsSchema.default({}),
     failure: effectsSchema.default({}),
     outcomeText: z.string().min(1).optional(),
+    /** A trading-meet offer: what it costs, how much a clan values it, and the needs it answers. */
+    trade: z
+      .object({
+        kind: z.enum(['goods', 'rite', 'promise']),
+        cost: z.number().int().min(0).default(0),
+        value: z.number().int().min(1),
+        fits: z.array(z.enum(['game', 'water', 'marriages', 'allies'])).min(1),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -398,6 +408,8 @@ export const setPieceStepSchema = z
     title: z.string().min(1),
     prompt: z.string().min(1),
     options: z.array(setPieceOptionSchema).default([]),
+    /** `negotiation` steps are shaped by the clan across the table (docs/decisions trading-meet). */
+    kind: z.enum(['standard', 'negotiation']).optional(),
   })
   .strict();
 
@@ -408,6 +420,11 @@ export const setPieceDefSchema = z
     era: z.enum(['tribal', 'chiefdom']),
     when: conditionSchema.default({}),
     steps: z.array(setPieceStepSchema).min(1),
+    /** A meet with a met clan: starts when one is near, tolerable, and not seen for `cooldown` seasons. */
+    clanMeet: z
+      .object({ cooldown: z.number().int().min(1), minFeeling: z.number().int() })
+      .strict()
+      .optional(),
     resolutionSummary: z.string().optional(),
   })
   .strict();

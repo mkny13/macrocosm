@@ -32,6 +32,7 @@ import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece
 import { resolveStanding } from './standing.ts';
 import { exposureText, fill, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
+import { clanMeetRng } from './trading.ts';
 import type { GameState, Office, Pending, Resolution, Resources } from './types.ts';
 import { tendVentures } from './ventures.ts';
 import {
@@ -88,7 +89,7 @@ export function endSeason(state: GameState, rng: Rng): void {
 function checkSetPieces(state: GameState, rng: Rng): void {
   for (const sp of SET_PIECES) {
     if (canTriggerSetPiece(state, sp)) {
-      triggerSetPiece(state, rng, sp.id);
+      triggerSetPiece(state, sp.clanMeet ? clanMeetRng(state.seed, state.turn) : rng, sp.id);
       break;
     }
   }
