@@ -388,6 +388,8 @@ export interface LogEntry {
   venture?: string;
   /** Standing order report flag. */
   standing?: boolean;
+  /** Set on the result of a trading meet, so the season summary lists it. */
+  trade?: true;
 }
 
 export type GameStatus =

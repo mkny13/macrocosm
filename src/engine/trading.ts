@@ -208,6 +208,8 @@ function finish(
   applyResources(state.resources, fx.resources);
   applyResources(state.believed, fx.resources);
   log(state, 'report', text, by);
+  const entry = state.log[state.log.length - 1];
+  if (entry) entry.trade = true;
   const good = trade === 'accepted';
   active.resolution = {
     outcome: good ? 'success' : 'failure',
@@ -258,6 +260,8 @@ function accept(state: GameState, active: ActiveSetPiece, neg: Negotiation): voi
     recordClanMemory(state, id, 'debt', `${state.tribeName} promised them aid, and owes it.`, 5);
   } else if (fit) {
     recordClanMemory(state, id, 'gift', `${state.tribeName} gave them what they needed.`, 3);
+  } else {
+    recordClanMemory(state, id, 'gift', `${state.tribeName} struck a fair trade with them.`, 1);
   }
   const speaker = neg.speakerId ? byId(state, neg.speakerId) : undefined;
   const gave =

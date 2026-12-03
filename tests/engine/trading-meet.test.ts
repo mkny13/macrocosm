@@ -135,6 +135,22 @@ describe('a meet end to end', () => {
     expect(s.clans.truth[CLAN.id]!.memories.some((m) => m.kind === 'debt')).toBe(true);
   });
 
+  it('every accepted trade is remembered by the clan and flagged for the season summary', () => {
+    for (const offer of ['goods-small', 'goods-large', 'rite', 'promise']) {
+      const s = setup();
+      start(s);
+      choose(s, offer);
+      choose(s, 'accept');
+      expect(s.clans.truth[CLAN.id]!.memories.length, offer).toBeGreaterThan(0);
+      expect(s.log.some((l) => l.trade === true && l.turn === s.turn), offer).toBe(true);
+    }
+    const w = setup();
+    start(w);
+    choose(w, 'goods-small');
+    choose(w, 'walk');
+    expect(w.log.some((l) => l.trade === true)).toBe(true);
+  });
+
   it('walking away costs a little feeling and trades nothing', () => {
     const s = setup();
     start(s);

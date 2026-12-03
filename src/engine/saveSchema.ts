@@ -209,6 +209,7 @@ export const logEntrySchema = z.object({
   bent: z.string().optional(),
   venture: z.string().optional(),
   standing: z.boolean().optional(),
+  trade: z.literal(true).optional(),
 });
 
 export const gameStatusSchema = z.union([

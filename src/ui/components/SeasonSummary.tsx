@@ -179,7 +179,7 @@ export function SeasonSummary({
   );
   const seasonalEvents = state.log.filter(
     (e) =>
-      e.turn === prevTurn && (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census'),
+      e.turn === prevTurn && (e.kind === 'threat' || e.kind === 'whisper' || e.kind === 'census' || e.trade),
   );
 
   return (
@@ -271,7 +271,13 @@ export function SeasonSummary({
                     {speaker && <Portrait c={speaker} size={28} badge={false} />}
                     <div className="event-text">
                       <span className="event-kind-tag">
-                        {e.kind === 'threat' ? 'Raid' : e.kind === 'whisper' ? 'Whisper' : 'Census'}
+                        {e.trade
+                          ? 'Trade'
+                          : e.kind === 'threat'
+                            ? 'Raid'
+                            : e.kind === 'whisper'
+                              ? 'Whisper'
+                              : 'Census'}
                       </span>
                       <span>{e.text}</span>
                     </div>
