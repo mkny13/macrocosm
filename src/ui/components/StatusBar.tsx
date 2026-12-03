@@ -1,5 +1,6 @@
 import type { GameState } from '../../engine/index.ts';
 import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
+import { type VoiceMark, voiceMarks } from '../../engine/voices.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { Tip } from './Tip.tsx';
@@ -8,6 +9,13 @@ import './StatusBar.css';
 const SEASON_ICON: IconName[] = ['sprout', 'sun', 'falling-leaf', 'snowflake-1'];
 
 const ATTRIBUTION = ' As reported by your council (as you were told), not what you see.';
+
+function voiceTip(m: VoiceMark): string {
+  const said = m.claim
+    ? `${m.claim.advisorName} last spoke for ${m.name}, and called them ${m.claim.words}.`
+    : `No one has spoken for ${m.name} lately.`;
+  return `${m.name}: ${m.words}. ${said}${ATTRIBUTION}`;
+}
 
 export function StatusBar({
   state,
@@ -92,6 +100,22 @@ export function StatusBar({
           <Icon name="tied-scroll" size={16} /> {b.knowledge}
         </span>
       </Tip>
+      {voiceMarks(state).map((m) => (
+        <Tip key={m.id} content={voiceTip(m)}>
+          <span
+            className="chip voice-mark"
+            data-voice={m.id}
+            data-mood={m.believedMood}
+            role="img"
+            aria-label={voiceTip(m)}
+          >
+            <span className="voice-pip" aria-hidden="true">
+              {m.believedMood < -1 ? '▾' : m.believedMood > 1 ? '▴' : '•'}
+            </span>{' '}
+            {m.name.replace(/^the /, '')}
+          </span>
+        </Tip>
+      ))}
       {phone && (
         <Tip content="Attention: how many advisors you can personally deal with this season (praise, reward, rebuke, banish). Refills each season.">
           <span className="attention">
