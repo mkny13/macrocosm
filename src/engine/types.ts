@@ -703,4 +703,6 @@ export interface JudgedAction {
   clan?: { kind: ClanMemoryKind; weight: number };
   /** Parley only: a clan thread the meet ends, or one it opens (tagged to the parley's clan). */
   endThreadId?: string;
+  /** Parley only (#262): the chief rose to leave without speaking with the other chief. */
+  left?: boolean;
 }
