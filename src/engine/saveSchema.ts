@@ -209,6 +209,7 @@ export const logEntrySchema = z.object({
   bent: z.string().optional(),
   venture: z.string().optional(),
   standing: z.boolean().optional(),
+  trade: z.literal(true).optional(),
 });
 
 export const gameStatusSchema = z.union([
@@ -272,6 +273,18 @@ export const setPieceResolutionSchema = z.object({
   diverted: z.boolean(),
   lied: z.boolean(),
   chiefInjured: z.boolean().optional(),
+  trade: z.enum(['accepted', 'walked', 'lapsed']).optional(),
+});
+
+export const negotiationSchema = z.object({
+  offerId: z.string(),
+  speakerId: z.string().optional(),
+  give: z.object({ resource: z.enum(['food', 'knowledge']), amount: z.number().int() }),
+  reading: z.string(),
+  priceNote: z.string().optional(),
+  pushes: z.number().int(),
+  raised: z.number().int(),
+  stiffened: z.boolean().optional(),
 });
 
 export const activeSetPieceSchema = z.object({
@@ -279,6 +292,8 @@ export const activeSetPieceSchema = z.object({
   stepIndex: z.number().int(),
   choices: z.record(z.string(), setPieceChoiceSchema),
   resolution: setPieceResolutionSchema.optional(),
+  clanId: z.string().optional(),
+  negotiation: negotiationSchema.optional(),
 });
 
 export const chronicleEntrySchema = z.object({
@@ -358,6 +373,7 @@ export const clanStateSchema = z.object({
       size: z.number().int(),
       feeling: z.number().int(),
       memories: z.array(clanMemorySchema),
+      lastMeet: z.number().int().optional(),
     }),
   ),
   rivalId: z.string(),

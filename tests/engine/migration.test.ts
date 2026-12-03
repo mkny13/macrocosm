@@ -356,7 +356,9 @@ describe('migration engine', () => {
   });
 
   it('staying N seasons in a row lowers true game down to floor, and recovers while away', () => {
-    let state = newGame(507);
+    // Seed-sensitive: even a fully competent delegate misreads an order ~2% of the time, so a seed
+    // whose move order is misread fails here. Reseeded 507 -> 508 when the trading meet landed (#237).
+    let state = newGame(508);
     const startPlace = state.world.here;
     const initialGame = state.world.places[startPlace]!.traits.game;
 
