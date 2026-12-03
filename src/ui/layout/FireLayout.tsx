@@ -30,6 +30,7 @@ export function FireLayout({
   council,
   inert,
   councilRequest = 0,
+  replaying = false,
 }: {
   state: GameState;
   phone: boolean;
@@ -40,6 +41,8 @@ export function FireLayout({
   inert?: boolean;
   /** Bump to bring the council pane forward on phones (an advisor was opened elsewhere). */
   councilRequest?: number;
+  /** A season replay is playing: phones bring the camp forward to watch it, then the council back. */
+  replaying?: boolean;
 }) {
   const badge = councilBadgeCount(state);
   const [tab, setTab] = useState<FireTab>(badge > 0 ? 'council' : 'camp');
@@ -53,6 +56,13 @@ export function FireLayout({
   useEffect(() => {
     if (councilRequest > 0) setTab('council');
   }, [councilRequest]);
+
+  const wasReplaying = useRef(false);
+  useEffect(() => {
+    if (replaying) setTab('camp');
+    else if (wasReplaying.current && badge > 0) setTab('council');
+    wasReplaying.current = replaying;
+  }, [replaying, badge]);
 
   if (!phone) {
     return (

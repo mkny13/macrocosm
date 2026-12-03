@@ -475,3 +475,25 @@ describe('computeMapLayout (phone map)', () => {
     }
   });
 });
+
+describe('MapOfReports away parties (#295)', () => {
+  it('marks a scouting party on the route toward its target, only while away', () => {
+    const state = newGame(42);
+    const target = Object.keys(state.world.believed).find((id) => id !== state.world.here)!;
+    const props = {
+      believed: state.world.believed,
+      here: state.world.here,
+      characters: state.characters,
+      turn: state.turn,
+    };
+    const { container, rerender } = render(<MapOfReports {...props} />);
+    expect(container.querySelectorAll('.away-marker').length).toBe(0);
+    rerender(
+      <MapOfReports
+        {...props}
+        away={[{ kind: 'scout', leaderId: state.characters[0]!.id, toPlaceId: target }]}
+      />,
+    );
+    expect(container.querySelectorAll('.away-marker').length).toBe(1);
+  });
+});

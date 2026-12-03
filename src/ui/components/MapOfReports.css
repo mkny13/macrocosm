@@ -314,3 +314,12 @@
     transition: none;
   }
 }
+
+/* A party the chief saw leave, on the route toward where it was sent (#295). */
+.away-dot {
+  fill: var(--paper);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}

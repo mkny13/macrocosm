@@ -52,6 +52,15 @@ export function triggerSetPiece(state: GameState, _rng: Rng, defId = 'the-great-
   });
 }
 
+/** Remember who led the hunters out this season, so the chief still sees them away after it ends. */
+function noteHuntParty(state: GameState, defId: string): void {
+  const sp = state.setPiece;
+  if (!sp || !defId.includes('hunt')) return;
+  const lead = Object.values(sp.choices).find((c) => c.roleCharacterId)?.roleCharacterId;
+  const leaderId = lead ?? living(state).find((c) => c.office === 'huntmaster')?.id;
+  if (leaderId) state.huntParty = { leaderId, turn: state.turn };
+}
+
 export function getSetPieceStep(
   state: GameState,
   def: SetPieceDef,
@@ -366,6 +375,7 @@ export function reduceSetPieceChoice(
     roleCharacterId: action.roleCharacterId,
   };
 
+  noteHuntParty(state, def.id);
   const isLastStep = action.stepIndex >= def.steps.length - 1;
   const isPenultimateStep = action.stepIndex === def.steps.length - 2;
 

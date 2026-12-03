@@ -210,6 +210,16 @@ export interface Observed {
   warriors: ObservedSight;
   food: ObservedSight;
   cohesion: ObservedSight;
+  /** Parties the chief saw leave and has not seen return (#295). Never where they truly are. */
+  away: AwayParty[];
+}
+
+/** A party the chief watched leave: figures led by an advisor. No count; no truth about outcome. */
+export interface AwayParty {
+  kind: 'hunt' | 'scout' | 'war' | 'other';
+  leaderId: string;
+  /** Where the order said they were going, when it named a place. */
+  toPlaceId?: string;
 }
 
 export type Outcome = 'success' | 'partial' | 'failure';
@@ -496,6 +506,8 @@ export interface GameState {
   setPiece?: ActiveSetPiece;
   /** Turn each target was last inspected by the chief. Absent on old saves. */
   inspectedAt?: Partial<Record<InspectTarget, number>>;
+  /** The hunters the chief saw ride out this season; they come home when it turns (#295). */
+  huntParty?: { leaderId: string; turn: number };
 }
 
 export interface SetPieceChoice {

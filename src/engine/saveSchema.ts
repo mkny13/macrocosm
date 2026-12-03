@@ -426,4 +426,5 @@ export const gameStateSchema = z.object({
       sick: z.number().int().optional(),
     })
     .optional(),
+  huntParty: z.object({ leaderId: z.string(), turn: z.number().int() }).optional(),
 });

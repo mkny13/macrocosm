@@ -367,6 +367,7 @@ export function App() {
       trail={state.world.trail ?? []}
       clans={metClanMarks(state)}
       band={replay?.band ?? null}
+      away={observe(state).away}
     />
   );
 
@@ -426,6 +427,7 @@ export function App() {
         phone={isPhone}
         view={view}
         inert={showSummary}
+        replaying={replay !== null}
         camp={
           <Scene
             state={state}
