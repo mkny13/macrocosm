@@ -12,13 +12,17 @@ import {
   byId,
   createCharacter,
   living,
+  OFFICE_TITLE,
+  rollImpressions,
   rollQuirks,
 } from './characters.ts';
+import { createAppointmentPending } from './lifecycle.ts';
 import { log } from './log.ts';
 import { getNeighbors } from './places.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import type {
+  Candidate,
   Character,
   ClanBelief,
   ClanIdentity,
@@ -869,18 +873,63 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
     if (memories.length >= MAX_MEMORIES_PER_CHARACTER) break;
   }
 
-  // Fill a vacant office if one exists (a council seat); otherwise a plain council member.
+  // If a council office is vacant, put the chief forward as an appointment candidate backed by the
+  // joined voice; otherwise seat them directly as a plain council member (`elder`).
   const vacantOffice = ALL_OFFICES.find(
     (o) => !state.characters.some((c) => c.alive && c.office === o),
   );
-  const office = vacantOffice ?? 'elder';
   if (vacantOffice) {
-    // If an appointment was open for this office, the newcomer chief takes the seat.
-    state.pending = state.pending.filter((p) => !(p.candidates && p.office === vacantOffice));
-  }
-  const talent = rng.pick(ALL_OFFICES.filter((o) => o !== office));
+    const traits = newcomerTraits(rng);
+    const talent = rng.pick(ALL_OFFICES.filter((o) => o !== vacantOffice));
+    const quirks = rollQuirks(rng);
+    const impressions = rollImpressions(rng, traits, motivator);
+    const cand: Candidate = {
+      id: `cand-${state.nextId++}`,
+      name: def.chief.name,
+      office: vacantOffice,
+      traits,
+      motivator,
+      talents: [talent],
+      quirks,
+      backer: { kind: 'voice', id: voiceId, name: def.name },
+      impressions,
+      clanId,
+      memories,
+    };
 
-  const chief = createCharacter(rng, state, office, {
+    createAppointmentPending(state, rng, vacantOffice);
+    const pending = state.pending.find(
+      (p) => p.office === vacantOffice || p.briefingId === `appoint-${vacantOffice}`,
+    );
+    if (pending) {
+      pending.candidates = [...(pending.candidates ?? []), cand];
+      pending.options = [
+        ...(pending.options ?? []),
+        {
+          id: cand.id,
+          label: `Appoint ${cand.name} (${cand.backer.name})`,
+          clarity: 100,
+          difficulty: 0,
+          delegates: [vacantOffice],
+          tempts: [],
+          success: {},
+          partial: {},
+          failure: {},
+          done: `appointed ${cand.name} as ${OFFICE_TITLE[vacantOffice]}`,
+        },
+      ];
+    }
+
+    log(
+      state,
+      'season',
+      `${def.chief.name} of ${def.name} stands for ${OFFICE_TITLE[vacantOffice]}, and their people join our fires.`,
+    );
+    return;
+  }
+
+  const talent = rng.pick(ALL_OFFICES.filter((o) => o !== 'elder'));
+  const chief = createCharacter(rng, state, 'elder', {
     name: def.chief.name,
     traits: newcomerTraits(rng),
     motivator,

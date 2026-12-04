@@ -73,8 +73,25 @@ export const characterSchema = z.object({
   experience: z.number().int(),
 });
 
+const memorySchema = z.object({
+  id: z.string(),
+  kind: z.enum([
+    'rebuked',
+    'praised',
+    'rewarded',
+    'passed_over',
+    'credit_taken',
+    'betrayed',
+    'promised',
+  ]),
+  targetId: z.string().optional(),
+  summary: z.string(),
+  turn: z.number().int(),
+  weight: z.number().int(),
+});
+
 export const candidateBackerSchema = z.object({
-  kind: z.enum(['advisor', 'faction']),
+  kind: z.enum(['advisor', 'faction', 'voice']),
   id: z.string(),
   name: z.string(),
 });
@@ -88,6 +105,8 @@ export const candidateSchema = z.object({
   talents: z.array(officeSchema),
   backer: candidateBackerSchema,
   impressions: z.array(z.string()),
+  clanId: z.string().optional(),
+  memories: z.array(memorySchema).optional(),
 });
 
 export const resourcesSchema = z.object({
