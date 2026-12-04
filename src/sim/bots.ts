@@ -213,6 +213,57 @@ function standingActions(
   return out;
 }
 
+function pickSensibleOption(
+  state: GameState,
+  rng: Rng,
+  b: (typeof BRIEFINGS)[number] | undefined,
+  options: NonNullable<(typeof BRIEFINGS)[number]['options']>,
+) {
+  if (b?.routeOptions) {
+    // Believed info only: move when a neighbour's believed game is clearly better or here is worn out.
+    const hereGame = state.world.believed[state.world.here]?.traits.game ?? 50;
+    const best = options
+      .filter((o) => o.id.startsWith('move:'))
+      .map((o) => ({ o, game: state.world.believed[o.id.slice(5)]?.traits.game ?? 0 }))
+      .sort((x, y) => y.game - x.game || x.o.id.localeCompare(y.o.id))[0];
+    const shouldMove = best && (hereGame <= 30 || best.game >= hereGame + 10);
+    return shouldMove ? best.o : (options.find((o) => o.id === 'stay') ?? options[0]!);
+  }
+  if (b?.joinRequest) {
+    return (
+      options.find((o) => o.id === (state.believed.food >= 20 ? 'accept' : 'refuse')) ?? options[0]!
+    );
+  }
+  if (b?.id === 'clan-gathering') {
+    return (
+      options.find((o) => o.id === (state.believed.food >= 40 ? 'host' : 'demand')) ?? options[0]!
+    );
+  }
+  const friendly = options.filter((o) => {
+    const c = o.success.clan;
+    return c && c.weight > 0 && (c.kind === 'gift' || c.kind === 'marriage' || c.kind === 'join');
+  });
+  if (friendly.length > 0) return rng.pick(friendly);
+  return rng.pick(options);
+}
+
+/** Order candidates by burnout, load, domain fit, perceived competence, and id. */
+function compareDelegateCandidates(
+  a: GameState['characters'][number],
+  b: GameState['characters'][number],
+  assigned: Map<string, number>,
+  primaryOffice: string | undefined,
+): number {
+  const burnDiff = (a.burnout ? 1 : 0) - (b.burnout ? 1 : 0);
+  if (burnDiff !== 0) return burnDiff;
+  const loadDiff = (assigned.get(a.id) ?? 0) - (assigned.get(b.id) ?? 0);
+  if (loadDiff !== 0) return loadDiff;
+  const natDiff = (primaryOffice === b.office ? 1 : 0) - (primaryOffice === a.office ? 1 : 0);
+  if (natDiff !== 0) return natDiff;
+  const compDiff = b.perceived.competence - a.perceived.competence;
+  return compDiff !== 0 ? compDiff : a.id.localeCompare(b.id);
+}
+
 /** Distributes tasks across eligible council members to avoid overloading any single advisor. */
 export const sensibleBot: Bot = (state, rng) => {
   if (crisisPending(state)) return [sensibleCrisisAnswer(state)];
@@ -251,42 +302,14 @@ export const sensibleBot: Bot = (state, rng) => {
     const b = BRIEFINGS.find((x) => x.id === p.briefingId);
     const options = p.options ?? b?.options ?? [];
     if (options.length === 0) return [];
-    let opt = options[0] as (typeof options)[number];
-
-    if (b?.routeOptions) {
-      // Believed info only: move when a neighbour's believed game is clearly better or here is worn out.
-      const hereGame = state.world.believed[state.world.here]?.traits.game ?? 50;
-      const best = options
-        .filter((o) => o.id.startsWith('move:'))
-        .map((o) => ({ o, game: state.world.believed[o.id.slice(5)]?.traits.game ?? 0 }))
-        .sort((x, y) => y.game - x.game || x.o.id.localeCompare(y.o.id))[0];
-      const shouldMove = best && (hereGame <= 30 || best.game >= hereGame + 10);
-      opt = shouldMove ? best.o : (options.find((o) => o.id === 'stay') ?? opt);
-    } else {
-      opt = rng.pick(options);
-    }
+    const opt = pickSensibleOption(state, rng, b, options);
     const canDo = council.filter((c) => opt.delegates.includes(c.office));
     const candidates = canDo.length > 0 ? canDo : council;
 
     // Pick candidate avoiding burnout, then lowest assigned load, then natural fit / competence
-    const sorted = [...candidates].sort((a, b) => {
-      const burnA = a.burnout ? 1 : 0;
-      const burnB = b.burnout ? 1 : 0;
-      if (burnA !== burnB) return burnA - burnB;
-
-      const loadA = assigned.get(a.id) ?? 0;
-      const loadB = assigned.get(b.id) ?? 0;
-      if (loadA !== loadB) return loadA - loadB;
-
-      const natA = opt.delegates[0] === a.office ? 1 : 0;
-      const natB = opt.delegates[0] === b.office ? 1 : 0;
-      if (natA !== natB) return natB - natA;
-
-      const compDiff = b.perceived.competence - a.perceived.competence;
-      if (compDiff !== 0) return compDiff;
-
-      return a.id.localeCompare(b.id);
-    });
+    const sorted = [...candidates].sort((a, b) =>
+      compareDelegateCandidates(a, b, assigned, opt.delegates[0]),
+    );
 
     // Road hazards go to the march leader, the natural delegate on the road.
     const leader = b?.when.hazard

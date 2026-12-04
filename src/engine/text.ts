@@ -7,7 +7,14 @@ import {
   type OptionDef,
   SET_PIECES,
 } from '../content/index.ts';
-import { clanIdentity, clanName, hasRaider, rivalName } from './clans.ts';
+import {
+  clanIdentity,
+  clanName,
+  formatClanList,
+  gatheringGuests,
+  hasRaider,
+  rivalName,
+} from './clans.ts';
 import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta } from './types.ts';
 
 // Deterministic text templates. A future LLM layer may rephrase these, but it
@@ -26,6 +33,7 @@ export function fill(
     .replaceAll('{leader}', state.leaderName)
     .replaceAll('{rival}', rivalName(state))
     .replaceAll('{here}', herePlace)
+    .replaceAll('{guests}', formatClanList(state, gatheringGuests(state)))
     .replaceAll('{clan}', clanId ? clanName(state, clanId) : 'a neighbouring clan')
     .replace(/\{clan:([\w-]+)\}/g, (_, id: string) => clanName(state, id))
     .replace(/\{chief:([\w-]+)\}/g, (_, id: string) => clanIdentity(state, id)?.chief.name ?? id);
