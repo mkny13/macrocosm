@@ -9,6 +9,9 @@ import {
   clanName,
   clanReportRng,
   clanSeasonRng,
+  formatClanList,
+  GATHERING_MIN_GUESTS,
+  gatheringGuests,
   hasRaider,
   joinRequestReady,
   moveClans,
@@ -363,14 +366,18 @@ function census(state: GameState, rng: Rng): void {
 function checkEnd(state: GameState): void {
   if (state.status.kind !== 'playing') return;
   const r = state.resources;
+  const guests = gatheringGuests(state);
   if (
     state.flags.includes('clans-joined') &&
+    guests.length >= GATHERING_MIN_GUESTS &&
     r.population >= WIN_POPULATION &&
     !state.triumphs.some((t) => t.id === TRIUMPH_GATHERING)
   ) {
     state.triumphs.push({ id: TRIUMPH_GATHERING, turn: state.turn });
     state.activeTriumph = TRIUMPH_GATHERING;
-    log(state, 'era', `The clans unite under ${state.leaderName}. A chiefdom is born.`);
+    const names = formatClanList(state, guests);
+    const lead = names.charAt(0).toUpperCase() + names.slice(1);
+    log(state, 'era', `${lead} unite under ${state.leaderName}. A chiefdom is born.`);
   }
 
   if (r.population < 15) {

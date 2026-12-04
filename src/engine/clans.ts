@@ -100,6 +100,85 @@ export const REFUSAL_FEELING_WEIGHT = 8;
 /** #239: feeling a joined clan records (a join memory weight; moot once they are part of us). */
 export const JOIN_FEELING_WEIGHT = 5;
 
+/** #240: minimum true feeling for a met clan to count as warm for the Gathering of Clans. */
+export const GATHERING_WARM_FEELING = 20;
+/** #240: minimum number of warm, kin, or joined met clans needed for the Gathering of Clans. */
+export const GATHERING_MIN_GUESTS = 2;
+
+/** #240: met clans that are warm, kin (marriage memory), or joined. Engine-side truth only. */
+export function gatheringGuests(state: GameState): string[] {
+  return Object.keys(state.clans.truth)
+    .sort()
+    .filter((id) => {
+      if (!state.clans.met.includes(id)) return false;
+      const t = state.clans.truth[id];
+      if (!t || t.status === 'gone') return false;
+      return (
+        t.status === 'joined' ||
+        t.feeling >= GATHERING_WARM_FEELING ||
+        t.memories.some((m) => m.kind === 'marriage')
+      );
+    });
+}
+
+/** #240: met free clans holding a grudge that may come to make trouble at the Gathering. */
+export function gatheringGrudges(state: GameState): string[] {
+  const guests = new Set(gatheringGuests(state));
+  return Object.keys(state.clans.truth)
+    .sort()
+    .filter((id) => {
+      if (guests.has(id) || !state.clans.met.includes(id)) return false;
+      const t = state.clans.truth[id];
+      if (!t || t.status === 'gone' || t.status === 'joined') return false;
+      return (
+        t.feeling <= -20 ||
+        id === state.clans.rivalId ||
+        (t.feeling < 0 &&
+          t.memories.some((m) => m.kind === 'insult' || m.kind === 'raid' || m.kind === 'refusal'))
+      );
+    });
+}
+
+/** #240: total positive goodwill among Gathering guests. */
+export function gatheringGoodwill(state: GameState): number {
+  return gatheringGuests(state).reduce(
+    (sum, id) => sum + Math.max(0, state.clans.truth[id]?.feeling ?? 0),
+    0,
+  );
+}
+
+/** #240: hosting success bonus from total guest goodwill (integer, capped at 30). */
+export function gatheringSuccessBonus(state: GameState): number {
+  return Math.min(30, Math.floor(gatheringGoodwill(state) / 5));
+}
+
+/** #240: formats a list of clan ids into prose ("the A and the B"). */
+export function formatClanList(state: GameState, ids: string[]): string {
+  const names = ids.map((id) => clanName(state, id));
+  if (names.length === 0) return 'the neighbouring clans';
+  if (names.length === 1) return names[0]!;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+}
+
+/** #240: scales Gathering population gain by guest count and adds trouble for grudge-holding clans. */
+export function gatheringEffects(state: GameState, fx: Effects): Effects {
+  const guests = gatheringGuests(state);
+  const grudges = gatheringGrudges(state);
+  const resources = { ...(fx.resources ?? {}) };
+  if (resources.population !== undefined && resources.population > 0) {
+    resources.population = Math.floor((resources.population * Math.max(2, guests.length)) / 2);
+  }
+  if (grudges.length > 0) {
+    resources.cohesion = (resources.cohesion ?? 0) - 3 * grudges.length;
+  }
+  return {
+    ...fx,
+    resources,
+    ...(grudges.length > 0 ? { rivalStrength: (fx.rivalStrength ?? 0) + 3 * grudges.length } : {}),
+  };
+}
+
 /** Whether a clan is raiding the band right now. At most one clan ever is. */
 export function hasRaider(state: GameState): boolean {
   const id = state.clans?.rivalId;

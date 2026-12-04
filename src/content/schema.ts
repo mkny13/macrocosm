@@ -102,6 +102,8 @@ export const conditionSchema = z
     hazard: z.string().min(1).optional(),
     /** Matches only once the band has met this clan. */
     clanMet: z.string().min(1).optional(),
+    /** Matches only when at least this many met clans are warm, kin, or joined (#240). */
+    minGatheringGuests: z.number().int().min(1).optional(),
   })
   .strict();
 

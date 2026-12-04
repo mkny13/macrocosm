@@ -57,7 +57,7 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 - [x] The trading meet: a set piece with offer and counter-offer (#237)
 - [x] Parley: talk face to face with another clan's chief at meets (model voices them; multiple choice offline) (#238)
 - [x] A clan asks to join: their chief takes a council seat (#239)
-- [ ] The Gathering of Clans earned through these relationships (#240)
+- [x] The Gathering of Clans earned through these relationships (#240)
 - [ ] No fixed Ash Clan: names, chiefs and tendencies mixed each game (#253)
 - [x] Raiders are optional: a clan raids only if it is hostile or becomes so (#273)
 
