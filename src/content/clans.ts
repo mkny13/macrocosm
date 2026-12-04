@@ -54,12 +54,12 @@ export const RAW_CLAN_POOLS: ClanPoolsInput = {
   ],
 };
 
-/** Wording for a clan asking to join the band (#239). Filled at runtime with {clan}. */
+/** Wording for a clan asking to join the band (#239). Title and label use {clan}. */
 /** The player never reads the clan's true feeling here; only its name (known once met). */
 export const JOIN_REQUEST_WORDING = {
-  body: '{presenter} says: "{clan} are hungry and beaten, and their chief stands at our firelight. They ask to join our fires, and for their chief to take a seat on our council. Will you take them in?"',
+  body: '{presenter} says: "Their people are hungry and beaten, and their chief stands at our firelight. They ask to join our fires, and for their chief to take a seat on our council. Will you take them in?"',
   acceptLabel: 'Accept. Let {clan} join and their chief take a council seat.',
-  acceptDone: 'welcomed {clan} into the band',
+  acceptDone: 'welcomed the neighbouring clan into the band',
   refuseLabel: 'Refuse. Turn {clan} away from our fires.',
-  refuseDone: 'turned {clan} away',
+  refuseDone: 'turned the neighbouring clan away',
 } as const;

@@ -222,8 +222,10 @@ describe('clan joining (#239)', () => {
 
     // Briefing text never leaks true feeling number
     const brief = getBriefing('clan-join-request');
+    const renderedTitle = fill(brief.title, state, state.characters[0], clanId);
     const rendered = fill(brief.body, state, state.characters[0], clanId);
-    expect(rendered).toContain(clanName(state, clanId));
+    expect(renderedTitle).toContain(clanName(state, clanId));
+    expect(renderedTitle).not.toContain(String(state.clans.truth[clanId]!.feeling));
     expect(rendered).not.toContain(String(state.clans.truth[clanId]!.feeling));
 
     // LLM parley brief includes clan speaker id
