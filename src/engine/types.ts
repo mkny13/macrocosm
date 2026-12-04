@@ -61,7 +61,14 @@ export interface Memory {
   weight: number;
 }
 
-export type ClanMemoryKind = 'gift' | 'debt' | 'insult' | 'raid' | 'marriage';
+export type ClanMemoryKind =
+  | 'gift'
+  | 'debt'
+  | 'insult'
+  | 'raid'
+  | 'marriage'
+  | 'join'
+  | 'refusal';
 
 /**
  * The hidden way the neighbours judge the band (#236): they warm to generosity or they respect
@@ -95,6 +102,10 @@ export interface ClanTruth {
   memories: ClanMemory[];
   /** The season the band last sat down with this clan at a trading meet. */
   lastMeet?: number;
+  /** 'free' (default, absent on old saves): roams and can be met. 'joined': its people are
+   * part of the band and it no longer roams or sends meets. 'gone': it went to the Ash Clan
+   * after a refused join request and is removed from play. */
+  status?: 'free' | 'joined' | 'gone';
 }
 
 /** What the player has heard of a clan. */
@@ -182,6 +193,10 @@ export interface Character {
   alive: boolean;
   /** Turn they joined the council. */
   since: number;
+  /** The clan this character came from, if any (a joined clan's chief). A standing link to
+   * their own people: they argue for the joined voice and for kin. Absent for home-grown
+   * advisors. */
+  clanId?: string;
   /** Current tasks held plus decaying recent burden. */
   load: number;
   /** 0-100 accumulated strain. */
@@ -304,6 +319,8 @@ export interface Pending {
   crisis?: CoupCrisis;
   /** A face-to-face meet with a clan's chief (#238). Briefing id is `parley-<clan>`. */
   parley?: { clanId: string; cause: ParleyCause; threadId?: string; emptyMeet?: boolean };
+  /** A clan asking to join the band (#239). Briefing id is `clan-join-request`. */
+  joinRequest?: { clanId: string };
 }
 
 export interface CoupCrisis {

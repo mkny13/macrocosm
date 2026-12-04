@@ -20,6 +20,7 @@ export {
 } from './briefings.ts';
 export {
   CLAN_FACTIONS,
+  createCharacter,
   describeFatigue,
   describeLevel,
   effectiveCompetence,

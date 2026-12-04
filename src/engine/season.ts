@@ -3,15 +3,20 @@ import type { OptionDef } from '../content/schema.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
 import {
+  acceptJoin,
   applyClanEffect,
   clanContactStep,
   clanReportRng,
   clanSeasonRng,
   hasRaider,
+  joinRequestReady,
   moveClans,
   raiderRecovered,
   raiderRng,
   raiderStep,
+  refuseJoin,
+  refusedClanRng,
+  refusedClansDrift,
   rivalName,
 } from './clans.ts';
 import { court } from './court.ts';
@@ -66,6 +71,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   processTravel(state, rng);
   threats(state, rng);
   raiderStep(state, raiderRng(state.seed, state.turn));
+  refusedClansDrift(state, refusedClanRng(state.seed, state.turn));
   resolveEnvironment(state, rng);
   arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
@@ -82,6 +88,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
+  joinRequestStep(state, rng);
   askToMeetStep(state, parleyRng(state.seed, state.turn));
   checkSetPieces(state, rng);
   drawBriefings(state, rng);
@@ -133,6 +140,10 @@ function landClanEffect(
 function resolveOrders(state: GameState, rng: Rng): void {
   const pending: Pending[] = [...state.pending];
   for (const p of pending) {
+    if (p.joinRequest) {
+      handleJoinRequest(state, p);
+      continue;
+    }
     if (p.candidates && p.office) {
       // Pending appointment remains vacant until an appointment order/action is made
       continue;

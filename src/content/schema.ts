@@ -41,7 +41,7 @@ export const effectsSchema = z
     /** What the clan this matter concerns comes to remember (moves its true feeling). */
     clan: z
       .object({
-        kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+        kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage', 'join', 'refusal']),
         weight: z.number().int(),
       })
       .strict()
@@ -131,6 +131,8 @@ export const briefingSchema = z
     parley: z.boolean().optional(),
     /** A coup the chief must answer (#259). Opened by the engine, never drawn at random. */
     crisis: z.boolean().optional(),
+    /** A clan asks to join the band (#239). Opened by the engine at season end, never drawn at random. */
+    joinRequest: z.boolean().optional(),
   })
   .strict();
 

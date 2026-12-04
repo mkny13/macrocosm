@@ -1,4 +1,5 @@
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
+import { CLAN_JOIN_REQUEST } from './tribal/briefings-clans.ts';
 import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLAN_POOLS } from './clans.ts';
 import { COUP_CRISIS_BRIEFING } from './crisis.ts';
@@ -49,6 +50,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
   ...CLAN_BRIEFINGS,
+  [CLAN_JOIN_REQUEST],
   ...CLAN_SEEDS,
   ...PARLEY_BRIEFINGS,
   COUP_CRISIS_BRIEFING,

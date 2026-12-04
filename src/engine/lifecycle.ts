@@ -2,6 +2,7 @@ import { addMemory, createMemory, getQuirkModifiers } from '../content/index.ts'
 import {
   assignRivals,
   CLAN_FACTIONS,
+  createCharacter,
   generateCandidates,
   living,
   OFFICE_TITLE,
@@ -102,40 +103,15 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
   const rivalFavorShift = -8;
 
   const quirks = cand.quirks ?? rollQuirks(rng);
-  const fresh: Character = {
-    id: `c${state.nextId++}`,
+  const fresh = createCharacter(rng, state, p.office!, {
     name: cand.name,
-    office: p.office!,
-    traits: {
-      ...cand.traits,
-      loyalty: clamp(cand.traits.loyalty + loyaltyBonus, 0, 100),
-    },
+    traits: cand.traits,
     motivator: cand.motivator,
     talents: cand.talents,
     quirks,
     memories: [],
-    perceived: {
-      competence: clamp(cand.traits.competence + rng.int(-20, 20), 0, 100),
-      loyalty: clamp(cand.traits.loyalty + loyaltyBonus + rng.int(-25, 25), 0, 100),
-      ambition: clamp(cand.traits.ambition + rng.int(-25, 25), 0, 100),
-      honesty: clamp(cand.traits.honesty + rng.int(-25, 25), 0, 100),
-      talents: [],
-      quirks: [...quirks],
-    },
-    favor: 0,
-    fear: 10,
-    power: rng.int(10, 30),
-    rivalId: null,
-    plotting: 0,
-    alive: true,
-    since: state.turn,
-    load: 0,
-    fatigue: 0,
-    capacity: rng.int(2, 3),
-    burnout: false,
-    idleSeasons: 0,
-    experience: 0,
-  };
+    loyaltyBonus,
+  });
 
   if (cand.backer.kind === 'advisor') {
     const backerAdv = state.characters.find((c) => c.alive && c.id === cand.backer.id);

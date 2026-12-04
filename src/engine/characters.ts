@@ -9,6 +9,7 @@ import type {
   CandidateBacker,
   Character,
   GameState,
+  Memory,
   Motivator,
   Office,
   Quirk,
@@ -315,4 +316,62 @@ export function describeLevel(value: number, words: [string, string, string, str
   if (value < 50) return words[1];
   if (value < 70) return words[2];
   return words[3];
+}
+
+/**
+ * Build a council character shared by appointment (#41) and a joined clan's chief (#239).
+ * The perceived traits are fuzzed versions of the truth; the character starts with no load,
+ * no plotting and a small amount of power. `clanId` marks a joined clan's chief as owing
+ * their first loyalty to their own people.
+ */
+export function createCharacter(
+  rng: Rng,
+  state: Pick<GameState, 'nextId' | 'turn'>,
+  office: Office,
+  opts: {
+    name: string;
+    traits: Traits;
+    motivator: Motivator;
+    talents: Office[];
+    quirks: Quirk[];
+    memories: Memory[];
+    clanId?: string;
+    power?: number;
+    loyaltyBonus?: number;
+  },
+): Character {
+  const loyaltyBonus = opts.loyaltyBonus ?? 0;
+  const fresh: Character = {
+    id: `c${state.nextId++}`,
+    name: opts.name,
+    office,
+    traits: { ...opts.traits, loyalty: clamp(opts.traits.loyalty + loyaltyBonus, 0, 100) },
+    motivator: opts.motivator,
+    talents: opts.talents,
+    quirks: opts.quirks,
+    memories: opts.memories,
+    perceived: {
+      competence: clamp(opts.traits.competence + rng.int(-20, 20), 0, 100),
+      loyalty: clamp(opts.traits.loyalty + loyaltyBonus + rng.int(-25, 25), 0, 100),
+      ambition: clamp(opts.traits.ambition + rng.int(-25, 25), 0, 100),
+      honesty: clamp(opts.traits.honesty + rng.int(-25, 25), 0, 100),
+      talents: [],
+      quirks: [...opts.quirks],
+    },
+    favor: 0,
+    fear: 10,
+    power: opts.power ?? rng.int(10, 30),
+    rivalId: null,
+    plotting: 0,
+    alive: true,
+    since: state.turn,
+    load: 0,
+    fatigue: 0,
+    capacity: rng.int(2, 3),
+    burnout: false,
+    idleSeasons: 0,
+    experience: 0,
+    ...(opts.clanId ? { clanId: opts.clanId } : {}),
+  };
+  return fresh;
 }
