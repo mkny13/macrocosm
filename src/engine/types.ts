@@ -61,14 +61,7 @@ export interface Memory {
   weight: number;
 }
 
-export type ClanMemoryKind =
-  | 'gift'
-  | 'debt'
-  | 'insult'
-  | 'raid'
-  | 'marriage'
-  | 'join'
-  | 'refusal';
+export type ClanMemoryKind = 'gift' | 'debt' | 'insult' | 'raid' | 'marriage' | 'join' | 'refusal';
 
 /**
  * The hidden way the neighbours judge the band (#236): they warm to generosity or they respect

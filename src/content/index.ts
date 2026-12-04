@@ -1,5 +1,4 @@
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
-import { CLAN_JOIN_REQUEST } from './tribal/briefings-clans.ts';
 import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLAN_POOLS } from './clans.ts';
 import { COUP_CRISIS_BRIEFING } from './crisis.ts';
@@ -41,6 +40,7 @@ import {
 } from './schema.ts';
 import { RAW_SET_PIECES } from './setpieces.ts';
 import { TRIBAL_STANDING } from './standing.ts';
+import { CLAN_JOIN_REQUEST } from './tribal/briefings-clans.ts';
 import { ROAD_BRIEFINGS, TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.
@@ -50,7 +50,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
   ...CLAN_BRIEFINGS,
-  [CLAN_JOIN_REQUEST],
+  CLAN_JOIN_REQUEST,
   ...CLAN_SEEDS,
   ...PARLEY_BRIEFINGS,
   COUP_CRISIS_BRIEFING,

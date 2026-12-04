@@ -15,7 +15,6 @@ export const CLAN_JOIN_REQUEST: BriefingInput = {
   weight: 1,
   once: false,
   joinRequest: true,
-  clanFit: 'warm',
   body: JOIN_REQUEST_WORDING.body,
   options: [
     {

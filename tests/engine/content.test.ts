@@ -57,7 +57,7 @@ describe('content', () => {
         '{tribe}',
         '{leader}',
         '{rival}',
-        ...(b.clanFit ? ['{clan}'] : []), // clan seeds name the clan they were bound to (#236)
+        ...(b.clanFit || b.joinRequest ? ['{clan}'] : []), // clan seeds (#236) and join requests (#239) name the clan they were bound to
       ]).toContain(p);
     for (const o of b.options) {
       for (const e of [o.success, o.partial, o.failure, o.divert ?? {}]) {

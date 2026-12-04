@@ -1,9 +1,22 @@
-import { CLAN_POOLS, CLAN_SLOT_IDS, LEGACY_CLANS, addMemory, createMemory } from '../content/index.ts';
+import {
+  CLAN_POOLS,
+  CLAN_SLOT_IDS,
+  createMemory,
+  LEGACY_CLANS,
+  MAX_MEMORIES_PER_CHARACTER,
+} from '../content/index.ts';
 import type { ClanFit } from '../content/schema.ts';
-import { byId, createCharacter, living, OFFICES, rollQuirks } from './characters.ts';
-import { applyResources } from './resolve.ts';
+import {
+  ALL_OFFICES,
+  assignRivals,
+  byId,
+  createCharacter,
+  living,
+  rollQuirks,
+} from './characters.ts';
 import { log } from './log.ts';
 import { getNeighbors } from './places.ts';
+import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import type {
   Character,
@@ -19,9 +32,9 @@ import type {
   Effects,
   GameState,
   Memory,
+  MemoryKind,
   Motivator,
   NeighbourDoctrine,
-  Office,
   Traits,
 } from './types.ts';
 
@@ -282,6 +295,7 @@ export function raiderStep(state: GameState, rng: Rng): void {
   }
   const candidates = ids.filter((id) => {
     const t = state.clans.truth[id]!;
+    if (t.status === 'joined' || t.status === 'gone') return false;
     return t.feeling <= HOSTILE_FEELING || isStarving(state, id, t);
   });
   if (!candidates.length) return;
@@ -637,7 +651,12 @@ function newcomerTraits(rng: Rng): Traits {
 }
 
 /** #239: Whether a free clan is hungry enough to consider joining (needs unmet, place thin, or winter). */
-function clanIsHungry(state: GameState, def: ClanIdentity, t: ClanTruth, season: 0 | 1 | 2 | 3): boolean {
+function clanIsHungry(
+  state: GameState,
+  def: ClanIdentity,
+  t: ClanTruth,
+  season: 0 | 1 | 2 | 3,
+): boolean {
   return (
     def.needs.some((n) => n === 'game' || n === 'water') &&
     (season === 3 || seasonGame(state, t.placeId, season) <= 35)
@@ -651,7 +670,7 @@ export function joinRequestReady(state: GameState, rng: Rng): { clanId: string }
   if (state.pending.some((p) => p.joinRequest)) return undefined;
 
   const season = (state.turn % 4) as 0 | 1 | 2 | 3;
-  const eligible: { id: string; weight: number }[] = [];
+  const eligible: { item: string; weight: number }[] = [];
   for (const id of Object.keys(state.clans.truth).sort()) {
     const t = state.clans.truth[id];
     if (!t) continue;
@@ -671,9 +690,11 @@ export function joinRequestReady(state: GameState, rng: Rng): { clanId: string }
     const recentRaid = t.memories.some(
       (m) => m.kind === 'raid' && state.turn - m.turn <= RECENT_MEMORY_SEASONS,
     );
-    const firedThread = (state.threads ?? []).some((th) => th.clanId === id && th.status === 'fired');
+    const firedThread = (state.threads ?? []).some(
+      (th) => th.clanId === id && th.status === 'fired',
+    );
     if (!(hungry || recentRaid || firedThread)) continue;
-    eligible.push({ id, weight: Math.max(1, t.feeling) });
+    eligible.push({ item: id, weight: Math.max(1, t.feeling) });
   }
   if (eligible.length === 0) return undefined;
   const picked = rng.weighted(eligible);
@@ -683,7 +704,7 @@ export function joinRequestReady(state: GameState, rng: Rng): { clanId: string }
 /** #239: Refuse a clan's request to join. Record the refusal, drop feeling, no voice is added. */
 export function refuseJoin(state: GameState, clanId: string): void {
   const t = state.clans.truth[clanId];
-  if (!t || t.status !== 'free') return;
+  if (t?.status !== 'free') return;
   recordClanMemory(
     state,
     clanId,
@@ -698,7 +719,7 @@ export function refuseJoin(state: GameState, clanId: string): void {
 export function refusedClansDrift(state: GameState, rng: Rng): void {
   for (const id of Object.keys(state.clans.truth).sort()) {
     const t = state.clans.truth[id];
-    if (!t || t.status !== 'free') continue;
+    if (t?.status !== 'free') continue;
     const refusedRecently = t.memories.some(
       (m) => m.kind === 'refusal' && state.turn - m.turn <= REFUSAL_AGE_SEASONS,
     );
@@ -719,7 +740,7 @@ export function refusedClansDrift(state: GameState, rng: Rng): void {
  * the clan becomes `joined`, its people form a new voice, and its chief takes a council seat. */
 export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
   const t = state.clans.truth[clanId];
-  if (!t || t.status !== 'free') return;
+  if (t?.status !== 'free') return;
   const def = clanIdentity(state, clanId);
   if (!def) return;
 
@@ -738,7 +759,13 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
   applyResources(state.believed, { food: -joinPop * JOIN_FOOD_PER_PERSON });
 
   t.status = 'joined';
-  recordClanMemory(state, clanId, 'join', `${CLAN_MEMORY_TEXT.join} (${def.name}).`, JOIN_FEELING_WEIGHT);
+  recordClanMemory(
+    state,
+    clanId,
+    'join',
+    `${CLAN_MEMORY_TEXT.join} (${def.name}).`,
+    JOIN_FEELING_WEIGHT,
+  );
   if (!state.flags.includes('clans-joined')) state.flags.push('clans-joined');
 
   // The joiners' people form a new voice; true and believed mood start at rest.
@@ -764,9 +791,15 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
   }
 
   // Fill a vacant office if one exists (a council seat); otherwise a plain council member.
-  const office =
-    OFFICES.find((o) => !state.characters.some((c) => c.alive && c.office === o)) ?? 'elder';
-  const talent = rng.pick(OFFICES.filter((o) => o !== office));
+  const vacantOffice = ALL_OFFICES.find(
+    (o) => !state.characters.some((c) => c.alive && c.office === o),
+  );
+  const office = vacantOffice ?? 'elder';
+  if (vacantOffice) {
+    // If an appointment was open for this office, the newcomer chief takes the seat.
+    state.pending = state.pending.filter((p) => !(p.candidates && p.office === vacantOffice));
+  }
+  const talent = rng.pick(ALL_OFFICES.filter((o) => o !== office));
 
   const chief = createCharacter(rng, state, office, {
     name: def.chief.name,
@@ -787,4 +820,3 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
     chief.id,
   );
 }
-

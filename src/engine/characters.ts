@@ -80,7 +80,7 @@ function rollTraits(rng: Rng): Traits {
   };
 }
 
-const ALL_OFFICES: Office[] = ['elder', 'warleader', 'huntmaster', 'speaker'];
+export const ALL_OFFICES: Office[] = ['elder', 'warleader', 'huntmaster', 'speaker'];
 
 /**
  * Rolls 1-2 distinct quirks. Draws from a sub-stream seeded by the current rng state, so the main

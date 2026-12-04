@@ -40,7 +40,8 @@ export function parleyThread(state: GameState, p: Pending): Thread | undefined {
 
 /** A met clan with no parley pending and none opened within the cooldown. */
 export function parleyAllowed(state: GameState, clanId: string): boolean {
-  if (!state.clans.truth[clanId] || !state.clans.met.includes(clanId)) return false;
+  const t = state.clans.truth[clanId];
+  if (!t || (t.status && t.status !== 'free') || !state.clans.met.includes(clanId)) return false;
   if (!clanIdentity(state, clanId)) return false;
   if (state.pending.some((p) => p.parley?.clanId === clanId)) return false;
   const last = state.clans.parleyed?.[clanId];

@@ -103,15 +103,18 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
   const rivalFavorShift = -8;
 
   const quirks = cand.quirks ?? rollQuirks(rng);
-  const fresh = createCharacter(rng, state, p.office!, {
-    name: cand.name,
-    traits: cand.traits,
-    motivator: cand.motivator,
-    talents: cand.talents,
-    quirks,
-    memories: [],
-    loyaltyBonus,
-  });
+  const fresh: Character = {
+    ...createCharacter(rng, state, p.office!, {
+      name: cand.name,
+      traits: cand.traits,
+      motivator: cand.motivator,
+      talents: cand.talents,
+      quirks,
+      memories: [],
+      loyaltyBonus,
+    }),
+    alive: true,
+  };
 
   if (cand.backer.kind === 'advisor') {
     const backerAdv = state.characters.find((c) => c.alive && c.id === cand.backer.id);
