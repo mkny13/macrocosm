@@ -76,7 +76,7 @@ Goal #289.
 
 ## M3 · Blood and succession
 
-- [ ] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017) (#254). Crisis engine, scene, UI card and bots landed (#259); the hindsight trail follows in #258.
+- [x] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017) (#254). Crisis engine, scene, UI card and bots (#259) and the hindsight trail on the game-over screen (#258) landed.
 - [ ] The chief ages and dies; the band acclaims a successor who must win the council again (D-013, D-021)
 - [ ] War by objective, commander and leash; in this era the chief can lead in person (D-018)
 
