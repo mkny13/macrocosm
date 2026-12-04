@@ -249,23 +249,23 @@ function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
       }
       const brief = getBriefing(p.briefingId);
       const options = p.options ?? brief.options;
-      const parley = p.parley ? `\n${parleyBlock(state, p)}` : '';
+      const parley = p.parley || p.joinRequest ? `\n${parleyBlock(state, p)}` : '';
       const order = state.orders.find((o) => o.instanceId === p.instanceId);
       const presenter = presenterOf(state, brief);
       const own = freeOrders.find((o) => o.matterId === p.instanceId && o.ownCourse && !o.judged);
       const orderText = own
         ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.`
         : order
-          ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state)}", entrusted to ${name(order.delegateId)}.`
+          ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state, undefined, p.clanId)}", entrusted to ${name(order.delegateId)}.`
           : ' No word from the chief yet.';
       return [
-        `- matter_id "${p.instanceId}", raised by ${presenter?.name ?? 'the council'}: ${fill(brief.title, state)}. ${fill(brief.body, state, presenter)}${orderText}`,
+        `- matter_id "${p.instanceId}", raised by ${presenter?.name ?? 'the council'}: ${fill(brief.title, state, undefined, p.clanId)}. ${fill(brief.body, state, presenter, p.clanId)}${orderText}`,
         settledOnlyByOptions(brief) || p.candidates
           ? '  This matter can only be settled one of these ways:'
           : '  Ways the band knows (behind the scenes; never read out as a list):',
         ...options.map(
           (o) =>
-            `  - option_id "${o.id}": ${fill(o.label, state)} (work for: ${o.delegates.map((x) => OFFICE_TITLE[x]).join(', ')})`,
+            `  - option_id "${o.id}": ${fill(o.label, state, undefined, p.clanId)} (work for: ${o.delegates.map((x) => OFFICE_TITLE[x]).join(', ')})`,
         ),
         ...(parley ? [parley] : []),
       ].join('\n');
@@ -321,12 +321,13 @@ function chronicleText(state: GameState): string {
 /** At a parley the other chief speaks too, under their own marker, and the speaker translates. */
 function parleyRule(state: GameState): string {
   const lines = state.pending.flatMap((p) => {
-    const def = p.parley ? clanIdentity(state, p.parley!.clanId) : undefined;
-    return p.parley && def
-      ? [
-          `- A PARLEY is under way with ${def.chief.name} of ${def.name}. When the chief speaks to ${def.chief.name}, or ${def.chief.name} would answer, write their words under the marker [[${clanSpeakerId(p.parley.clanId)}]] (this is the one marker that is not an advisor's id), using the persona given with the matter. Any advisor present may translate or add their own word, each under their own marker; a translator may colour the words, and ${def.chief.name} may notice.\n`,
-        ]
-      : [];
+    const clanId = p.parley?.clanId ?? p.joinRequest?.clanId;
+    const def = clanId ? clanIdentity(state, clanId) : undefined;
+    if (!clanId || !def) return [];
+    const label = p.joinRequest ? 'A JOIN PARLEY' : 'A PARLEY';
+    return [
+      `- ${label} is under way with ${def.chief.name} of ${def.name}. When the chief speaks to ${def.chief.name}, or ${def.chief.name} would answer, write their words under the marker [[${clanSpeakerId(clanId)}]] (this is the one marker that is not an advisor's id), using the persona given with the matter. Any advisor present may translate or add their own word, each under their own marker; a translator may colour the words, and ${def.chief.name} may notice.\n`,
+    ];
   });
   return lines.join('');
 }
@@ -437,7 +438,10 @@ export const clanSpeakerId = (clanId: string): string => `clan:${clanId}`;
 
 /** Marker ids of the clan chiefs the chief is facing at a parley now. */
 export function parleyChiefIds(state: GameState): string[] {
-  return state.pending.flatMap((p) => (p.parley ? [clanSpeakerId(p.parley.clanId)] : []));
+  return state.pending.flatMap((p) => {
+    const clanId = p.parley?.clanId ?? p.joinRequest?.clanId;
+    return clanId ? [clanSpeakerId(clanId)] : [];
+  });
 }
 
 /** Splits a reply into speeches by [[advisor_id]] markers. Text before any marker goes to the

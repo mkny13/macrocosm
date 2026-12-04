@@ -30,7 +30,7 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
 }
 
 export function eligible(state: GameState, b: BriefingDef): boolean {
-  if (b.appointment || b.parley || b.crisis) return false;
+  if (b.appointment || b.parley || b.crisis || b.joinRequest) return false;
   if (b.era !== state.era) return false;
   if (b.once && state.flags.includes(`seen:${b.id}`)) return false;
   if (b.routeOptions && state.world?.travel) return false;
@@ -45,7 +45,7 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
 export function drawBriefings(state: GameState, rng: Rng): void {
   // On the road, the road comes first: one hazard briefing for the route being walked.
   let nonAppointmentCount = state.pending.filter(
-    (p) => !p.candidates && !p.parley && !p.crisis,
+    (p) => !p.candidates && !p.parley && !p.crisis && !p.joinRequest,
   ).length;
   if (state.world?.travel && nonAppointmentCount < BRIEFINGS_PER_SEASON) {
     const hazards = BRIEFINGS.filter((b) => b.when.hazard !== undefined && eligible(state, b)).map(

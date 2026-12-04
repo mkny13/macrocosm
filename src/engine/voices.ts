@@ -1,5 +1,6 @@
 import { VOICE_TAG_PRODUCERS, VOICES } from '../content/index.ts';
 import { THREATENING_MOTIVATORS } from '../content/motivators.ts';
+import { clanName } from './clans.ts';
 import { log } from './log.ts';
 import { clamp, Rng } from './rng.ts';
 import type { Character, GameState, VoiceState } from './types.ts';
@@ -55,13 +56,28 @@ export function cohesionTerm(voices: VoiceState): number {
   return Math.trunc(sum / 6);
 }
 
+/** Display name of a voice: fixed voices from content, joined voices from the clan's name. */
+export function voiceName(state: GameState, voiceId: string): string {
+  if (voiceId.startsWith('joined:')) return clanName(state, voiceId.slice(7));
+  return VOICES.find((v) => v.id === voiceId)?.name ?? voiceId;
+}
+
+/** Fixed voices in canonical order, followed by any joined-clan voices sorted by id. */
+function allVoiceIds(state: GameState): string[] {
+  const fixed = VOICES.map((v) => v.id).filter((id) => state.voices?.[id]);
+  const dynamic = Object.keys(state.voices ?? {})
+    .filter((id) => !fixed.includes(id))
+    .sort();
+  return [...fixed, ...dynamic];
+}
+
 /** One season of drift, then the cohesion term on true cohesion. */
 export function voicesStep(state: GameState, rng: Rng): void {
   const tags = seasonTags(state);
-  for (const v of VOICES) {
-    const mood = state.voices[v.id];
+  for (const id of allVoiceIds(state)) {
+    const mood = state.voices[id];
     if (!mood) continue;
-    const p = pressureOn(v.id, tags);
+    const p = pressureOn(id, tags);
     if (p !== 0) {
       mood.trueMood = clamp(mood.trueMood + clamp(p, -MAX_DRIFT, MAX_DRIFT), MOOD_MIN, MOOD_MAX);
     } else if (mood.trueMood !== 0 && rng.chance(SETTLE_PCT)) {
@@ -117,20 +133,21 @@ export function claimFor(state: GameState, advisor: Character, voiceId: string, 
  */
 export function claimsStep(state: GameState, rng: Rng): void {
   const council = state.characters.filter((c) => c.alive);
-  if (council.length === 0 || VOICES.length === 0) return;
+  const voiceIds = allVoiceIds(state);
+  if (council.length === 0 || voiceIds.length === 0) return;
   const advisor = rng.pick(council);
-  const voice = rng.pick(VOICES);
-  const mood = state.voices[voice.id];
+  const voiceId = rng.pick(voiceIds);
+  const mood = state.voices[voiceId];
   if (!mood) return;
-  const claimedMood = claimFor(state, advisor, voice.id, rng);
-  state.claims[voice.id] = { advisorId: advisor.id, season: state.turn, claimedMood };
+  const claimedMood = claimFor(state, advisor, voiceId, rng);
+  state.claims[voiceId] = { advisorId: advisor.id, season: state.turn, claimedMood };
   const trust = clamp(advisor.perceived.honesty, 0, 100);
   mood.believedMood = clamp(
     mood.believedMood + Math.trunc(((claimedMood - mood.believedMood) * trust) / 100),
     MOOD_MIN,
     MOOD_MAX,
   );
-  log(state, 'court', claimLine(advisor.name, voice.name, claimedMood), advisor.id);
+  log(state, 'court', claimLine(advisor.name, voiceName(state, voiceId), claimedMood), advisor.id);
 }
 
 /** How a mood is said aloud. */
@@ -164,17 +181,17 @@ export interface VoiceMark {
   claim?: { advisorName: string; season: number; words: string };
 }
 
-/** The three voices as the chief believes them (UI and model-talk brief). */
+/** The voices as the chief believes them (UI and model-talk brief). */
 export function voiceMarks(state: GameState): VoiceMark[] {
-  return VOICES.flatMap((v) => {
-    const mood = state.voices?.[v.id];
+  return allVoiceIds(state).flatMap((id) => {
+    const mood = state.voices?.[id];
     if (!mood) return [];
-    const c = state.claims?.[v.id];
+    const c = state.claims?.[id];
     const who = c && state.characters.find((x) => x.id === c.advisorId);
     return [
       {
-        id: v.id,
-        name: v.name,
+        id,
+        name: voiceName(state, id),
         believedMood: mood.believedMood,
         words: moodWords(mood.believedMood),
         claim:

@@ -3,15 +3,21 @@ import type { OptionDef } from '../content/schema.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
 import {
+  acceptJoin,
   applyClanEffect,
   clanContactStep,
+  clanName,
   clanReportRng,
   clanSeasonRng,
   hasRaider,
+  joinRequestReady,
   moveClans,
   raiderRecovered,
   raiderRng,
   raiderStep,
+  refusedClanRng,
+  refusedClansDrift,
+  refuseJoin,
   rivalName,
 } from './clans.ts';
 import { court } from './court.ts';
@@ -28,6 +34,7 @@ import {
   yearOf,
 } from './log.ts';
 import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './migration.ts';
+import { attachOpinions } from './opinions.ts';
 import { askToMeetStep, parleyRng, settleParley } from './parley.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -66,6 +73,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   processTravel(state, rng);
   threats(state, rng);
   raiderStep(state, raiderRng(state.seed, state.turn));
+  refusedClansDrift(state, refusedClanRng(state.seed, state.turn));
   resolveEnvironment(state, rng);
   arrivals(state, rng);
   if (seasonOf(state.turn) === 3) census(state, rng);
@@ -82,12 +90,43 @@ export function endSeason(state: GameState, rng: Rng): void {
   for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
   log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
+  joinRequestStep(state, clanSeasonRng(state.seed, state.turn));
   askToMeetStep(state, parleyRng(state.seed, state.turn));
   checkSetPieces(state, rng);
   drawBriefings(state, rng);
   if (state.threads?.length) {
     fireThreads(state);
     planInterruption(state, rng);
+  }
+}
+
+function joinRequestStep(state: GameState, rng: Rng): void {
+  const ready = joinRequestReady(state, rng);
+  if (!ready) return;
+  const { clanId } = ready;
+  const item: Pending = {
+    briefingId: 'clan-join-request',
+    instanceId: `b${state.nextId++}`,
+    turn: state.turn,
+    clanId,
+    joinRequest: { clanId },
+  };
+  attachOpinions(state, item, presenterOf(state, getBriefing('clan-join-request')));
+  state.pending.push(item);
+  log(
+    state,
+    'season',
+    `${clanName(state, clanId)} have sent their chief to ask if they may join our fires.`,
+  );
+}
+
+function handleJoinRequest(state: GameState, rng: Rng, p: Pending): void {
+  if (!p.joinRequest) return;
+  const order = state.orders.find((o) => o.instanceId === p.instanceId);
+  if (order?.optionId === 'accept') {
+    acceptJoin(state, rng, p.joinRequest.clanId);
+  } else {
+    refuseJoin(state, p.joinRequest.clanId);
   }
 }
 
@@ -133,6 +172,10 @@ function landClanEffect(
 function resolveOrders(state: GameState, rng: Rng): void {
   const pending: Pending[] = [...state.pending];
   for (const p of pending) {
+    if (p.joinRequest) {
+      handleJoinRequest(state, rng, p);
+      continue;
+    }
     if (p.candidates && p.office) {
       // Pending appointment remains vacant until an appointment order/action is made
       continue;

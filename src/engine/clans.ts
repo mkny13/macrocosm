@@ -1,8 +1,22 @@
-import { CLAN_POOLS, CLAN_SLOT_IDS, LEGACY_CLANS } from '../content/index.ts';
+import {
+  CLAN_POOLS,
+  CLAN_SLOT_IDS,
+  createMemory,
+  LEGACY_CLANS,
+  MAX_MEMORIES_PER_CHARACTER,
+} from '../content/index.ts';
 import type { ClanFit } from '../content/schema.ts';
-import { byId, living } from './characters.ts';
+import {
+  ALL_OFFICES,
+  assignRivals,
+  byId,
+  createCharacter,
+  living,
+  rollQuirks,
+} from './characters.ts';
 import { log } from './log.ts';
 import { getNeighbors } from './places.ts';
+import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import type {
   Character,
@@ -17,7 +31,11 @@ import type {
   ClanTruth,
   Effects,
   GameState,
+  Memory,
+  MemoryKind,
+  Motivator,
   NeighbourDoctrine,
+  Traits,
 } from './types.ts';
 
 export const CLAN_FEELING_MIN = -100;
@@ -34,6 +52,11 @@ export function clanStreamSeed(seed: number): number {
 /** The stream used by `moveClans` for one season; a pure function of seed and turn. */
 export function clanSeasonRng(seed: number, turn: number): Rng {
   return Rng.fromSeed((clanStreamSeed(seed) ^ Math.imul(turn + 1, 0x9e3779b1)) | 0);
+}
+
+/** #239: the stream for who drifts to the Ash Clan after a refusal, one season at a time. */
+export function refusedClanRng(seed: number, turn: number): Rng {
+  return Rng.fromSeed((clanStreamSeed(seed) ^ 0x6a6f696e ^ Math.imul(turn + 1, 0x9e3779b1)) | 0);
 }
 
 /** Starting feeling by temperament: hot-headed lowest, generous highest; a small roll on top. */
@@ -55,6 +78,27 @@ export const HOSTILE_FEELING = -40;
 export const RECOVER_FEELING = 20;
 /** Percent chance per season that an eligible clan turns raider, so it is not instant. */
 export const TURN_RAIDER_PCT = 50;
+
+/** #239: a clan must feel at least this well-disposed to ask to join the band. */
+export const JOIN_REQUEST_MIN_FEELING = 40;
+/** #239: no join request may fire in the first two seasons (turns 0 and 1). */
+export const JOIN_REQUEST_FIRST_SEASONS = 2;
+/** #239: a clan that refused will not ask again until this many seasons have passed. */
+export const REFUSAL_AGE_SEASONS = 8;
+/** #239: per-season chance a recently-refused clan drifts to the Ash Clan instead. */
+export const REFUSAL_DRIFT_PCT = 33;
+/** #239: how far back a raid or refusal memory counts as "recent". */
+export const RECENT_MEMORY_SEASONS = 4;
+/** #239: one-off food cost per person who joins (this season only). */
+export const JOIN_FOOD_PER_PERSON = 1;
+/** #239: share of the clan's size that arrives as warriors. */
+export const JOIN_WARRIOR_PCT = 30;
+/** #239: a clan cannot add more people than the band already has (cap relative to population). */
+export const JOIN_POPULATION_CAP_PCT = 100;
+/** #239: feeling a refused clan drops (applied as a refusal memory weight). */
+export const REFUSAL_FEELING_WEIGHT = 8;
+/** #239: feeling a joined clan records (a join memory weight; moot once they are part of us). */
+export const JOIN_FEELING_WEIGHT = 5;
 
 /** Whether a clan is raiding the band right now. At most one clan ever is. */
 export function hasRaider(state: GameState): boolean {
@@ -191,6 +235,9 @@ export function moveClans(state: GameState, rng: Rng): void {
   const season = (state.turn % 4) as 0 | 1 | 2 | 3;
   for (const id of Object.keys(state.clans.truth).sort()) {
     const t = state.clans.truth[id];
+    if (!t) continue;
+    // A joined clan lives with the band now; a gone clan is removed from play. Neither roams.
+    if (t.status === 'joined' || t.status === 'gone') continue;
     const range = clanIdentity(state, id)?.range;
     if (!t || !range) continue;
     const options = range.map((placeId) => ({
@@ -248,6 +295,7 @@ export function raiderStep(state: GameState, rng: Rng): void {
   }
   const candidates = ids.filter((id) => {
     const t = state.clans.truth[id]!;
+    if (t.status === 'joined' || t.status === 'gone') return false;
     return t.feeling <= HOSTILE_FEELING || isStarving(state, id, t);
   });
   if (!candidates.length) return;
@@ -288,6 +336,8 @@ const MEMORY_FEELING: Record<ClanMemoryKind, number> = {
   insult: -1,
   raid: -1,
   marriage: 1,
+  join: 1,
+  refusal: -1,
 };
 
 /** Appends what the chief was told (or did) to a met clan's dossier, capped at CLAN_MEMORY_CAP. */
@@ -354,6 +404,8 @@ export function clanFits(state: GameState, clanId: string, fit: ClanFit): boolea
   if (!state.clans.met.includes(clanId)) return false;
   const t = state.clans.truth[clanId];
   if (!t) return false;
+  // Joined clans are part of the band and gone clans are gone: neither is a neighbour situation.
+  if (t.status === 'joined' || t.status === 'gone') return false;
   const b = state.clans.believed[clanId];
   const has = (kind: ClanMemoryKind) => t.memories.some((m) => m.kind === kind);
   switch (fit) {
@@ -512,6 +564,8 @@ const CLAN_MEMORY_TEXT: Record<ClanMemoryKind, string> = {
   insult: 'A harsh word came from',
   raid: 'They were raided by',
   marriage: 'Talk of marriage came from',
+  join: 'They have joined our band',
+  refusal: 'They asked to join and we turned them away',
 };
 
 /**
@@ -545,5 +599,224 @@ export function applyClanEffect(
     fx.weight,
     doctrineScaled ? doctrineScalePct(state, fx.kind) : 100,
     toldKind,
+  );
+}
+
+/** #239: Map a clan memory kind to an advisor memory kind for copying into the newcomer chief. */
+function clanMemoryToCharacterKind(kind: ClanMemoryKind): MemoryKind {
+  switch (kind) {
+    case 'gift':
+      return 'praised';
+    case 'raid':
+      return 'betrayed';
+    case 'insult':
+      return 'rebuked';
+    case 'marriage':
+    case 'join':
+      return 'promised';
+    case 'debt':
+    case 'refusal':
+      return 'rebuked';
+  }
+}
+
+/** #239: A short, clan-neutral summary of one of the clan's own past memories. */
+function clanMemorySummary(m: ClanMemory): string {
+  switch (m.kind) {
+    case 'gift':
+      return 'They shared what they had with us when times were thin.';
+    case 'raid':
+      return 'Raiders struck their camp and kin were lost.';
+    case 'insult':
+      return 'Hard words passed between our fires.';
+    case 'marriage':
+      return 'A marriage was once promised between our people.';
+    case 'debt':
+      return 'A debt stood unpaid between our fires.';
+    case 'join':
+      return 'They asked to join our band.';
+    case 'refusal':
+      return 'We turned them away once before.';
+  }
+}
+
+/** #239: Traits for a newcomer chief: real competence, but a divided heart. */
+function newcomerTraits(rng: Rng): Traits {
+  return {
+    competence: rng.int(45, 85),
+    loyalty: rng.int(30, 70),
+    ambition: rng.int(35, 80),
+    honesty: rng.int(30, 80),
+  };
+}
+
+/** #239: Whether a free clan is hungry enough to consider joining (needs unmet, place thin, or winter). */
+function clanIsHungry(
+  state: GameState,
+  def: ClanIdentity,
+  t: ClanTruth,
+  season: 0 | 1 | 2 | 3,
+): boolean {
+  return (
+    def.needs.some((n) => n === 'game' || n === 'water') &&
+    (season === 3 || seasonGame(state, t.placeId, season) <= 35)
+  );
+}
+
+/** #239: Decide whether a clan asks to join this season, and which one. Deterministic for a fixed seed. */
+export function joinRequestReady(state: GameState, rng: Rng): { clanId: string } | undefined {
+  if (state.turn < JOIN_REQUEST_FIRST_SEASONS) return undefined;
+  // At most one open request at a time.
+  if (state.pending.some((p) => p.joinRequest)) return undefined;
+
+  const season = (state.turn % 4) as 0 | 1 | 2 | 3;
+  const eligible: { item: string; weight: number }[] = [];
+  for (const id of Object.keys(state.clans.truth).sort()) {
+    const t = state.clans.truth[id];
+    if (!t) continue;
+    if (t.status === 'joined' || t.status === 'gone') continue;
+    // A raiding clan does not ask to join; it is already at war.
+    if (id === state.clans.rivalId) continue;
+    if (!state.clans.met.includes(id)) continue;
+    if (t.feeling < JOIN_REQUEST_MIN_FEELING) continue;
+    // A clan refused within the last REFUSAL_AGE_SEASONS does not ask again.
+    const refusedRecently = t.memories.some(
+      (m) => m.kind === 'refusal' && state.turn - m.turn <= REFUSAL_AGE_SEASONS,
+    );
+    if (refusedRecently) continue;
+    const def = clanIdentity(state, id);
+    if (!def) continue;
+    const hungry = clanIsHungry(state, def, t, season);
+    const recentRaid = t.memories.some(
+      (m) => m.kind === 'raid' && state.turn - m.turn <= RECENT_MEMORY_SEASONS,
+    );
+    const firedThread = (state.threads ?? []).some(
+      (th) => th.clanId === id && th.status === 'fired',
+    );
+    if (!(hungry || recentRaid || firedThread)) continue;
+    eligible.push({ item: id, weight: Math.max(1, t.feeling) });
+  }
+  if (eligible.length === 0) return undefined;
+  const picked = rng.weighted(eligible);
+  return picked ? { clanId: picked } : undefined;
+}
+
+/** #239: Refuse a clan's request to join. Record the refusal, drop feeling, no voice is added. */
+export function refuseJoin(state: GameState, clanId: string): void {
+  const t = state.clans.truth[clanId];
+  if (t?.status !== 'free') return;
+  recordClanMemory(
+    state,
+    clanId,
+    'refusal',
+    `${CLAN_MEMORY_TEXT.refusal} (${clanName(state, clanId)}).`,
+    REFUSAL_FEELING_WEIGHT,
+  );
+  log(state, 'season', `You turned ${clanName(state, clanId)} away. They nurse the insult.`);
+}
+
+/** #239: Each season, a recently-refused clan may drift to the Ash Clan, swelling rivalStrength. */
+export function refusedClansDrift(state: GameState, rng: Rng): void {
+  for (const id of Object.keys(state.clans.truth).sort()) {
+    const t = state.clans.truth[id];
+    if (t?.status !== 'free') continue;
+    const refusedRecently = t.memories.some(
+      (m) => m.kind === 'refusal' && state.turn - m.turn <= REFUSAL_AGE_SEASONS,
+    );
+    if (!refusedRecently) continue;
+    if (!rng.chance(REFUSAL_DRIFT_PCT)) continue;
+    if (state.clans.rivalId) {
+      addRivalStrength(state, t.size);
+    } else {
+      state.clans.rivalId = id;
+      state.rivalStrength = clamp(t.size, CLAN_SIZE_MIN, CLAN_SIZE_MAX);
+    }
+    t.status = 'gone';
+    log(state, 'season', `${clanName(state, id)}, spurned by us, have gone over to the rival.`);
+  }
+}
+
+/** #239: Accept a clan's request to join. Population and warriors grow, food is strained this season,
+ * the clan becomes `joined`, its people form a new voice, and its chief takes a council seat. */
+export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
+  const t = state.clans.truth[clanId];
+  if (t?.status !== 'free') return;
+  const def = clanIdentity(state, clanId);
+  if (!def) return;
+
+  const population = state.resources.population;
+  const cap = Math.floor((population * JOIN_POPULATION_CAP_PCT) / 100);
+  const joinPop = Math.max(0, Math.min(t.size, cap));
+  applyResources(state.resources, { population: joinPop });
+  applyResources(state.believed, { population: joinPop });
+
+  const joinWarriors = Math.max(1, Math.trunc((t.size * JOIN_WARRIOR_PCT) / 100));
+  applyResources(state.resources, { warriors: joinWarriors });
+  applyResources(state.believed, { warriors: joinWarriors });
+
+  // One-off food strain this season; ongoing consumption rises automatically through population.
+  applyResources(state.resources, { food: -joinPop * JOIN_FOOD_PER_PERSON });
+  applyResources(state.believed, { food: -joinPop * JOIN_FOOD_PER_PERSON });
+
+  t.status = 'joined';
+  recordClanMemory(
+    state,
+    clanId,
+    'join',
+    `${CLAN_MEMORY_TEXT.join} (${def.name}).`,
+    JOIN_FEELING_WEIGHT,
+  );
+  if (!state.flags.includes('clans-joined')) state.flags.push('clans-joined');
+
+  // The joiners' people form a new voice; true and believed mood start at rest.
+  const voiceId = `joined:${clanId}`;
+  state.voices[voiceId] = { trueMood: 0, believedMood: 0 };
+
+  // The chief's motivator is kin or power, drawn from the chief's data.
+  const motivator: Motivator =
+    def.chief.motivator === 'kin' || def.chief.motivator === 'power'
+      ? def.chief.motivator
+      : rng.pick(['kin', 'power'] as [Motivator, Motivator]);
+
+  // Pre-join memories of the clan's own past, copied into the character (newest first, capped).
+  const memories: Memory[] = [];
+  for (const m of [...t.memories].reverse()) {
+    memories.push(
+      createMemory(state, clanMemoryToCharacterKind(m.kind), {
+        summary: clanMemorySummary(m),
+        weight: Math.max(1, Math.abs(m.weight)),
+      }),
+    );
+    if (memories.length >= MAX_MEMORIES_PER_CHARACTER) break;
+  }
+
+  // Fill a vacant office if one exists (a council seat); otherwise a plain council member.
+  const vacantOffice = ALL_OFFICES.find(
+    (o) => !state.characters.some((c) => c.alive && c.office === o),
+  );
+  const office = vacantOffice ?? 'elder';
+  if (vacantOffice) {
+    // If an appointment was open for this office, the newcomer chief takes the seat.
+    state.pending = state.pending.filter((p) => !(p.candidates && p.office === vacantOffice));
+  }
+  const talent = rng.pick(ALL_OFFICES.filter((o) => o !== office));
+
+  const chief = createCharacter(rng, state, office, {
+    name: def.chief.name,
+    traits: newcomerTraits(rng),
+    motivator,
+    talents: [talent],
+    quirks: rollQuirks(rng),
+    memories,
+    clanId,
+  });
+  state.characters.push(chief);
+  assignRivals(rng, state.characters);
+
+  log(
+    state,
+    'season',
+    `${def.chief.name} of ${def.name} takes a seat on the council, and their people join our fires.`,
+    chief.id,
   );
 }

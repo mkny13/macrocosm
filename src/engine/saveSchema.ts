@@ -64,6 +64,7 @@ export const characterSchema = z.object({
   plotting: z.number().int(),
   alive: z.boolean(),
   since: z.number().int(),
+  clanId: z.string().optional(),
   load: z.number().int(),
   fatigue: z.number().int(),
   capacity: z.number().int(),
@@ -146,6 +147,7 @@ export const pendingSchema = z.object({
       threadId: z.string().optional(),
     })
     .optional(),
+  joinRequest: z.object({ clanId: z.string() }).optional(),
 });
 
 export const orderSchema = z.object({
@@ -349,7 +351,7 @@ export const threadSchema = z.object({
 
 const clanMemorySchema = z.object({
   id: z.string(),
-  kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+  kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage', 'join', 'refusal']),
   summary: z.string(),
   turn: z.number().int(),
   weight: z.number().int(),
@@ -374,6 +376,7 @@ export const clanStateSchema = z.object({
       feeling: z.number().int(),
       memories: z.array(clanMemorySchema),
       lastMeet: z.number().int().optional(),
+      status: z.enum(['free', 'joined', 'gone']).optional(),
     }),
   ),
   rivalId: z.string().optional(),
@@ -389,7 +392,7 @@ export const clanStateSchema = z.object({
         remembered: z
           .array(
             z.object({
-              kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+              kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage', 'join', 'refusal']),
               turn: z.number().int(),
             }),
           )
