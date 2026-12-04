@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, rivalName, TRIUMPH_GATHERING } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
 import {
   classifyLoss,
   favouriteBot,
@@ -61,6 +62,36 @@ describe('balance bands (bots, 80-season horizon)', () => {
       expect(r.coups).toBeGreaterThan(0.02);
       expect(r.coups).toBeLessThan(0.4);
     }
+  });
+
+  it("the sensible crisis answer does not depend on an advisor's hidden plotting", () => {
+    const state = newGame(1);
+    const [plotter, advisor] = state.characters.filter((c) => c.alive);
+    expect(plotter).toBeDefined();
+    expect(advisor).toBeDefined();
+
+    state.believed.cohesion = 0;
+    state.believed.warriors = 0;
+    plotter!.power = 26;
+    plotter!.perceived.loyalty = 60;
+    advisor!.perceived.loyalty = 60;
+    plotter!.plotting = 1;
+    advisor!.plotting = 0;
+    state.pending.push({
+      briefingId: 'coup-crisis',
+      instanceId: 'b-crisis',
+      turn: state.turn,
+      crisis: { plotterId: plotter!.id, plotIds: [], loyalIds: [advisor!.id] },
+    });
+
+    const whenNotPlotting = sensibleBot(state, Rng.fromSeed(1))[0];
+    advisor!.plotting = 1;
+    state.pending[state.pending.length - 1]!.crisis!.plotIds.push(advisor!.id);
+    state.pending[state.pending.length - 1]!.crisis!.loyalIds = [];
+    const whenPlotting = sensibleBot(state, Rng.fromSeed(1))[0];
+
+    expect(whenNotPlotting).toMatchObject({ type: 'answerCrisis', choice: 'fight' });
+    expect(whenPlotting).toEqual(whenNotPlotting);
   });
 
   it('sensible bot issues and revokes standing orders in seeded runs', () => {
