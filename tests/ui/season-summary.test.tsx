@@ -4,8 +4,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VOICES } from '../../src/content/index.ts';
 import { newGame, rivalName } from '../../src/engine/index.ts';
 import type { GameState } from '../../src/engine/types.ts';
+import { claimLine } from '../../src/engine/voices.ts';
 import { App } from '../../src/ui/App.tsx';
 import { SeasonSummary } from '../../src/ui/components/SeasonSummary.tsx';
 
@@ -451,5 +453,25 @@ describe('SeasonSummary component', () => {
     // Does NOT contain hidden truth (e.g. failure, diverted, lied)
     expect(standingSection.textContent).not.toContain('failed');
     expect(standingSection.textContent).not.toContain('diverted');
+  });
+
+  it('shows "The people" with the advisor claim line for prevTurn claims', () => {
+    const { state } = createTestState();
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const voice = VOICES[0]!;
+    state.claims = { [voice.id]: { advisorId: elder.id, season: 0, claimedMood: -2 } };
+    render(<SeasonSummary state={state} onDismiss={() => {}} />);
+    const section = screen.getByTestId('season-summary-voices');
+    expect(section.textContent).toContain('The people');
+    expect(section.textContent).toContain(claimLine(elder.name, voice.name, -2));
+  });
+
+  it('omits "The people" when no claim is from prevTurn', () => {
+    const { state } = createTestState();
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    state.claims = { [VOICES[0]!.id]: { advisorId: elder.id, season: 5, claimedMood: -2 } };
+    render(<SeasonSummary state={state} onDismiss={() => {}} />);
+    expect(screen.queryByTestId('season-summary-voices')).toBeNull();
+    expect(screen.queryByText('The people')).toBeNull();
   });
 });
