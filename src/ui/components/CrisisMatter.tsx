@@ -4,6 +4,7 @@ import {
   fill,
   type GameState,
   OFFICE_TITLE,
+  officeTitle,
   type Pending,
   presenterOf,
 } from '../../engine/index.ts';
@@ -38,7 +39,7 @@ export function CrisisMatter({
         {presenter && <Portrait c={presenter} size={36} />}
         <div className="bubble">
           <div className="speaker">
-            {presenter ? `${presenter.name}, ${OFFICE_TITLE[presenter.office]}` : 'The council'}
+            {presenter ? `${presenter.name}, ${officeTitle(presenter.office)}` : 'The council'}
           </div>
           <h3>{fill(b.title, state)}</h3>
           <p>{fill(b.body, state, presenter)}</p>

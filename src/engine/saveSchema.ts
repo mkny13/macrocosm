@@ -52,7 +52,7 @@ export const perceivedTraitsSchema = z.object({
 export const characterSchema = z.object({
   id: z.string(),
   name: z.string(),
-  office: officeSchema,
+  office: officeSchema.optional(),
   traits: traitsSchema,
   motivator: motivatorSchema,
   talents: z.array(officeSchema),

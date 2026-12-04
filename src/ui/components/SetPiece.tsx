@@ -6,6 +6,7 @@ import {
   type GameState,
   getSetPieceStep,
   OFFICE_TITLE,
+  officeTitle,
 } from '../../engine/index.ts';
 import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
@@ -116,7 +117,7 @@ function QuarryStep({
         <div className="bubble">
           <div className="speaker">
             {hunter?.name ?? 'The Hunt Master'}{' '}
-            <span className="muted">· {hunter ? OFFICE_TITLE[hunter.office] : 'Hunters'}</span>
+            <span className="muted">· {hunter ? officeTitle(hunter.office) : 'Hunters'}</span>
           </div>
           <p data-testid="setpiece-prompt">{step.prompt}</p>
         </div>
@@ -242,7 +243,7 @@ function PlanStep({
           </button>
 
           {council.map((c) => {
-            const isFit = selectedPlan?.delegates.includes(c.office);
+            const isFit = c.office !== undefined && selectedPlan?.delegates.includes(c.office);
             const compWord = describeLevel(c.perceived.competence, [
               'seems inept',
               'seems unremarkable',
@@ -260,7 +261,7 @@ function PlanStep({
                 <Portrait c={c} size={32} />
                 <span>
                   <strong>
-                    {c.name} · <span className="muted">{OFFICE_TITLE[c.office]}</span>
+                    {c.name} · <span className="muted">{officeTitle(c.office)}</span>
                   </strong>
                   <span className="muted">
                     {compWord} {isFit ? '· natural fit' : ''} · spares chief from injury
@@ -456,7 +457,7 @@ function MeetStep({
                   <Portrait c={c} size={32} />
                   <span>
                     <strong>
-                      {c.name} · <span className="muted">{OFFICE_TITLE[c.office]}</span>
+                      {c.name} · <span className="muted">{officeTitle(c.office)}</span>
                     </strong>
                   </span>
                 </button>

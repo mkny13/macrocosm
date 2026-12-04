@@ -48,7 +48,7 @@ export function resolveStanding(state: GameState, rng: Rng): void {
       continue;
     }
 
-    if (!directive.offices.includes(holder.office)) {
+    if (!holder.office || !directive.offices.includes(holder.office)) {
       state.log.push({
         turn: state.turn,
         kind: 'court',

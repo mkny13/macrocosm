@@ -874,7 +874,7 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
   }
 
   // If a council office is vacant, put the chief forward as an appointment candidate backed by the
-  // joined voice; otherwise seat them directly as a plain council member (`elder`).
+  // joined voice; otherwise seat them directly as a plain council member with no office (never duplicate an office).
   const vacantOffice = ALL_OFFICES.find(
     (o) => !state.characters.some((c) => c.alive && c.office === o),
   );
@@ -928,8 +928,8 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
     return;
   }
 
-  const talent = rng.pick(ALL_OFFICES.filter((o) => o !== 'elder'));
-  const chief = createCharacter(rng, state, 'elder', {
+  const talent = rng.pick(ALL_OFFICES);
+  const chief = createCharacter(rng, state, undefined, {
     name: def.chief.name,
     traits: newcomerTraits(rng),
     motivator,

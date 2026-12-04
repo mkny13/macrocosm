@@ -6,6 +6,7 @@ import {
   type GameState,
   type LogEntry,
   OFFICE_TITLE,
+  officeTitle,
   SEASONS,
   seasonOf,
   yearOf,
@@ -211,7 +212,7 @@ function LogMessage({
         </button>
         <div className="bubble arrival-bubble">
           <div className="speaker">
-            <Icon name="crown" size={14} /> New Council Member · {OFFICE_TITLE[who.office]}
+            <Icon name="crown" size={14} /> New Council Member · {officeTitle(who.office)}
           </div>
           <strong>{e.text}</strong>
         </div>

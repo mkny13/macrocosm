@@ -12,6 +12,7 @@ import {
   type GameState,
   introSlideText,
   OFFICE_TITLE,
+  officeTitle,
 } from '../../engine/index.ts';
 import { AdvisorSheet } from './AdvisorSheet.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
@@ -146,7 +147,7 @@ export function Intro({
                       <Portrait c={advisor} size={56} />
                       <div className="advisor-card-meta">
                         <strong>{advisor.name}</strong>
-                        <span className="muted small">{OFFICE_TITLE[advisor.office]}</span>
+                        <span className="muted small">{officeTitle(advisor.office)}</span>
                       </div>
                       <button
                         type="button"

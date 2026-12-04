@@ -332,7 +332,7 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       }
       const holder = byId(state, action.holderId);
       if (!holder?.alive) return false;
-      if (!directive.offices.includes(holder.office)) return false;
+      if (!holder.office || !directive.offices.includes(holder.office)) return false;
 
       let targetId: string | undefined;
       if (directive.target === 'character') {

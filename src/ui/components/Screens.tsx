@@ -9,6 +9,7 @@ import {
   hindsightTrail,
   isCoupLoss,
   OFFICE_TITLE,
+  officeTitle,
   SEASONS,
   seasonOf,
   WIN_POPULATION,
@@ -238,7 +239,7 @@ export function GameOver({
             const m = getMotivator(c.motivator);
             return (
               <li key={c.id}>
-                <Portrait c={c} size={40} /> <strong>{c.name}</strong> ({OFFICE_TITLE[c.office]}
+                <Portrait c={c} size={40} /> <strong>{c.name}</strong> ({officeTitle(c.office)}
                 {c.alive ? '' : ', gone'}): skill {c.traits.competence}, loyalty {c.traits.loyalty},
                 ambition {c.traits.ambition}, honesty {c.traits.honesty}. True motivator: {m.name} (
                 {m.description.toLowerCase()}). Talents:{' '}
