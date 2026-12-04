@@ -67,12 +67,12 @@ Mike, 2026-12-01: control through orders and leadership, but the Civ/SimCity fee
 people grow; and the chief has eyes of their own. Decision: docs/decisions/2026-12-01-eyes-and-growth.md.
 Goal #289.
 
-- [ ] The chief's own eyes: `observe()` gives rough, true sight of the camp (#290)
-- [ ] The camp scene draws what the chief sees, with people; the status bar stays reports (#291)
-- [ ] Go and look: exact truth of one thing, with a morale lift or a sting (#292); by talk (#293)
-- [ ] Season replay: watch the camp change when a season turns (#294)
-- [ ] Parties leave and come home, and you see how many returned (#295)
-- [ ] Map: places seen with your own eyes versus reported, and the band's trail (#296)
+- [x] The chief's own eyes: `observe()` gives rough, true sight of the camp (#290)
+- [x] The camp scene draws what the chief sees, with people; the status bar stays reports (#291)
+- [x] Go and look: exact truth of one thing, with a morale lift or a sting (#292); by talk (#293)
+- [x] Season replay: watch the camp change when a season turns (#294)
+- [x] Parties leave and come home, and you see how many returned (#295)
+- [x] Map: places seen with your own eyes versus reported, and the band's trail (#296)
 
 ## M3 · Blood and succession
 
