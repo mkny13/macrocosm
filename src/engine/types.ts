@@ -206,7 +206,8 @@ export interface Character {
 
 export type CandidateBacker =
   | { kind: 'advisor'; id: string; name: string }
-  | { kind: 'faction'; id: string; name: string };
+  | { kind: 'faction'; id: string; name: string }
+  | { kind: 'voice'; id: string; name: string };
 
 export interface Candidate {
   id: string;
@@ -219,6 +220,10 @@ export interface Candidate {
   backer: CandidateBacker;
   /** 1-2 word impression descriptors concealing numeric traits. */
   impressions: string[];
+  /** Joined clan loyalty link, carried through appointment. */
+  clanId?: string;
+  /** Pre-join clan memories carried into the seated character. */
+  memories?: Memory[];
 }
 
 export interface Resources {

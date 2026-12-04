@@ -134,14 +134,53 @@ describe('clan joining (#239)', () => {
     voicesStep(state, Rng.fromSeed(5));
     expect(state.voices[voiceId]!.trueMood).toBeLessThanOrEqual(2);
 
-    // Newcomer chief added with kin/power motivator, clanId loyalty, and pre-join memories
-    expect(state.characters.length).toBe(beforeChars + 1);
-    const chief = state.characters[state.characters.length - 1]!;
-    expect(['kin', 'power']).toContain(chief.motivator);
+    // Newcomer chief is put forward as a candidate (not yet seated), backed by the joined voice
+    expect(state.characters.length).toBe(beforeChars);
+    expect(state.characters.some((c) => c.clanId === clanId)).toBe(false);
+    const appointPending = state.pending.find((p) => p.candidates && p.office);
+    expect(appointPending).toBeDefined();
+    const chiefCand = appointPending!.candidates!.find((c) => c.backer.kind === 'voice');
+    expect(chiefCand).toBeDefined();
+    expect(chiefCand!.backer).toEqual({
+      kind: 'voice',
+      id: voiceId,
+      name: clanName(state, clanId),
+    });
+    expect(chiefCand!.name).toBe(state.clans.truth[clanId]!.identity!.chief.name);
+    expect(['kin', 'power']).toContain(chiefCand!.motivator);
+    expect(chiefCand!.clanId).toBe(clanId);
+    expect(chiefCand!.memories?.length).toBeGreaterThanOrEqual(2);
+    expect(OFFICES).toContain(chiefCand!.office);
+    const matchingOpt = appointPending!.options?.find((o) => o.id === chiefCand!.id);
+    expect(matchingOpt).toBeDefined();
+    expect(matchingOpt!.label).toBe(`Appoint ${chiefCand!.name} (${chiefCand!.backer.name})`);
+    expect(() => gameStateSchema.parse(state)).not.toThrow();
+  });
+
+  it('appointing the joined-chief candidate seats them with clanId/memories and lifts the joined voice', () => {
+    const { state, clanId } = setupWarmHungryClan(304);
+    acceptJoin(state, Rng.fromSeed(12), clanId);
+
+    const voiceId = `joined:${clanId}`;
+    const beforeVoice = { ...state.voices[voiceId]! };
+    const beforeChars = state.characters.length;
+    const appointPending = state.pending.find((p) => p.candidates && p.office)!;
+    const chiefCand = appointPending.candidates!.find((c) => c.backer.kind === 'voice')!;
+
+    const next = reduce(state, {
+      type: 'appoint',
+      instanceId: appointPending.instanceId,
+      candidateId: chiefCand.id,
+    });
+
+    expect(next.characters.length).toBe(beforeChars + 1);
+    const chief = next.characters[next.characters.length - 1]!;
+    expect(chief.name).toBe(chiefCand.name);
+    expect(chief.office).toBe(appointPending.office);
     expect(chief.clanId).toBe(clanId);
     expect(chief.memories.length).toBeGreaterThanOrEqual(2);
-    // Vacant office filled (warleader or speaker was vacant at start)
-    expect(OFFICES).toContain(chief.office);
+    expect(next.voices[voiceId]!.trueMood).toBeGreaterThan(beforeVoice.trueMood);
+    expect(next.voices[voiceId]!.believedMood).toBeGreaterThan(beforeVoice.believedMood);
   });
 
   it('if all council offices are filled, the newcomer sits as a plain council member', () => {
