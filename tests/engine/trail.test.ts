@@ -57,6 +57,20 @@ describe('hindsightTrail', () => {
     expect(hindsightTrail(s, p)).toEqual([]);
   });
 
+  it('includes an aggregate winter census gap with no characterId for the plotter', () => {
+    const { s, p } = setup();
+    s.log.push({
+      turn: 7,
+      kind: 'census',
+      text: 'The winter count differs from what you were told: food +5.',
+    });
+    const trail = hindsightTrail(s, p);
+    const clue = trail.find((c) => c.kind === 'census');
+    expect(clue).toBeDefined();
+    expect(clue!.text).toContain('differs from what you were told');
+    expect(clue!.text).toContain('food +5');
+  });
+
   it('describes a clan misreport by the real mood and size, not a synthetic outcome', () => {
     const { s, p } = setup();
     s.resolutions.push(

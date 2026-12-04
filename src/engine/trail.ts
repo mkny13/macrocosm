@@ -1,6 +1,6 @@
 import { byId } from './characters.ts';
 import { crisisPending } from './crisis.ts';
-import type { GameState, Resolution } from './types.ts';
+import type { GameState, LogEntry, Resolution } from './types.ts';
 
 export type TrailClueKind = 'whisper' | 'misreport' | 'census' | 'grudge' | 'plot';
 
@@ -34,18 +34,37 @@ function clanMisreport(r: Resolution): string | undefined {
   return said.length > 0 ? said.join(' and ') : 'misreported a neighbouring clan';
 }
 
-/** The clues that pointed at one advisor, in turn order, from the log, resolutions and memories. */
-export function hindsightTrail(state: GameState, plotterId: string): TrailClue[] {
-  const plotter = byId(state, plotterId);
-  const name = plotter?.name ?? 'The plotter';
+/**
+ * The aggregate winter census gap carries no characterId, yet it is the only census clue when no
+ * individual lie was exposed. Attribute it to the plotter in the game-over context.
+ */
+function isAggregateCensusGap(e: LogEntry): boolean {
+  return (
+    e.kind === 'census' &&
+    !e.characterId &&
+    !e.targetCharacterId &&
+    e.text.includes('differs from what you were told')
+  );
+}
+
+/** Log entries that pointed at the plotter: their own words, census gaps, and the coup itself. */
+function logClues(state: GameState, plotterId: string): TrailClue[] {
   const clues: TrailClue[] = [];
   for (const e of state.log) {
     const involved = e.characterId === plotterId || e.targetCharacterId === plotterId;
-    if (!involved) continue;
+    if (!involved && !isAggregateCensusGap(e)) continue;
     if (e.kind === 'whisper') clues.push({ turn: e.turn, kind: 'whisper', text: e.text });
     else if (e.kind === 'census') clues.push({ turn: e.turn, kind: 'census', text: e.text });
     else if (e.kind === 'coup') clues.push({ turn: e.turn, kind: 'plot', text: e.text });
   }
+  return clues;
+}
+
+/** The clues that pointed at one advisor, in turn order, from the log, resolutions and memories. */
+export function hindsightTrail(state: GameState, plotterId: string): TrailClue[] {
+  const plotter = byId(state, plotterId);
+  const name = plotter?.name ?? 'The plotter';
+  const clues: TrailClue[] = logClues(state, plotterId);
   for (const r of state.resolutions) {
     if (r.delegateId !== plotterId) continue;
     const parts = [

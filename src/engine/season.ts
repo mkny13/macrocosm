@@ -15,6 +15,7 @@ import {
   rivalName,
 } from './clans.ts';
 import { court } from './court.ts';
+import { crisisPending } from './crisis.ts';
 import { resolveEnvironment } from './environment.ts';
 import { planInterruption } from './interruption.ts';
 import { createAppointmentPending } from './lifecycle.ts';
@@ -290,7 +291,12 @@ function census(state: GameState, rng: Rng): void {
     .filter(([, d]) => d !== 0);
   if (diffs.length) {
     const text = diffs.map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d}`).join(', ');
-    log(state, 'census', `The winter count differs from what you were told: ${text}.`);
+    log(
+      state,
+      'census',
+      `The winter count differs from what you were told: ${text}.`,
+      crisisPending(state)?.crisis?.plotterId,
+    );
   } else {
     log(state, 'census', 'The winter count matches what you were told.');
   }
