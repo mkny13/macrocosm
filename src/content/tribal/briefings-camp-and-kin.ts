@@ -291,8 +291,8 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
     title: 'The gathering of clans',
     presenter: 'speaker',
     weight: 7,
-    when: { requiresTechs: ['oral-law'], above: { population: 100 } },
-    body: '{presenter} is breathless. "Three small clans will come to our fire this summer. If they hear the law sung and see full bellies, they may stay and call you chief of all."',
+    when: { requiresTechs: ['oral-law'], above: { population: 100 }, minGatheringGuests: 2 },
+    body: '{presenter} is breathless. "{guests} are coming to our fire. If they hear the law sung and see full bellies, they may stay and call you chief of all."',
     options: [
       {
         id: 'host',

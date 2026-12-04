@@ -11,7 +11,7 @@ import {
 } from '../content/index.ts';
 
 import { byId, effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
-import { addRivalStrength } from './clans.ts';
+import { addRivalStrength, gatheringEffects, gatheringSuccessBonus } from './clans.ts';
 import { composedScalePct, scaleEffects } from './compose.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';
@@ -50,6 +50,7 @@ export function odds(
   briefing: BriefingDef,
   primaryOfficeVacant = false,
   bonusSuccess = 0,
+  state?: GameState,
 ): Odds {
   const comp = effectiveCompetence(c, opt.delegates, primaryOfficeVacant);
   const t = c.traits;
@@ -72,7 +73,11 @@ export function odds(
           60,
         )
       : 0;
-  const success = clamp(50 + comp - opt.difficulty + bonusSuccess, 5, 95);
+  const gatheringBonus =
+    state && briefing.id === 'clan-gathering' && opt.id === 'host'
+      ? gatheringSuccessBonus(state)
+      : 0;
+  const success = clamp(50 + comp - opt.difficulty + bonusSuccess + gatheringBonus, 5, 95);
   const partial = clamp(25, 0, 100 - success);
   const lieIfBad = clamp((100 - t.honesty) * 0.6 + c.fear * 0.4 - c.favor / 5, 0, 90);
   return { understand, divert, success, partial, lieIfBad };
@@ -198,7 +203,7 @@ export function resolveOrder(
     (c) => c.alive && c.office === ordered.delegates[0],
   );
   const standingBonus = standingBriefingBonus(state, briefing.id, ordered.id);
-  const p = odds(delegate, ordered, briefing, isPrimaryVacant, standingBonus);
+  const p = odds(delegate, ordered, briefing, isPrimaryVacant, standingBonus, state);
 
   // 1. Interpretation
   const misunderstood = !rng.chance(p.understand);
@@ -215,7 +220,7 @@ export function resolveOrder(
   );
   const standingExecBonus = standingBriefingBonus(state, briefing.id, executed.id);
   const pe = misunderstood
-    ? odds(delegate, executed, briefing, isExecPrimaryVacant, standingExecBonus)
+    ? odds(delegate, executed, briefing, isExecPrimaryVacant, standingExecBonus, state)
     : p;
 
   // 2. Agenda
@@ -228,6 +233,7 @@ export function resolveOrder(
   if (diverted) outcome = downgrade(outcome);
   const scale = composedScalePct(pending);
   let trueFx: Effects = scaleEffects(executed[outcome], scale);
+  if (briefing.id === 'clan-gathering') trueFx = gatheringEffects(state, trueFx);
   if (diverted) trueFx = mergeEffects(trueFx, executed.divert ?? { delegate: { power: 5 } });
 
   // 4. Report. Misunderstanding is honest: they report what they believe you asked.
@@ -235,8 +241,10 @@ export function resolveOrder(
   const bad = outcome !== 'success';
   const lied = bad && rng.chance(p.lieIfBad);
   const reportedOutcome: Outcome = lied ? 'success' : outcome;
+  let reportedRaw = scaleEffects(executed[reportedOutcome], scale);
+  if (briefing.id === 'clan-gathering') reportedRaw = gatheringEffects(state, reportedRaw);
   const reportedFx: Effects = {
-    resources: scaleEffects(executed[reportedOutcome], scale).resources ?? {},
+    resources: reportedRaw.resources ?? {},
   };
 
   applyTrueEffects(state, delegate, trueFx);

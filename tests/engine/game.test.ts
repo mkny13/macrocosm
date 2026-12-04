@@ -419,7 +419,10 @@ describe('endless play and triumphs', () => {
   });
 
   it('reaching the Gathering records triumph and sets activeTriumph, leaving status as playing', () => {
-    let s = newGame(1);
+    let s = newGame(1, { clanCount: 2 });
+    const ids = Object.keys(s.clans.truth).sort();
+    s.clans.met = [...ids];
+    for (const id of ids) s.clans.truth[id]!.feeling = 40;
     s.flags.push('clans-joined');
     s.resources.population = WIN_POPULATION;
     s.believed.population = WIN_POPULATION;
@@ -432,7 +435,10 @@ describe('endless play and triumphs', () => {
   });
 
   it('acknowledgeTriumph clears activeTriumph and allows play to continue', () => {
-    let s = newGame(1);
+    let s = newGame(1, { clanCount: 2 });
+    const ids = Object.keys(s.clans.truth).sort();
+    s.clans.met = [...ids];
+    for (const id of ids) s.clans.truth[id]!.feeling = 40;
     s.flags.push('clans-joined');
     s.resources.population = WIN_POPULATION;
     s = reduce(s, { type: 'endSeason' });

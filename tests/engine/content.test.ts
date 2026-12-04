@@ -28,6 +28,17 @@ import type { GameState } from '../../src/engine/index.ts';
 import { fill, introSlideText, newGame, reduce } from '../../src/engine/index.ts';
 
 const techIds = new Set(TECHS.map((t) => t.id));
+
+function allowedBriefingPlaceholders(b: (typeof BRIEFINGS)[number]): string[] {
+  return [
+    '{presenter}',
+    '{tribe}',
+    '{leader}',
+    '{rival}',
+    ...(b.clanFit ? ['{clan}'] : []), // clan seeds name the clan they were bound to (#236)
+    ...(b.when.minGatheringGuests !== undefined ? ['{guests}'] : []), // gathering names guest clans (#240)
+  ];
+}
 const flagsSet = new Set([
   ...BRIEFINGS.flatMap((b) =>
     b.options.flatMap((o) =>
@@ -51,14 +62,7 @@ describe('content', () => {
     for (const f of b.when.requiresFlags ?? []) expect(flagsSet).toContain(f);
     const placeholders =
       (b.body + b.options.map((o) => o.done).join(' ')).match(/\{(\w+)\}/g) ?? [];
-    for (const p of placeholders)
-      expect([
-        '{presenter}',
-        '{tribe}',
-        '{leader}',
-        '{rival}',
-        ...(b.clanFit ? ['{clan}'] : []), // clan seeds name the clan they were bound to (#236)
-      ]).toContain(p);
+    for (const p of placeholders) expect(allowedBriefingPlaceholders(b)).toContain(p);
     for (const o of b.options) {
       for (const e of [o.success, o.partial, o.failure, o.divert ?? {}]) {
         for (const t of e.techs ?? []) expect(techIds).toContain(t);
