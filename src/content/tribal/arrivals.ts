@@ -6,14 +6,14 @@ export const TRIBAL_ARRIVALS: ArrivalInput[] = [
   {
     office: 'warleader',
     title: 'Council requires a War Leader',
-    when: { rivalAbove: 14 },
+    when: { hasRaider: true, rivalAbove: 14 },
     logText:
       'Warriors of the {rival} threaten your frontier. The council must appoint a War Leader to take command.',
   },
   {
     office: 'warleader',
     title: 'War Leader office opens',
-    when: { requiresFlags: ['rival-threat'] },
+    when: { hasRaider: true, requiresFlags: ['rival-threat'] },
     logText:
       'Following attacks by the {rival}, the council must appoint a War Leader to defend the people.',
   },

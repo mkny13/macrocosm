@@ -42,7 +42,7 @@ export const TRIBAL_STANDING: StandingDirectiveInput[] = [
   {
     id: 'watch-direction',
     label: 'Keep scouts watching a direction',
-    description: 'Post vigilant lookouts along the ridgeline to warn of rival movement.',
+    description: 'Post vigilant lookouts along the ridgeline to warn of strangers on the move.',
     offices: ['huntmaster', 'warleader'],
     difficulty: 45,
     loadCost: 1,

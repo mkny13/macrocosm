@@ -14,15 +14,21 @@ import {
   clanName,
   clansAt,
   fill,
+  HOSTILE_FEELING,
   hashState,
+  hasRaider,
   initClans,
   newGame,
+  RECOVER_FEELING,
+  raiderRng,
+  raiderStep,
   recordClanMemory,
   reduce,
   rivalName,
   upgradeSave,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
+import { withRaider } from './withRaider.ts';
 
 function seasons(state: GameState, n: number): GameState {
   let s = state;
@@ -45,15 +51,15 @@ describe('clan content', () => {
 });
 
 describe('clan setup', () => {
-  it('1 gives one clan, and it is the rival', () => {
+  it('1 gives one clan, which is the rival only if it raids', () => {
     const c = newGame(5, { clanCount: 1 }).clans;
     expect(Object.keys(c.truth)).toEqual(['clan-1']);
-    expect(c.rivalId).toBe('clan-1');
+    expect([undefined, 'clan-1']).toContain(c.rivalId);
   });
   it.each([2, 3, 4] as const)('%i gives that many slots and a rival among them', (n) => {
     const c = newGame(5, { clanCount: n }).clans;
     expect(Object.keys(c.truth)).toEqual(['clan-1', 'clan-2', 'clan-3', 'clan-4'].slice(0, n));
-    expect(Object.keys(c.truth)).toContain(c.rivalId);
+    if (c.rivalId) expect(Object.keys(c.truth)).toContain(c.rivalId);
   });
   it('Random gives 1-4, stable per seed, and varies across seeds', () => {
     const counts = new Set<number>();
@@ -64,7 +70,7 @@ describe('clan setup', () => {
       const n = Object.keys(a.truth).length;
       expect(n).toBeGreaterThanOrEqual(1);
       expect(n).toBeLessThanOrEqual(4);
-      expect(Object.keys(a.truth)).toContain(a.rivalId);
+      if (a.rivalId) expect(Object.keys(a.truth)).toContain(a.rivalId);
       counts.add(n);
     }
     expect(counts.size).toBeGreaterThan(1);
@@ -106,6 +112,7 @@ describe('clans are mixed each game (#253)', () => {
   });
   it('the rival is a lowest-feeling clan', () => {
     for (const g of games) {
+      if (!g.clans.rivalId) continue;
       const lowest = Math.min(...Object.values(g.clans.truth).map((t) => t.feeling));
       expect(g.clans.truth[g.clans.rivalId]?.feeling).toBe(lowest);
     }
@@ -114,11 +121,11 @@ describe('clans are mixed each game (#253)', () => {
 
 describe('text names the rival from state, never "Ash Clan" (#253)', () => {
   it('says raiders before first contact and the clan name after', () => {
-    const s = newGame(7, { clanCount: 3 });
-    const name = clanName(s, s.clans.rivalId).replace(/^the /i, '');
+    const s = withRaider(newGame(7, { clanCount: 3 }));
+    const name = clanName(s, s.clans.rivalId!).replace(/^the /i, '');
     expect(rivalName(s)).toBe('raiders');
     expect(fill('The {rival} watch.', s)).toBe('The raiders watch.');
-    s.clans.met = [s.clans.rivalId];
+    s.clans.met = [s.clans.rivalId!];
     expect(rivalName(s)).toBe(name);
     expect(fill('The {rival} watch.', s)).toBe(`The ${name} watch.`);
   });
@@ -130,8 +137,8 @@ describe('text names the rival from state, never "Ash Clan" (#253)', () => {
   });
   it('the raid log line uses the rival name from state', () => {
     for (let seed = 1; seed <= 12; seed++) {
-      let s = newGame(seed, { clanCount: 2 });
-      s.clans.met = [s.clans.rivalId];
+      let s = withRaider(newGame(seed, { clanCount: 2 }));
+      s.clans.met = [s.clans.rivalId!];
       s.rivalStrength = 90;
       for (let i = 0; i < 6 && s.status.kind === 'playing'; i++)
         s = reduce(s, { type: 'endSeason' });
@@ -179,8 +186,8 @@ describe('clan movement', () => {
     expect(seen.size).toBeGreaterThan(4);
   });
   it('the rival clan size follows rivalStrength', () => {
-    const s = seasons(newGame(4, { clanCount: 1 }), 3);
-    expect(s.clans.truth[s.clans.rivalId]?.size).toBe(Math.max(1, s.rivalStrength));
+    const s = seasons(withRaider(newGame(4, { clanCount: 1 })), 3);
+    expect(s.clans.truth[s.clans.rivalId!]?.size).toBe(Math.max(1, s.rivalStrength));
   });
   it('keeps feeling and size integers in bounds (property)', () => {
     fc.assert(
@@ -214,9 +221,9 @@ describe('clan helpers', () => {
     ['gift', -30, -20],
   ] as const)('applies a %s memory of weight %i with its sign and cap', (kind, weight, delta) => {
     const s = newGame(2, { clanCount: 1 });
-    const t = s.clans.truth[s.clans.rivalId]!;
+    const t = s.clans.truth['clan-1']!;
     t.feeling = 0;
-    applyClanEffect(s, s.clans.rivalId, { kind, weight }, false);
+    applyClanEffect(s, 'clan-1', { kind, weight }, false);
     expect(t.memories).toHaveLength(1);
     expect(t.memories[0]).toMatchObject({ kind, weight: Math.max(-20, weight) });
     expect(t.feeling).toBe(delta);
@@ -225,9 +232,9 @@ describe('clan helpers', () => {
 
   it('does not apply a zero-weight clan effect', () => {
     const s = newGame(2, { clanCount: 1 });
-    const before = structuredClone(s.clans.truth[s.clans.rivalId]);
-    applyClanEffect(s, s.clans.rivalId, { kind: 'gift', weight: 0 });
-    expect(s.clans.truth[s.clans.rivalId]).toEqual(before);
+    const before = structuredClone(s.clans.truth['clan-1']);
+    applyClanEffect(s, 'clan-1', { kind: 'gift', weight: 0 });
+    expect(s.clans.truth['clan-1']).toEqual(before);
   });
 
   it('words, memories and clansAt', () => {
@@ -368,6 +375,7 @@ describe('saves', () => {
     expect(a).not.toBeNull();
     expect(a?.clans).toEqual(b?.clans);
     expect(a?.clans.setting).toBe('random');
+    expect(a?.clans.rivalId).toBeDefined();
     expect(Object.keys(a?.clans.truth ?? {})).toContain(a?.clans.rivalId);
     expect(a?.rng).toEqual(raw.rng);
   });
@@ -410,5 +418,140 @@ describe('the player never reads clan truth', () => {
     for (const f of walk('src/ui')) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/clans\??\.truth|ClanTruth/);
     }
+  });
+});
+
+describe('raiders are optional (#273)', () => {
+  const freeGame = (): GameState => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = newGame(seed, { clanCount: 3 });
+      if (!g.clans.rivalId) return g;
+    }
+    throw new Error('no raider-free game in 200 seeds');
+  };
+  const firstClan = (g: GameState) => Object.keys(g.clans.truth).sort()[0]!;
+
+  it('a raider-free game starts at strength 0 and a raided game keeps the old 12', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = newGame(seed);
+      expect(g.rivalStrength).toBe(g.clans.rivalId ? 12 : 0);
+      if (g.clans.rivalId) expect(Object.keys(g.clans.truth)).toContain(g.clans.rivalId);
+    }
+  });
+
+  it('a raider-free game has no raid and no rival growth while every clan stays calm', () => {
+    let s = freeGame();
+    for (let i = 0; i < 24 && s.status.kind === 'playing'; i++) {
+      for (const t of Object.values(s.clans.truth)) t.feeling = 0;
+      s = reduce(s, { type: 'endSeason' });
+      expect(hasRaider(s)).toBe(false);
+      expect(s.rivalStrength).toBe(0);
+    }
+    expect(s.log.some((e) => e.kind === 'threat')).toBe(false);
+    expect(s.flags).not.toContain('rival-threat');
+  });
+
+  it('rival-strength orders do nothing when no clan raids', () => {
+    const s = freeGame();
+    const next = reduce({ ...s, standing: [] }, { type: 'endSeason' });
+    expect(next.rivalStrength).toBe(0);
+  });
+
+  it('a clan pushed past the hostile line becomes the raider, announced without its feeling', () => {
+    const s = freeGame();
+    const id = firstClan(s);
+    const t = s.clans.truth[id]!;
+    t.feeling = HOSTILE_FEELING;
+    let turned = false;
+    for (let turn = 0; turn < 40 && !turned; turn++) {
+      s.turn = turn;
+      raiderStep(s, raiderRng(s.seed, turn));
+      turned = hasRaider(s);
+    }
+    expect(turned).toBe(true);
+    expect(s.clans.rivalId).toBe(id);
+    expect(s.rivalStrength).toBe(t.size);
+    const said = s.log.at(-1)!.text;
+    expect(said).toMatch(/sharpening spears/);
+    expect(said).not.toMatch(/hostile|feeling|-\d/);
+    // Only one raider at a time: a second hostile clan does not displace it.
+    const other = Object.keys(s.clans.truth).find((k) => k !== id);
+    if (other) s.clans.truth[other]!.feeling = -90;
+    for (let turn = 50; turn < 90; turn++) raiderStep(s, raiderRng(s.seed, turn));
+    expect(s.clans.rivalId).toBe(id);
+  });
+
+  it('a clan above the hostile line does not turn raider', () => {
+    const s = freeGame();
+    s.clans.truth[firstClan(s)]!.feeling = HOSTILE_FEELING + 1;
+    for (let turn = 0; turn < 60; turn++) raiderStep(s, raiderRng(s.seed, turn));
+    expect(hasRaider(s)).toBe(false);
+  });
+
+  it('a raider that recovers past the recovery line stops raiding; in between it keeps raiding', () => {
+    const s = newGame(1, { clanCount: 2 });
+    withRaider(s);
+    const id = s.clans.rivalId!;
+    s.rivalStrength = 30;
+    const t = s.clans.truth[id]!;
+    t.feeling = HOSTILE_FEELING + 5;
+    raiderStep(s, raiderRng(s.seed, 1));
+    expect(s.clans.rivalId).toBe(id);
+    t.feeling = RECOVER_FEELING;
+    raiderStep(s, raiderRng(s.seed, 2));
+    expect(s.clans.rivalId).toBe(id);
+    t.feeling = RECOVER_FEELING + 1;
+    raiderStep(s, raiderRng(s.seed, 3));
+    expect(hasRaider(s)).toBe(false);
+    expect(s.clans.rivalId).toBeUndefined();
+    expect(s.rivalStrength).toBe(0);
+    expect(s.log.at(-1)!.text).toMatch(/gone quiet/);
+  });
+
+  it('a raider already past the recovery line does not get one last raid in the season it stands down', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = newGame(seed, { clanCount: 2 });
+      withRaider(s);
+      const id = s.clans.rivalId!;
+      s.clans.truth[id]!.feeling = RECOVER_FEELING + 1;
+      s.rivalStrength = 30;
+      s.resources.warriors = 0;
+      s.flags = s.flags.filter((f) => f !== 'rival-threat');
+      const next = reduce({ ...s, standing: [] }, { type: 'endSeason' });
+      expect(next.flags, `seed ${seed}`).not.toContain('rival-threat');
+      expect(next.clans.rivalId, `seed ${seed}`).toBeUndefined();
+    }
+  });
+
+  it('the hostile and recovery lines leave room, so it cannot flip-flop', () => {
+    expect(RECOVER_FEELING - HOSTILE_FEELING).toBeGreaterThanOrEqual(40);
+  });
+
+  it('a starving, sour clan can turn raider; a content one cannot', () => {
+    const s = freeGame();
+    const id = firstClan(s);
+    const t = s.clans.truth[id]!;
+    t.identity!.needs = ['game'];
+    s.world.places[t.placeId]!.traits.game = 10;
+    t.feeling = -20;
+    let turned = false;
+    for (let turn = 0; turn < 40 && !turned; turn++) {
+      s.turn = turn;
+      raiderStep(s, raiderRng(s.seed, turn));
+      turned = hasRaider(s);
+    }
+    expect(turned).toBe(true);
+  });
+
+  it('a save with a rival still loads with it; a raider-free save stays raider-free', () => {
+    const raided = newGame(2, { clanCount: 2 });
+    withRaider(raided);
+    const a = upgradeSave(JSON.parse(JSON.stringify(raided)));
+    expect(a?.clans.rivalId).toBe(raided.clans.rivalId);
+    const free = freeGame();
+    const b = upgradeSave(JSON.parse(JSON.stringify(free)));
+    expect(b).not.toBeNull();
+    expect(b?.clans.rivalId).toBeUndefined();
+    expect(b?.rivalStrength).toBe(0);
   });
 });

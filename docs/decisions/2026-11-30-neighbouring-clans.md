@@ -15,6 +15,6 @@
 
 **By:** Mike (order, how to deal with chiefs), Claude (items 3-7, proposed in the thread; Mike confirmed 3, 5 and 6 and set the number of clans in 4 later the same day).
 
-**Amended 2026-12-01 (Mike):** no clan is always the Ash Clan; names, chiefs and tendencies are mixed each game (#253). Not every game has raiders: a clan raids only if it starts hostile or turns hostile through how it is treated (#273). Where this conflicts with item 4 above, this wins.
+**Amended 2026-12-01 (Mike):** no clan is always the Ash Clan; names, chiefs and tendencies are mixed each game (#253). Not every game has raiders: a clan raids only if it starts hostile or turns hostile through how it is treated (#273). Where this conflicts with item 4 above, this wins. Built in #273; see `2026-12-01-optional-raiders.md`: the drawn rival is a raider only if its temperament fits and a roll comes up, and clans can turn raider or stand down from their true feeling during play.
 
 **Golden fixtures (#253):** regenerated only because each game now rolls its clans. The parley, thread and doctrine rules are unchanged (this change only swaps where a clan's name and chief are looked up: from state, not the fixed list). Different clans and temperaments change when a clan is near, met or asks to meet, so replay hashes move through those existing rules; no new gameplay rule was added. Simulation bands held unchanged.

@@ -96,6 +96,8 @@ export const conditionSchema = z
     below: z.partialRecord(resourceKey, z.number().int()).optional(),
     above: z.partialRecord(resourceKey, z.number().int()).optional(),
     rivalAbove: z.number().int().optional(),
+    /** Matches only while a clan is (true) or is not (false) raiding the band (#273). */
+    hasRaider: z.boolean().optional(),
     /** Matches only while travelling a route whose hazards include this one. */
     hazard: z.string().min(1).optional(),
     /** Matches only once the band has met this clan. */
@@ -342,6 +344,11 @@ export const introSlideBeatSchema = z
     id: z.string().min(1),
     title: z.string().min(1),
     body: z.string().min(1),
+    /** Shown instead of title/body when no clan raids at the start (#273). */
+    calm: z
+      .object({ title: z.string().min(1), body: z.string().min(1) })
+      .strict()
+      .optional(),
   })
   .strict();
 

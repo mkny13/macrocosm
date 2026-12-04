@@ -59,7 +59,7 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 - [ ] A clan asks to join: their chief takes a council seat (#239)
 - [ ] The Gathering of Clans earned through these relationships (#240)
 - [ ] No fixed Ash Clan: names, chiefs and tendencies mixed each game (#253)
-- [ ] Raiders are optional: a clan raids only if it is hostile or becomes so (#273)
+- [x] Raiders are optional: a clan raids only if it is hostile or becomes so (#273)
 
 ## M2c · Eyes and growth
 

@@ -23,6 +23,22 @@ function evaluateHorizon(bot: typeof sensibleBot, games: number) {
   return { gathered: gathered / games, coups: coups / games };
 }
 
+describe('raider-free starts (#273)', () => {
+  it('about a third of starts have no raider, and never more than one', () => {
+    let free = 0;
+    const games = 300;
+    for (let seed = 1; seed <= games; seed++) {
+      const g = newGame(seed);
+      if (!g.clans.rivalId) {
+        free++;
+        expect(g.rivalStrength).toBe(0);
+      }
+    }
+    expect(free / games).toBeGreaterThanOrEqual(0.25);
+    expect(free / games).toBeLessThanOrEqual(0.5);
+  });
+});
+
 describe('balance bands (bots, 80-season horizon)', () => {
   const sensible = evaluateHorizon(sensibleBot, 150);
   const favourite = evaluateHorizon(favouriteBot, 150);

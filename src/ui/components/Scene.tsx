@@ -3,6 +3,7 @@ import {
   type AwayParty,
   type Character,
   type GameState,
+  hasRaider,
   type InspectTarget,
   inspectRefusal,
   type Observed,
@@ -59,6 +60,21 @@ function rivalRumor(state: GameState): { label: string; size: number; recent: bo
   const label = s < 12 ? 'few' : s < 22 ? 'growing' : s < 35 ? 'strong' : 'a horde';
   const recent = state.log.some((l) => l.kind === 'threat' && l.turn >= state.turn - 1);
   return { label, size: s < 12 ? 44 : s < 22 ? 58 : s < 35 ? 74 : 92, recent };
+}
+
+/** The raiding clan on the horizon, as rumor has it; nothing at all when no clan raids. */
+function RivalFigure({ state }: { state: GameState }) {
+  if (!hasRaider(state)) return null;
+  const rival = rivalRumor(state);
+  return (
+    <g className={rival.recent ? 'rival recent' : 'rival'}>
+      <SceneIcon name="fog" x={110} y={170} size={rival.size + 60} className="rival-fog" />
+      <SceneIcon name="barbarian" x={110} y={170} size={rival.size} />
+      <text x={110} y={170 + rival.size / 2 + 20} className="scene-label" textAnchor="middle">
+        {capitalize(rivalName(state))}: {rival.label}
+      </text>
+    </g>
+  );
 }
 
 export function Scene({
@@ -124,7 +140,6 @@ export function Scene({
   const mood = closeness >= 0.6 ? 'close' : closeness <= 0.25 ? 'apart' : 'mixed';
   const crowdR = 195 - closeness * 60;
   const lore = Math.min(6, Math.ceil(b.knowledge / 20));
-  const rival = rivalRumor(state);
   const palisade = state.flags.includes('palisade');
 
   const isTravelling = state.world.travel !== undefined;
@@ -209,13 +224,7 @@ export function Scene({
         )}
 
         {/* The rival clan, as rumor has it */}
-        <g className={rival.recent ? 'rival recent' : 'rival'}>
-          <SceneIcon name="fog" x={110} y={170} size={rival.size + 60} className="rival-fog" />
-          <SceneIcon name="barbarian" x={110} y={170} size={rival.size} />
-          <text x={110} y={170 + rival.size / 2 + 20} className="scene-label" textAnchor="middle">
-            {capitalize(rivalName(state))}: {rival.label}
-          </text>
-        </g>
+        <RivalFigure state={state} />
 
         {!isTravelling ? (
           /* Camp look */

@@ -49,11 +49,18 @@ export {
   DOCTRINE_WEIGHTS,
   doctrineScalePct,
   fittingClans,
+  HOSTILE_FEELING,
+  hasRaider,
   initClans,
   moveClans,
+  RECOVER_FEELING,
+  raiderRng,
+  raiderStep,
   recordClanMemory,
   rivalName,
   rollDoctrine,
+  START_RAIDER_PCT,
+  TURN_RAIDER_PCT,
 } from './clans.ts';
 export {
   composedScalePct,
@@ -178,7 +185,7 @@ export {
   triggerSetPiece,
 } from './setpiece.ts';
 export { resolveStanding } from './standing.ts';
-export { deltaText, fill, reportText, scoutExposureText } from './text.ts';
+export { deltaText, fill, introSlideText, reportText, scoutExposureText } from './text.ts';
 export {
   CLAN_AMENDS_FOOD,
   type Closeness,

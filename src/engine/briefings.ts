@@ -1,6 +1,6 @@
 import { BRIEFINGS, type BriefingDef, type ConditionDef } from '../content/index.ts';
 import { living } from './characters.ts';
-import { fittingClans } from './clans.ts';
+import { fittingClans, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
 import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
@@ -23,7 +23,7 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
     if (seen[k as keyof Resources] >= v) return false;
   for (const [k, v] of Object.entries(w.above ?? {}))
     if (seen[k as keyof Resources] <= v) return false;
-  if (w.rivalAbove !== undefined && state.rivalStrength <= w.rivalAbove) return false;
+  if (!raiderMatches(state, w)) return false;
   if (w.clanMet !== undefined && !state.clans.met.includes(w.clanMet)) return false;
   if (w.hazard !== undefined && !currentRouteHazards(state).includes(w.hazard)) return false;
   return true;
