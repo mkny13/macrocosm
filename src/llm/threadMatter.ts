@@ -9,7 +9,7 @@ import {
   type Action,
   type Character,
   type GameState,
-  OFFICE_TITLE,
+  officeTitle,
   type Pending,
   SEASONS,
   seasonOf,
@@ -74,7 +74,7 @@ WHAT HAS PASSED (facts already established. Some may be unknown to the chief: ne
 ${(state.chronicle ?? []).map((e) => `- ${when(e.turn)}: ${e.text}`).join('\n') || '- Nothing yet.'}
 
 THE COUNCIL
-${council.map((c) => `- advisor_id "${c.id}": ${c.name}, ${OFFICE_TITLE[c.office]}. Manner: ${mannerOf(state, c).text}`).join('\n')}
+${council.map((c) => `- advisor_id "${c.id}": ${c.name}, ${officeTitle(c.office)}. Manner: ${mannerOf(state, c).text}`).join('\n')}
 
 THE MATTERS
 ${matters.join('\n')}

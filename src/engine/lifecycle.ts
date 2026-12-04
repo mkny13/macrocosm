@@ -5,7 +5,7 @@ import {
   createCharacter,
   generateCandidates,
   living,
-  OFFICE_TITLE,
+  officeTitle,
   rollQuirks,
 } from './characters.ts';
 import { log } from './log.ts';
@@ -84,7 +84,7 @@ export function createAppointmentPending(state: GameState, rng: Rng, office: Off
     success: {},
     partial: {},
     failure: {},
-    done: `appointed ${cand.name} as ${OFFICE_TITLE[office]}`,
+    done: `appointed ${cand.name} as ${officeTitle(office)}`,
   }));
 
   state.pending.push({
@@ -150,7 +150,7 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
   log(
     state,
     'court',
-    `${fresh.name} joins your council as ${OFFICE_TITLE[fresh.office]}, backed by ${cand.backer.name}.`,
+    `${fresh.name} joins your council as ${officeTitle(fresh.office)}, backed by ${cand.backer.name}.`,
     fresh.id,
   );
 
@@ -197,7 +197,7 @@ export function removeCharacter(
         c.id,
       );
     }
-    createAppointmentPending(state, rng, c.office);
+    if (c.office) createAppointmentPending(state, rng, c.office);
   } else {
     const fearTargets = council ?? living(state);
     c.alive = false;
@@ -205,6 +205,6 @@ export function removeCharacter(
     reassignDeadBackers(state, rng, c.id);
     for (const o of fearTargets) o.fear = clamp(o.fear + 10, 0, 100);
     log(state, 'coup', `${c.name} tried to seize power and failed. They are dead.`, c.id);
-    createAppointmentPending(state, rng, c.office);
+    if (c.office) createAppointmentPending(state, rng, c.office);
   }
 }

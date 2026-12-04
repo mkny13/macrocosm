@@ -15,8 +15,8 @@ import {
   type JudgedAction,
   type JudgedEffects,
   matterLimits,
-  OFFICE_TITLE,
   type Outcome,
+  officeTitle,
   openThreadLimit,
   PARLEY_CLAN_CAP,
   THREAD_SIZE_MAX,
@@ -38,7 +38,7 @@ const OUTCOMES: Outcome[] = ['success', 'partial', 'failure'];
 function advisorLine(state: GameState, c: Character): string {
   const t = c.traits;
   const m = getMotivator(c.motivator);
-  return `${c.name}, ${OFFICE_TITLE[c.office]}: skill ${t.competence}/100, loyalty ${t.loyalty}/100, honesty ${t.honesty}/100, ambition ${t.ambition}/100, driven by ${m.name}${c.plotting > 0 ? ', secretly plotting against the chief' : ''}${c.burnout ? ', exhausted' : c.fatigue > 50 ? ', tired' : ''}. Voice: ${voiceOf(state, c)}`;
+  return `${c.name}, ${officeTitle(c.office)}: skill ${t.competence}/100, loyalty ${t.loyalty}/100, honesty ${t.honesty}/100, ambition ${t.ambition}/100, driven by ${m.name}${c.plotting > 0 ? ', secretly plotting against the chief' : ''}${c.burnout ? ', exhausted' : c.fatigue > 50 ? ', tired' : ''}. Voice: ${voiceOf(state, c)}`;
 }
 
 function fxText(fx: Effects | undefined): string {

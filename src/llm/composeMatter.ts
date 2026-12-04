@@ -11,7 +11,7 @@ import {
   type Character,
   fill,
   type GameState,
-  OFFICE_TITLE,
+  officeTitle,
   type Pending,
   presenterOf,
   SEASONS,
@@ -74,7 +74,7 @@ function matterBlock(state: GameState, p: Pending): string {
 }
 
 function presenterBlock(state: GameState, c: Character): string {
-  return `- ${c.name}, ${OFFICE_TITLE[c.office]}. Manner: ${mannerOf(state, c).text}`;
+  return `- ${c.name}, ${officeTitle(c.office)}. Manner: ${mannerOf(state, c).text}`;
 }
 
 /** The one prompt for every matter that still needs its scene. Uses only what the chief has been

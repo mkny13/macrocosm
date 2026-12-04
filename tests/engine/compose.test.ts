@@ -19,7 +19,9 @@ function settleOne(seed: number) {
   const p = s.pending.find((x) => x.composed && !getBriefing(x.briefingId).once)!;
   const b = getBriefing(p.briefingId);
   const opt = (p.options ?? b.options)[0]!;
-  const delegate = s.characters.find((c) => opt.delegates.includes(c.office)) ?? s.characters[0]!;
+  const delegate =
+    s.characters.find((c) => c.office !== undefined && opt.delegates.includes(c.office)) ??
+    s.characters[0]!;
   s = reduce(s, {
     type: 'order',
     order: { instanceId: p.instanceId, optionId: opt.id, delegateId: delegate.id },

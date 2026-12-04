@@ -46,7 +46,7 @@ export function Portrait({
   return (
     <span className={`portrait mood-${mood}`} style={{ width: size, height: size }}>
       <img src={src} alt="" width={size} height={size} />
-      {badge && (
+      {badge && c.office && (
         <span className="badge" title={c.office}>
           <Icon name={OFFICE_ICON[c.office]} size={Math.max(12, size / 4)} />
         </span>

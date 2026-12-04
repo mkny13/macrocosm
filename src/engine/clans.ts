@@ -794,14 +794,13 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
   const vacantOffice = ALL_OFFICES.find(
     (o) => !state.characters.some((c) => c.alive && c.office === o),
   );
-  const office = vacantOffice ?? 'elder';
   if (vacantOffice) {
     // If an appointment was open for this office, the newcomer chief takes the seat.
     state.pending = state.pending.filter((p) => !(p.candidates && p.office === vacantOffice));
   }
-  const talent = rng.pick(ALL_OFFICES.filter((o) => o !== office));
+  const talent = rng.pick(ALL_OFFICES.filter((o) => o !== vacantOffice));
 
-  const chief = createCharacter(rng, state, office, {
+  const chief = createCharacter(rng, state, vacantOffice, {
     name: def.chief.name,
     traits: newcomerTraits(rng),
     motivator,

@@ -4,7 +4,7 @@ import {
   clanIdentity,
   type GameState,
   interruptionDue,
-  OFFICE_TITLE,
+  officeTitle,
   reduce,
 } from '../../engine/index.ts';
 import { parleyChiefIds, splitSpeech as splitSpeechFor, talk } from '../../llm/audience.ts';
@@ -253,7 +253,7 @@ export function Audience({
               className={present.includes(c.id) ? 'chip on' : 'chip'}
               aria-pressed={present.includes(c.id)}
               onClick={() => toggle(c.id)}
-              title={OFFICE_TITLE[c.office]}
+              title={officeTitle(c.office)}
             >
               <Portrait c={c} size={20} badge={false} /> {c.name}
             </button>

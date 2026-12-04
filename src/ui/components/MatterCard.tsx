@@ -6,7 +6,7 @@ import {
   describeLevel,
   fill,
   type GameState,
-  OFFICE_TITLE,
+  officeTitle,
   type Pending,
   parleyThread,
   presenterOf,
@@ -91,7 +91,7 @@ export function MatterCard({
     const o = options.find((x) => x.id === id);
     const natural =
       council.find((c) => c.office === o?.delegates[0]) ??
-      council.find((c) => o?.delegates.includes(c.office)) ??
+      council.find((c) => c.office !== undefined && o?.delegates.includes(c.office)) ??
       council[0];
     setDelegateId(natural?.id ?? null);
   };
@@ -112,7 +112,7 @@ export function MatterCard({
         <div className="bubble">
           <div className="speaker">
             {presenter?.name ?? 'The council'}{' '}
-            <span className="muted">· {presenter ? OFFICE_TITLE[presenter.office] : ''}</span>
+            <span className="muted">· {presenter ? officeTitle(presenter.office) : ''}</span>
           </div>
           {p.composedText ? (
             <>
@@ -146,7 +146,7 @@ export function MatterCard({
             </button>
             <div className="bubble">
               <div className="speaker">
-                {adv.name} <span className="muted">· {OFFICE_TITLE[adv.office]}</span>
+                {adv.name} <span className="muted">· {officeTitle(adv.office)}</span>
               </div>
               <p>{op.text}</p>
             </div>
@@ -242,7 +242,7 @@ export function MatterCard({
                       ? 'natural fit'
                       : isPrimaryVacant
                         ? 'out of their depth'
-                        : opt.delegates.includes(c.office)
+                        : c.office !== undefined && opt.delegates.includes(c.office)
                           ? 'can do it'
                           : 'out of their depth';
                   return (

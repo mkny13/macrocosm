@@ -144,7 +144,7 @@ describe('clan joining (#239)', () => {
     expect(OFFICES).toContain(chief.office);
   });
 
-  it('if all council offices are filled, the newcomer sits as a plain council member', () => {
+  it('if all council offices are filled, the newcomer sits as a plain council member with no office', () => {
     const { state, clanId } = setupWarmHungryClan(404);
     for (const office of OFFICES) {
       if (!state.characters.some((c) => c.alive && c.office === office)) {
@@ -156,10 +156,15 @@ describe('clan joining (#239)', () => {
         });
       }
     }
+    const beforePop = state.resources.population;
     acceptJoin(state, Rng.fromSeed(15), clanId);
     const chief = state.characters[state.characters.length - 1]!;
     expect(chief.clanId).toBe(clanId);
-    expect(chief.office).toBe('elder');
+    expect(chief.office).toBeUndefined();
+    const livingOffices = state.characters.filter((c) => c.alive && c.office).map((c) => c.office);
+    expect(new Set(livingOffices).size).toBe(livingOffices.length);
+    expect(state.resources.population).toBeGreaterThan(beforePop);
+    expect(state.voices[`joined:${clanId}`]).toEqual({ trueMood: 0, believedMood: 0 });
   });
 
   it('a joined clan no longer moves, sends meets, fits clan situations, or turns raider', () => {

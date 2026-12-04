@@ -161,7 +161,7 @@ export interface Traits {
 export interface Character {
   id: string;
   name: string;
-  office: Office;
+  office?: Office;
   /** Hidden from the player. The UI shows `perceived` instead. */
   traits: Traits;
   motivator: Motivator;

@@ -50,6 +50,11 @@ export const OFFICE_TITLE: Record<Office, string> = {
   speaker: 'Speaker to Strangers',
 };
 
+/** Display title for a character's office, or 'Council Member' when they hold no seat. */
+export function officeTitle(office?: Office): string {
+  return office ? OFFICE_TITLE[office] : 'Council Member';
+}
+
 export const OFFICE_DOMAIN: Record<Office, string> = {
   elder: 'guide our lore',
   warleader: 'lead in war',
@@ -102,7 +107,7 @@ export function rollQuirks(source: Rng): Quirk[] {
 export function makeCharacter(
   rng: Rng,
   state: Pick<GameState, 'nextId' | 'turn'>,
-  office: Office,
+  office?: Office,
 ): Character {
   const traits = rollTraits(rng);
   const nonThreatening = rng.chance(50);
@@ -115,7 +120,7 @@ export function makeCharacter(
   return {
     id: `c${state.nextId}`,
     name: makeName(rng),
-    office,
+    ...(office ? { office } : {}),
     traits,
     motivator,
     talents: [talent],
@@ -271,7 +276,7 @@ export function effectiveCompetence(
     // natural fit
   } else if (isTalented) {
     // Hidden talent waives out-of-office competence penalty
-  } else if (allowed.includes(c.office)) {
+  } else if (c.office && allowed.includes(c.office)) {
     comp -= 10;
   } else {
     comp -= 25;
@@ -327,7 +332,7 @@ export function describeLevel(value: number, words: [string, string, string, str
 export function createCharacter(
   rng: Rng,
   state: Pick<GameState, 'nextId' | 'turn'>,
-  office: Office,
+  office: Office | undefined,
   opts: {
     name: string;
     traits: Traits;
@@ -344,7 +349,7 @@ export function createCharacter(
   const fresh: Character = {
     id: `c${state.nextId++}`,
     name: opts.name,
-    office,
+    ...(office ? { office } : {}),
     traits: { ...opts.traits, loyalty: clamp(opts.traits.loyalty + loyaltyBonus, 0, 100) },
     motivator: opts.motivator,
     talents: opts.talents,

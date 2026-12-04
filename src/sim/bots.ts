@@ -265,7 +265,7 @@ export const sensibleBot: Bot = (state, rng) => {
     } else {
       opt = rng.pick(options);
     }
-    const canDo = council.filter((c) => opt.delegates.includes(c.office));
+    const canDo = council.filter((c) => c.office !== undefined && opt.delegates.includes(c.office));
     const candidates = canDo.length > 0 ? canDo : council;
 
     // Pick candidate avoiding burnout, then lowest assigned load, then natural fit / competence

@@ -165,7 +165,7 @@ export function standingBriefingBonus(
     if (!d.boostsBriefings.ids.includes(briefingId) && !d.boostsBriefings.ids.includes(optionId))
       continue;
     const holder = byId(state, so.holderId);
-    if (!holder?.alive || !d.offices.includes(holder.office)) continue;
+    if (!holder?.alive || !holder.office || !d.offices.includes(holder.office)) continue;
     if (d.target === 'character') {
       const target = so.target ? byId(state, so.target) : undefined;
       if (!target?.alive) continue;
@@ -246,7 +246,7 @@ export function resolveOrder(
   delegate.power = clamp(delegate.power + 2, 0, 100);
 
   // Hidden talent reveal when acting outside their office
-  if (!executed.delegates.includes(delegate.office)) {
+  if (!delegate.office || !executed.delegates.includes(delegate.office)) {
     for (const talent of delegate.talents) {
       if (executed.delegates.includes(talent)) {
         if (!delegate.perceived.talents.includes(talent)) {
@@ -264,7 +264,7 @@ export function resolveOrder(
 
   // In-domain success grants experience; stretch tasks (difficulty > competence) grant double.
   // Reaching milestones permanently increases traits.competence (capped at 95).
-  const inDomain = executed.delegates.includes(delegate.office);
+  const inDomain = delegate.office !== undefined && executed.delegates.includes(delegate.office);
   if (inDomain && outcome === 'success') {
     const isStretch = executed.difficulty > delegate.traits.competence;
     const expGain = isStretch ? 2 : 1;
