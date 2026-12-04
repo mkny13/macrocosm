@@ -35,7 +35,8 @@ down (the old `rival-threat` flag stays set but its arrival and factor are gated
 gets `ash`; a newer save without `rivalId` is raider-free and stays so. A save from before clans gets
 the lowest-feeling clan as raider so it plays as it did.
 
-**Balance.** `npm run simulate -- 500 sensible` after the change: gathering 54.0%, coups 4.4%,
-collapses 1.6%; raids are 20% of losses. The existing bands (gathering 20-70%, coups 2-40%) hold
-unchanged. Golden hashes and the content-order fixture were regenerated: raider-free games no longer
+**Balance.** `npm run simulate -- 500 sensible` at reviewed head `be540bb`: gathering 54.4%, coups
+3.8%, collapses 2.4%; raids are 35.5% of 31 losses. At merged head `664b2ab`, gathering is 54.0%;
+the other figures are unchanged. The existing bands (gathering 20-70%, coups 2-40%) hold unchanged.
+Golden hashes and the content-order fixture were regenerated: raider-free games no longer
 draw from `state.rng` in `threats()`, and some content gained a `hasRaider` condition.
