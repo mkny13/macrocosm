@@ -143,7 +143,7 @@ export function claimsStep(state: GameState, rng: Rng): void {
   state.claims[voiceId] = { advisorId: advisor.id, season: state.turn, claimedMood };
   const trust = clamp(advisor.perceived.honesty, 0, 100);
   mood.believedMood = clamp(
-    mood.believedMood + Math.trunc(((claimedMood - mood.believedMood) * trust) / 100),
+    mood.believedMood + Math.round(((claimedMood - mood.believedMood) * trust) / 100),
     MOOD_MIN,
     MOOD_MAX,
   );
