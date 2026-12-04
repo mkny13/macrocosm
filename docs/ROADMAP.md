@@ -50,7 +50,7 @@ Chosen by Mike 2026-11-30 as the next phase, before settling (docs/decisions/202
 DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 
 - [x] Clans as real things: one to four clans (Random or chosen at the start, the Ash Clan always among them), true and believed, moving with the seasons, with remembered standing (#232)
-- [ ] Clans on the map of reports, and what you've been told about each (#235)
+- [x] Clans on the map of reports, and what you've been told about each (#235)
 - [x] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for (#233)
 - [x] First contact and the speaker as your biased channel to each clan (#234)
 - [x] Clan situations (shared grounds, feuds, courtships, debts) as factors and open threads (#236)
