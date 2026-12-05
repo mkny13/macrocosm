@@ -50,14 +50,14 @@ Chosen by Mike 2026-11-30 as the next phase, before settling (docs/decisions/202
 DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 
 - [x] Clans as real things: one to four clans (Random or chosen at the start, the Ash Clan always among them), true and believed, moving with the seasons, with remembered standing (#232)
-- [ ] Clans on the map of reports, and what you've been told about each (#235)
+- [x] Clans on the map of reports, and what you've been told about each (#235)
 - [x] Voices of the people: elders, young hunters, mothers, with moods advisors claim to speak for (#233)
 - [x] First contact and the speaker as your biased channel to each clan (#234)
 - [x] Clan situations (shared grounds, feuds, courtships, debts) as factors and open threads (#236)
 - [x] The trading meet: a set piece with offer and counter-offer (#237)
 - [x] Parley: talk face to face with another clan's chief at meets (model voices them; multiple choice offline) (#238)
-- [ ] A clan asks to join: their chief takes a council seat (#239)
-- [ ] The Gathering of Clans earned through these relationships (#240)
+- [x] A clan asks to join: their chief takes a council seat (#239)
+- [x] The Gathering of Clans earned through these relationships (#240)
 - [ ] No fixed Ash Clan: names, chiefs and tendencies mixed each game (#253)
 - [x] Raiders are optional: a clan raids only if it is hostile or becomes so (#273)
 
@@ -76,7 +76,7 @@ Goal #289.
 
 ## M3 · Blood and succession
 
-- [ ] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017) (#254). Crisis engine, scene, UI card and bots landed (#259); the hindsight trail follows in #258.
+- [x] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017) (#254). Crisis engine, scene, UI card and bots (#259) and the hindsight trail on the game-over screen (#258) landed.
 - [ ] The chief ages and dies; the band acclaims a successor who must win the council again (D-013, D-021)
 - [ ] War by objective, commander and leash; in this era the chief can lead in person (D-018)
 

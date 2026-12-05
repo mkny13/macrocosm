@@ -57,6 +57,26 @@ describe('voices: advisor claims', () => {
     expect(g.voices[id]!.believedMood).toBe(claim.claimedMood);
   });
 
+  it('single-step claim moves believed mood at partial trust', () => {
+    const g = newGame(7);
+    for (const v of VOICES) {
+      g.voices[v.id]!.trueMood = -1;
+      g.voices[v.id]!.believedMood = 0;
+    }
+    for (const c of g.characters) {
+      c.traits.honesty = 100;
+      c.traits.ambition = 0;
+      c.motivator = 'duty';
+      c.perceived.honesty = 66;
+    }
+    claimsStep(g, Rng.fromSeed(1));
+    const entries = Object.entries(g.claims);
+    expect(entries.length).toBe(1);
+    const [id, claim] = entries[0]!;
+    expect(claim.claimedMood).toBe(-1);
+    expect(g.voices[id]!.believedMood).toBe(-1);
+  });
+
   it('claims are saved and loaded', () => {
     const g = newGame(7);
     g.claims = { elders: { advisorId: g.characters[0]!.id, season: 0, claimedMood: -3 } };

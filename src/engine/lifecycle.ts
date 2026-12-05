@@ -2,6 +2,7 @@ import { addMemory, createMemory, getQuirkModifiers } from '../content/index.ts'
 import {
   assignRivals,
   CLAN_FACTIONS,
+  createCharacter,
   generateCandidates,
   living,
   OFFICE_TITLE,
@@ -11,6 +12,7 @@ import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import type { Candidate, Character, GameState, Office, OptionDef, Pending } from './types.ts';
+import { MOOD_MAX, MOOD_MIN } from './voices.ts';
 
 export function reassignDeadBackers(state: GameState, rng: Rng, deceasedId?: string): void {
   const livingAdvisors = living(state).filter((c) => c.id !== deceasedId);
@@ -96,47 +98,8 @@ export function createAppointmentPending(state: GameState, rng: Rng, office: Off
   });
 }
 
-export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidate): void {
-  const loyaltyBonus = 8;
+function applyChosenBackerEffect(state: GameState, cand: Candidate): void {
   const backerFavorShift = 8;
-  const rivalFavorShift = -8;
-
-  const quirks = cand.quirks ?? rollQuirks(rng);
-  const fresh: Character = {
-    id: `c${state.nextId++}`,
-    name: cand.name,
-    office: p.office!,
-    traits: {
-      ...cand.traits,
-      loyalty: clamp(cand.traits.loyalty + loyaltyBonus, 0, 100),
-    },
-    motivator: cand.motivator,
-    talents: cand.talents,
-    quirks,
-    memories: [],
-    perceived: {
-      competence: clamp(cand.traits.competence + rng.int(-20, 20), 0, 100),
-      loyalty: clamp(cand.traits.loyalty + loyaltyBonus + rng.int(-25, 25), 0, 100),
-      ambition: clamp(cand.traits.ambition + rng.int(-25, 25), 0, 100),
-      honesty: clamp(cand.traits.honesty + rng.int(-25, 25), 0, 100),
-      talents: [],
-      quirks: [...quirks],
-    },
-    favor: 0,
-    fear: 10,
-    power: rng.int(10, 30),
-    rivalId: null,
-    plotting: 0,
-    alive: true,
-    since: state.turn,
-    load: 0,
-    fatigue: 0,
-    capacity: rng.int(2, 3),
-    burnout: false,
-    idleSeasons: 0,
-    experience: 0,
-  };
-
   if (cand.backer.kind === 'advisor') {
     const backerAdv = state.characters.find((c) => c.alive && c.id === cand.backer.id);
     if (backerAdv) {
@@ -145,7 +108,18 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
   } else if (cand.backer.kind === 'faction') {
     applyResources(state.resources, { cohesion: 5 });
     applyResources(state.believed, { cohesion: 5 });
+  } else if (cand.backer.kind === 'voice') {
+    const voice = state.voices[cand.backer.id];
+    if (voice) {
+      voice.trueMood = clamp(voice.trueMood + 1, MOOD_MIN, MOOD_MAX);
+      voice.believedMood = clamp(voice.believedMood + 1, MOOD_MIN, MOOD_MAX);
+    }
   }
+}
+
+function applyAppointmentBackerEffects(state: GameState, p: Pending, cand: Candidate): void {
+  const rivalFavorShift = -8;
+  applyChosenBackerEffect(state, cand);
 
   const penalized = new Set<string>();
   for (const other of p.candidates ?? []) {
@@ -164,6 +138,27 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
       applyResources(state.believed, { cohesion: -2 });
     }
   }
+}
+
+export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: Candidate): void {
+  const loyaltyBonus = 8;
+
+  const quirks = cand.quirks ?? rollQuirks(rng);
+  const fresh: Character = {
+    ...createCharacter(rng, state, p.office!, {
+      name: cand.name,
+      traits: cand.traits,
+      motivator: cand.motivator,
+      talents: cand.talents,
+      quirks,
+      memories: cand.memories ?? [],
+      clanId: cand.clanId,
+      loyaltyBonus,
+    }),
+    alive: true,
+  };
+
+  applyAppointmentBackerEffects(state, p, cand);
 
   state.characters.push(fresh);
   assignRivals(rng, state.characters);

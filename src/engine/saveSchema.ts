@@ -64,6 +64,7 @@ export const characterSchema = z.object({
   plotting: z.number().int(),
   alive: z.boolean(),
   since: z.number().int(),
+  clanId: z.string().optional(),
   load: z.number().int(),
   fatigue: z.number().int(),
   capacity: z.number().int(),
@@ -72,8 +73,25 @@ export const characterSchema = z.object({
   experience: z.number().int(),
 });
 
+const memorySchema = z.object({
+  id: z.string(),
+  kind: z.enum([
+    'rebuked',
+    'praised',
+    'rewarded',
+    'passed_over',
+    'credit_taken',
+    'betrayed',
+    'promised',
+  ]),
+  targetId: z.string().optional(),
+  summary: z.string(),
+  turn: z.number().int(),
+  weight: z.number().int(),
+});
+
 export const candidateBackerSchema = z.object({
-  kind: z.enum(['advisor', 'faction']),
+  kind: z.enum(['advisor', 'faction', 'voice']),
   id: z.string(),
   name: z.string(),
 });
@@ -87,6 +105,8 @@ export const candidateSchema = z.object({
   talents: z.array(officeSchema),
   backer: candidateBackerSchema,
   impressions: z.array(z.string()),
+  clanId: z.string().optional(),
+  memories: z.array(memorySchema).optional(),
 });
 
 export const resourcesSchema = z.object({
@@ -146,6 +166,7 @@ export const pendingSchema = z.object({
       threadId: z.string().optional(),
     })
     .optional(),
+  joinRequest: z.object({ clanId: z.string() }).optional(),
 });
 
 export const orderSchema = z.object({
@@ -349,7 +370,7 @@ export const threadSchema = z.object({
 
 const clanMemorySchema = z.object({
   id: z.string(),
-  kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+  kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage', 'join', 'refusal']),
   summary: z.string(),
   turn: z.number().int(),
   weight: z.number().int(),
@@ -374,6 +395,7 @@ export const clanStateSchema = z.object({
       feeling: z.number().int(),
       memories: z.array(clanMemorySchema),
       lastMeet: z.number().int().optional(),
+      status: z.enum(['free', 'joined', 'gone']).optional(),
     }),
   ),
   rivalId: z.string().optional(),
@@ -389,7 +411,7 @@ export const clanStateSchema = z.object({
         remembered: z
           .array(
             z.object({
-              kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage']),
+              kind: z.enum(['gift', 'debt', 'insult', 'raid', 'marriage', 'join', 'refusal']),
               turn: z.number().int(),
             }),
           )

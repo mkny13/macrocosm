@@ -81,21 +81,27 @@ HOW TO SPEAK
 
 /** The parley matter as the audience and the judge show it: who is across the fire, and how to voice them. */
 export function parleyBlock(state: GameState, p: Pending): string {
-  if (!p.parley) return '';
-  const def = clanIdentity(state, p.parley!.clanId);
+  const clanId = p.parley?.clanId ?? p.joinRequest?.clanId;
+  if (!clanId) return '';
+  const def = clanIdentity(state, clanId);
   if (!def) return '';
   const speaker = state.characters.find((c) => c.office === 'speaker' && c.alive);
+  if (p.joinRequest && !p.parley) {
+    return `  ${def.chief.name} of ${def.name} stands at your firelight, asking to join the band and take a council seat.${speaker ? ` ${speaker.name}, the speaker, stands by and translates, and may colour what is said.` : ''} Voice ${def.chief.name} from the persona below; the player is the chief. The words do not settle it: the matter is settled by give_order with this matter_id (accept or refuse).
+  --- persona of ${def.chief.name} ---
+${buildClanPersona(state, clanId)
+  .split('\n')
+  .map((l) => `  ${l}`)
+  .join('\n')}
+  --- end persona ---`;
+  }
   const lead = parleyThread(state, p);
   const leadLine = lead
     ? `\n  This meet comes of an old lead: ${lead.title}. At stake: ${lead.stakes}. It is what the two chiefs must settle; if the chief only rises to leave, it will cost the band.`
     : '';
   return `  This is a face-to-face PARLEY with ${def.chief.name} of ${def.name}.${speaker ? ` ${speaker.name}, the speaker, stands by and translates, and may colour what is said.` : ''}${leadLine} Voice ${def.chief.name} from the persona below; the player is the chief. The words do not settle it: the matter is settled by give_order with this matter_id.
   --- persona of ${def.chief.name} ---
-${buildClanPersona(
-  state,
-  p.parley.clanId,
-  lead ? { title: lead.title, stakes: lead.stakes } : undefined,
-)
+${buildClanPersona(state, clanId, lead ? { title: lead.title, stakes: lead.stakes } : undefined)
   .split('\n')
   .map((l) => `  ${l}`)
   .join('\n')}

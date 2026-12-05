@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import { getBriefing } from '../../src/content/index.ts';
+import {
+  CLAN_FEELING_MAX,
+  clanName,
+  eligible,
+  fill,
+  gatheringGrudges,
+  gatheringGuests,
+  newGame,
+  reduce,
+  TRIUMPH_GATHERING,
+  WIN_POPULATION,
+} from '../../src/engine/index.ts';
+import { odds, resolveOrder } from '../../src/engine/resolve.ts';
+import { Rng } from '../../src/engine/rng.ts';
+
+function setupBaseGatheringState(seed = 42) {
+  const state = newGame(seed, { clanCount: 4 });
+  state.techs.push('oral-law');
+  state.resources.population = 105;
+  state.believed.population = 105;
+  state.resources.food = 200;
+  state.believed.food = 200;
+  // Ensure speaker is alive so clan-gathering has its presenter.
+  if (!state.characters.some((c) => c.alive && c.office === 'speaker')) {
+    const elder = state.characters.find((c) => c.alive)!;
+    elder.office = 'speaker';
+  }
+  return state;
+}
+
+describe('The Gathering of Clans (#240)', () => {
+  it('clan-gathering is ineligible with fewer than two warm/kin/joined met clans and eligible with two', () => {
+    const state = setupBaseGatheringState(101);
+    const b = getBriefing('clan-gathering');
+    const ids = Object.keys(state.clans.truth).sort();
+
+    // Zero met clans -> ineligible
+    expect(gatheringGuests(state)).toHaveLength(0);
+    expect(eligible(state, b)).toBe(false);
+
+    // Two warm clans, but unmet -> still ineligible
+    state.clans.truth[ids[0]!]!.feeling = 40;
+    state.clans.truth[ids[1]!]!.feeling = 40;
+    expect(gatheringGuests(state)).toHaveLength(0);
+    expect(eligible(state, b)).toBe(false);
+
+    // One met warm clan, one met cold clan -> ineligible
+    state.clans.met = [ids[0]!, ids[2]!];
+    state.clans.truth[ids[2]!]!.feeling = -10;
+    expect(gatheringGuests(state)).toEqual([ids[0]!]);
+    expect(eligible(state, b)).toBe(false);
+
+    // Second met clan becomes warm -> eligible
+    state.clans.met.push(ids[1]!);
+    expect(gatheringGuests(state)).toEqual([ids[0]!, ids[1]!]);
+    expect(eligible(state, b)).toBe(true);
+
+    // Also counts kin (marriage memory even if feeling is neutral) and joined clans
+    state.clans.truth[ids[1]!]!.feeling = 0;
+    expect(eligible(state, b)).toBe(false);
+    state.clans.truth[ids[1]!]!.memories.push({
+      id: 'm-kin',
+      kind: 'marriage',
+      summary: 'A marriage tied our fires.',
+      turn: 1,
+      weight: 5,
+    });
+    expect(eligible(state, b)).toBe(true);
+
+    state.clans.truth[ids[1]!]!.memories = [];
+    state.clans.truth[ids[1]!]!.status = 'joined';
+    expect(eligible(state, b)).toBe(true);
+  });
+
+  it('body text names the real guest clans instead of three small clans', () => {
+    const state = setupBaseGatheringState(102);
+    const b = getBriefing('clan-gathering');
+    const ids = Object.keys(state.clans.truth).sort().slice(0, 2);
+    state.clans.met = [...ids];
+    for (const id of ids) state.clans.truth[id]!.feeling = 40;
+
+    const text = fill(b.body, state);
+    expect(text).not.toContain('Three small clans');
+    expect(text).toContain(clanName(state, ids[0]!));
+    expect(text).toContain(clanName(state, ids[1]!));
+  });
+
+  it('more goodwill lowers hosting difficulty and more guests yield more people', () => {
+    const low = setupBaseGatheringState(103);
+    const high = setupBaseGatheringState(103);
+    const b = getBriefing('clan-gathering');
+    const hostOpt = b.options.find((o) => o.id === 'host')!;
+    const ids = Object.keys(low.clans.truth).sort();
+
+    // Low goodwill: 2 barely warm clans (feeling 20 each)
+    low.clans.met = ids.slice(0, 2);
+    for (const id of low.clans.met) low.clans.truth[id]!.feeling = 20;
+
+    // High goodwill: 3 devoted clans (feeling max)
+    high.clans.met = ids.slice(0, 3);
+    for (const id of high.clans.met) high.clans.truth[id]!.feeling = CLAN_FEELING_MAX;
+
+    const delegateLow = low.characters.find((c) => c.alive && c.office === 'speaker')!;
+    const delegateHigh = high.characters.find((c) => c.alive && c.office === 'speaker')!;
+
+    const oddsLow = odds(delegateLow, hostOpt, b, false, 0, low);
+    const oddsHigh = odds(delegateHigh, hostOpt, b, false, 0, high);
+    expect(oddsHigh.success).toBeGreaterThan(oddsLow.success);
+
+    // Force a clean success on both and compare population gained
+    delegateLow.traits.competence = 95;
+    delegateLow.traits.loyalty = 100;
+    delegateLow.traits.ambition = 0;
+    delegateHigh.traits.competence = 95;
+    delegateHigh.traits.loyalty = 100;
+    delegateHigh.traits.ambition = 0;
+
+    const popBeforeLow = low.resources.population;
+    const popBeforeHigh = high.resources.population;
+    const resLow = resolveOrder(
+      low,
+      Rng.fromSeed(7),
+      { briefingId: b.id, instanceId: 'g1', turn: low.turn },
+      'host',
+      delegateLow,
+    );
+    const resHigh = resolveOrder(
+      high,
+      Rng.fromSeed(7),
+      { briefingId: b.id, instanceId: 'g1', turn: high.turn },
+      'host',
+      delegateHigh,
+    );
+    expect(resLow.outcome).toBe('success');
+    expect(resHigh.outcome).toBe('success');
+    expect(high.resources.population - popBeforeHigh).toBeGreaterThan(
+      low.resources.population - popBeforeLow,
+    );
+  });
+
+  it('a grudge-holding met clan adds trouble (cohesion loss / rival strength bump)', () => {
+    const clean = setupBaseGatheringState(104);
+    const grudged = setupBaseGatheringState(104);
+    const b = getBriefing('clan-gathering');
+    const ids = Object.keys(clean.clans.truth).sort();
+
+    for (const s of [clean, grudged]) {
+      s.clans.met = ids.slice(0, 2);
+      for (const id of s.clans.met) s.clans.truth[id]!.feeling = 45;
+      s.resources.cohesion = 70;
+      s.believed.cohesion = 70;
+    }
+
+    // Add a 3rd met clan holding a grudge and an active raider so rivalStrength can move
+    const enemyId = ids[2]!;
+    grudged.clans.met.push(enemyId);
+    grudged.clans.truth[enemyId]!.feeling = -50;
+    grudged.clans.truth[enemyId]!.memories.push({
+      id: 'm-insult',
+      kind: 'insult',
+      summary: 'Harsh words',
+      turn: 1,
+      weight: -6,
+    });
+    grudged.clans.rivalId = enemyId;
+    grudged.rivalStrength = 15;
+
+    expect(gatheringGrudges(clean)).toEqual([]);
+    expect(gatheringGrudges(grudged)).toEqual([enemyId]);
+
+    const dClean = clean.characters.find((c) => c.alive && c.office === 'speaker')!;
+    const dGrudge = grudged.characters.find((c) => c.alive && c.office === 'speaker')!;
+    for (const d of [dClean, dGrudge]) {
+      d.traits.competence = 95;
+      d.traits.loyalty = 100;
+      d.traits.ambition = 0;
+    }
+
+    resolveOrder(
+      clean,
+      Rng.fromSeed(11),
+      { briefingId: b.id, instanceId: 'g1', turn: clean.turn },
+      'host',
+      dClean,
+    );
+    resolveOrder(
+      grudged,
+      Rng.fromSeed(11),
+      { briefingId: b.id, instanceId: 'g1', turn: grudged.turn },
+      'host',
+      dGrudge,
+    );
+
+    expect(grudged.resources.cohesion).toBeLessThan(clean.resources.cohesion);
+    expect(grudged.rivalStrength).toBeGreaterThan(15);
+  });
+
+  it('triumph fires only once guest requirements hold and its log names the clans', () => {
+    let s = setupBaseGatheringState(105);
+    const ids = Object.keys(s.clans.truth).sort().slice(0, 2);
+    s.flags.push('clans-joined');
+    s.resources.population = WIN_POPULATION;
+    s.believed.population = WIN_POPULATION;
+
+    // Without 2+ gathering guests, clans-joined + population is NOT enough
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.triumphs.some((t) => t.id === TRIUMPH_GATHERING)).toBe(false);
+
+    // With 2+ gathering guests, the triumph fires and names the clans
+    s.clans.met = [...ids];
+    for (const id of ids) s.clans.truth[id]!.feeling = 40;
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.activeTriumph).toBe(TRIUMPH_GATHERING);
+    expect(s.triumphs.some((t) => t.id === TRIUMPH_GATHERING)).toBe(true);
+    const eraLog = s.log.find((l) => l.kind === 'era' && l.text.includes('chiefdom is born'));
+    expect(eraLog).toBeDefined();
+    expect(eraLog!.text).toContain(clanName(s, ids[0]!).replace(/^the /i, ''));
+    expect(eraLog!.text).toContain(clanName(s, ids[1]!).replace(/^the /i, ''));
+  });
+});
