@@ -48,7 +48,7 @@ export function Portrait({
       <img src={src} alt="" width={size} height={size} />
       {badge && (
         <span className="badge" title={c.office}>
-          <Icon name={OFFICE_ICON[c.office]} size={Math.max(12, size / 4)} />
+          <Icon name={c.office ? OFFICE_ICON[c.office] : 'meeple'} size={Math.max(12, size / 4)} />
         </span>
       )}
     </span>

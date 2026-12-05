@@ -98,7 +98,9 @@ export function drawBriefings(state: GameState, rng: Rng): void {
 export function presenterOf(state: GameState, b: BriefingDef): Character | undefined {
   return (
     living(state).find((c) => c.office === b.presenter) ??
-    living(state).find((c) => b.options.some((o) => o.delegates.includes(c.office))) ??
+    living(state).find((c) =>
+      b.options.some((o) => c.office !== undefined && o.delegates.includes(c.office)),
+    ) ??
     living(state)[0]
   );
 }

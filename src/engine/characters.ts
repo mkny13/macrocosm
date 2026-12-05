@@ -43,6 +43,11 @@ export function makeName(rng: Rng): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
+/** Title for a council seat, or a plain councillor when the member holds no office. */
+export function officeTitle(office: Office | undefined): string {
+  return office ? OFFICE_TITLE[office] : 'Councillor';
+}
+
 export const OFFICE_TITLE: Record<Office, string> = {
   elder: 'Keeper of Lore',
   warleader: 'War Leader',
@@ -102,7 +107,7 @@ export function rollQuirks(source: Rng): Quirk[] {
 export function makeCharacter(
   rng: Rng,
   state: Pick<GameState, 'nextId' | 'turn'>,
-  office: Office,
+  office: Office | undefined,
 ): Character {
   const traits = rollTraits(rng);
   const nonThreatening = rng.chance(50);
@@ -271,7 +276,7 @@ export function effectiveCompetence(
     // natural fit
   } else if (isTalented) {
     // Hidden talent waives out-of-office competence penalty
-  } else if (allowed.includes(c.office)) {
+  } else if (c.office && allowed.includes(c.office)) {
     comp -= 10;
   } else {
     comp -= 25;
@@ -327,7 +332,7 @@ export function describeLevel(value: number, words: [string, string, string, str
 export function createCharacter(
   rng: Rng,
   state: Pick<GameState, 'nextId' | 'turn'>,
-  office: Office,
+  office: Office | undefined,
   opts: {
     name: string;
     traits: Traits;

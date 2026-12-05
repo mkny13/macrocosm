@@ -29,6 +29,7 @@ export {
   makeCharacter,
   OFFICE_DOMAIN,
   OFFICE_TITLE,
+  officeTitle,
   rollImpressions,
   rollQuirks,
 } from './characters.ts';

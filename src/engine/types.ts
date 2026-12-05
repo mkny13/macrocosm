@@ -161,7 +161,8 @@ export interface Traits {
 export interface Character {
   id: string;
   name: string;
-  office: Office;
+  /** Council seat held; absent for a plain council member (a joined clan's chief when all seats are full). */
+  office?: Office;
   /** Hidden from the player. The UI shows `perceived` instead. */
   traits: Traits;
   motivator: Motivator;

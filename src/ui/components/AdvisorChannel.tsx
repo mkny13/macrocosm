@@ -4,6 +4,7 @@ import {
   type Character,
   type GameState,
   OFFICE_TITLE,
+  officeTitle,
   type Treatment,
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
@@ -46,7 +47,7 @@ export function AdvisorChannel({
 }) {
   const model = hasModel();
   const [open, setOpen] = useState(!model || !c.alive);
-  const office = c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`;
+  const office = c.alive ? officeTitle(c.office) : `Former ${officeTitle(c.office)} · Exiled`;
   const matters = model ? [] : pendingMattersOf(state, c.id);
   return (
     <section className="advisor-channel" data-testid="advisor" aria-label={`${c.name}, ${office}`}>

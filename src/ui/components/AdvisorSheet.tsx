@@ -12,6 +12,7 @@ import {
   getQuirk,
   MOTIVATOR_HINT,
   OFFICE_TITLE,
+  officeTitle,
   SEASONS,
   seasonOf,
   type Treatment,
@@ -69,7 +70,7 @@ export function AdvisorSheet({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={`${c.name}, ${c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}`}
+        aria-label={`${c.name}, ${c.alive ? officeTitle(c.office) : `Former ${officeTitle(c.office)} · Exiled`}`}
         data-testid="advisor"
       >
         <button type="button" className="ghost small close" onClick={onClose} aria-label="Close">
@@ -155,7 +156,9 @@ export function AdvisorDossier({
   const atCap = holderOrders.length >= 2;
   const isDuplicate = (directiveId: string) =>
     holderOrders.some((o) => o.directiveId === directiveId);
-  const officeDirectives = STANDING_DIRECTIVES.filter((d) => d.offices.includes(c.office));
+  const officeDirectives = STANDING_DIRECTIVES.filter(
+    (d) => c.office !== undefined && d.offices.includes(c.office),
+  );
   const otherLiving = state.characters.filter((ch) => ch.alive && ch.id !== c.id);
   const pendingDirective = pendingDirectiveId
     ? officeDirectives.find((d) => d.id === pendingDirectiveId)
@@ -168,7 +171,7 @@ export function AdvisorDossier({
         <div>
           <h2>{c.name}</h2>
           <div className="muted">
-            {c.alive ? OFFICE_TITLE[c.office] : `Former ${OFFICE_TITLE[c.office]} · Exiled`}
+            {c.alive ? officeTitle(c.office) : `Former ${officeTitle(c.office)} · Exiled`}
           </div>
           <div className="muted small">
             Standing {describeLevel(c.power, ['minor', 'respected', 'powerful', 'dominant'])} ·
