@@ -154,7 +154,14 @@ describe('clan joining (#239)', () => {
     const matchingOpt = appointPending!.options?.find((o) => o.id === chiefCand!.id);
     expect(matchingOpt).toBeDefined();
     expect(matchingOpt!.label).toBe(`Appoint ${chiefCand!.name} (${chiefCand!.backer.name})`);
-    expect(() => gameStateSchema.parse(state)).not.toThrow();
+    const parsed = gameStateSchema.parse(state);
+    const parsedAppoint = parsed.pending.find((p) => p.instanceId === appointPending!.instanceId);
+    const parsedCand = parsedAppoint?.candidates?.find((c) => c.id === chiefCand!.id);
+    expect(parsedCand).toBeDefined();
+    expect(parsedCand!.backer.kind).toBe('voice');
+    expect(parsedCand!.backer).toEqual(chiefCand!.backer);
+    expect(parsedCand!.clanId).toBe(clanId);
+    expect(parsedCand!.memories).toEqual(chiefCand!.memories);
   });
 
   it('appointing the joined-chief candidate seats them with clanId/memories and lifts the joined voice', () => {
