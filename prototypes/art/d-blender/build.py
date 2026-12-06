@@ -50,7 +50,7 @@ SEASONS = {
                'tuft': (0.40, 0.32, 0.14), 'sun': (1.0, 0.82, 0.62), 'sun_e': 3.6, 'sky': (0.62, 0.62, 0.66),
                'sky_e': 1.1, 'exposure': 0.0, 'flowers': False},
     'winter': {'ground': ('snow_02', 3.0), 'patch': ('snow_field_aerial', 7.0), 'patch_mix': 0.35,
-               'fol': (0.52, 0.55, 0.62),
+               'fol': (0.5, 0.4, 0.45),
                'leaf': (0.07, 0.13, 0.07), 'leaf2': (0.14, 0.20, 0.12), 'bush': (0.10, 0.15, 0.10),
                'tuft': (0.45, 0.45, 0.40), 'sun': (0.86, 0.91, 1.0), 'sun_e': 3.2, 'sky': (0.62, 0.70, 0.82),
                'sky_e': 1.0, 'exposure': -0.55, 'flowers': False},
@@ -887,7 +887,9 @@ def render_sprites():
     sprites['woodpile'] = render_sprite('woodpile', lambda mm: model_woodpile(random.Random(10), mm), 0.3)
     sprites['mortars'] = render_sprite('mortars', lambda mm: model_mortars(random.Random(11), mm), 0.3)
     sprites['hide_ground'] = render_sprite('hide_ground', lambda mm: model_hide_frame(random.Random(12), mm), 0.1)
-    trees = [('tree_small_02', 'tree_small_02_LOD1', 0.72), ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.25),
+    # tree_small_02's leaf shader keeps its own green whatever the season tint, so winter swaps it for a sumac.
+    trees = [('tree_small_02', 'tree_small_02_LOD1', 0.72) if not WINTER else
+             ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.15), ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.25),
              ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.05)]
     for i, (asset, obj, sc) in enumerate(trees):
         sprites[f'tree{i}'] = render_sprite(
