@@ -18,7 +18,7 @@ linked from the PR has everything.
 | Look | Board game / storybook, flat | Civ3-like: light, volume, texture | Potentially richest, painterly |
 | Consistency across hundreds of assets | Easy (same code) | Easy (same camera, light, materials) | Hard (style drift; mitigated by using D as structure) |
 | Cost of a new season / time of day | Free (palette swap) | Re-render, a few minutes, automatic | Regenerate and re-curate the set |
-| Size shipped | About 20 KB | About 5 MB per season as PNG, 0.4 MB as WebP | Similar to D |
+| Size shipped | About 20 KB | About 7.5 MB per season as PNG, 0.7 MB as WebP | Similar to D |
 | Licence risk | None | None | Depends on the tool's terms |
 
 ## Rebuilding
