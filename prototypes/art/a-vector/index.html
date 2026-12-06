@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype A: illustrated vector camp</title>
+<style>
+  body { margin: 0; background: #f4ecd8; font-family: Georgia, serif; color: #3a2a1a; }
+  .frame { position: relative; width: min(100vw, 1000px); aspect-ratio: 1000 / 620; margin: 0 auto; overflow: hidden; }
+  svg { width: 100%; height: 100%; display: block; }
+  .seasons { text-align: center; padding: 8px; font: 14px system-ui, sans-serif; }
+  .seasons button { margin: 0 4px; padding: 4px 10px; }
+
+  .frame { --ground: #7d9446; --ground2: #98a853; --ground-dark: #56702e; --dirt: #a88a5c; --dirt2: #8a6c44;
+           --leaf: #4f7a2a; --leaf-light: #8fb04a; --leaf-dark: #2f4d1a; --water: #4f8a9a; --water-light: #9cc7cf;
+           --thatch: #c4a066; --thatch-dark: #7d5a2e; --thatch-light: #e7cb8e; --tuft: #5e7d2c; --snow: 0; }
+  .frame.autumn { --ground: #a08a48; --ground2: #b89c58; --ground-dark: #7a6430; --leaf: #b0632a; --leaf-light: #dca048;
+                  --leaf-dark: #6e3a18; --tuft: #8a6a2e; --water: #557f88; }
+  .frame.winter { --ground: #dfe3e3; --ground2: #f2f4f4; --ground-dark: #b4bcbe; --dirt: #b0a088; --dirt2: #8e7e68;
+                  --leaf: #3e5446; --leaf-light: #6e8474; --leaf-dark: #24342a; --tuft: #9aa4a0; --water: #5d7c88;
+                  --water-light: #c4d8de; --thatch-light: #f4f4f0; }
+
+  .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flick 0.35s ease-in-out infinite alternate; }
+  .flame.b { animation-duration: 0.27s; animation-delay: -0.1s; }
+  @keyframes flick { from { transform: scale(1, 0.85) skewX(-4deg); } to { transform: scale(0.9, 1.1) skewX(5deg); } }
+  .smoke { animation: rise 6s linear infinite; opacity: 0; }
+  @keyframes rise { 0% { transform: translate(0, 0) scale(0.4); opacity: 0.7; }
+                    100% { transform: translate(40px, -170px) scale(2.4); opacity: 0; } }
+  .glow { animation: glow 0.6s ease-in-out infinite alternate; mix-blend-mode: screen; }
+  @keyframes glow { from { opacity: 0.55; } to { opacity: 0.8; } }
+  .shimmer { stroke-dasharray: 14 46; animation: flow 4s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -60; } }
+  .person { animation: bob 2.4s ease-in-out infinite alternate; }
+  @keyframes bob { to { transform: translateY(-1.2px); } }
+  .label { font: 600 13px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0008; stroke-width: 3px; }
+  .chip-name { font: 600 12px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0009; stroke-width: 3px; }
+  .chip-initial { font: 700 15px Georgia, serif; fill: #3a2a1a; }
+</style>
+</head>
+<body>
+<div class="frame" id="frame"></div>
+<div class="seasons">
+  <button onclick="frame.className='frame'">spring</button>
+  <button onclick="frame.className='frame autumn'">autumn</button>
+  <button onclick="frame.className='frame winter'">winter</button>
+</div>
+<script type="module">
+// Everything here is generated from a seeded layout, the way the game would draw it from observe(state).
+// Same camera as prototype D (isometric, 28 px per metre), same camp, so the two compare directly.
+const W = 1000, H = 620, S = 28, CX = 421, CY = 310;
+const K = Math.SQRT1_2;
+const iso = (x, y, z = 0) => [CX + (x + y) * K * S, CY + (x - y) * K * S * 0.5 - z * S * 0.866];
+
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const R = rng(12000);
+const between = (a, b) => a + R() * (b - a);
+const f = (n) => n.toFixed(1);
+
+const RIVER = [[-40, -6], [-25, -4], [-14, -9], [-4, -13], [6, -10], [16, -14], [28, -20], [40, -22]];
+const SPRING = [-12.5, -1.0];
+function distToRiver(x, y) {
+  let best = 1e9;
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const [ax, ay] = RIVER[i], [bx, by] = RIVER[i + 1];
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    best = Math.min(best, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
+  }
+  return best;
+}
+const near = (x, y) => Math.hypot(x, y) < 13 || distToRiver(x, y) < 3 || Math.hypot(x - SPRING[0], y - SPRING[1]) < 4.5;
+
+let defs = '';
+const ground = [];
+const objects = []; // { y: sort key, svg }
+
+// ---------- defs: texture filters, shading gradients
+defs += `
+<filter id="grain" x="0" y="0" width="100%" height="100%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.012 0.024" numOctaves="4" seed="7"/>
+  <feColorMatrix values="0 0 0 0 0.15  0 0 0 0 0.2  0 0 0 0 0.05  0 0 0 1.1 -0.45"/>
+</filter>
+<filter id="fine" x="0" y="0" width="100%" height="100%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="2" seed="3"/>
+  <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 -0.15"/>
+</filter>
+<filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="softer"><feGaussianBlur stdDeviation="7"/></filter>
+<radialGradient id="dome" cx="0.35" cy="0.3" r="0.8">
+  <stop offset="0" stop-color="var(--thatch-light)"/><stop offset="0.55" stop-color="var(--thatch)"/>
+  <stop offset="1" stop-color="var(--thatch-dark)"/></radialGradient>
+<radialGradient id="lobe" cx="0.35" cy="0.3" r="0.75">
+  <stop offset="0" stop-color="var(--leaf-light)"/><stop offset="0.6" stop-color="var(--leaf)"/>
+  <stop offset="1" stop-color="var(--leaf-dark)"/></radialGradient>
+<radialGradient id="stone" cx="0.35" cy="0.3" r="0.8">
+  <stop offset="0" stop-color="#e2ddd2"/><stop offset="1" stop-color="#8a857a"/></radialGradient>
+<radialGradient id="clearing"><stop offset="0" stop-color="var(--dirt)" stop-opacity="0.95"/>
+  <stop offset="0.7" stop-color="var(--dirt)" stop-opacity="0.5"/><stop offset="1" stop-color="var(--dirt)" stop-opacity="0"/></radialGradient>
+<radialGradient id="fireglow"><stop offset="0" stop-color="#ffb35a" stop-opacity="0.75"/>
+  <stop offset="1" stop-color="#ff8a30" stop-opacity="0"/></radialGradient>
+<radialGradient id="pool" cx="0.4" cy="0.35"><stop offset="0" stop-color="var(--water-light)"/>
+  <stop offset="1" stop-color="var(--water)"/></radialGradient>`;
+
+// ---------- ground: base, painted mottling, trampled clearing, path, river, spring
+ground.push(`<rect width="${W}" height="${H}" fill="var(--ground)"/>`);
+for (let i = 0; i < 70; i++) {
+  const [x, y] = iso(between(-40, 40), between(-40, 40));
+  ground.push(`<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(between(40, 130))}" ry="${f(between(20, 60))}"
+    fill="var(${R() < 0.5 ? '--ground2' : '--ground-dark'})" opacity="${f(between(0.15, 0.4))}" filter="url(#softer)"/>`);
+}
+ground.push(`<rect width="${W}" height="${H}" filter="url(#grain)" opacity="0.55"/>`);
+const [cx0, cy0] = iso(0, 0);
+ground.push(`<ellipse cx="${cx0}" cy="${cy0}" rx="${12 * S * K * 1.4}" ry="${12 * S * K * 0.7}" fill="url(#clearing)"/>`);
+const pathPts = [[-1, -1], [-6, -2], [-11, -3], [-18, -4.5], [-26, -6]].map(([x, y]) => iso(x, y));
+ground.push(`<path d="M${pathPts.map((p) => p.map(f).join(',')).join(' L')}" fill="none" stroke="var(--dirt2)"
+  stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" filter="url(#soft)"/>`);
+const riv = RIVER.map(([x, y]) => iso(x, y, -0.4));
+const smooth = (pts) => {
+  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+    d += ` Q${f(pts[i][0])},${f(pts[i][1])} ${f(mx)},${f(my)}`;
+  }
+  return `${d} L${f(pts.at(-1)[0])},${f(pts.at(-1)[1])}`;
+};
+const rd = smooth(riv);
+ground.push(`<path d="${rd}" fill="none" stroke="var(--dirt2)" stroke-width="84" stroke-linecap="round" opacity="0.7" filter="url(#soft)"/>`);
+ground.push(`<path d="${rd}" fill="none" stroke="var(--water)" stroke-width="66" stroke-linecap="round"/>`);
+ground.push(`<path d="${rd}" fill="none" stroke="var(--water-light)" stroke-width="20" stroke-linecap="round" opacity="0.35" filter="url(#soft)"/>`);
+ground.push(`<path d="${rd}" fill="none" stroke="#fff" stroke-width="2" opacity="0.5" class="shimmer"/>`);
+const [spx, spy] = iso(SPRING[0], SPRING[1]);
+ground.push(`<ellipse cx="${spx}" cy="${spy}" rx="70" ry="35" fill="var(--dirt2)" opacity="0.6" filter="url(#soft)"/>`);
+ground.push(`<ellipse cx="${spx}" cy="${spy}" rx="60" ry="29" fill="url(#pool)"/>`);
+ground.push(`<ellipse cx="${spx - 12}" cy="${spy - 6}" rx="22" ry="6" fill="#fff" opacity="0.25"/>`);
+
+// Grass tufts: hundreds of small strokes give texture at close range.
+for (let i = 0; i < 1100; i++) {
+  const x = between(-34, 34), y = between(-34, 34);
+  if (Math.hypot(x, y) < 9 + R() * 4 || distToRiver(x, y) < 2.4 || Math.hypot(x - SPRING[0], y - SPRING[1]) < 3) continue;
+  const [sx, sy] = iso(x, y);
+  if (sx < -10 || sx > W + 10 || sy < -10 || sy > H + 10) continue;
+  const h = between(4, 8);
+  ground.push(`<path d="M${f(sx - 3)},${f(sy - h * 0.7)} L${f(sx)},${f(sy)} L${f(sx + 0.5)},${f(sy - h)} M${f(sx)},${f(sy)} L${f(sx + 3.5)},${f(sy - h * 0.6)}"
+    stroke="var(--tuft)" stroke-width="1.2" fill="none" opacity="${f(between(0.5, 0.9))}"/>`);
+}
+ground.push(`<rect width="${W}" height="${H}" filter="url(#fine)" opacity="0.6"/>`);
+
+// ---------- objects
+const shadow = (sx, sy, rx, ry, dx = 0, dy = 0, o = 0.32) =>
+  `<ellipse cx="${f(sx + dx)}" cy="${f(sy + dy)}" rx="${f(rx)}" ry="${f(ry)}" fill="#1f1a0e" opacity="${o}" filter="url(#soft)"/>`;
+
+function hut(x, y, seed) {
+  const r = rng(seed);
+  const [sx, sy] = iso(x, y);
+  const rad = 1.85 + r() * 0.25;
+  const rx = rad * S * K * 1.42, ry = rx * 0.5, h = rad * 0.8 * S * 0.866 * 1.25;
+  const id = `hut${seed}`;
+  const dome = `M${f(sx - rx)},${f(sy)} C${f(sx - rx)},${f(sy - h * 1.25)} ${f(sx + rx)},${f(sy - h * 1.25)} ${f(sx + rx)},${f(sy)} A${f(rx)},${f(ry)} 0 0 1 ${f(sx - rx)},${f(sy)} Z`;
+  let thatch = '';
+  for (let i = 0; i < 140; i++) {
+    const a = r() * Math.PI, t = r();
+    const px = sx + Math.cos(a) * rx * (0.2 + 0.85 * t) * (r() < 0.5 ? 1 : -1);
+    const py = sy - h * (1 - t) * 0.95 + r() * 14;
+    const len = 6 + r() * 8;
+    thatch += `<path d="M${f(px)},${f(py)} q${f(1.5 - r() * 3)},${f(len * 0.5)} ${f(2 - r() * 4)},${f(len)}" stroke="var(${r() < 0.6 ? '--thatch-dark' : '--thatch-light'})" stroke-width="1.1" opacity="0.55" fill="none"/>`;
+  }
+  let stones = '';
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    const px = sx + Math.cos(a) * (rx + 3), py = sy + Math.sin(a) * (ry + 2);
+    if (Math.sin(a) < -0.2) continue; // back stones hidden behind the dome
+    stones += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(5 + r() * 2)}" ry="${f(3.2 + r())}" fill="url(#stone)" stroke="#5c574c" stroke-width="0.5"/>`;
+  }
+  const dx = sx + rx * 0.18, dy = sy + ry * 0.75;
+  const door = `<path d="M${f(dx - 11)},${f(dy)} L${f(dx - 11)},${f(dy - 14)} Q${f(dx)},${f(dy - 30)} ${f(dx + 11)},${f(dy - 14)} L${f(dx + 11)},${f(dy)} Z" fill="#1b130b"/>`;
+  let sticks = '';
+  for (let i = 0; i < 6; i++) {
+    const tx = sx - 6 + r() * 12, ty = sy - h * 0.98;
+    sticks += `<path d="M${f(tx)},${f(ty + 4)} l${f(-8 + r() * 16)},${f(-8 - r() * 10)}" stroke="var(--thatch-dark)" stroke-width="1.6"/>`;
+  }
+  defs += `<clipPath id="${id}"><path d="${dome}"/></clipPath>`;
+  return {
+    y: sy,
+    svg: `${shadow(sx, sy, rx * 1.05, ry * 1.1, 22, 10, 0.38)}
+      <path d="${dome}" fill="url(#dome)" stroke="#5a3f1f" stroke-width="1.2"/>
+      <g clip-path="url(#${id})">${thatch}
+        <ellipse cx="${f(sx + rx * 0.5)}" cy="${f(sy - h * 0.2)}" rx="${f(rx * 0.7)}" ry="${f(h * 0.8)}" fill="#3a2410" opacity="0.18" filter="url(#softer)"/></g>
+      ${sticks}${door}${stones}`,
+  };
+}
+
+function tree(x, y, seed) {
+  const r = rng(seed);
+  const [sx, sy] = iso(x, y);
+  const th = (1.8 + r() * 0.7) * S * 0.866;
+  let lobes = '', under = '';
+  const n = 9 + Math.floor(r() * 4);
+  const ls = [];
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = r() * 1.3 * S * 0.8;
+    ls.push([sx + Math.cos(a) * d, sy - th - 16 + Math.sin(a) * d * 0.55 - r() * 14, (0.45 + r() * 0.35) * S]);
+  }
+  ls.sort((a, b) => a[1] - b[1]);
+  for (const [lx, ly, lr] of ls) {
+    under += `<circle cx="${f(lx + 2)}" cy="${f(ly + 4)}" r="${f(lr)}" fill="var(--leaf-dark)"/>`;
+    lobes += `<circle cx="${f(lx)}" cy="${f(ly)}" r="${f(lr)}" fill="url(#lobe)"/>`;
+  }
+  return {
+    y: sy,
+    svg: `${shadow(sx, sy, 40, 16, 26, 7, 0.32)}
+      <path d="M${f(sx - 4)},${f(sy)} L${f(sx - 2)},${f(sy - th)} L${f(sx + 3)},${f(sy - th)} L${f(sx + 5)},${f(sy)} Z" fill="#4a3220"/>
+      ${under}${lobes}`,
+  };
+}
+
+function person(x, y, seed, tunic, pose = 'stand') {
+  const r = rng(seed);
+  const [sx, sy] = iso(x, y);
+  const h = 38 + r() * 5;
+  let extra = '';
+  if (pose === 'spear') extra = `<line x1="${f(sx + 7)}" y1="${f(sy + 2)}" x2="${f(sx + 11)}" y2="${f(sy - h - 22)}" stroke="#5a3a1c" stroke-width="1.6"/>
+    <path d="M${f(sx + 11)},${f(sy - h - 22)} l-2,6 l4,0 Z" fill="#555"/>`;
+  if (pose === 'carry') extra = `<ellipse cx="${f(sx)}" cy="${f(sy - h - 4)}" rx="8" ry="4" fill="#9a7640" stroke="#5e4320" stroke-width="0.8"/>`;
+  return {
+    y: sy,
+    svg: `${shadow(sx, sy, 8, 3.5, 7, 2, 0.4)}<g class="person" style="animation-delay:-${f(r() * 2)}s">
+      <path d="M${f(sx - 3)},${f(sy)} L${f(sx - 2.5)},${f(sy - h * 0.35)} M${f(sx + 3)},${f(sy)} L${f(sx + 2.5)},${f(sy - h * 0.35)}" stroke="#6b4530" stroke-width="2.4"/>
+      <path d="M${f(sx - 8)},${f(sy - h * 0.3)} L${f(sx - 4.5)},${f(sy - h * 0.82)} L${f(sx + 4.5)},${f(sy - h * 0.82)} L${f(sx + 8)},${f(sy - h * 0.3)} Z" fill="${tunic}" stroke="#3a2614" stroke-width="0.8"/>
+      <path d="M${f(sx - 4.5)},${f(sy - h * 0.8)} L${f(sx - 7)},${f(sy - h * 0.45)} M${f(sx + 4.5)},${f(sy - h * 0.8)} L${f(sx + (pose === 'carry' ? 2 : 7))},${f(sy - h * (pose === 'carry' ? 1.02 : 0.45))}" stroke="#7a4f36" stroke-width="2.2"/>
+      <circle cx="${f(sx)}" cy="${f(sy - h * 0.9)}" r="4.6" fill="#7a4f36"/>
+      <path d="M${f(sx - 4.8)},${f(sy - h * 0.9)} a4.8,4.8 0 0 1 9.6,0 Z" fill="#1d130c"/>${extra}</g>`,
+  };
+}
+
+function hearth(x, y) {
+  const [sx, sy] = iso(x, y);
+  let stones = '';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    stones += `<ellipse cx="${f(sx + Math.cos(a) * 24)}" cy="${f(sy + Math.sin(a) * 12)}" rx="6" ry="4" fill="url(#stone)" stroke="#5c574c" stroke-width="0.5"/>`;
+  }
+  let smoke = '';
+  for (let i = 0; i < 6; i++) smoke += `<circle cx="${sx}" cy="${sy - 30}" r="9" fill="#d8d4cc" class="smoke" style="animation-delay:-${i}s"/>`;
+  return {
+    y: sy,
+    svg: `<ellipse cx="${sx}" cy="${sy}" rx="140" ry="70" fill="url(#fireglow)" class="glow"/>
+      <ellipse cx="${sx}" cy="${sy}" rx="20" ry="10" fill="#2a211b"/>${stones}
+      <path d="M${sx - 14},${sy + 2} L${sx + 12},${sy - 6} M${sx - 10},${sy - 6} L${sx + 14},${sy + 3}" stroke="#4a2e18" stroke-width="4" stroke-linecap="round"/>
+      <path class="flame" d="M${sx - 10},${sy} Q${sx - 12},${sy - 18} ${sx - 1},${sy - 34} Q${sx + 2},${sy - 20} ${sx + 10},${sy - 14} Q${sx + 12},${sy - 4} ${sx + 8},${sy} Z" fill="#f07a20"/>
+      <path class="flame b" d="M${sx - 5},${sy} Q${sx - 6},${sy - 12} ${sx},${sy - 24} Q${sx + 3},${sy - 12} ${sx + 6},${sy} Z" fill="#ffd060"/>${smoke}`,
+  };
+}
+
+function baskets(x, y) {
+  const [sx, sy] = iso(x, y);
+  let s = shadow(sx, sy, 22, 8, 10, 4);
+  for (const [dx, dy] of [[-10, -2], [8, -4], [0, 5], [-16, 6]]) {
+    const bx = sx + dx, by = sy + dy;
+    s += `<path d="M${bx - 7},${by} L${bx - 9},${by - 12} L${bx + 9},${by - 12} L${bx + 7},${by} Z" fill="#a37d44" stroke="#5e4320" stroke-width="0.8"/>
+      <path d="M${bx - 8},${by - 8} L${bx + 8},${by - 8} M${bx - 8},${by - 4} L${bx + 8},${by - 4}" stroke="#5e4320" stroke-width="0.6" opacity="0.6"/>
+      <ellipse cx="${bx}" cy="${by - 12}" rx="9" ry="3.5" fill="#d9b867" stroke="#5e4320" stroke-width="0.6"/>`;
+  }
+  return { y: sy, svg: s };
+}
+
+function rack(x, y) {
+  const [sx, sy] = iso(x, y);
+  return {
+    y: sy,
+    svg: `${shadow(sx, sy, 26, 6, 22, 8)}
+      <path d="M${sx - 22},${sy + 8} L${sx - 22},${sy - 44} M${sx + 22},${sy - 8} L${sx + 22},${sy - 60} M${sx - 24},${sy - 44} L${sx + 24},${sy - 60}" stroke="#5a3a1c" stroke-width="2.4"/>
+      <path d="M${sx - 16},${sy - 45} L${sx - 2},${sy - 50} L${sx - 2},${sy - 22} Q${sx - 9},${sy - 16} ${sx - 16},${sy - 22} Z" fill="#a87650" stroke="#5e3a20" stroke-width="0.8"/>
+      <path d="M${sx + 3},${sy - 51} L${sx + 17},${sy - 56} L${sx + 17},${sy - 30} Q${sx + 10},${sy - 22} ${sx + 3},${sy - 26} Z" fill="#94643e" stroke="#5e3a20" stroke-width="0.8"/>`,
+  };
+}
+
+function spears(x, y) {
+  const [sx, sy] = iso(x, y);
+  let s = shadow(sx, sy, 10, 4, 18, 6);
+  for (let i = 0; i < 5; i++) {
+    const bx = sx - 8 + i * 4;
+    s += `<line x1="${bx}" y1="${sy + (i % 2) * 2}" x2="${sx + (i - 2) * 1.5}" y2="${sy - 66}" stroke="#5a3a1c" stroke-width="1.5"/>
+      <path d="M${sx + (i - 2) * 1.5},${sy - 72} l-2,6 l4,0 Z" fill="#555"/>`;
+  }
+  return { y: sy, svg: s };
+}
+
+function reeds(x, y, seed) {
+  const r = rng(seed);
+  const [sx, sy] = iso(x, y);
+  let s = '';
+  for (let i = 0; i < 40; i++) {
+    const bx = sx + (r() - 0.5) * 50, by = sy + (r() - 0.5) * 18, h = 26 + r() * 30;
+    s += `<path d="M${f(bx)},${f(by)} q${f(r() * 4 - 2)},${f(-h / 2)} ${f(r() * 10 - 5)},${f(-h)}" stroke="${r() < 0.5 ? '#7c8a3a' : '#a8a35a'}" stroke-width="1.3" fill="none"/>`;
+    if (r() < 0.25) s += `<ellipse cx="${f(bx)}" cy="${f(by - h + 4)}" rx="1.6" ry="5" fill="#6a4a2a"/>`;
+  }
+  return { y: sy, svg: s };
+}
+
+function rock(x, y, seed) {
+  const r = rng(seed);
+  const [sx, sy] = iso(x, y);
+  const w = 12 + r() * 10;
+  return { y: sy, svg: `${shadow(sx, sy, w, w * 0.4, 8, 3)}<path d="M${f(sx - w)},${f(sy)} Q${f(sx - w)},${f(sy - w * 0.9)} ${f(sx)},${f(sy - w * 0.8)} Q${f(sx + w)},${f(sy - w * 0.7)} ${f(sx + w)},${f(sy)} Z" fill="url(#stone)" stroke="#5c574c" stroke-width="0.6"/>` };
+}
+
+// ---------- layout (mirrors prototype D)
+for (let i = 0; i < 7; i++) {
+  const a = (215 * Math.PI) / 180 + (i / 7) * Math.PI * 2 * 0.88;
+  objects.push(hut(Math.cos(a) * 8.5, Math.sin(a) * 8.5, 100 + i));
+}
+objects.push(hearth(0, 0), baskets(3.5, 4.5), rack(-4.2, 4.8), spears(4.6, -3.0));
+objects.push(reeds(SPRING[0] - 1.0, SPRING[1] + 2.6, 1), reeds(SPRING[0] + 0.6, SPRING[1] - 2.7, 2));
+for (let i = 0; i < 20; i++) {
+  let x, y;
+  do { x = between(-24, 26); y = between(-22, 26); } while (near(x, y) || Math.hypot(x, y) < 14);
+  objects.push(tree(x, y, 200 + i));
+}
+for (let i = 0; i < 6; i++) {
+  const x = between(-25, 25), y = between(-25, 25);
+  if (!near(x, y)) objects.push(rock(x, y, 300 + i));
+}
+const T = ['#8c6a46', '#6a5038', '#9e8a66'];
+const people = [['spear', 2.0, -1.8, 1], ['stand', -1.6, 1.4, 0], ['stand', 1.2, 2.0, 1], ['carry', 3.0, 3.2, 2],
+  ['stand', -2.6, -1.0, 2], ['stand', -5.0, 3.5, 0], ['stand', 5.5, -1.0, 1], ['carry', -1.0, -5.2, 2]];
+people.forEach(([pose, x, y, t], i) => objects.push(person(x, y, 400 + i, T[t], pose)));
+objects.sort((a, b) => a.y - b.y);
+
+// ---------- overlays (same chips as the game)
+const chip = (x, y, letter, name) => {
+  const [sx, sy] = iso(x, y);
+  return `<g transform="translate(${f(sx)},${f(sy - 62)})"><circle r="17" fill="#f4ecd8" stroke="#7a4a22" stroke-width="3"/>
+    <text class="chip-initial" text-anchor="middle" dy="5">${letter}</text>
+    <text class="chip-name" text-anchor="middle" dy="32">${name}</text></g>`;
+};
+const overlays = chip(2.0, -1.8, 'D', 'Du') + chip(1.2, 2.0, 'T', 'Taaarar') +
+  `<text class="label" x="${spx}" y="${spy + 48}" text-anchor="middle">the cane spring</text>`;
+
+const startSeason = new URLSearchParams(location.search).get('season') || location.hash.slice(1);
+if (startSeason && startSeason !== 'spring') document.getElementById('frame').classList.add(startSeason);
+document.getElementById('frame').innerHTML =
+  `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs>
+   ${ground.join('')}${objects.map((o) => o.svg).join('')}${overlays}</svg>`;
+</script>
+</body>
+</html>

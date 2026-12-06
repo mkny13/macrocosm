@@ -5,6 +5,7 @@
       "**",
       "!!**/dist",
       "!!**/dist-single",
+      "!!**/prototypes",
       "!!**/coverage",
       "!!**/playwright-report",
       "!!**/test-results",

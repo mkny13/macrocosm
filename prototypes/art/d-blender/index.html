@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype D: pre-rendered 3D sprites</title>
+<style>
+  body { margin: 0; background: #f4ecd8; font-family: Georgia, serif; color: #3a2a1a; }
+  .frame { position: relative; width: min(100vw, 1000px); aspect-ratio: 1000 / 620; margin: 0 auto; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .label { position: absolute; transform: translate(-50%, 0); font: 600 13px system-ui, sans-serif; color: #fff;
+           text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none; }
+  .chip { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; }
+  .chip b { width: 34px; height: 34px; border-radius: 50%; background: #f4ecd8; border: 3px solid #7a4a22;
+            display: grid; place-items: center; font: 700 15px Georgia, serif; box-shadow: 0 2px 6px #0008; }
+  .chip span { font: 600 12px system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #000; }
+  .seasons { text-align: center; padding: 8px; font: 14px system-ui, sans-serif; }
+  .seasons button { margin: 0 4px; padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div class="frame" id="frame"><canvas id="c" width="2000" height="1240"></canvas></div>
+<div class="seasons" id="seasons"></div>
+<script type="module">
+// Composites Blender-rendered sprites at runtime, the way the game would: positions come from the
+// layout in manifest.json (in the real game, from observe(state)), projected with the same
+// orthographic camera the sprites were rendered with.
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const frame = document.getElementById('frame');
+const params = new URLSearchParams(location.search);
+// Hash names (#autumn, #e-spring) work in hosted viewers that drop query strings; ?season=&art= work locally.
+const hash = location.hash.slice(1);
+const season = params.get('season') || hash.replace(/^e-/, '') || 'spring';
+const base = `out/${season}/`;
+const m = await (await fetch(base + 'manifest.json')).json();
+const P = m.projection;
+const project = (x, y, z) => [
+  P.origin[0] + x * P.ex[0] + y * P.ey[0] + z * P.ez[0],
+  P.origin[1] + x * P.ex[1] + y * P.ey[1] + z * P.ez[1],
+];
+const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+// ?art=e swaps in generated images from ../e-generated/ (prototype E); any sprite not there yet falls back to D's.
+const artE = params.get('art') === 'e' || hash.startsWith('e-');
+const eBase = `../e-generated/${season}/`;
+const sizes = artE ? await (await fetch('../e-generated/sizes.json')).json() : {};
+const tryLoad = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const names = [...new Set(m.items.map((i) => i.sprite))];
+const anchors = { ...m.anchors };
+const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => {
+  const e = artE ? await tryLoad(`${eBase}${n}.png`) : null;
+  if (!e) return [n, await load(`${base}${n}.png`)];
+  // Generated art: scale to the object's real width, anchored at its ground contact (bottom-centre, 85% down).
+  const w = sizes[n.replace(/\d+$/, '')] ?? sizes[n] ?? 200;
+  const h = (e.height / e.width) * w;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(e, 0, 0, w, h);
+  anchors[n] = [w / 2, h * 0.85];
+  return [n, c];
+})));
+const terrain = (artE && (await tryLoad(`${eBase}terrain.png`))) || (await load(base + 'terrain.png'));
+
+const items = m.items.map((it) => ({ ...it, screen: project(it.x, it.y, it.z) }))
+  .sort((a, b) => a.screen[1] - b.screen[1]); // painter's order: farther (higher on screen) first
+const hearth = items.find((i) => i.sprite === 'hearth').screen;
+const smoke = [];
+
+function draw(t) {
+  ctx.drawImage(terrain, 0, 0);
+  for (const it of items) {
+    const img = imgs[it.sprite];
+    const [ax, ay] = anchors[it.sprite];
+    const bob = it.person ? Math.sin(t / 600 + it.x) * 1.2 : 0;
+    ctx.drawImage(img, it.screen[0] - ax, it.screen[1] - ay + bob);
+  }
+  // Fire glow + rising smoke: cheap runtime effects layered over the static sprites.
+  const flicker = 0.75 + Math.sin(t / 90) * 0.1 + Math.sin(t / 37) * 0.07;
+  const g = ctx.createRadialGradient(hearth[0], hearth[1] - 20, 5, hearth[0], hearth[1] - 20, 260);
+  g.addColorStop(0, `rgba(255,170,80,${0.28 * flicker})`);
+  g.addColorStop(1, 'rgba(255,150,60,0)');
+  ctx.fillStyle = g;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillRect(hearth[0] - 260, hearth[1] - 280, 520, 520);
+  ctx.globalCompositeOperation = 'source-over';
+  if (smoke.length < 40 && Math.random() < 0.15) smoke.push({ x: hearth[0], y: hearth[1] - 50, r: 8, a: 0.35 });
+  for (const s of smoke) {
+    s.y -= 1.1; s.x += 0.5 + Math.sin(s.y / 30) * 0.4; s.r += 0.35; s.a *= 0.988;
+    ctx.fillStyle = `rgba(210,205,195,${s.a})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+  while (smoke.length && smoke[0].a < 0.02) smoke.shift();
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// HTML overlays (the game's existing portrait chips and labels sit on top of any art style).
+const pct = (p) => [(p[0] / m.scene[0]) * 100, (p[1] / m.scene[1]) * 100];
+function overlay(html, cls, p, dy = 0) {
+  const el = document.createElement('div');
+  el.className = cls; el.innerHTML = html;
+  const [x, y] = pct(p);
+  el.style.left = `${x}%`; el.style.top = `calc(${y}% + ${dy}px)`;
+  frame.appendChild(el);
+}
+const people = items.filter((i) => i.person);
+overlay('<b>D</b><span>Du</span>', 'chip', people.find((p) => p.sprite === 'person_spear').screen, -34);
+overlay('<b>T</b><span>Taaarar</span>', 'chip', people.find((p) => p.sprite === 'person1').screen, -34);
+const reeds = items.find((i) => i.sprite === 'reeds');
+overlay('the cane spring', 'label', reeds.screen, 10);
+document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']
+  .map((s) => `<button data-h="${artE ? 'e-' : ''}${s}">${s}</button>`).join('');
+for (const b of document.querySelectorAll('#seasons button')) {
+  b.onclick = () => { location.hash = b.dataset.h; location.reload(); };
+}
+</script>
+</body>
+</html>
