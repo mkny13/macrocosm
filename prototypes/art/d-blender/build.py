@@ -1,11 +1,13 @@
 """Prototype D: pre-rendered 3D sprites, the way Civ3 made its art.
 
-Models a Natufian-era camp procedurally (no hand-made assets), renders each object as a transparent
-isometric sprite with its own shadow, renders the terrain as one background, and writes a manifest
-(sprite anchors + the world-to-screen projection) so the browser can place sprites anywhere.
+Models a Natufian-era camp procedurally, textures it with CC0 photo-scanned materials from Poly Haven,
+renders each object as a transparent isometric sprite with its own shadow, renders the terrain as one
+background, and writes a manifest (sprite anchors + the world-to-screen projection) so the browser can
+place sprites anywhere.
 
 Run headless with the `bpy` wheel:  python build.py [--fast] [--season spring|autumn|winter]
-Outputs go to ./out/. Deterministic: every random choice comes from a seeded Random.
+Outputs go to ./out/<season>/, downloaded textures to ./cache/. Deterministic: every random choice
+comes from a seeded Random.
 """
 
 import json
@@ -19,24 +21,36 @@ import bmesh
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector, noise
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from polyhaven import fetch  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAST = '--fast' in sys.argv
 SEASON = sys.argv[sys.argv.index('--season') + 1] if '--season' in sys.argv else 'spring'
 OUT = os.path.join(HERE, 'out', SEASON)
 os.makedirs(OUT, exist_ok=True)
+WINTER = SEASON == 'winter'
 
-PPM = 56  # pixels per metre in the 2x render (20 px/m on a 1000-px-wide scene)
+PPM = 56  # pixels per metre in the 2x render (28 px/m on the 1000-px-wide scene)
 SCENE_W, SCENE_H = 2000, 1240
 SPRITE_PX = 512
 CAM_ROT = (math.radians(60), 0.0, math.radians(45))  # classic 2:1-ish isometric
 
+# Per-season look. Ground textures carry most of the colour; these tune light and foliage.
 SEASONS = {
-    'spring': {'grass': (0.20, 0.33, 0.09), 'grass2': (0.34, 0.40, 0.12), 'leaf': (0.10, 0.22, 0.05),
-               'leaf2': (0.20, 0.32, 0.07), 'sun': (1.0, 0.95, 0.85)},
-    'autumn': {'grass': (0.42, 0.33, 0.12), 'grass2': (0.55, 0.42, 0.16), 'leaf': (0.45, 0.20, 0.04),
-               'leaf2': (0.62, 0.38, 0.08), 'sun': (1.0, 0.85, 0.65)},
-    'winter': {'grass': (0.55, 0.56, 0.52), 'grass2': (0.75, 0.76, 0.74), 'leaf': (0.16, 0.20, 0.14),
-               'leaf2': (0.26, 0.28, 0.22), 'sun': (0.85, 0.90, 1.0)},
+    'spring': {'ground': ('aerial_grass_rock', 7.0), 'patch': ('sparse_grass', 3.0), 'patch_mix': 0.5,
+               'gtint': (0.82, 1.08, 0.62),
+               'leaf': (0.10, 0.20, 0.05), 'leaf2': (0.22, 0.32, 0.08), 'bush': (0.12, 0.22, 0.06),
+               'tuft': (0.20, 0.30, 0.08), 'sun': (1.0, 0.94, 0.84), 'sun_e': 4.0, 'sky': (0.55, 0.65, 0.80),
+               'sky_e': 1.2, 'exposure': 0.0, 'flowers': True},
+    'autumn': {'ground': ('grass_ground', 3.0), 'patch': ('forest_leaves_02', 2.5), 'patch_mix': 0.5,
+               'leaf': (0.30, 0.15, 0.04), 'leaf2': (0.50, 0.32, 0.08), 'bush': (0.32, 0.18, 0.06),
+               'tuft': (0.40, 0.32, 0.14), 'sun': (1.0, 0.82, 0.62), 'sun_e': 3.6, 'sky': (0.62, 0.62, 0.66),
+               'sky_e': 1.1, 'exposure': 0.0, 'flowers': False},
+    'winter': {'ground': ('snow_02', 3.0), 'patch': ('snow_field_aerial', 7.0), 'patch_mix': 0.35,
+               'leaf': (0.07, 0.13, 0.07), 'leaf2': (0.14, 0.20, 0.12), 'bush': (0.10, 0.15, 0.10),
+               'tuft': (0.45, 0.45, 0.40), 'sun': (0.86, 0.91, 1.0), 'sun_e': 3.2, 'sky': (0.62, 0.70, 0.82),
+               'sky_e': 1.0, 'exposure': -0.55, 'flowers': False},
 }
 PAL = SEASONS[SEASON]
 
@@ -48,25 +62,26 @@ def reset():
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
-    sc.cycles.samples = 24 if FAST else 96
+    sc.cycles.samples = 24 if FAST else 128
     sc.cycles.use_denoising = True
     sc.render.film_transparent = True
     sc.render.image_settings.file_format = 'PNG'
     sc.render.image_settings.color_mode = 'RGBA'
     sc.view_settings.view_transform = 'AgX'
-    sc.view_settings.look = 'AgX - Medium High Contrast'
+    sc.view_settings.look = 'AgX - Base Contrast'
+    sc.view_settings.exposure = PAL['exposure']
     world = bpy.data.worlds.new('world')
     sc.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes['Background']
-    bg.inputs[0].default_value = (0.55, 0.62, 0.75, 1)
-    bg.inputs[1].default_value = 1.1
+    bg.inputs[0].default_value = (*PAL['sky'], 1)
+    bg.inputs[1].default_value = PAL['sky_e']
     sun_data = bpy.data.lights.new('sun', 'SUN')
-    sun_data.energy = 4.2
-    sun_data.angle = math.radians(4)
+    sun_data.energy = PAL['sun_e']
+    sun_data.angle = math.radians(9)  # a wide sun gives soft-edged shadows
     sun_data.color = PAL['sun']
     sun = bpy.data.objects.new('sun', sun_data)
-    sun.rotation_euler = (0.0, math.radians(-38), math.radians(-28))  # from screen upper-left
+    sun.rotation_euler = (0.0, math.radians(-40), math.radians(-28))  # from screen upper-left
     sc.collection.objects.link(sun)
     return sc
 
@@ -88,32 +103,136 @@ def camera(sc, width_px, height_px, target):
     return cam
 
 
-def mat(name, color, rough=0.8, noise_scale=0.0, noise_mix=0.0, color2=None, bump=0.0, emit=0.0):
+# ---------------------------------------------------------------- materials
+
+def _node(nt, kind, **inputs):
+    n = nt.nodes.new(kind)
+    for k, v in inputs.items():
+        n.inputs[k].default_value = v
+    return n
+
+
+def _mix(nt, fac, a, b, blend='MIX'):
+    """Colour mix node: returns its output socket. fac may be a socket or a float."""
+    m = nt.nodes.new('ShaderNodeMix')
+    m.data_type = 'RGBA'
+    m.blend_type = blend
+    if isinstance(fac, float):
+        m.inputs['Factor'].default_value = fac
+    else:
+        nt.links.new(fac, m.inputs['Factor'])
+    for idx, s in ((6, a), (7, b)):
+        if isinstance(s, tuple):
+            m.inputs[idx].default_value = (*s, 1) if len(s) == 3 else s
+        else:
+            nt.links.new(s, m.inputs[idx])
+    return m.outputs[2]
+
+
+def tex_layer(nt, asset, size_m, coord, tint=(1, 1, 1), sat=1.0, val=1.0, offset=(0, 0, 0)):
+    """Box-projected Poly Haven texture: returns sockets {'color', 'nor', 'rough'}."""
+    paths = fetch(asset)
+    mapping = _node(nt, 'ShaderNodeMapping', Scale=(1 / size_m,) * 3, Location=offset)
+    nt.links.new(coord, mapping.inputs['Vector'])
+    out = {}
+    for key, path in paths.items():
+        t = nt.nodes.new('ShaderNodeTexImage')
+        t.image = bpy.data.images.load(path, check_existing=True)
+        if key != 'diff':
+            t.image.colorspace_settings.name = 'Non-Color'
+        t.projection = 'BOX'
+        t.projection_blend = 0.3
+        nt.links.new(mapping.outputs['Vector'], t.inputs['Vector'])
+        out[key] = t.outputs['Color']
+    hs = _node(nt, 'ShaderNodeHueSaturation', Saturation=sat, Value=val)
+    nt.links.new(out['diff'], hs.inputs['Color'])
+    out['color'] = _mix(nt, 1.0, hs.outputs['Color'], tint, 'MULTIPLY')
+    return out
+
+
+def snow_factor(nt, lo=0.45, hi=0.8):
+    """1 on upward-facing surfaces, 0 on walls: where snow settles."""
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(geo.outputs['Normal'], sep.inputs['Vector'])
+    mr = _node(nt, 'ShaderNodeMapRange', **{'From Min': lo, 'From Max': hi})
+    nt.links.new(sep.outputs['Z'], mr.inputs['Value'])
+    return mr.outputs['Result']
+
+
+def tex_mat(name, asset, size_m, tint=(1, 1, 1), sat=1.0, val=1.0, nor=1.0, rough=None, snow=False,
+            offset=(0, 0, 0), vary=0.0):
+    """A full material from one texture. snow: in winter, snow settles on its upward faces.
+    vary: per-object brightness variation so instances of one sprite are not identical."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes['Principled BSDF']
+    coord = nt.nodes.new('ShaderNodeTexCoord').outputs['Object']
+    lay = tex_layer(nt, asset, size_m, coord, tint, sat, val, offset)
+    color, nmap, rmap = lay['color'], lay['nor'], lay['rough']
+    if vary:
+        info = nt.nodes.new('ShaderNodeObjectInfo')
+        ramp = nt.nodes.new('ShaderNodeValToRGB')
+        ramp.color_ramp.elements[0].color = (1 - vary, 1 - vary, 1 - vary, 1)
+        ramp.color_ramp.elements[1].color = (1 + vary * 0.5,) * 3 + (1,)
+        nt.links.new(info.outputs['Random'], ramp.inputs['Fac'])
+        color = _mix(nt, 1.0, color, ramp.outputs['Color'], 'MULTIPLY')
+    if snow and WINTER:
+        sn = tex_layer(nt, 'snow_02', 2.0, coord)
+        f = snow_factor(nt)
+        color = _mix(nt, f, color, sn['color'])
+        nmap = _mix(nt, f, nmap, sn['nor'])
+        rmap = _mix(nt, f, rmap, sn['rough'])
+    nt.links.new(color, bsdf.inputs['Base Color'])
+    if rough is None:
+        nt.links.new(rmap, bsdf.inputs['Roughness'])
+    else:
+        bsdf.inputs['Roughness'].default_value = rough
+    nm = _node(nt, 'ShaderNodeNormalMap', Strength=nor)
+    nt.links.new(nmap, nm.inputs['Color'])
+    nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+
+
+def mat(name, color, rough=0.8, noise_scale=0.0, noise_mix=0.0, color2=None, bump=0.0, emit=0.0, snow=False,
+        vary=0.0):
+    """Procedural material (foliage, flames, water, skin)."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes['Principled BSDF']
     bsdf.inputs['Roughness'].default_value = rough
+    col = (*color, 1)
+    out = None
     if noise_scale:
-        tex = nt.nodes.new('ShaderNodeTexNoise')
-        tex.inputs['Scale'].default_value = noise_scale
-        tex.inputs['Detail'].default_value = 8
+        tex = _node(nt, 'ShaderNodeTexNoise', Scale=noise_scale, Detail=8.0)
         ramp = nt.nodes.new('ShaderNodeValToRGB')
-        ramp.color_ramp.elements[0].color = (*color, 1)
+        ramp.color_ramp.elements[0].color = col
         ramp.color_ramp.elements[1].color = (*(color2 or color), 1)
         ramp.color_ramp.elements[0].position = 0.5 - noise_mix
         ramp.color_ramp.elements[1].position = 0.5 + noise_mix
         nt.links.new(tex.outputs['Fac'], ramp.inputs['Fac'])
-        nt.links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
+        out = ramp.outputs['Color']
         if bump:
-            b = nt.nodes.new('ShaderNodeBump')
-            b.inputs['Strength'].default_value = bump
+            b = _node(nt, 'ShaderNodeBump', Strength=bump)
             nt.links.new(tex.outputs['Fac'], b.inputs['Height'])
             nt.links.new(b.outputs['Normal'], bsdf.inputs['Normal'])
+    if vary:
+        info = nt.nodes.new('ShaderNodeObjectInfo')
+        ramp2 = nt.nodes.new('ShaderNodeValToRGB')
+        ramp2.color_ramp.elements[0].color = (1 - vary, 1 - vary, 1 - vary, 1)
+        ramp2.color_ramp.elements[1].color = (1 + vary * 0.5,) * 3 + (1,)
+        nt.links.new(info.outputs['Random'], ramp2.inputs['Fac'])
+        out = _mix(nt, 1.0, out if out is not None else color, ramp2.outputs['Color'], 'MULTIPLY')
+    if snow and WINTER:
+        out = _mix(nt, snow_factor(nt, 0.55, 0.9), out if out is not None else color, (0.92, 0.94, 0.97))
+    if out is not None:
+        nt.links.new(out, bsdf.inputs['Base Color'])
     else:
-        bsdf.inputs['Base Color'].default_value = (*color, 1)
+        bsdf.inputs['Base Color'].default_value = col
     if emit:
-        bsdf.inputs['Emission Color'].default_value = (*color, 1)
+        bsdf.inputs['Emission Color'].default_value = col
         bsdf.inputs['Emission Strength'].default_value = emit
     return m
 
@@ -127,6 +246,7 @@ def assign(obj, m):
 def shade_smooth(obj):
     for p in obj.data.polygons:
         p.use_smooth = True
+    return obj
 
 
 def displace(obj, strength, scale, seed=0):
@@ -149,201 +269,311 @@ def active():
     return bpy.context.view_layer.objects.active
 
 
-def shadow_catcher(size=12):
+def shadow_catcher(size=14):
     bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, 0))
     p = active()
     p.is_shadow_catcher = True
     return p
 
 
+def cyl(r, depth, loc, rot=(0, 0, 0), m=None, verts=8):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=loc, rotation=rot)
+    o = active()
+    if m:
+        assign(o, m)
+    return o
+
+
+def stick(a, b, r, m, verts=7):
+    """A cylinder from point a to point b."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    o = cyl(r, d.length, (a + b) / 2, m=m, verts=verts)
+    o.rotation_mode = 'QUATERNION'
+    o.rotation_quaternion = d.to_track_quat('Z', 'Y')
+    return o
+
+
+def ball(r, loc, m, scale=(1, 1, 1), sub=2):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=r, location=loc)
+    o = assign(active(), m)
+    o.scale = scale
+    return shade_smooth(o)
+
+
+# ---------------------------------------------------------------- shared materials (built per sprite)
+
+def M():
+    """Materials used across models. Rebuilt after each scene reset."""
+    return {
+        'stone': tex_mat('stone', 'rock_boulder_dry', 1.2, tint=(0.72, 0.68, 0.62), snow=True, vary=0.2),
+        'thatch': tex_mat('thatch', 'reed_roof_04', 6.0, tint=(0.95, 0.88, 0.75), sat=0.85, nor=1.3, snow=True,
+                          offset=(0.5, 0.5, -0.45), vary=0.1),
+        'bark': tex_mat('bark', 'jolcham_oak_bark_01', 1.0, tint=(0.8, 0.72, 0.62), sat=0.6, snow=True),
+        'wood': tex_mat('wood', 'jolcham_oak_bark_01', 0.6, tint=(0.75, 0.62, 0.48), sat=0.5),
+        'hide': tex_mat('hide', 'brown_leather', 0.8, tint=(1.25, 1.1, 0.95), val=1.1, rough=0.75, vary=0.2),
+        'hide_dark': tex_mat('hide_dark', 'brown_leather', 0.8, tint=(0.85, 0.75, 0.65), rough=0.75),
+        'weave': tex_mat('weave', 'reed_roof_04', 0.6, tint=(1.0, 0.85, 0.62), sat=0.8, nor=1.5),
+        'skin': mat('skin', (0.42, 0.26, 0.17), rough=0.55, vary=0.25),
+        'hair': mat('hair', (0.05, 0.035, 0.025), rough=0.6),
+        'dark': mat('dark', (0.02, 0.015, 0.01), rough=1.0),
+        'grain': mat('grain', (0.78, 0.62, 0.32), noise_scale=90, noise_mix=0.25, color2=(0.6, 0.45, 0.2), bump=1.2),
+        'flint': mat('flint', (0.25, 0.25, 0.27), rough=0.35),
+    }
+
+
 # ---------------------------------------------------------------- models
 
-def model_hut(rng, roof_mat, stone_mat, dark_mat):
-    """Round brush hut on a low stone footing (Natufian houses were round and partly sunken)."""
-    r = rng.uniform(1.7, 2.1)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=14, radius=r, location=(0, 0, 0.25))
+def model_hut(rng, mm):
+    """Round brush-and-reed hut on a low stone wall. Natufian houses were round and partly sunken."""
+    r = rng.uniform(1.8, 2.15)
+    # Low wall of stacked fieldstones, two courses.
+    for course, z in enumerate((0.1, 0.28)):
+        n = 26
+        for i in range(n):
+            a = (i + course * 0.5) / n * math.tau
+            rr = r + 0.06 - course * 0.04
+            s = ball(rng.uniform(0.17, 0.23), (math.cos(a) * rr, math.sin(a) * rr, z), mm['stone'],
+                     scale=(1.1, 1.0, 0.65), sub=1)
+            s.rotation_euler = (0, 0, a)
+    # Dome of thatch.
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=r, location=(0, 0, 0.3))
     dome = active()
-    dome.scale = (1, rng.uniform(0.9, 1.0), rng.uniform(0.72, 0.85))
+    dome.scale = (1, rng.uniform(0.93, 1.0), rng.uniform(0.78, 0.9))
     bm = bmesh.new()
     bm.from_mesh(dome.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.05], context='VERTS')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.02], context='VERTS')
     bm.to_mesh(dome.data)
     bm.free()
-    displace(dome, 0.12, 0.25, seed=rng.randint(1, 99))
-    assign(dome, roof_mat)
-    shade_smooth(dome)
-    # Thatch tufts: short sticks poking out of the crown.
-    for i in range(10):
+    displace(dome, 0.1, 0.3, seed=rng.randint(1, 99))
+    shade_smooth(assign(dome, mm['thatch']))
+    # Binding ropes: two rings of dark cord around the dome.
+    top = 0.3 + r * dome.scale.z
+    for frac in (0.45, 0.75):
+        z = 0.3 + (top - 0.3) * frac
+        rr = r * math.sqrt(max(0.0, 1 - frac * frac)) + 0.03
+        bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=0.025, location=(0, 0, z))
+        assign(active(), mm['hide_dark'])
+    # Crown: a tied bundle of reeds sticking up.
+    for i in range(16):
         a = rng.uniform(0, math.tau)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=5, radius=0.025, depth=0.6,
-                                            location=(math.cos(a) * 0.25, math.sin(a) * 0.25, r * 0.8 + 0.3))
-        s = active()
-        s.rotation_euler = (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), 0)
-        assign(s, roof_mat)
-    # Stone footing ring.
-    for i in range(22):
-        a = i / 22 * math.tau
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=rng.uniform(0.16, 0.24),
-                                              location=(math.cos(a) * (r + 0.05), math.sin(a) * (r + 0.05), 0.08))
-        st = active()
-        st.scale = (1, 1, 0.6)
-        assign(st, stone_mat)
-    # Doorway facing the viewer (camera looks from -x,-y toward +x,+y).
-    door_a = math.radians(315)  # toward the camera (+x, -y)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.45, depth=0.3,
-                                        location=(math.cos(door_a) * (r - 0.05), math.sin(door_a) * (r - 0.05), 0.45))
-    d = active()
-    d.rotation_euler = (math.radians(90), 0, door_a + math.radians(90))
-    d.scale = (1, 1.5, 1)
-    assign(d, dark_mat)
+        stick((0, 0, top - 0.2), (math.cos(a) * rng.uniform(0.15, 0.4), math.sin(a) * rng.uniform(0.15, 0.4),
+                                  top + rng.uniform(0.3, 0.6)), 0.018, mm['thatch'], verts=4)
+    # Doorway toward the camera (+x, -y), with a hide flap tied half open.
+    da = math.radians(315)
+    dx, dy = math.cos(da), math.sin(da)
+    d = cyl(0.42, 0.5, (dx * (r - 0.05), dy * (r - 0.05), 0.55), (math.radians(90), 0, da + math.radians(90)),
+            mm['dark'], verts=20)
+    d.scale = (1, 1.45, 1)
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(dx * (r + 0.12) + dy * 0.3, dy * (r + 0.12) - dx * 0.3, 0.7))
+    flap = assign(active(), mm['hide'])
+    flap.scale = (0.45, 0.65, 1)
+    flap.rotation_euler = (math.radians(90), 0, da + math.radians(100))
+    # Firewood leaning by the wall on some huts.
+    if rng.random() < 0.6:
+        for i in range(5):
+            a = da + math.radians(40) + i * 0.08
+            base = Vector((math.cos(a) * (r + 0.5), math.sin(a) * (r + 0.5), 0))
+            stick(base, base * 0.8 + Vector((0, 0, 1.1)), 0.04, mm['wood'])
 
 
-def model_person(rng, tunic, skin, hair, pose='stand'):
-    h = rng.uniform(1.55, 1.75)
-    bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.26, radius2=0.14, depth=h * 0.55,
-                                    location=(0, 0, h * 0.42))
-    body = assign(active(), tunic)
-    shade_smooth(body)
-    for side in (-1, 1):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.055, depth=h * 0.3,
-                                            location=(0.0, side * 0.09, h * 0.14))
-        assign(active(), skin)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.05, depth=h * 0.33,
-                                            location=(0.0, side * 0.2, h * 0.53))
-        arm = assign(active(), skin)
-        arm.rotation_euler = (side * (0.15 if pose == 'stand' else -0.9), 0, 0)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.13, location=(0, 0, h * 0.8))
-    shade_smooth(assign(active(), skin))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.14, location=(0.02, 0, h * 0.83))
-    hcap = assign(active(), hair)
-    hcap.scale = (1, 1, 0.8)
+def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0):
+    """A small figure that reads at 45 px: clear head, hair, hide tunic, limbs. rot turns it about its feet."""
+    before = set(bpy.context.scene.objects)
+    h = rng.uniform(1.58, 1.74) * scale
+    sk, hide = mm['skin'], tunic
+    if pose == 'sit':
+        # Seated cross-legged facing the hearth (at -x, +y from here).
+        torso_z = 0.15
+        cyl(0.24 * scale, 0.18 * scale, (0, 0, 0.09 * scale), m=hide, verts=12)
+        for side in (-1, 1):
+            stick((0, side * 0.08 * scale, 0.08 * scale), (-0.32 * scale, side * 0.22 * scale, 0.07 * scale),
+                  0.06 * scale, sk)
+    elif pose == 'kneel':
+        torso_z = 0.35 * scale
+        for side in (-1, 1):
+            stick((0.1, side * 0.1 * scale, 0.06), (-0.25 * scale, side * 0.1 * scale, 0.06), 0.065 * scale, sk)
+    else:
+        torso_z = h * 0.45
+        for side in (-1, 1):
+            stick((0, side * 0.09 * scale, 0), (0, side * 0.08 * scale, torso_z), 0.06 * scale, sk)
+    tl = h * 0.36
+    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=0.25 * scale, radius2=0.15 * scale, depth=tl,
+                                    location=(0, 0, torso_z + tl / 2 - 0.05 * scale))
+    shade_smooth(assign(active(), hide))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.2 * scale, minor_radius=0.025 * scale,
+                                     location=(0, 0, torso_z + tl * 0.45))
+    assign(active(), mm['hide_dark'])
+    sh = torso_z + tl - 0.06 * scale
+    head_z = sh + 0.16 * scale
+    if pose == 'stand':
+        arms = [((0, -0.2, sh), (0.03, -0.24, sh - 0.55 * scale)), ((0, 0.2, sh), (0.03, 0.24, sh - 0.55 * scale))]
+    elif pose == 'spear':
+        arms = [((0, -0.2, sh), (0.05, -0.24, sh - 0.55 * scale)), ((0, 0.2, sh), (0.15, 0.3, sh - 0.25 * scale))]
+    elif pose == 'carry':
+        arms = [((0, -0.2, sh), (0, -0.16, head_z + 0.2)), ((0, 0.2, sh), (0, 0.16, head_z + 0.2))]
+    elif pose == 'kneel':
+        arms = [((0, -0.18, sh), (0.42 * scale, -0.06, sh - 0.35 * scale)),
+                ((0, 0.18, sh), (0.42 * scale, 0.06, sh - 0.35 * scale))]
+    else:  # sit: hands toward the fire
+        arms = [((0, -0.18 * scale, sh), (-0.35 * scale, -0.12 * scale, sh - 0.2 * scale)),
+                ((0, 0.18 * scale, sh), (-0.35 * scale, 0.12 * scale, sh - 0.2 * scale))]
+    for a, b in arms:
+        stick(a, b, 0.05 * scale, sk)
+    ball(0.12 * scale, (0, 0, head_z), sk, sub=3)
+    ball(0.13 * scale, (0.025 * scale, 0, head_z + 0.035 * scale), mm['hair'], scale=(1, 1, 0.75), sub=3)
     if pose == 'spear':
-        bpy.ops.mesh.primitive_cylinder_add(vertices=5, radius=0.02, depth=2.2, location=(0, 0.25, h * 0.55))
-        sp = assign(active(), mat('shaft', (0.35, 0.22, 0.1)))
-        sp.rotation_euler = (0.12, 0, 0)
+        stick((0.15, 0.32, 0.0), (0.2, 0.34, h + 0.55), 0.022, mm['wood'])
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.05, depth=0.2, location=(0.2, 0.34, h + 0.65))
+        assign(active(), mm['flint'])
     if pose == 'carry':
-        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.2, depth=0.22, location=(0, 0, h * 0.97))
-        assign(active(), mat('carrybasket', (0.55, 0.40, 0.2), noise_scale=40, noise_mix=0.2,
-                             color2=(0.4, 0.28, 0.12)))
+        bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=0.17, radius2=0.25, depth=0.25,
+                                        location=(0, 0, head_z + 0.25))
+        shade_smooth(assign(active(), mm['weave']))
+    if pose == 'kneel':  # grinding at a stone mortar in front
+        cyl(0.3, 0.35, (0.55 * scale, 0, 0.17), m=mm['stone'], verts=16)
+        cyl(0.2, 0.02, (0.55 * scale, 0, 0.35), m=mm['grain'], verts=16)
+        stick((0.5 * scale, 0, 0.3), (0.42 * scale, 0, sh - 0.3 * scale), 0.045, mm['stone'])
+    if rot:
+        pivot = bpy.data.objects.new('pivot', None)
+        bpy.context.scene.collection.objects.link(pivot)
+        for o in set(bpy.context.scene.objects) - before:
+            if o is not pivot:
+                o.parent = pivot
+        pivot.rotation_euler = (0, 0, rot)
 
 
-def model_tree(rng, leaf, leaf2, bark):
-    h = rng.uniform(1.8, 2.5)
-    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.22, radius2=0.1, depth=h, location=(0, 0, h / 2))
-    trunk = assign(active(), bark)
-    trunk.rotation_euler = (rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), 0)
-    m = mat(f'leaf{rng.random()}', leaf, noise_scale=9, noise_mix=0.3, color2=leaf2, bump=0.9)
+def model_tree(rng, mm, crown_mat):
+    """An evergreen oak / terebinth: short twisting trunk, spreading limbs, a broad lumpy crown."""
+    h = rng.uniform(1.6, 2.1)
+    pts = [Vector((0, 0, 0))]
     for i in range(3):
-        a = rng.uniform(0, math.tau)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.07, depth=1.4,
-                                            location=(math.cos(a) * 0.4, math.sin(a) * 0.4, h * 0.8))
-        br = assign(active(), bark)
-        br.rotation_euler = (math.sin(a) * -0.8, math.cos(a) * 0.8, 0)
-    for i in range(rng.randint(11, 15)):
-        a = rng.uniform(0, math.tau)
-        d = rng.uniform(0.0, 1.4)
-        rad = rng.uniform(0.4, 0.75)
-        z = h + rng.uniform(-0.3, 0.9) - d * 0.25
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=rad,
-                                              location=(math.cos(a) * d, math.sin(a) * d, z))
-        c = assign(active(), m)
-        c.scale = (1, 1, 0.7)
-        displace(c, 0.3, 0.2, seed=rng.randint(1, 999))
-        shade_smooth(c)
+        pts.append(pts[-1] + Vector((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), h / 3)))
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        shade_smooth(stick(a, b, 0.2 - i * 0.04, mm['bark'], verts=10))
+    limbs = []
+    for i in range(rng.randint(4, 5)):
+        a = i / 5 * math.tau + rng.uniform(-0.3, 0.3)
+        end = pts[-1] + Vector((math.cos(a) * rng.uniform(0.9, 1.5), math.sin(a) * rng.uniform(0.9, 1.5),
+                                rng.uniform(0.4, 0.9)))
+        shade_smooth(stick(pts[-2], end, 0.08, mm['bark'], verts=8))
+        limbs.append(end)
+    for end in limbs + [pts[-1] + Vector((0, 0, 0.6))]:
+        for i in range(rng.randint(3, 4)):
+            off = Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-0.1, 0.4)))
+            c = ball(rng.uniform(0.45, 0.7), end + off, crown_mat, scale=(1, 1, 0.72), sub=3)
+            displace(c, 0.28, 0.18, seed=rng.randint(1, 999))
 
 
-def model_rock(rng, stone):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=rng.uniform(0.4, 0.8), location=(0, 0, 0.1))
-    r = assign(active(), stone)
-    r.scale = (1, rng.uniform(0.7, 1), rng.uniform(0.45, 0.7))
+def model_rock(rng, mm):
+    r = ball(rng.uniform(0.45, 0.8), (0, 0, 0.12), mm['stone'], sub=3)
+    r.scale = (1, rng.uniform(0.7, 1), rng.uniform(0.45, 0.65))
     displace(r, 0.25, 0.5, seed=rng.randint(1, 999))
-    shade_smooth(r)
 
 
-def model_baskets(rng, full):
-    weave = mat('weave', (0.58, 0.43, 0.22), noise_scale=60, noise_mix=0.25, color2=(0.38, 0.26, 0.12), bump=0.8)
-    grain = mat('grain', (0.80, 0.66, 0.34), noise_scale=80, noise_mix=0.2, color2=(0.62, 0.48, 0.2), bump=1)
-    for i, (x, y) in enumerate([(0, 0), (0.6, 0.15), (0.25, 0.65), (-0.45, 0.45)]):
+def model_baskets(rng, mm, full):
+    for i, (x, y) in enumerate([(0, 0), (0.62, 0.15), (0.25, 0.68), (-0.45, 0.45)]):
         hgt = rng.uniform(0.35, 0.5)
-        bpy.ops.mesh.primitive_cone_add(vertices=18, radius1=0.22, radius2=0.3, depth=hgt, location=(x, y, hgt / 2))
-        shade_smooth(assign(active(), weave))
+        bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.22, radius2=0.3, depth=hgt, location=(x, y, hgt / 2))
+        shade_smooth(assign(active(), mm['weave']))
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.3, minor_radius=0.03, location=(x, y, hgt))
+        assign(active(), mm['weave'])
         if full and i < 3:
-            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.27, location=(x, y, hgt - 0.02))
-            g = assign(active(), grain)
-            g.scale = (1, 1, 0.45)
+            g = ball(0.27, (x, y, hgt - 0.02), mm['grain'], scale=(1, 1, 0.42), sub=3)
+            g.name = 'grain'
 
 
-def model_hearth(rng, stone):
-    for i in range(11):
-        a = i / 11 * math.tau
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=rng.uniform(0.17, 0.24),
-                                              location=(math.cos(a) * 0.75, math.sin(a) * 0.75, 0.08))
-        s = assign(active(), stone)
-        s.scale = (1, 1, 0.65)
-    ash = mat('ash', (0.12, 0.10, 0.09), noise_scale=30, noise_mix=0.3, color2=(0.3, 0.28, 0.26))
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.62, depth=0.04, location=(0, 0, 0.02))
-    assign(active(), ash)
-    log_m = mat('log', (0.25, 0.15, 0.08))
-    for i in range(4):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=7, radius=0.06, depth=0.9, location=(0, 0, 0.18))
-        lg = assign(active(), log_m)
-        lg.rotation_euler = (math.radians(70), 0, i * math.pi / 4)
-    flame = mat('flame', (1.0, 0.45, 0.08), emit=12)
-    flame2 = mat('flame2', (1.0, 0.8, 0.3), emit=18)
-    for i, (rad, d, m) in enumerate([(0.28, 0.8, flame), (0.18, 0.55, flame2), (0.14, 0.5, flame)]):
+def model_hearth(rng, mm):
+    for i in range(12):
+        a = i / 12 * math.tau
+        ball(rng.uniform(0.17, 0.24), (math.cos(a) * 0.78, math.sin(a) * 0.78, 0.08), mm['stone'],
+             scale=(1.1, 1, 0.65), sub=2)
+    ash = mat('ash', (0.10, 0.09, 0.08), noise_scale=30, noise_mix=0.3, color2=(0.32, 0.3, 0.28))
+    cyl(0.65, 0.04, (0, 0, 0.02), m=ash, verts=24)
+    embers = mat('embers', (1.0, 0.3, 0.05), emit=3, noise_scale=25, noise_mix=0.4, color2=(0.1, 0.05, 0.03))
+    cyl(0.38, 0.05, (0, 0, 0.04), m=embers, verts=20)
+    for i in range(5):
+        a = i / 5 * math.pi
+        stick((math.cos(a) * 0.5, math.sin(a) * 0.5, 0.06), (-math.cos(a) * 0.1, -math.sin(a) * 0.1, 0.32),
+              0.06, mm['wood'])
+    flame = mat('flame', (1.0, 0.42, 0.06), emit=14)
+    flame2 = mat('flame2', (1.0, 0.78, 0.3), emit=22)
+    for i, (rad, d, m) in enumerate([(0.28, 0.85, flame), (0.17, 0.6, flame2), (0.13, 0.5, flame)]):
         bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=rad, depth=d,
-                                        location=(0.08 * (i - 1), 0.05 * (1 - i), 0.2 + d / 2))
-        f = assign(active(), m)
-        displace(f, 0.08, 0.15, seed=i + 7)
+                                        location=(0.08 * (i - 1), 0.05 * (1 - i), 0.22 + d / 2))
+        displace(assign(active(), m), 0.08, 0.15, seed=i + 7)
     light = bpy.data.lights.new('fire', 'POINT')
-    light.energy = 25
-    light.shadow_soft_size = 0.6
-    light.color = (1.0, 0.55, 0.2)
+    light.energy = 30
+    light.shadow_soft_size = 0.5
+    light.color = (1.0, 0.52, 0.18)
     lo = bpy.data.objects.new('fire', light)
     lo.location = (0, 0, 0.8)
     bpy.context.scene.collection.objects.link(lo)
 
 
-def model_reeds(rng):
-    m = mat('reed', (0.42, 0.5, 0.18), noise_scale=8, noise_mix=0.3, color2=(0.62, 0.6, 0.3))
-    for i in range(46):
+def model_reeds(rng, mm):
+    m = mat('reed', (0.36, 0.42, 0.16) if not WINTER else (0.5, 0.46, 0.32), noise_scale=8, noise_mix=0.3,
+            color2=(0.6, 0.56, 0.28))
+    head = mat('reedhead', (0.35, 0.22, 0.12))
+    for i in range(70):
         a = rng.uniform(0, math.tau)
-        d = math.sqrt(rng.random()) * 1.0
-        hgt = rng.uniform(1.0, 2.2)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=0.018, depth=hgt,
-                                            location=(math.cos(a) * d, math.sin(a) * d, hgt / 2))
-        r = assign(active(), m)
-        r.rotation_euler = (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), 0)
+        d = math.sqrt(rng.random()) * 1.1
+        hgt = rng.uniform(1.1, 2.4)
+        base = Vector((math.cos(a) * d, math.sin(a) * d, 0))
+        tip = base + Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), hgt))
+        stick(base, tip, 0.016, m, verts=4)
+        if rng.random() < 0.3:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.035, depth=0.22, location=tip)
+            assign(active(), head)
 
 
-def model_rack(rng):
-    pole = mat('pole', (0.33, 0.21, 0.1))
-    hide = mat('hide', (0.62, 0.44, 0.28), noise_scale=12, noise_mix=0.25, color2=(0.48, 0.3, 0.18), bump=0.5)
+def model_rack(rng, mm):
     for y in (-1.0, 1.0):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.05, depth=1.8, location=(0, y, 0.9))
-        assign(active(), pole)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.04, depth=2.2, location=(0, 0, 1.75))
-    bar = assign(active(), pole)
-    bar.rotation_euler = (math.radians(90), 0, 0)
+        stick((0, y, 0), (0, y * 0.95, 1.85), 0.05, mm['wood'])
+    stick((0, -1.1, 1.75), (0, 1.1, 1.75), 0.04, mm['wood'])
     for y in (-0.5, 0.45):
-        bpy.ops.mesh.primitive_plane_add(size=0.8, location=(0, y, 1.3))
-        hd = assign(active(), hide)
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, y, 1.3))
+        hd = assign(active(), mm['hide'])
         hd.rotation_euler = (0, math.radians(90), 0)
-        hd.scale = (1.1, 0.9, 1)
+        hd.scale = (0.85, 0.75, 1)
 
 
-def model_spears(rng):
-    shaft = mat('shaft2', (0.36, 0.24, 0.12))
-    tip = mat('flint', (0.3, 0.3, 0.32), rough=0.4)
-    for i in range(5):
-        a = i / 5 * math.tau
-        bpy.ops.mesh.primitive_cylinder_add(vertices=5, radius=0.02, depth=2.4,
-                                            location=(math.cos(a) * 0.3, math.sin(a) * 0.3, 1.15))
-        s = assign(active(), shaft)
-        s.rotation_euler = (-math.sin(a) * 0.25, math.cos(a) * 0.25, 0)
-        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.05, depth=0.22,
-                                        location=(math.cos(a) * 0.02, math.sin(a) * 0.02, 2.4))
-        assign(active(), tip)
+def model_spears(rng, mm):
+    for i in range(6):
+        a = i / 6 * math.tau
+        base = Vector((math.cos(a) * 0.32, math.sin(a) * 0.32, 0))
+        tip = Vector((math.cos(a) * 0.04, math.sin(a) * 0.04, 2.35))
+        stick(base, tip, 0.022, mm['wood'])
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.05, depth=0.22, location=tip + Vector((0, 0, 0.1)))
+        assign(active(), mm['flint'])
+
+
+def model_woodpile(rng, mm):
+    for layer in range(3):
+        for i in range(5 - layer):
+            y = (i - (4 - layer) / 2) * 0.2
+            o = cyl(0.09, 1.3, (0, y, 0.09 + layer * 0.16), (0, math.radians(90), rng.uniform(-0.1, 0.1)),
+                    mm['wood'], verts=9)
+            shade_smooth(o)
+
+
+def model_mortars(rng, mm):
+    """Natufian bedrock mortars and pestles: grinding wild grain was the heart of the camp."""
+    for x, y in ((0, 0), (0.8, 0.35)):
+        o = cyl(0.32, 0.4, (x, y, 0.2), m=mm['stone'], verts=18)
+        shade_smooth(o)
+        cyl(0.2, 0.02, (x, y, 0.4), m=mm['dark'], verts=16)
+    stick((0.25, -0.3, 0.05), (0.5, -0.45, 0.12), 0.05, mm['stone'])
+    stick((0.85, 0.35, 0.35), (0.95, 0.4, 0.85), 0.045, mm['stone'])
+
+
+def model_hide_frame(rng, mm):
+    """A hide pegged out flat on the ground to dry."""
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0.03))
+    hd = assign(active(), mm['hide'])
+    hd.scale = (1.4, 1.0, 1)
+    for x, y in ((-0.7, -0.5), (0.7, -0.5), (-0.7, 0.5), (0.7, 0.5), (0, 0.55), (0, -0.55)):
+        stick((x, y, 0), (x * 1.05, y * 1.05, 0.22), 0.025, mm['wood'])
 
 
 # ---------------------------------------------------------------- sprite rendering
@@ -357,7 +587,7 @@ def anchor_of(sc, cam):
 def render_sprite(name, build, target_z=1.2):
     sc = reset()
     shadow_catcher()
-    build()
+    build(M())
     cam = camera(sc, SPRITE_PX, SPRITE_PX, (0, 0, target_z))
     sc.render.filepath = os.path.join(OUT, f'{name}.png')
     bpy.ops.render.render(write_still=True)
@@ -390,12 +620,90 @@ def terrain_height(x, y):
     return h + hill
 
 
+def ground_material():
+    """Season ground, macro patches, trampled camp floor and wet banks, all from photo textures."""
+    m = bpy.data.materials.new('ground')
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes['Principled BSDF']
+    coord = nt.nodes.new('ShaderNodeTexCoord').outputs['Object']
+    gt = PAL.get('gtint', (1, 1, 1))
+    g = tex_layer(nt, PAL['ground'][0], PAL['ground'][1], coord, tint=gt)
+    p = tex_layer(nt, PAL['patch'][0], PAL['patch'][1], coord, tint=gt, val=1.25, offset=(0.3, 0.7, 0))
+    dirt = tex_layer(nt, 'brown_mud_dry', 2.5, coord, tint=(1.0, 0.95, 0.88))
+    mud = tex_layer(nt, 'brown_mud', 2.0, coord, tint=(0.75, 0.68, 0.6))
+    # Large soft noise decides where the patch texture shows, breaking up visible tiling.
+    pn = _node(nt, 'ShaderNodeTexNoise', Scale=0.08, Detail=4.0)
+    nt.links.new(coord, pn.inputs['Vector'])
+    pr = _node(nt, 'ShaderNodeMapRange', **{'From Min': 0.5 - PAL['patch_mix'] * 0.2,
+                                            'From Max': 0.5 + PAL['patch_mix'] * 0.2})
+    nt.links.new(pn.outputs['Fac'], pr.inputs['Value'])
+    pf = pr.outputs['Result']
+    wear = nt.nodes.new('ShaderNodeAttribute')
+    wear.attribute_name = 'wear'
+    wet = nt.nodes.new('ShaderNodeAttribute')
+    wet.attribute_name = 'wet'
+    wear_f = wear.outputs['Fac']
+    if WINTER:  # snow lies on the camp floor too, trodden thin
+        wm = _node(nt, 'ShaderNodeMath', operation='MULTIPLY')
+        wm.inputs[1].default_value = 0.55
+        nt.links.new(wear_f, wm.inputs[0])
+        wear_f = wm.outputs[0]
+    layers = []
+    for key in ('color', 'nor', 'rough'):
+        s = _mix(nt, pf, g[key], p[key])
+        s = _mix(nt, wear_f, s, dirt[key])
+        s = _mix(nt, wet.outputs['Fac'], s, mud[key])
+        layers.append(s)
+    # Gentle large-scale brightness variation, like cloud shadow and soil change.
+    vn = _node(nt, 'ShaderNodeTexNoise', Scale=0.03, Detail=2.0)
+    nt.links.new(coord, vn.inputs['Vector'])
+    vr = nt.nodes.new('ShaderNodeValToRGB')
+    vr.color_ramp.elements[0].color = (0.85, 0.85, 0.85, 1)
+    vr.color_ramp.elements[1].color = (1.08, 1.08, 1.05, 1)
+    nt.links.new(vn.outputs['Fac'], vr.inputs['Fac'])
+    color = _mix(nt, 1.0, layers[0], vr.outputs['Color'], 'MULTIPLY')
+    nt.links.new(color, bsdf.inputs['Base Color'])
+    nt.links.new(layers[2], bsdf.inputs['Roughness'])
+    nm = _node(nt, 'ShaderNodeNormalMap', Strength=1.2)
+    nt.links.new(layers[1], nm.inputs['Color'])
+    nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+
+
+def water_material():
+    m = bpy.data.materials.new('water')
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value = (0.05, 0.09, 0.07, 1) if not WINTER else (0.10, 0.14, 0.16, 1)
+    bsdf.inputs['Roughness'].default_value = 0.22
+    bsdf.inputs['Specular IOR Level'].default_value = 0.12
+    rip = _node(nt, 'ShaderNodeTexNoise', Scale=6.0, Detail=3.0)
+    b = _node(nt, 'ShaderNodeBump', Strength=0.12)
+    nt.links.new(rip.outputs['Fac'], b.inputs['Height'])
+    nt.links.new(b.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+
+
+def scatter(sc, proto, count, rng, area, keep, scale=(0.6, 1.4), zscale=(0.8, 1.2), tilt=0.0, sink=0.0):
+    for i in range(count):
+        x, y = rng.uniform(-area, area), rng.uniform(-area, area)
+        if not keep(x, y):
+            continue
+        o = bpy.data.objects.new(f'{proto.name}{i}', proto.data)
+        sc.collection.objects.link(o)
+        s = rng.uniform(*scale)
+        o.scale = (s, s, s * rng.uniform(*zscale))
+        o.rotation_euler = (rng.uniform(-tilt, tilt), rng.uniform(-tilt, tilt), rng.uniform(0, math.tau))
+        o.location = (x, y, terrain_height(x, y) - sink)
+
+
 def render_terrain(rng):
     sc = reset()
-    size, res = 110, 220
+    size, res = 110, 260
     mesh = bpy.data.meshes.new('ground')
     bm = bmesh.new()
-    wear = []
     grid = []
     for j in range(res + 1):
         row = []
@@ -409,113 +717,61 @@ def render_terrain(rng):
             bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
     bm.to_mesh(mesh)
     bm.free()
-    attr = mesh.attributes.new('wear', 'FLOAT', 'POINT')
-    for k, v in enumerate(mesh.vertices):
-        dc = math.hypot(v.co.x, v.co.y)
-        path = min(abs(v.co.y - v.co.x * 0.2 + 1) if v.co.x < 0 else 9, 9)
-        w = max(0, 1 - dc / 11) * 0.9 + max(0, 1 - path / 1.1) * 0.6
-        w += noise.noise(Vector((v.co.x * 0.4, v.co.y * 0.4, 5))) * 0.25
-        wear.append(max(0, min(1, w)))
-    attr.data.foreach_set('value', wear)
+    wear, wet = [], []
+    for v in mesh.vertices:
+        x, y = v.co.x, v.co.y
+        dc = math.hypot(x, y)
+        path = abs(y - x * 0.2 + 1) if x < 0 else 9  # the path out west toward the spring
+        w = max(0, 1 - dc / 11.5) * 1.1 + max(0, 1 - path / 1.2) * 0.75
+        w += noise.noise(Vector((x * 0.5, y * 0.5, 5))) * 0.35
+        wear.append(max(0.0, min(1.0, w)))
+        dw = min(dist_to_river(x, y), math.hypot(x - SPRING[0], y - SPRING[1]) - 0.5)
+        k = max(0.0, 1 - (dw - 1.4) / 1.6) + noise.noise(Vector((x * 0.8, y * 0.8, 9))) * 0.2
+        wet.append(max(0.0, min(1.0, k)))
+    mesh.attributes.new('wear', 'FLOAT', 'POINT').data.foreach_set('value', wear)
+    mesh.attributes.new('wet', 'FLOAT', 'POINT').data.foreach_set('value', wet)
     ground = bpy.data.objects.new('ground', mesh)
     sc.collection.objects.link(ground)
-    for p in mesh.polygons:
-        p.use_smooth = True
+    shade_smooth(ground)
+    ground.data.materials.append(ground_material())
 
-    m = bpy.data.materials.new('groundmat')
-    m.use_nodes = True
-    nt = m.node_tree
-    bsdf = nt.nodes['Principled BSDF']
-    bsdf.inputs['Roughness'].default_value = 0.95
-    n1 = nt.nodes.new('ShaderNodeTexNoise')
-    n1.inputs['Scale'].default_value = 0.6
-    n1.inputs['Detail'].default_value = 10
-    grass = nt.nodes.new('ShaderNodeValToRGB')
-    grass.color_ramp.elements[0].color = (*PAL['grass'], 1)
-    grass.color_ramp.elements[1].color = (*PAL['grass2'], 1)
-    grass.color_ramp.elements[0].position = 0.4
-    grass.color_ramp.elements[1].position = 0.6
-    nt.links.new(n1.outputs['Fac'], grass.inputs['Fac'])
-    n2 = nt.nodes.new('ShaderNodeTexNoise')
-    n2.inputs['Scale'].default_value = 3.0
-    n2.inputs['Detail'].default_value = 6
-    dirt = nt.nodes.new('ShaderNodeValToRGB')
-    dirt.color_ramp.elements[0].color = (0.34, 0.25, 0.15, 1)
-    dirt.color_ramp.elements[1].color = (0.52, 0.41, 0.27, 1)
-    nt.links.new(n2.outputs['Fac'], dirt.inputs['Fac'])
-    at = nt.nodes.new('ShaderNodeAttribute')
-    at.attribute_name = 'wear'
-    mix = nt.nodes.new('ShaderNodeMix')
-    mix.data_type = 'RGBA'
-    nt.links.new(at.outputs['Fac'], mix.inputs['Factor'])
-    nt.links.new(grass.outputs['Color'], mix.inputs[6])
-    nt.links.new(dirt.outputs['Color'], mix.inputs[7])
-    nt.links.new(mix.outputs[2], bsdf.inputs['Base Color'])
-    n3 = nt.nodes.new('ShaderNodeTexNoise')
-    n3.inputs['Scale'].default_value = 25
-    bump = nt.nodes.new('ShaderNodeBump')
-    bump.inputs['Strength'].default_value = 0.35
-    nt.links.new(n3.outputs['Fac'], bump.inputs['Height'])
-    nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
-    ground.data.materials.append(m)
-
-    # Water: one plane at river level, only visible where the ground dips below it.
     bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, -0.55))
-    water = active()
-    wm = mat('water', (0.10, 0.22, 0.26), rough=0.08)
-    wm.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.8
-    assign(water, wm)
+    assign(active(), water_material())
 
-    # Scrub: low bushes and stones scattered outside the camp, inside the frame.
-    bush_m = mat('bush', PAL['leaf'], noise_scale=4, noise_mix=0.3, color2=PAL['leaf2'], bump=0.5)
-    pebble_m = mat('pebble', (0.55, 0.52, 0.46), noise_scale=10, noise_mix=0.2, color2=(0.42, 0.4, 0.36))
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.35)
-    bush_proto = active()
-    assign(bush_proto, bush_m)
-    bush_proto.location = (0, 0, -50)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.18)
-    peb_proto = active()
-    assign(peb_proto, pebble_m)
-    peb_proto.location = (0, 0, -50)
-    for i in range(900):
-        x, y = rng.uniform(-45, 45), rng.uniform(-45, 45)
-        if math.hypot(x, y) < 13 or dist_to_river(x, y) < 2.4:
-            continue
-        proto = bush_proto if rng.random() < 0.55 else peb_proto
-        o = bpy.data.objects.new(f's{i}', proto.data)
-        sc.collection.objects.link(o)
-        s = rng.uniform(0.6, 1.6)
-        o.scale = (s, s, s * 0.7)
-        o.location = (x, y, terrain_height(x, y))
-
-    # Grass tufts: thousands of tiny instanced cones give the ground texture at close range.
-    tuft_m = mat('tuft', PAL['grass2'], noise_scale=3, noise_mix=0.35, color2=PAL['leaf2'])
-    bpy.ops.mesh.primitive_cone_add(vertices=5, radius1=0.14, depth=0.32)
-    tuft = assign(active(), tuft_m)
-    tuft.location = (0, 0, -50)
-    for i in range(6000):
-        x, y = rng.uniform(-30, 30), rng.uniform(-30, 30)
-        if math.hypot(x, y) < 9 + rng.random() * 4 or dist_to_river(x, y) < 2.0:
-            continue
-        o = bpy.data.objects.new(f't{i}', tuft.data)
-        sc.collection.objects.link(o)
-        s = rng.uniform(0.6, 1.4)
-        o.scale = (s, s, s * rng.uniform(0.8, 1.5))
-        o.rotation_euler = (rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0)
-        o.location = (x, y, terrain_height(x, y))
+    mm = M()
+    outside = lambda r: (lambda x, y: math.hypot(x, y) > r and dist_to_river(x, y) > 2.6  # noqa: E731
+                         and math.hypot(x - SPRING[0], y - SPRING[1]) > 2.8)
+    # Low scrub, pebbles and grass tufts, instanced.
+    bush = ball(0.35, (0, 0, -50), mat('bush', PAL['bush'], noise_scale=5, noise_mix=0.35,
+                                       color2=PAL['leaf2'], bump=0.8, snow=True, vary=0.3), sub=2)
+    bush.name = 'bush'
+    displace(bush, 0.12, 0.15, seed=3)
+    scatter(sc, bush, 700, rng, 45, outside(12.5), scale=(0.7, 1.8), zscale=(0.6, 0.85))
+    peb = ball(0.16, (0, 0, -50), mm['stone'], sub=1)
+    peb.name = 'peb'
+    scatter(sc, peb, 1400, rng, 35, lambda x, y: dist_to_river(x, y) > 1.8, scale=(0.4, 1.3), zscale=(0.4, 0.7),
+            sink=0.04)
+    bpy.ops.mesh.primitive_cone_add(vertices=5, radius1=0.12, depth=0.34, location=(0, 0, -50))
+    tuft = assign(active(), mat('tuft', PAL['tuft'], noise_scale=3, noise_mix=0.35, color2=PAL['leaf2'], vary=0.3))
+    tuft.name = 'tuft'
+    scatter(sc, tuft, 9000 if not FAST else 3000, rng, 30, outside(9.5), tilt=0.35)
+    if PAL['flowers']:
+        for color in ((0.95, 0.92, 0.85), (0.95, 0.75, 0.15), (0.75, 0.22, 0.2)):
+            f = ball(0.07, (0, 0, -50), mat('flower', color, rough=0.5), sub=1)
+            f.name = 'flower'
+            scatter(sc, f, 700, rng, 30, outside(11), scale=(0.7, 1.2), zscale=(0.6, 0.8))
 
     cam = camera(sc, SCENE_W, SCENE_H, (2, 2, 0))
     sc.render.film_transparent = False
     sc.render.filepath = os.path.join(OUT, 'terrain.png')
     bpy.ops.render.render(write_still=True)
-    # Affine world->screen for the browser: screen = origin + x*ex + y*ey + z*ez (pixels, 2x render).
-    def px(p):
+
+    def px(p):  # affine world->screen for the browser (pixels in the 2x render)
         v = world_to_camera_view(sc, cam, Vector(p))
         return Vector((v.x * SCENE_W, (1 - v.y) * SCENE_H))
     o = px((0, 0, 0))
-    proj = {'origin': list(o), 'ex': list(px((1, 0, 0)) - o), 'ey': list(px((0, 1, 0)) - o),
+    return {'origin': list(o), 'ex': list(px((1, 0, 0)) - o), 'ey': list(px((0, 1, 0)) - o),
             'ez': list(px((0, 0, 1)) - o)}
-    return proj
 
 
 # ---------------------------------------------------------------- layout (what a game would compute)
@@ -525,14 +781,18 @@ def layout(rng):
     huts = 7
     for i in range(huts):
         a = math.radians(215) + i / huts * math.tau * 0.88
-        x, y = math.cos(a) * 8.5, math.sin(a) * 8.5
-        items.append({'sprite': f'hut{i % 3}', 'x': x, 'y': y})
-    items.append({'sprite': 'hearth', 'x': 0, 'y': 0})
-    items.append({'sprite': 'baskets_full', 'x': 3.5, 'y': 4.5})
-    items.append({'sprite': 'rack', 'x': -4.2, 'y': 4.8})
-    items.append({'sprite': 'spears', 'x': 4.6, 'y': -3.0})
-    items.append({'sprite': 'reeds', 'x': SPRING[0] - 1.0, 'y': SPRING[1] + 2.6})
-    items.append({'sprite': 'reeds', 'x': SPRING[0] + 0.6, 'y': SPRING[1] - 2.7})
+        items.append({'sprite': f'hut{i % 3}', 'x': math.cos(a) * 8.5, 'y': math.sin(a) * 8.5})
+    items += [
+        {'sprite': 'hearth', 'x': 0, 'y': 0},
+        {'sprite': 'baskets_full', 'x': 3.6, 'y': 4.6},
+        {'sprite': 'mortars', 'x': 6.0, 'y': 4.4},
+        {'sprite': 'rack', 'x': -4.4, 'y': 5.0},
+        {'sprite': 'hide_ground', 'x': -3.2, 'y': -4.6},
+        {'sprite': 'woodpile', 'x': 1.8, 'y': -3.6},
+        {'sprite': 'spears', 'x': 4.8, 'y': -2.8},
+        {'sprite': 'reeds', 'x': SPRING[0] - 1.0, 'y': SPRING[1] + 2.6},
+        {'sprite': 'reeds', 'x': SPRING[0] + 0.6, 'y': SPRING[1] - 2.7},
+    ]
     for i in range(20):
         while True:
             x, y = rng.uniform(-24, 26), rng.uniform(-22, 26)
@@ -543,9 +803,10 @@ def layout(rng):
         x, y = rng.uniform(-25, 25), rng.uniform(-25, 25)
         if math.hypot(x, y) > 12 and dist_to_river(x, y) > 2.5:
             items.append({'sprite': f'rock{i % 2}', 'x': x, 'y': y})
-    people = [('person_spear', 2.0, -1.8), ('person0', -1.6, 1.4), ('person1', 1.2, 2.0),
-              ('person_carry', 3.0, 3.2), ('person2', -2.6, -1.0), ('person0', -5.0, 3.5),
-              ('person1', 5.5, -1.0), ('person_carry', -1.0, -5.2)]
+    people = [('person_spear', 2.4, -1.6), ('person_sit', 1.3, -0.4), ('person_sit2', -0.4, 1.3),
+              ('person1', 1.4, 2.2), ('person_carry', 3.0, 3.4), ('person_grind', 4.4, 2.6),
+              ('person2', -2.8, -1.2), ('person0', -5.2, 3.4), ('person1', 5.6, -0.8),
+              ('person_carry', -1.2, -5.6), ('child', -1.8, 2.6), ('child', 2.6, 0.9)]
     for s, x, y in people:
         items.append({'sprite': s, 'x': x, 'y': y, 'person': True})
     for it in items:
@@ -554,43 +815,57 @@ def layout(rng):
 
 
 def main():
-    rng = random.Random(12000)
-    sprites = {}
-    stone = lambda: mat('stone', (0.56, 0.53, 0.47), noise_scale=8, noise_mix=0.25, color2=(0.40, 0.38, 0.34), bump=0.6)
-    roof = lambda: mat('roof', (0.55, 0.42, 0.22), noise_scale=30, noise_mix=0.3, color2=(0.36, 0.26, 0.13), bump=1.2)
-    dark = lambda: mat('dark', (0.04, 0.03, 0.02))
-    for i in range(3):
-        sprites[f'hut{i}'] = render_sprite(f'hut{i}', lambda: model_hut(random.Random(i), roof(), stone(), dark()))
-    sprites['hearth'] = render_sprite('hearth', lambda: model_hearth(random.Random(5), stone()), 0.5)
-    sprites['baskets_full'] = render_sprite('baskets_full', lambda: model_baskets(random.Random(6), True), 0.4)
-    sprites['baskets_empty'] = render_sprite('baskets_empty', lambda: model_baskets(random.Random(6), False), 0.4)
-    sprites['rack'] = render_sprite('rack', lambda: model_rack(random.Random(7)), 1.0)
-    sprites['spears'] = render_sprite('spears', lambda: model_spears(random.Random(8)), 1.2)
-    sprites['reeds'] = render_sprite('reeds', lambda: model_reeds(random.Random(9)), 0.9)
-    bark = lambda: mat('bark', (0.22, 0.15, 0.09), noise_scale=20, noise_mix=0.2, color2=(0.15, 0.1, 0.06), bump=0.8)
-    for i in range(3):
-        sprites[f'tree{i}'] = render_sprite(
-            f'tree{i}', lambda: model_tree(random.Random(20 + i), PAL['leaf'], PAL['leaf2'], bark()), 2.2)
-    for i in range(2):
-        sprites[f'rock{i}'] = render_sprite(f'rock{i}', lambda: model_rock(random.Random(30 + i), stone()), 0.3)
-    skin = lambda: mat('skin', (0.47, 0.30, 0.20), rough=0.6)
-    hair = lambda: mat('hair', (0.06, 0.04, 0.03))
-    tunics = [(0.55, 0.40, 0.26), (0.38, 0.28, 0.18), (0.62, 0.52, 0.36)]
-    for i, t in enumerate(tunics):
-        sprites[f'person{i}'] = render_sprite(
-            f'person{i}', lambda: model_person(random.Random(40 + i), mat('tunic', t, noise_scale=20, noise_mix=0.2,
-                                                                         color2=(t[0] * 0.8, t[1] * 0.8, t[2] * 0.8)),
-                                               skin(), hair()), 0.9)
-    sprites['person_spear'] = render_sprite(
-        'person_spear', lambda: model_person(random.Random(50), mat('tunicS', tunics[1]), skin(), hair(), 'spear'), 0.9)
-    sprites['person_carry'] = render_sprite(
-        'person_carry', lambda: model_person(random.Random(51), mat('tunicC', tunics[2]), skin(), hair(), 'carry'), 0.9)
+    if '--terrain-only' in sys.argv:  # reuse sprites from the last full build of this season
+        with open(os.path.join(OUT, 'manifest.json')) as f:
+            sprites = json.load(f)['anchors']
+    else:
+        sprites = render_sprites()
     proj = render_terrain(random.Random(77))
     manifest = {'season': SEASON, 'ppm': PPM, 'scene': [SCENE_W, SCENE_H], 'spritePx': SPRITE_PX,
-                'projection': proj, 'anchors': sprites, 'items': layout(random.Random(3))}
+                'projection': proj, 'anchors': sprites, 'items': layout(random.Random(3)),
+                'credits': 'Textures: Poly Haven (polyhaven.com), CC0.'}
     with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
     print('done', OUT)
+
+
+def render_sprites():
+    sprites = {}
+    tunics = [(1.15, 1.0, 0.9), (0.8, 0.72, 0.62), (1.3, 1.2, 1.05)]
+
+    def tunic(i):
+        return tex_mat(f'tunic{i}', 'brown_leather', 0.7, tint=tunics[i % 3], rough=0.8, vary=0.15)
+
+    for i in range(3):
+        sprites[f'hut{i}'] = render_sprite(f'hut{i}', lambda mm, i=i: model_hut(random.Random(i), mm))
+    sprites['hearth'] = render_sprite('hearth', lambda mm: model_hearth(random.Random(5), mm), 0.5)
+    sprites['baskets_full'] = render_sprite('baskets_full', lambda mm: model_baskets(random.Random(6), mm, True), 0.4)
+    sprites['baskets_empty'] = render_sprite('baskets_empty', lambda mm: model_baskets(random.Random(6), mm, False), 0.4)
+    sprites['rack'] = render_sprite('rack', lambda mm: model_rack(random.Random(7), mm), 1.0)
+    sprites['spears'] = render_sprite('spears', lambda mm: model_spears(random.Random(8), mm), 1.2)
+    sprites['reeds'] = render_sprite('reeds', lambda mm: model_reeds(random.Random(9), mm), 0.9)
+    sprites['woodpile'] = render_sprite('woodpile', lambda mm: model_woodpile(random.Random(10), mm), 0.3)
+    sprites['mortars'] = render_sprite('mortars', lambda mm: model_mortars(random.Random(11), mm), 0.3)
+    sprites['hide_ground'] = render_sprite('hide_ground', lambda mm: model_hide_frame(random.Random(12), mm), 0.1)
+    for i in range(3):
+        sprites[f'tree{i}'] = render_sprite(
+            f'tree{i}', lambda mm, i=i: model_tree(random.Random(20 + i), mm, mat(
+                f'crown{i}', PAL['leaf'], noise_scale=7, noise_mix=0.35, color2=PAL['leaf2'], bump=1.0,
+                snow=True, vary=0.25)), 2.0)
+    for i in range(2):
+        sprites[f'rock{i}'] = render_sprite(f'rock{i}', lambda mm, i=i: model_rock(random.Random(30 + i), mm), 0.3)
+    for i in range(3):
+        sprites[f'person{i}'] = render_sprite(
+            f'person{i}', lambda mm, i=i: model_person(random.Random(40 + i), mm, tunic(i)), 0.9)
+    poses = [('person_spear', 'spear', 1, 0.0), ('person_carry', 'carry', 2, 0.0), ('person_sit', 'sit', 0, 0.0),
+             ('person_sit2', 'sit', 2, math.radians(90)), ('person_grind', 'kneel', 1, 0.0)]
+    for k, (name, pose, t, rot) in enumerate(poses):
+        sprites[name] = render_sprite(
+            name, lambda mm, pose=pose, t=t, k=k, rot=rot: model_person(random.Random(50 + k), mm, tunic(t), pose,
+                                                                         rot=rot), 0.9)
+    sprites['child'] = render_sprite('child', lambda mm: model_person(random.Random(60), mm, tunic(2), 'stand', 0.62),
+                                     0.6)
+    return sprites
 
 
 main()
