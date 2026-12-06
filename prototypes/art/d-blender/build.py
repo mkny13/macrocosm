@@ -375,9 +375,11 @@ def M():
 
 # ---------------------------------------------------------------- models
 
-def model_hut(rng, mm):
-    """Round brush-and-reed hut on a low stone wall. Natufian houses were round and partly sunken."""
-    r = rng.uniform(1.8, 2.15)
+def model_hut(rng, mm, rot=0.0, decay=0.0):
+    """Round brush-and-reed hut on a low stone wall. Natufian houses were round and partly sunken.
+    rot turns it (the door is at 315 degrees before turning); decay 0..1 thins the thatch to show the frame."""
+    before = set(bpy.context.scene.objects)
+    r = rng.uniform(1.6, 2.25)
     # Low wall of stacked fieldstones, two courses.
     protos = [ph_model('rock_07', ['rock_07_LOD2'], (0, 0, -50), link=False, foliage=False)[0],
               ph_model('stone_01', ['stone_01_LOD2'], (0, 0, -50), link=False, foliage=False)[0]]
@@ -402,11 +404,30 @@ def model_hut(rng, mm):
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.02], context='VERTS')
     bm.to_mesh(dome.data)
     bm.free()
+    dome.scale.z *= 1 - decay * 0.15  # old huts sag
+    if decay > 0:  # holes in the thatch where it has rotted or blown away
+        bm = bmesh.new()
+        bm.from_mesh(dome.data)
+        off = Vector((rng.uniform(0, 50), rng.uniform(0, 50), 0))
+        gone = [f for f in bm.faces if f.calc_center_median().z > 0.25 * r
+                and noise.noise(f.calc_center_median() * 1.3 + off) > 0.55 - decay * 0.5]
+        bmesh.ops.delete(bm, geom=gone, context='FACES')
+        bm.to_mesh(dome.data)
+        bm.free()
+        dome.modifiers.new('thick', 'SOLIDIFY').thickness = 0.08
+        # The bent-pole frame shows through the holes.
+        hz = r * dome.scale.z
+        for k in range(9):
+            a = k / 9 * math.tau
+            pts = [Vector((math.cos(a) * r * 0.97 * math.cos(t), math.sin(a) * r * 0.97 * math.cos(t) * dome.scale.y,
+                           0.3 + hz * 0.97 * math.sin(t))) for t in [j / 6 * math.pi / 2 for j in range(7)]]
+            for p0, p1 in zip(pts, pts[1:]):
+                stick(p0, p1, 0.035, mm['wood'], verts=5)
     displace(dome, 0.1, 0.3, seed=rng.randint(1, 99))
     displace(dome, 0.22, 1.1, seed=rng.randint(100, 199))  # lumpy, hand-laid bundles
     shade_smooth(assign(dome, mm['thatch']))
     # Brushwood laid over the thatch to hold it down (Poly Haven dry branches).
-    for i in range(7):
+    for i in range(rng.randint(3, 9)):
         a = rng.uniform(0, math.tau)
         el = rng.uniform(0.25, 0.75)
         z = 0.3 + r * dome.scale.z * math.sin(el)
@@ -416,7 +437,7 @@ def model_hut(rng, mm):
         o.rotation_euler = (0, -el - rng.uniform(-0.2, 0.2), a)
     # Binding ropes: two rings of dark cord around the dome.
     top = 0.3 + r * dome.scale.z
-    for frac in (0.45, 0.75):
+    for frac in (0.45, 0.75)[:rng.choice((1, 2, 2))]:
         z = 0.3 + (top - 0.3) * frac
         rr = r * math.sqrt(max(0.0, 1 - frac * frac)) + 0.03
         bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=0.018, location=(0, 0, z))
@@ -442,6 +463,26 @@ def model_hut(rng, mm):
             a = da + math.radians(40) + i * 0.08
             base = Vector((math.cos(a) * (r + 0.5), math.sin(a) * (r + 0.5), 0))
             stick(base, base * 0.8 + Vector((0, 0, 1.1)), 0.04, mm['wood'])
+    if decay > 0.5:  # fallen poles and brush lying by the wall
+        for i in range(3):
+            a = da + math.radians(rng.uniform(60, 160))
+            base = Vector((math.cos(a) * (r + 0.4), math.sin(a) * (r + 0.4), 0.05))
+            ph_model('dry_branches_medium_01', [f"dry_branches_medium_01_{'abc'[i]}"], base, a + rng.uniform(-1, 1),
+                     rng.uniform(1.3, 1.8), foliage=False)
+    if decay <= 0.5 and rng.random() < 0.4:  # a hide thrown over the roof to dry or to patch it
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, top - 0.1))
+        hd = assign(active(), mm['hide'])
+        hd.scale = (1.2, 0.8, 1)
+        hd.rotation_euler = (rng.uniform(-0.4, 0.4), rng.uniform(0.2, 0.5), rng.uniform(0, 6))
+        sd = hd.modifiers.new('drape', 'SIMPLE_DEFORM')
+        sd.deform_method, sd.angle = 'BEND', math.radians(70)
+    if rot:
+        pivot = bpy.data.objects.new('pivot', None)
+        bpy.context.scene.collection.objects.link(pivot)
+        for o in set(bpy.context.scene.objects) - before:
+            if o is not pivot and o.parent is None:
+                o.parent = pivot
+        pivot.rotation_euler = (0, 0, rot)
 
 
 def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0):
@@ -462,6 +503,12 @@ def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0):
         cyl(0.16, 0.02, (0.62 * scale, 0, 0.3), m=mm['grain'], verts=16)
         mid = (j['l-hand'] + j['r-hand']) / 2
         stick(Vector((0.6 * scale, 0, 0.28)), mid, 0.04, mm['stone'])
+    if pose == 'crouch':  # a cooking stick held out over the fire
+        hand = (j['l-hand'] + j['r-hand']) / 2
+        stick(hand - Vector((0.25, 0, 0.05)), hand + Vector((0.75, 0, -0.35)), 0.015, mm['wood'])
+    if pose == 'sit_work':  # a stick being shaped across the knees
+        hand = (j['l-hand'] + j['r-hand']) / 2
+        stick(hand + Vector((-0.1, -0.45, 0.1)), hand + Vector((0.15, 0.45, -0.05)), 0.018, mm['wood'])
     if rot:
         pivot = bpy.data.objects.new('pivot', None)
         bpy.context.scene.collection.objects.link(pivot)
@@ -513,24 +560,27 @@ def model_baskets(rng, mm, full):
 
 
 def model_hearth(rng, mm):
-    for i in range(12):
-        a = i / 12 * math.tau
-        ball(rng.uniform(0.17, 0.24), (math.cos(a) * 0.78, math.sin(a) * 0.78, 0.08), mm['stone'],
-             scale=(1.1, 1, 0.65), sub=2)
-    ash = mat('ash', (0.10, 0.09, 0.08), noise_scale=30, noise_mix=0.3, color2=(0.32, 0.3, 0.28))
+    proto = ph_model('stone_01', ['stone_01_LOD2'], (0, 0, -50), link=False, foliage=False)[0]
+    for i in range(13):  # a ring of fire-blackened fieldstones
+        a = i / 13 * math.tau + rng.uniform(-0.08, 0.08)
+        o = bpy.data.objects.new('hearthstone', proto.data)
+        bpy.context.scene.collection.objects.link(o)
+        k = rng.uniform(2.6, 3.4)
+        o.scale = (k, k, k * 1.3)
+        o.location = (math.cos(a) * 0.8, math.sin(a) * 0.8, 0)
+        o.rotation_euler = (0, 0, a + math.radians(90) + rng.uniform(-0.3, 0.3))
+    ash = mat('ash', (0.05, 0.045, 0.04), noise_scale=30, noise_mix=0.3, color2=(0.16, 0.15, 0.14))
     cyl(0.65, 0.04, (0, 0, 0.02), m=ash, verts=24)
-    embers = mat('embers', (1.0, 0.3, 0.05), emit=3, noise_scale=25, noise_mix=0.4, color2=(0.1, 0.05, 0.03))
+    embers = mat('embers', (1.0, 0.3, 0.05), emit=1.4, noise_scale=25, noise_mix=0.4, color2=(0.1, 0.05, 0.03))
     cyl(0.38, 0.05, (0, 0, 0.04), m=embers, verts=20)
     for i in range(5):
         a = i / 5 * math.pi
         stick((math.cos(a) * 0.5, math.sin(a) * 0.5, 0.06), (-math.cos(a) * 0.1, -math.sin(a) * 0.1, 0.32),
               0.06, mm['wood'])
-    flame = mat('flame', (1.0, 0.42, 0.06), emit=14)
-    flame2 = mat('flame2', (1.0, 0.78, 0.3), emit=22)
-    for i, (rad, d, m) in enumerate([(0.28, 0.85, flame), (0.17, 0.6, flame2), (0.13, 0.5, flame)]):
-        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=rad, depth=d,
-                                        location=(0.08 * (i - 1), 0.05 * (1 - i), 0.22 + d / 2))
-        displace(assign(active(), m), 0.08, 0.15, seed=i + 7)
+    # Flames are not baked in: the browser draws live, flickering ones over the embers.
+    glow = mat('glowcoal', (1.0, 0.45, 0.1), emit=2.5, noise_scale=12, noise_mix=0.5, color2=(0.3, 0.06, 0.01))
+    for i in range(9):
+        ball(rng.uniform(0.05, 0.09), (rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 0.08), glow, sub=1)
     light = bpy.data.lights.new('fire', 'POINT')
     light.energy = 30
     light.shadow_soft_size = 0.5
@@ -816,16 +866,60 @@ def render_terrain(rng):
 
 # ---------------------------------------------------------------- layout (what a game would compute)
 
+def _facing(x, y, tx, ty):
+    return math.atan2(ty - y, tx - x)
+
+
+def _huts():
+    """Seven huts in a loose ring, each a little different, doors turned toward the hearth."""
+    rng = random.Random(41)
+    out = []
+    for i in range(7):
+        a = math.radians(215) + i / 7 * math.tau * 0.88 + rng.uniform(-0.12, 0.12)
+        d = rng.uniform(7.8, 9.4)
+        x, y = math.cos(a) * d, math.sin(a) * d
+        rot = _facing(x, y, 0, 0) - math.radians(315)  # the model's door is at 315 degrees
+        out.append({'name': f'hut{i}', 'x': x, 'y': y, 'rot': rot, 'seed': 100 + i,
+                    'decay': (0.0, 0.0, 0.7, 0.0, 0.35, 0.0, 0.9)[i]})
+    return out
+
+
+def _people():
+    """Who is where, doing what. Poses from mh.py; facing is worked out from what they look at."""
+    spec = [
+        # Round the fire: two sit, one crouches over it cooking.
+        ('sit', 1.4, -0.5, (0, 0), 0), ('sit_work', -0.5, 1.5, (0, 0), 2), ('crouch', -1.2, -0.7, (0, 0), 1),
+        # Du with his spear, looking out east; Taaarar talking with an elder by the north huts.
+        ('spear', 4.4, -1.2, (9, -4), 1, 'D'), ('talk', -3.4, 3.2, (-2.4, 4.0), 0, 'T'), ('stand', -2.4, 4.0, (-3.4, 3.2), 2),
+        # Work: grinding at the mortars, sharpening a stick by the woodpile.
+        ('kneel', 3.6, 2.6, (4.6, 2.6), 1), ('sit_work', 2.6, -3.9, (1.8, -3.6), 0),
+        # Coming and going: water from the spring, someone walking the edge of camp.
+        ('carry', -6.0, -0.4, (0, 0), 2), ('walk', 4.6, 0.8, (5.5, -4), 0),
+        # Children: one watching the fire, one running.
+        ('stand_child', 0.9, 1.9, (0, 0), 2), ('walk_child', -1.6, 3.0, (2, 6), 1),
+    ]
+    out = []
+    for k, row in enumerate(spec):
+        pose, x, y, look, t = row[:5]
+        p = {'name': f'p{k}', 'pose': pose, 'x': x, 'y': y, 'rot': _facing(x, y, *look), 'tunic': t, 'seed': 70 + k}
+        if len(row) > 5:
+            p['chip'] = row[5]
+        out.append(p)
+    return out
+
+
+HUTS = _huts()
+PEOPLE = _people()
+
+
 def layout(rng):
     items = []
-    huts = 7
-    for i in range(huts):
-        a = math.radians(215) + i / huts * math.tau * 0.88
-        items.append({'sprite': f'hut{i % 3}', 'x': math.cos(a) * 8.5, 'y': math.sin(a) * 8.5})
+    for h in HUTS:
+        items.append({'sprite': h['name'], 'x': h['x'], 'y': h['y']})
     items += [
         {'sprite': 'hearth', 'x': 0, 'y': 0},
-        {'sprite': 'baskets_full', 'x': 3.6, 'y': 4.6},
-        {'sprite': 'mortars', 'x': 6.0, 'y': 4.4},
+        {'sprite': 'baskets_full', 'x': 2.8, 'y': 4.4},
+        {'sprite': 'mortars', 'x': 5.0, 'y': 2.2},
         {'sprite': 'rack', 'x': -4.4, 'y': 5.0},
         {'sprite': 'hide_ground', 'x': -3.2, 'y': -4.6},
         {'sprite': 'woodpile', 'x': 1.8, 'y': -3.6},
@@ -843,12 +937,11 @@ def layout(rng):
         x, y = rng.uniform(-25, 25), rng.uniform(-25, 25)
         if math.hypot(x, y) > 12 and dist_to_river(x, y) > 2.5:
             items.append({'sprite': f'rock{i % 2}', 'x': x, 'y': y})
-    people = [('person_spear', 2.4, -1.6), ('person_sit', 1.3, -0.4), ('person_sit2', -0.4, 1.3),
-              ('person1', 1.4, 2.2), ('person_carry', 3.0, 3.4), ('person_grind', 4.4, 2.6),
-              ('person2', -2.8, -1.2), ('person0', -5.2, 3.4), ('person1', 5.6, -0.8),
-              ('person_carry', -1.2, -5.6), ('child', -1.8, 2.6), ('child', 2.6, 0.9)]
-    for s, x, y in people:
-        items.append({'sprite': s, 'x': x, 'y': y, 'person': True})
+    for p in PEOPLE:
+        it = {'sprite': p['name'], 'x': p['x'], 'y': p['y'], 'person': True}
+        if 'chip' in p:
+            it['chip'] = p['chip']
+        items.append(it)
     for it in items:
         it['z'] = terrain_height(it['x'], it['y'])
     return items
@@ -876,8 +969,9 @@ def render_sprites():
     def tunic(i):
         return tex_mat(f'tunic{i}', 'brown_leather', 0.7, tint=tunics[i % 3], rough=0.8, vary=0.15)
 
-    for i in range(3):
-        sprites[f'hut{i}'] = render_sprite(f'hut{i}', lambda mm, i=i: model_hut(random.Random(i), mm))
+    for h in HUTS:
+        sprites[h['name']] = render_sprite(
+            h['name'], lambda mm, h=h: model_hut(random.Random(h['seed']), mm, h['rot'], h['decay']))
     sprites['hearth'] = render_sprite('hearth', lambda mm: model_hearth(random.Random(5), mm), 0.5)
     sprites['baskets_full'] = render_sprite('baskets_full', lambda mm: model_baskets(random.Random(6), mm, True), 0.4)
     sprites['baskets_empty'] = render_sprite('baskets_empty', lambda mm: model_baskets(random.Random(6), mm, False), 0.4)
@@ -898,17 +992,12 @@ def render_sprites():
         sprites[f'rock{i}'] = render_sprite(f'rock{i}', lambda mm, i=i: ph_model(
             ('namaqualand_boulder_02', 'namaqualand_boulder_04')[i], [f"{('namaqualand_boulder_02', 'namaqualand_boulder_04')[i]}_LOD1"],
             rot=i * 1.3, scale=(0.5, 0.42)[i], foliage=False), 0.3)
-    for i in range(3):
-        sprites[f'person{i}'] = render_sprite(
-            f'person{i}', lambda mm, i=i: model_person(random.Random(40 + i), mm, tunic(i)), 0.9)
-    poses = [('person_spear', 'spear', 1, 0.0), ('person_carry', 'carry', 2, 0.0), ('person_sit', 'sit', 0, math.pi),
-             ('person_sit2', 'sit', 2, math.radians(270)), ('person_grind', 'kneel', 1, 0.0)]
-    for k, (name, pose, t, rot) in enumerate(poses):
-        sprites[name] = render_sprite(
-            name, lambda mm, pose=pose, t=t, k=k, rot=rot: model_person(random.Random(50 + k), mm, tunic(t), pose,
-                                                                         rot=rot), 0.9)
-    sprites['child'] = render_sprite('child', lambda mm: model_person(random.Random(60), mm, tunic(2), 'stand', 0.62),
-                                     0.6)
+    for p in PEOPLE:
+        child = p['pose'].endswith('_child')
+        pose = p['pose'].replace('_child', '')
+        sprites[p['name']] = render_sprite(
+            p['name'], lambda mm, p=p, pose=pose, child=child: model_person(
+                random.Random(p['seed']), mm, tunic(p['tunic']), pose, 0.62 if child else 1.0, p['rot']), 0.9)
     return sprites
 
 
