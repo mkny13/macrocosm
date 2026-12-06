@@ -65,6 +65,41 @@ const items = m.items.map((it) => ({ ...it, screen: project(it.x, it.y, it.z) })
 const hearth = items.find((i) => i.sprite === 'hearth').screen;
 const smoke = [];
 
+// Live flames: tongues of fire that rise, sway, shrink and cool from yellow to red, plus the odd spark.
+// 56 canvas px is a metre here; the fire stands about 0.7 m.
+const flames = [];
+const sparks = [];
+function drawFlames(t, [hx, hy]) {
+  const base = hy - 14;
+  for (let i = 0; i < 2; i++) {
+    flames.push({ x: hx + (Math.random() - 0.5) * 26, y: base + (Math.random() - 0.5) * 6, life: 0,
+                  max: 24 + Math.random() * 22, w: 3.5 + Math.random() * 4, ph: Math.random() * 6 });
+  }
+  if (Math.random() < 0.06) sparks.push({ x: hx + (Math.random() - 0.5) * 16, y: base - 10, vx: (Math.random() - 0.5) * 0.8, vy: -1.6 - Math.random(), life: 0 });
+  ctx.globalCompositeOperation = 'lighter';
+  for (const f of flames) {
+    f.life++;
+    const k = Math.min(1, f.life / f.max); // 0 at the embers, 1 at the tip
+    const y = f.y - k * 52;
+    const x = f.x + Math.sin(t / 120 + f.ph + k * 3) * 4 * k + (hx - f.x) * k * 0.6; // lean in toward the middle
+    const w = Math.max(0.5, f.w * (1 - k * 0.8));
+    const r = 255, g = Math.round(220 - k * 170), b = Math.round(90 - k * 80);
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, w * 1.6);
+    grad.addColorStop(0, `rgba(${r},${g},${b},${0.32 * (1 - k * 0.7)})`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.ellipse(x, y, w, w * 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const s of sparks) {
+    s.life++; s.x += s.vx + Math.sin(s.life / 6) * 0.3; s.y += s.vy; s.vy *= 0.99;
+    ctx.fillStyle = `rgba(255,${200 - s.life * 2},80,${Math.max(0, 1 - s.life / 60)})`;
+    ctx.fillRect(s.x, s.y, 2, 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  while (flames.length && flames[0].life >= flames[0].max) flames.shift();
+  while (sparks.length && sparks[0].life > 60) sparks.shift();
+}
+
 function draw(t) {
   ctx.drawImage(terrain, 0, 0);
   for (const it of items) {
@@ -72,6 +107,7 @@ function draw(t) {
     const [ax, ay] = anchors[it.sprite];
     const bob = it.person ? Math.sin(t / 600 + it.x) * 1.2 : 0;
     ctx.drawImage(img, it.screen[0] - ax, it.screen[1] - ay + bob);
+    if (it.sprite === 'hearth') drawFlames(t, it.screen); // in painter's order, so people in front hide it
   }
   // Fire glow + rising smoke: cheap runtime effects layered over the static sprites.
   const flicker = 0.75 + Math.sin(t / 90) * 0.1 + Math.sin(t / 37) * 0.07;
@@ -103,8 +139,9 @@ function overlay(html, cls, p, dy = 0) {
   frame.appendChild(el);
 }
 const people = items.filter((i) => i.person);
-overlay('<b>D</b><span>Du</span>', 'chip', people.find((p) => p.sprite === 'person_spear').screen, -34);
-overlay('<b>T</b><span>Taaarar</span>', 'chip', people.find((p) => p.sprite === 'person1').screen, -34);
+const chip = (c) => people.find((p) => p.chip === c) ?? people.find((p) => p.sprite === { D: 'person_spear', T: 'person1' }[c]);
+overlay('<b>D</b><span>Du</span>', 'chip', chip('D').screen, -34);
+overlay('<b>T</b><span>Taaarar</span>', 'chip', chip('T').screen, -34);
 const reeds = items.find((i) => i.sprite === 'reeds');
 overlay('the cane spring', 'label', reeds.screen, 10);
 document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']

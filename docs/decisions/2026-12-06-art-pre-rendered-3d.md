@@ -28,11 +28,14 @@ consistent. Seasons, and later times of day, are re-renders rather than hand rep
 - Models are built from primitives by script: they read as good miniatures, not hand-modelled art.
   CC0 model packs or a modeller remain the step up.
 
-**Open (each needs its own issue before code):**
-- Where the renders live: committed as WebP (CI never needs Blender) or built in CI (heavier,
-  always in step with the script).
-- Order of work: camp scene first, or the map's land under the fog of knowledge
-  (`2026-12-06-detailed-map-fog-of-knowledge.md`) first.
-- Wiring to the engine: the scene must be laid out from `observe(state)` and beliefs, never from truth.
+**Follow-up choices (Mike, 2026-12-06):**
+- Renders are committed to the repo as WebP; CI never needs Blender. The script stays the source,
+  and whoever changes it re-renders and commits the images.
+- The camp scene comes first; the map's land follows.
+- Try CC0 models before hand-modelling: Poly Haven models for plants, rocks and props, and
+  MakeHuman's CC0 base mesh for people (`prototypes/art/d-blender/mh.py`).
+
+**Still open:** wiring to the engine. The scene must be laid out from `observe(state)` and beliefs,
+never from truth.
 
 **By:** Mike (chose D, 2026-12-06); pipeline built by the agent in `prototypes/art/d-blender/`.

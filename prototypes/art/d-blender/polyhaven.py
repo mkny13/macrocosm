@@ -34,7 +34,25 @@ def fetch(asset, res='1k'):
     return paths
 
 
+
+def fetch_model(asset, res='1k'):
+    """Return the path of a Poly Haven model's .blend (with its textures beside it), downloading if needed."""
+    folder = os.path.join(CACHE, 'models', asset)
+    blend = os.path.join(folder, f'{asset}_{res}.blend')
+    if os.path.exists(blend):
+        return blend
+    info = json.loads(_curl(f'https://api.polyhaven.com/files/{asset}'))['blend'][res]['blend']
+    for rel, inc in info.get('include', {}).items():
+        out = os.path.join(folder, rel)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        _curl(inc['url'], out)
+    os.makedirs(folder, exist_ok=True)
+    _curl(info['url'], blend + '.part')
+    os.replace(blend + '.part', blend)
+    return blend
+
+
 if __name__ == '__main__':
     import sys
-    for a in sys.argv[1:]:
-        print(a, fetch(a))
+    for a in sys.argv[2:]:
+        print(a, fetch_model(a) if sys.argv[1] == 'model' else fetch(a))

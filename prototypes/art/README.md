@@ -27,7 +27,10 @@ linked from the PR has everything.
   `autumn`, `winter`; `--fast` for a quick draft; `--terrain-only` re-renders just the ground). Around 4
   minutes per season as a draft and 10 to 15 at full quality on 4 CPU cores. The first run downloads about
   40 MB of textures from Poly Haven into `d-blender/cache/` (not committed; `d-blender/polyhaven.py` fetches
-  them). Poly Haven's textures are CC0: free for any use, no credit required (we credit them anyway).
+  them), plus about 200 MB of Poly Haven models (trees, shrubs, boulders, pebbles, baskets, brushwood) and the
+  MakeHuman base mesh for people (`d-blender/mh.py` fetches it from the MakeHuman community's GitHub).
+  Poly Haven's textures and models and MakeHuman's assets are CC0: free for any use, no credit required
+  (we credit them anyway). `--only hut0,tree1` re-renders just those sprites.
 - Map: `python map/build_map.py` (about 3 minutes).
 - Screenshots: serve the repo (`python3 -m http.server 8765`), then
   `node prototypes/art/shot.cjs http://127.0.0.1:8765/prototypes/art/<page> out.png`.
@@ -38,6 +41,7 @@ linked from the PR has everything.
   decide (how many huts, baskets, people, where the band and clans are).
 - Animation beyond fire, smoke and a breathing idle; walking figures for the season replay.
 - Phone layout and performance testing on Android.
-- Hand-made models: D's huts, people and trees are still built from primitives by the script. Free CC0
-  model packs (Kenney, Quaternius, Poly Haven models) or a modeller would be the next step up.
+- Huts are still built from primitives by the script (no CC0 hut model fits the period). People are
+  MakeHuman bodies posed by a few hand-placed bones in `d-blender/mh.py`, not a real rig, so hands and
+  shoulders deform crudely up close.
 - Later eras (the hall, the court, the desk) need their own sets in whichever style is chosen.
