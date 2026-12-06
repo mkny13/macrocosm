@@ -86,6 +86,18 @@ def _mat(spec, s):
     return m
 
 
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
+    return (p - (a + ab * t)).length
+
+
+def _arm_dist(p, side):
+    J = _load()['joints']
+    chain = [J[f'{side}-shoulder'], J[f'{side}-elbow'], J[f'{side}-hand'], J[f'{side}-finger-3-4']]
+    return min(_seg_dist(p, a, b) for a, b in zip(chain, chain[1:]))
+
+
 def _posed_positions(pose):
     d = _load()
     J = d['joints']
@@ -99,7 +111,8 @@ def _posed_positions(pose):
         sh, el = J[f'{side}-shoulder'], J[f'{side}-elbow']
         hip, kn = J[f'{side}-upper-leg'], J[f'{side}-knee']
         # Arms: weight by distance out from the shoulder along x; forearm beyond the elbow.
-        w_arm = _smooth(s * p.x, s * sh.x - 0.25, s * sh.x + 0.45) * _smooth(p.y, 0.6, 1.6)
+        # Distance from the arm's own line (shoulder-elbow-hand-fingertip) keeps hips out and fingers in.
+        w_arm = _smooth(s * p.x, s * sh.x - 0.25, s * sh.x + 0.45) * (1 - _smooth(_arm_dist(p, side), 0.9, 1.4))
         if w_arm > 0:
             ua = (el - sh).normalized()
             w_fore = _smooth((p - el).dot(ua), -0.35, 0.35)
@@ -169,20 +182,32 @@ def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None)
     J = d['joints']
     objs = [_mesh('body', P, d['faces']['body'], k, drop=drop)]
     objs[0].data.materials.append(skin)
-    # Tunic: the body's own surface from mid-thigh (or the knee) to the shoulders, pushed out a little.
-    lo = tunic_to if tunic_to is not None else (J['l-knee'].y + J['l-upper-leg'].y) / 2
-    hi = J['l-shoulder'].y + 0.25
-    sh_x = J['l-shoulder'].x + 0.15
-    tf = [f for f in d['faces']['body']
-          if all(lo < d['verts'][i].y < hi and abs(d['verts'][i].x) < sh_x for i in f)]
-    t = _mesh('tunic', P, tf, k, push=0.07, drop=drop)
-    sm = t.modifiers.new('loose', 'SMOOTH')  # a loose hide garment, not a second skin
-    sm.factor, sm.iterations = 1.0, 60
-    so = t.modifiers.new('thick', 'SOLIDIFY')
-    so.thickness, so.offset = 0.012, 1.0
+    # Tunic: a loose hide garment as the convex hull of the posed torso, from just above the knees to the
+    # shoulders. A hull hides the body's shape the way a stiff hide does, and covers the lap when seated.
+    lo = tunic_to if tunic_to is not None else J['l-knee'].y + 0.9
+    hi = J['l-shoulder'].y + 0.1
+    sh_x = J['l-shoulder'].x + 0.1
+    ids = [i for i in body_ids if lo < d['verts'][i].y < hi and abs(d['verts'][i].x) < sh_x
+           and _arm_dist(d['verts'][i], 'l' if d['verts'][i].x >= 0 else 'r') > 0.55]
+    bm = bmesh.new()
+    for i in set(ids):
+        bm.verts.new(_to_blender(P[i], k) - Vector((0, 0, drop)))
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=1, use_grid_fill=True)
+    bm.normal_update()
+    for v in bm.verts:
+        v.co += v.normal * 0.02
+    me = bpy.data.meshes.new('tunic')
+    bm.to_mesh(me)
+    bm.free()
+    t = bpy.data.objects.new('tunic', me)
+    bpy.context.scene.collection.objects.link(t)
+    sm = t.modifiers.new('soft', 'SMOOTH')
+    sm.factor, sm.iterations = 0.6, 4
+    for p_ in me.polygons:
+        p_.use_smooth = True
     t.data.materials.append(tunic)
     objs.append(t)
-    # Hair: the scalp helper, pushed out and roughened.
     # Shoulder length at the back, cut above the brow at the front so the face shows.
     brow = J['l-eye'].y + 0.25
     hf = [f for f in d['faces']['helper-hair']
