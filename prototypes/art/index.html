@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Macrocosm art prototypes</title>
+<style>
+  body { margin: 0 auto; max-width: 1040px; padding: 16px; background: #f4ecd8; color: #3a2a1a;
+         font: 16px/1.5 Georgia, serif; }
+  h1 { margin: 0 0 4px; } h2 { margin: 28px 0 6px; }
+  .sub { color: #6a5236; margin: 0 0 16px; }
+  figure { margin: 0 0 10px; } img { width: 100%; border-radius: 6px; box-shadow: 0 2px 10px #0003; }
+  a { color: #7a2e12; } ul { margin: 4px 0; }
+</style>
+</head>
+<body>
+<h1>Art prototypes</h1>
+<p class="sub">The same camp at the cane spring, from the same camera, made three ways, plus the detailed map
+under its fog of knowledge. Each title opens the live page (animated, with a season switch).</p>
+
+<h2>Today, for reference</h2>
+<figure><img src="shots/before.jpg" alt="The camp as the game draws it today"></figure>
+
+<h2><a href="a-vector/index.html">A. Illustrated vector</a></h2>
+<figure><img src="shots/a-spring.jpg" alt="Prototype A, spring"></figure>
+<figure><img src="shots/a-autumn-winter.jpg" alt="Prototype A, autumn and winter"></figure>
+<ul>
+  <li>Hand-written SVG drawn in the browser from a seeded layout; no image files at all (20 KB).</li>
+  <li>Seasons, times of day and mood are a palette swap: free.</li>
+  <li>Reads as a polished board game or storybook; flat, no real light or volume.</li>
+</ul>
+
+<h2><a href="d-blender/index.html">D. Pre-rendered 3D</a></h2>
+<figure><img src="shots/d-spring.jpg" alt="Prototype D, spring"></figure>
+<figure><img src="shots/d-autumn-winter.jpg" alt="Prototype D, autumn and winter"></figure>
+<ul>
+  <li>Models built by a Blender script (no hand-made assets), rendered as sprites with their own shadows,
+    composited in the browser at runtime. The method Civ3 used.</li>
+  <li>Real light, volume and texture; every new object or season means a re-render (minutes, automatic).</li>
+  <li>Image files per season: about 5 MB as PNG, about 0.4 MB as WebP.</li>
+</ul>
+
+<h2><a href="d-blender/index.html#e-spring">E. Generated images</a></h2>
+<p>Not rendered: no image tool was available in this session. The slot is ready: generated sprites
+dropped into <code>e-generated/</code> replace D's one by one on the same camp, and the prompt sheet
+(<code>e-generated/PROMPTS.md</code>) uses D's renders as the structure for each image so a whole set
+keeps one camera, light and scale. Until then this link shows D.</p>
+
+<h2><a href="map/index.html">Map: detailed land, fog of knowledge</a></h2>
+<figure><img src="shots/map.jpg" alt="The map as the chief knows it"></figure>
+<figure><img src="shots/map-truth.jpg" alt="The same map, designer view of the true land"></figure>
+<ul>
+  <li>Full colour: here and in sight. Faded colour: seen with your own eyes, draining with each season.
+    Ink sketch: someone's report, with their seal and when. A name and "?": only heard of. Blank: unknown.</li>
+  <li>Clans: live only inside the band's sight (Panzer General's rule); elsewhere a ghost where last seen,
+    or an ink mark when only told of.</li>
+</ul>
+</body>
+</html>
