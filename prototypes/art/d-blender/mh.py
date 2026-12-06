@@ -179,8 +179,11 @@ def _mesh(name, positions, faces, k, push=0.0, drop=0.0):
     return o
 
 
-def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None):
-    """Body, tunic and hair for one figure. Returns (objects, joint positions in Blender space)."""
+def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None, prop_pose=None):
+    """Body, tunic and hair for one figure. Returns (objects, joint positions in Blender space).
+
+    prop_pose: take the returned joints from this pose instead, so a held tool can stay put while an
+    animation frame moves the arm that works on it."""
     d = _load()
     P = _posed_positions_cached(pose)
     body_ids = [i for f in d['faces']['body'] for i in f]
@@ -224,7 +227,7 @@ def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None)
     h = _mesh('hair', P, hf, k, push=hair_len, drop=drop)
     h.data.materials.append(hair)
     objs.append(h)
-    joints = {n: _to_blender(_posed_joint(n, pose), k) - Vector((0, 0, drop)) for n in ('l-hand', 'r-hand', 'head')}
+    joints = {n: _to_blender(_posed_joint(n, prop_pose or pose), k) - Vector((0, 0, drop)) for n in ('l-hand', 'r-hand', 'head')}
     return objs, joints
 
 

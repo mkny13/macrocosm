@@ -30,7 +30,10 @@ linked from the PR has everything.
   them), plus about 200 MB of Poly Haven models (trees, shrubs, boulders, pebbles, baskets, brushwood) and the
   MakeHuman base mesh for people (`d-blender/mh.py` fetches it from the MakeHuman community's GitHub).
   Poly Haven's textures and models and MakeHuman's assets are CC0: free for any use, no credit required
-  (we credit them anyway). `--only hut0,tree1` re-renders just those sprites.
+  (we credit them anyway). `--only hut0,tree1` re-renders just those sprites; add `--sprites-only` to keep the
+  last terrain render. A few people loop an activity (cooking, grinding, sharpening a stick, carrying water
+  to and from the spring): `ANIM` in `build.py` lists them, and each is 8 frames (16 for the walker) posed
+  by the same code as the still figures. Named advisors stay still so they are easy to click.
 - Map: `python map/build_map.py` (about 3 minutes).
 - Screenshots: serve the repo (`python3 -m http.server 8765`), then
   `node prototypes/art/shot.cjs http://127.0.0.1:8765/prototypes/art/<page> out.png`.
@@ -39,7 +42,8 @@ linked from the PR has everything.
 
 - Wiring any of this to `observe(state)`: the layouts are hard-coded examples of what the engine would
   decide (how many huts, baskets, people, where the band and clans are).
-- Animation beyond fire, smoke and a breathing idle; walking figures for the season replay.
+- Animation beyond fire, smoke, a breathing idle and four looping activities; walking figures for the
+  season replay.
 - Phone layout and performance testing on Android.
 - Huts are still built from primitives by the script (no CC0 hut model fits the period). People are
   MakeHuman bodies posed by a few hand-placed bones in `d-blender/mh.py`, not a real rig, so hands and
