@@ -131,3 +131,4 @@ political systems as institution bundles (7.10), save slots and cloud sync. Eyes
 8. ~~Succession in a democracy~~ Decided 2026-11-26: opposition interlude after a lost election; autocrat path allowed; protégés stay loyal (D-022).
 9. ~~Domain mechanics~~ Decided 2026-11-26: briefings plus set pieces; set pieces shrink with scale (tentative); the great hunt first (D-024).
 10. ~~UI layout~~ Decided 2026-11-28: the layout grows with the polity (fire → hall → court → desk), with a "look" control instead of overrides (D-046, docs/UI_PLAN.md).
+11. ~~Art direction~~ Decided 2026-12-06: pre-rendered 3D sprites, Civ3's method (prototype D; `docs/decisions/2026-12-06-art-pre-rendered-3d.md`).

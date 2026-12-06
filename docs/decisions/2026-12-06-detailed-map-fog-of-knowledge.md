@@ -44,8 +44,8 @@ screen).
 - Hex grid: not needed. Places stay the unit of knowledge; the land between them is scenery.
 
 **Open:**
-- Art source for the land and the camp is undecided between prototypes A (vector), D (pre-rendered
-  3D) and E (generated images); see `prototypes/art/README.md`. The fog layers work with any of them.
+- ~~Art source for the land and the camp~~ Decided 2026-12-06: D, pre-rendered 3D
+  (`2026-12-06-art-pre-rendered-3d.md`).
 - Clans have no "seen with own eyes" flag; a clan seen in person and a clan reported look alike in
   `ClanBelief` except for `reporterId`. A real implementation may need a `seenTurn` there too.
 - Whether a lie should be drawn as a convincing sketch (the player can't tell) or with a tell
