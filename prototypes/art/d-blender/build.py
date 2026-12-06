@@ -22,7 +22,8 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from polyhaven import fetch  # noqa: E402
+from polyhaven import fetch, fetch_model  # noqa: E402
+from mh import make_person  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAST = '--fast' in sys.argv
@@ -39,16 +40,17 @@ CAM_ROT = (math.radians(60), 0.0, math.radians(45))  # classic 2:1-ish isometric
 # Per-season look. Ground textures carry most of the colour; these tune light and foliage.
 SEASONS = {
     'spring': {'ground': ('aerial_grass_rock', 7.0), 'patch': ('sparse_grass', 3.0), 'patch_mix': 0.5,
-               'gtint': (0.82, 1.08, 0.62),
+               'gtint': (0.82, 1.08, 0.62), 'fol': (0.5, 1.0, 1.0),
                'leaf': (0.10, 0.20, 0.05), 'leaf2': (0.22, 0.32, 0.08), 'bush': (0.12, 0.22, 0.06),
                'tuft': (0.20, 0.30, 0.08), 'sun': (1.0, 0.94, 0.84), 'sun_e': 4.0, 'sky': (0.55, 0.65, 0.80),
                'sky_e': 1.2, 'exposure': 0.0, 'flowers': True},
     'autumn': {'ground': ('aerial_grass_rock', 7.0), 'patch': ('dry_decay_leaves', 3.0), 'patch_mix': 0.5,
-               'gtint': (1.12, 0.86, 0.58),
+               'gtint': (1.12, 0.86, 0.58), 'fol': (0.36, 1.25, 0.95),
                'leaf': (0.32, 0.09, 0.02), 'leaf2': (0.48, 0.24, 0.03), 'bush': (0.22, 0.10, 0.03),
                'tuft': (0.40, 0.32, 0.14), 'sun': (1.0, 0.82, 0.62), 'sun_e': 3.6, 'sky': (0.62, 0.62, 0.66),
                'sky_e': 1.1, 'exposure': 0.0, 'flowers': False},
     'winter': {'ground': ('snow_02', 3.0), 'patch': ('snow_field_aerial', 7.0), 'patch_mix': 0.35,
+               'fol': (0.52, 0.55, 0.62),
                'leaf': (0.07, 0.13, 0.07), 'leaf2': (0.14, 0.20, 0.12), 'bush': (0.10, 0.15, 0.10),
                'tuft': (0.45, 0.45, 0.40), 'sun': (0.86, 0.91, 1.0), 'sun_e': 3.2, 'sky': (0.62, 0.70, 0.82),
                'sky_e': 1.0, 'exposure': -0.55, 'flowers': False},
@@ -304,6 +306,54 @@ def ball(r, loc, m, scale=(1, 1, 1), sub=2):
 
 # ---------------------------------------------------------------- shared materials (built per sprite)
 
+# ---------------------------------------------------------------- CC0 models from Poly Haven
+
+WOODY = ('bark', 'trunk', 'branch', 'wood', 'stem', 'twig')
+
+
+def season_model_materials(objs, foliage=True):
+    """Recolour a Poly Haven model for the season: hue-shift the leaves (Hue/Sat/Value from PAL['fol'])
+    and, in winter, settle snow on upward-facing surfaces. Each material is changed once."""
+    done = set()
+    for o in objs:
+        for m in (o.data.materials if o.type == 'MESH' else []):
+            if m is None or m.name in done or m.node_tree is None:
+                continue
+            done.add(m.name)
+            nt = m.node_tree
+            leafy = foliage and not any(w in m.name.lower() for w in WOODY)
+            for link in list(nt.links):
+                if link.to_socket.name not in ('Base Color', 'Diffuse') or link.from_node.type != 'TEX_IMAGE':
+                    continue
+                src, dst = link.from_socket, link.to_socket
+                out = src
+                if leafy:
+                    h, sat, val = PAL['fol']
+                    hs = _node(nt, 'ShaderNodeHueSaturation', Hue=h, Saturation=sat, Value=val)
+                    nt.links.new(out, hs.inputs['Color'])
+                    out = hs.outputs['Color']
+                if WINTER:
+                    out = _mix(nt, snow_factor(nt, 0.35, 0.75), out, (0.86, 0.89, 0.94, 1))
+                if out is not src:
+                    nt.links.new(out, dst)
+
+
+def ph_model(asset, names, loc=(0, 0, 0), rot=0.0, scale=1.0, foliage=True, link=True):
+    """Append objects from a Poly Haven CC0 model, placed, scaled and seasoned. Returns the objects."""
+    path = fetch_model(asset)
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = [n for n in src.objects if n in names]
+    objs = [o for o in dst.objects if o is not None]
+    for o in objs:
+        if link:
+            bpy.context.scene.collection.objects.link(o)
+        o.location = Vector(loc)
+        o.rotation_euler = (0, 0, rot)
+        o.scale = (scale, scale, scale)
+    season_model_materials(objs, foliage)
+    return objs
+
+
 def M():
     """Materials used across models. Rebuilt after each scene reset."""
     return {
@@ -329,14 +379,20 @@ def model_hut(rng, mm):
     """Round brush-and-reed hut on a low stone wall. Natufian houses were round and partly sunken."""
     r = rng.uniform(1.8, 2.15)
     # Low wall of stacked fieldstones, two courses.
-    for course, z in enumerate((0.1, 0.28)):
-        n = 26
+    protos = [ph_model('rock_07', ['rock_07_LOD2'], (0, 0, -50), link=False, foliage=False)[0],
+              ph_model('stone_01', ['stone_01_LOD2'], (0, 0, -50), link=False, foliage=False)[0]]
+    for course, z in enumerate((0.0, 0.16)):
+        n = 30
         for i in range(n):
-            a = (i + course * 0.5) / n * math.tau
-            rr = r + 0.06 - course * 0.04
-            s = ball(rng.uniform(0.17, 0.23), (math.cos(a) * rr, math.sin(a) * rr, z), mm['stone'],
-                     scale=(1.1, 1.0, 0.65), sub=1)
-            s.rotation_euler = (0, 0, a)
+            a = (i + course * 0.5 + rng.uniform(-0.2, 0.2)) / n * math.tau
+            rr = r + 0.06 - course * 0.05
+            p = protos[rng.random() < 0.35]
+            s = bpy.data.objects.new('wallstone', p.data)
+            bpy.context.scene.collection.objects.link(s)
+            k = rng.uniform(1.3, 1.7) * (1.0 if p is protos[0] else 2.6)
+            s.scale = (k, k, k * rng.uniform(0.9, 1.3))
+            s.location = (math.cos(a) * rr, math.sin(a) * rr, z)
+            s.rotation_euler = (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), a + math.radians(90) + rng.uniform(-0.3, 0.3))
     # Dome of thatch.
     bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=r, location=(0, 0, 0.3))
     dome = active()
@@ -347,13 +403,23 @@ def model_hut(rng, mm):
     bm.to_mesh(dome.data)
     bm.free()
     displace(dome, 0.1, 0.3, seed=rng.randint(1, 99))
+    displace(dome, 0.22, 1.1, seed=rng.randint(100, 199))  # lumpy, hand-laid bundles
     shade_smooth(assign(dome, mm['thatch']))
+    # Brushwood laid over the thatch to hold it down (Poly Haven dry branches).
+    for i in range(7):
+        a = rng.uniform(0, math.tau)
+        el = rng.uniform(0.25, 0.75)
+        z = 0.3 + r * dome.scale.z * math.sin(el)
+        rr = r * math.cos(el) + 0.05
+        o = ph_model('dry_branches_medium_01', [f"dry_branches_medium_01_{'abc'[i % 3]}"],
+                     (math.cos(a) * rr, math.sin(a) * rr, z), a, rng.uniform(1.2, 1.6), foliage=False)[0]
+        o.rotation_euler = (0, -el - rng.uniform(-0.2, 0.2), a)
     # Binding ropes: two rings of dark cord around the dome.
     top = 0.3 + r * dome.scale.z
     for frac in (0.45, 0.75):
         z = 0.3 + (top - 0.3) * frac
         rr = r * math.sqrt(max(0.0, 1 - frac * frac)) + 0.03
-        bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=0.025, location=(0, 0, z))
+        bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=0.018, location=(0, 0, z))
         assign(active(), mm['hide_dark'])
     # Crown: a tied bundle of reeds sticking up.
     for i in range(16):
@@ -379,62 +445,23 @@ def model_hut(rng, mm):
 
 
 def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0):
-    """A small figure that reads at 45 px: clear head, hair, hide tunic, limbs. rot turns it about its feet."""
+    """A MakeHuman (CC0) figure in a hide tunic, posed by mh.py, with what it holds. Faces +x before rot."""
     before = set(bpy.context.scene.objects)
     h = rng.uniform(1.58, 1.74) * scale
-    sk, hide = mm['skin'], tunic
-    if pose == 'sit':
-        # Seated cross-legged facing the hearth (at -x, +y from here).
-        torso_z = 0.15
-        cyl(0.24 * scale, 0.18 * scale, (0, 0, 0.09 * scale), m=hide, verts=12)
-        for side in (-1, 1):
-            stick((0, side * 0.08 * scale, 0.08 * scale), (-0.32 * scale, side * 0.22 * scale, 0.07 * scale),
-                  0.06 * scale, sk)
-    elif pose == 'kneel':
-        torso_z = 0.35 * scale
-        for side in (-1, 1):
-            stick((0.1, side * 0.1 * scale, 0.06), (-0.25 * scale, side * 0.1 * scale, 0.06), 0.065 * scale, sk)
-    else:
-        torso_z = h * 0.45
-        for side in (-1, 1):
-            stick((0, side * 0.09 * scale, 0), (0, side * 0.08 * scale, torso_z), 0.06 * scale, sk)
-    tl = h * 0.36
-    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=0.25 * scale, radius2=0.15 * scale, depth=tl,
-                                    location=(0, 0, torso_z + tl / 2 - 0.05 * scale))
-    shade_smooth(assign(active(), hide))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.2 * scale, minor_radius=0.025 * scale,
-                                     location=(0, 0, torso_z + tl * 0.45))
-    assign(active(), mm['hide_dark'])
-    sh = torso_z + tl - 0.06 * scale
-    head_z = sh + 0.16 * scale
-    if pose == 'stand':
-        arms = [((0, -0.2, sh), (0.03, -0.24, sh - 0.55 * scale)), ((0, 0.2, sh), (0.03, 0.24, sh - 0.55 * scale))]
-    elif pose == 'spear':
-        arms = [((0, -0.2, sh), (0.05, -0.24, sh - 0.55 * scale)), ((0, 0.2, sh), (0.15, 0.3, sh - 0.25 * scale))]
-    elif pose == 'carry':
-        arms = [((0, -0.2, sh), (0, -0.16, head_z + 0.2)), ((0, 0.2, sh), (0, 0.16, head_z + 0.2))]
-    elif pose == 'kneel':
-        arms = [((0, -0.18, sh), (0.42 * scale, -0.06, sh - 0.35 * scale)),
-                ((0, 0.18, sh), (0.42 * scale, 0.06, sh - 0.35 * scale))]
-    else:  # sit: hands toward the fire
-        arms = [((0, -0.18 * scale, sh), (-0.35 * scale, -0.12 * scale, sh - 0.2 * scale)),
-                ((0, 0.18 * scale, sh), (-0.35 * scale, 0.12 * scale, sh - 0.2 * scale))]
-    for a, b in arms:
-        stick(a, b, 0.05 * scale, sk)
-    ball(0.12 * scale, (0, 0, head_z), sk, sub=3)
-    ball(0.13 * scale, (0.025 * scale, 0, head_z + 0.035 * scale), mm['hair'], scale=(1, 1, 0.75), sub=3)
+    _, j = make_person(pose, h, mm['skin'], tunic, mm['hair'], hair_len=rng.uniform(0.02, 0.05))
     if pose == 'spear':
-        stick((0.15, 0.32, 0.0), (0.2, 0.34, h + 0.55), 0.022, mm['wood'])
-        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.05, depth=0.2, location=(0.2, 0.34, h + 0.65))
+        hand = j['r-hand']
+        stick(hand + Vector((0, 0, -1.0)), hand + Vector((0.04, 0, 1.0)), 0.016, mm['wood'])
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.035, depth=0.16, location=hand + Vector((0.045, 0, 1.08)))
         assign(active(), mm['flint'])
-    if pose == 'carry':
-        bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=0.17, radius2=0.25, depth=0.25,
-                                        location=(0, 0, head_z + 0.25))
-        shade_smooth(assign(active(), mm['weave']))
+    if pose == 'carry':  # a basket on the head, held up by both hands
+        ph_model('wicker_basket_02', ['wicker_basket_02_base'], j['head'] + Vector((0, 0, 0.12 * scale)),
+                 rng.uniform(0, 6), 1.9, foliage=False)
     if pose == 'kneel':  # grinding at a stone mortar in front
-        cyl(0.3, 0.35, (0.55 * scale, 0, 0.17), m=mm['stone'], verts=16)
-        cyl(0.2, 0.02, (0.55 * scale, 0, 0.35), m=mm['grain'], verts=16)
-        stick((0.5 * scale, 0, 0.3), (0.42 * scale, 0, sh - 0.3 * scale), 0.045, mm['stone'])
+        cyl(0.22, 0.3, (0.62 * scale, 0, 0.15), m=mm['stone'], verts=16)
+        cyl(0.16, 0.02, (0.62 * scale, 0, 0.3), m=mm['grain'], verts=16)
+        mid = (j['l-hand'] + j['r-hand']) / 2
+        stick(Vector((0.6 * scale, 0, 0.28)), mid, 0.04, mm['stone'])
     if rot:
         pivot = bpy.data.objects.new('pivot', None)
         bpy.context.scene.collection.objects.link(pivot)
@@ -474,13 +501,14 @@ def model_rock(rng, mm):
 
 def model_baskets(rng, mm, full):
     for i, (x, y) in enumerate([(0, 0), (0.62, 0.15), (0.25, 0.68), (-0.45, 0.45)]):
-        hgt = rng.uniform(0.35, 0.5)
-        bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.22, radius2=0.3, depth=hgt, location=(x, y, hgt / 2))
-        shade_smooth(assign(active(), mm['weave']))
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.3, minor_radius=0.03, location=(x, y, hgt))
-        assign(active(), mm['weave'])
+        k = rng.uniform(2.4, 2.9)  # Poly Haven's wicker basket, scaled up to a storage basket
+        hgt = 0.2 * k
+        ph_model('wicker_basket_02', ['wicker_basket_02_base'], (x, y, 0), rng.uniform(0, math.tau), k, foliage=False)
+        if not full and i < 2:
+            ph_model('wicker_basket_02', ['wicker_basket_02_lid'], (x + 0.05, y - 0.32, 0.02), rng.uniform(0, 6), k,
+                     foliage=False)
         if full and i < 3:
-            g = ball(0.27, (x, y, hgt - 0.02), mm['grain'], scale=(1, 1, 0.42), sub=3)
+            g = ball(0.105 * k, (x, y, hgt - 0.03), mm['grain'], scale=(1, 1, 0.42), sub=3)
             g.name = 'grain'
 
 
@@ -556,6 +584,9 @@ def model_woodpile(rng, mm):
             o = cyl(0.09, 1.3, (0, y, 0.09 + layer * 0.16), (0, math.radians(90), rng.uniform(-0.1, 0.1)),
                     mm['wood'], verts=9)
             shade_smooth(o)
+    for j, n in enumerate(('a', 'b', 'c')):
+        ph_model('dry_branches_medium_01', [f'dry_branches_medium_01_{n}'], (0.1 * j - 0.1, 0.25 * j - 0.6, 0.02),
+                 rng.uniform(-0.4, 0.4) + math.radians(90), 1.0, foliage=False)
 
 
 def model_mortars(rng, mm):
@@ -585,7 +616,13 @@ def anchor_of(sc, cam):
     return [round(v.x * SPRITE_PX, 2), round((1 - v.y) * SPRITE_PX, 2)]
 
 
+ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
+
+
 def render_sprite(name, build, target_z=1.2):
+    if ONLY is not None and name not in ONLY:  # keep the last build's sprite (for quick iteration)
+        with open(os.path.join(OUT, 'manifest.json')) as f:
+            return json.load(f)['anchors'][name]
     sc = reset()
     shadow_catcher()
     build(M())
@@ -744,14 +781,15 @@ def render_terrain(rng):
     outside = lambda r: (lambda x, y: math.hypot(x, y) > r and dist_to_river(x, y) > 2.6  # noqa: E731
                          and math.hypot(x - SPRING[0], y - SPRING[1]) > 2.8)
     # Low scrub, pebbles and grass tufts, instanced.
-    bush = ball(0.35, (0, 0, -50), mat('bush', PAL['bush'], noise_scale=5, noise_mix=0.35,
-                                       color2=PAL['leaf2'], bump=0.8, snow=True, vary=0.3), sub=2)
-    bush.name = 'bush'
-    displace(bush, 0.12, 0.15, seed=3)
-    scatter(sc, bush, 700, rng, 45, outside(12.5), scale=(0.7, 1.8), zscale=(0.6, 0.85))
-    peb = ball(0.16, (0, 0, -50), mm['stone'], sub=1)
-    peb.name = 'peb'
-    scatter(sc, peb, 1400, rng, 35, lambda x, y: dist_to_river(x, y) > 1.8, scale=(0.4, 1.3), zscale=(0.4, 0.7),
+    for n in 'abcd':  # Poly Haven shrubs, instanced
+        bush = ph_model('shrub_02', [f'shrub_02_{n}_LOD2'], (0, 0, -50), link=False)[0]
+        scatter(sc, bush, 180, rng, 45, outside(12.5), scale=(0.7, 1.5), zscale=(0.8, 1.1))
+    for n in 'abcdefg':
+        sb = ph_model('searsia_lucida', [f'searsia_lucida_{n}_LOD2'], (0, 0, -50), link=False)
+        if sb:
+            scatter(sc, sb[0], 40, rng, 45, outside(13), scale=(0.9, 1.6))
+    peb = ph_model('stone_01', ['stone_01_LOD3'], (0, 0, -50), link=False, foliage=False)[0]
+    scatter(sc, peb, 1400, rng, 35, lambda x, y: dist_to_river(x, y) > 1.8, scale=(1.0, 3.0), zscale=(0.7, 1.0),
             sink=0.04)
     bpy.ops.mesh.primitive_cone_add(vertices=5, radius1=0.12, depth=0.34, location=(0, 0, -50))
     tuft = assign(active(), mat('tuft', PAL['tuft'], noise_scale=3, noise_mix=0.35, color2=PAL['leaf2'], vary=0.3))
@@ -825,7 +863,7 @@ def main():
     proj = render_terrain(random.Random(77))
     manifest = {'season': SEASON, 'ppm': PPM, 'scene': [SCENE_W, SCENE_H], 'spritePx': SPRITE_PX,
                 'projection': proj, 'anchors': sprites, 'items': layout(random.Random(3)),
-                'credits': 'Textures: Poly Haven (polyhaven.com), CC0.'}
+                'credits': 'Textures and models: Poly Haven (polyhaven.com), CC0. People: MakeHuman base mesh (makehumancommunity.org), CC0.'}
     with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
     print('done', OUT)
@@ -849,18 +887,20 @@ def render_sprites():
     sprites['woodpile'] = render_sprite('woodpile', lambda mm: model_woodpile(random.Random(10), mm), 0.3)
     sprites['mortars'] = render_sprite('mortars', lambda mm: model_mortars(random.Random(11), mm), 0.3)
     sprites['hide_ground'] = render_sprite('hide_ground', lambda mm: model_hide_frame(random.Random(12), mm), 0.1)
-    for i in range(3):
+    trees = [('tree_small_02', 'tree_small_02_LOD1', 0.72), ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.25),
+             ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.05)]
+    for i, (asset, obj, sc) in enumerate(trees):
         sprites[f'tree{i}'] = render_sprite(
-            f'tree{i}', lambda mm, i=i: model_tree(random.Random(20 + i), mm, mat(
-                f'crown{i}', PAL['leaf'], noise_scale=7, noise_mix=0.35, color2=PAL['leaf2'], bump=1.0,
-                snow=True, vary=0.25)), 2.0)
+            f'tree{i}', lambda mm, asset=asset, obj=obj, sc=sc, i=i: ph_model(asset, [obj], rot=i * 2.1, scale=sc), 2.0)
     for i in range(2):
-        sprites[f'rock{i}'] = render_sprite(f'rock{i}', lambda mm, i=i: model_rock(random.Random(30 + i), mm), 0.3)
+        sprites[f'rock{i}'] = render_sprite(f'rock{i}', lambda mm, i=i: ph_model(
+            ('namaqualand_boulder_02', 'namaqualand_boulder_04')[i], [f"{('namaqualand_boulder_02', 'namaqualand_boulder_04')[i]}_LOD1"],
+            rot=i * 1.3, scale=(0.5, 0.42)[i], foliage=False), 0.3)
     for i in range(3):
         sprites[f'person{i}'] = render_sprite(
             f'person{i}', lambda mm, i=i: model_person(random.Random(40 + i), mm, tunic(i)), 0.9)
-    poses = [('person_spear', 'spear', 1, 0.0), ('person_carry', 'carry', 2, 0.0), ('person_sit', 'sit', 0, 0.0),
-             ('person_sit2', 'sit', 2, math.radians(90)), ('person_grind', 'kneel', 1, 0.0)]
+    poses = [('person_spear', 'spear', 1, 0.0), ('person_carry', 'carry', 2, 0.0), ('person_sit', 'sit', 0, math.pi),
+             ('person_sit2', 'sit', 2, math.radians(270)), ('person_grind', 'kneel', 1, 0.0)]
     for k, (name, pose, t, rot) in enumerate(poses):
         sprites[name] = render_sprite(
             name, lambda mm, pose=pose, t=t, k=k, rot=rot: model_person(random.Random(50 + k), mm, tunic(t), pose,
