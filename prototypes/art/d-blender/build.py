@@ -43,8 +43,9 @@ SEASONS = {
                'leaf': (0.10, 0.20, 0.05), 'leaf2': (0.22, 0.32, 0.08), 'bush': (0.12, 0.22, 0.06),
                'tuft': (0.20, 0.30, 0.08), 'sun': (1.0, 0.94, 0.84), 'sun_e': 4.0, 'sky': (0.55, 0.65, 0.80),
                'sky_e': 1.2, 'exposure': 0.0, 'flowers': True},
-    'autumn': {'ground': ('grass_ground', 3.0), 'patch': ('forest_leaves_02', 2.5), 'patch_mix': 0.5,
-               'leaf': (0.30, 0.15, 0.04), 'leaf2': (0.50, 0.32, 0.08), 'bush': (0.32, 0.18, 0.06),
+    'autumn': {'ground': ('aerial_grass_rock', 7.0), 'patch': ('dry_decay_leaves', 3.0), 'patch_mix': 0.5,
+               'gtint': (1.12, 0.86, 0.58),
+               'leaf': (0.32, 0.09, 0.02), 'leaf2': (0.48, 0.24, 0.03), 'bush': (0.22, 0.10, 0.03),
                'tuft': (0.40, 0.32, 0.14), 'sun': (1.0, 0.82, 0.62), 'sun_e': 3.6, 'sky': (0.62, 0.62, 0.66),
                'sky_e': 1.1, 'exposure': 0.0, 'flowers': False},
     'winter': {'ground': ('snow_02', 3.0), 'patch': ('snow_field_aerial', 7.0), 'patch_mix': 0.35,
@@ -645,7 +646,8 @@ def ground_material():
     wet.attribute_name = 'wet'
     wear_f = wear.outputs['Fac']
     if WINTER:  # snow lies on the camp floor too, trodden thin
-        wm = _node(nt, 'ShaderNodeMath', operation='MULTIPLY')
+        wm = nt.nodes.new('ShaderNodeMath')
+        wm.operation = 'MULTIPLY'
         wm.inputs[1].default_value = 0.55
         nt.links.new(wear_f, wm.inputs[0])
         wear_f = wm.outputs[0]
