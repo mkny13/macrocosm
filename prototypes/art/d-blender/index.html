@@ -455,7 +455,7 @@ overlay('<b>T</b><span>Taaarar</span>', 'chip', above(chip('T')));
 const reeds = items.find((i) => i.sprite === 'reeds');
 overlay('the cane spring', 'label', reeds.screen, 10);
 document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']
-  .map((s) => `<button data-h="${s}">${s}</button>`).join('');
+  .map((s) => `<button data-h="${s}">${s}</button>`).join('') + ` &nbsp; <a href="../map/index.html${location.hash}">the map →</a>`;
 for (const b of document.querySelectorAll('#seasons button')) {
   b.onclick = () => { location.hash = b.dataset.h; location.reload(); };
 }

@@ -272,7 +272,7 @@ document.getElementById('truth').onclick = (e) => {
   truth = !truth; e.target.textContent = truth ? 'Back to what the chief knows' : 'Designer view: show the true land'; draw();
 };
 document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']
-  .map((s) => `<button data-h="${s}"${s === season ? ' disabled' : ''}>${s}</button>`).join(' ');
+  .map((s) => `<button data-h="${s}"${s === season ? ' disabled' : ''}>${s}</button>`).join(' ') + ` &nbsp; <a href="../d-blender/index.html#${season}">← the camp</a>`;
 for (const b of document.querySelectorAll('#seasons button')) b.onclick = () => { location.hash = b.dataset.h; location.reload(); };
 </script>
 </body>
