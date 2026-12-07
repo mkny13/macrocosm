@@ -32,8 +32,10 @@ linked from the PR has everything.
   Poly Haven's textures and models and MakeHuman's assets are CC0: free for any use, no credit required
   (we credit them anyway). `--only hut0,tree1` re-renders just those sprites; add `--sprites-only` to keep the
   last terrain render. A few people loop an activity (cooking, grinding, sharpening a stick, carrying water
-  to and from the spring): `ANIM` in `build.py` lists them, and each is 8 frames (16 for the walker) posed
-  by the same code as the still figures. Named advisors stay still so they are easy to click.
+  to and from the spring): `ANIM` in `build.py` lists them, and each is 16 frames (32 for the walker) posed
+  by the same code as the still figures. The page starts and stops each
+  one on its own irregular schedule, so different combinations are busy at different times. Named advisors
+  stay still so they are easy to click.
 - Map: `python map/build_map.py` (about 3 minutes).
 - Screenshots: serve the repo (`python3 -m http.server 8765`), then
   `node prototypes/art/shot.cjs http://127.0.0.1:8765/prototypes/art/<page> out.png`.

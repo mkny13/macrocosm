@@ -920,7 +920,7 @@ PEOPLE = _people()
 # ---------------------------------------------------------------- animation
 # A few people loop one simple activity. Each is a short cycle of frames, posed by the same code as the
 # still figures (one mh.py pose per frame) and played back by the page. Named advisors stay still.
-FRAMES = 8
+FRAMES = 16
 
 
 def _anim_poses(kind, i):
@@ -953,9 +953,9 @@ for _k in ('cook', 'grind', 'sharpen', 'carry'):
 
 # Person -> what they do, frames a second, and (walkers) the two ends of their path, in metres.
 ANIM = {
-    'p2': {'kind': 'cook', 'fps': 5},
-    'p6': {'kind': 'grind', 'fps': 6},
-    'p7': {'kind': 'sharpen', 'fps': 7},
+    'p2': {'kind': 'cook', 'fps': 10},
+    'p6': {'kind': 'grind', 'fps': 12},
+    'p7': {'kind': 'sharpen', 'fps': 14},
     'p8': {'kind': 'carry', 'walk': [(-3.6, -0.2), (-10.2, -0.9)], 'stride': 1.5, 'speed': 1.1, 'pause': 2.5},
 }
 

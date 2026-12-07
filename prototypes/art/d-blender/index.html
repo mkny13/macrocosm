@@ -63,28 +63,72 @@ const terrain = (artE && (await tryLoad(`${eBase}terrain.png`))) || (await load(
 const items = m.items.map((it) => ({ ...it, screen: project(it.x, it.y, it.z) }))
   .sort((a, b) => a.screen[1] - b.screen[1]); // painter's order: farther (higher on screen) first
 
-// Looping activities: a few people cycle through pre-rendered frames. Workers loop in place; a walker goes
-// from one end of a path to the other and back, pausing at each end, with the stride frame tied to the
-// distance walked so the feet don't slide.
+// Looping activities: a few people work for a while, then rest, each on their own irregular schedule, so
+// at any moment some are busy and some are still. A worker's busy spell is a whole number of loops, so it
+// always ends back on its resting frame. The walker goes to the spring and back, pausing a varying time at
+// each end; the stride is fitted to the path so they arrive with their feet together.
+const rand = (a, b) => a + Math.random() * (b - a);
 function animate(it, t) {
   if (!it.frames) return it.sprite;
-  if (!it.walk) return it.frames[Math.floor((t / 1000) * it.fps) % it.frames.length];
-  const { a, b, stride, speed, pause } = it.walk;
+  const s = (it.st ??= { busy: false, start: t, until: t + rand(300, 7000), back: false }); // all start at rest, staggered
+  if (!it.walk) {
+    const loop = (it.frames.length / it.fps) * 1000;
+    if (t >= s.until) {
+      s.busy = !s.busy; s.start = t;
+      s.until = t + (s.busy ? Math.round(rand(2, 9)) * loop : rand(2500, 11000));
+    }
+    if (!s.busy) return it.frames[0];
+    return it.frames[Math.floor(((t - s.start) / 1000) * it.fps) % it.frames.length];
+  }
+  const { a, b, stride, speed } = it.walk;
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const leg = len / speed;
-  const T = (t / 1000) % (2 * (leg + pause));
-  const back = T >= leg + pause;
-  const u = back ? T - leg - pause : T;
-  const k = Math.min(1, u / leg); // 0..1 along this leg
-  const [p, q] = back ? [b, a] : [a, b];
-  it.x = p[0] + (q[0] - p[0]) * k; it.y = p[1] + (q[1] - p[1]) * k;
-  it.screen = project(it.x, it.y, p[2] + (q[2] - p[2]) * k);
-  const frames = back ? it.framesBack : it.frames;
-  if (u >= leg) return frames[0]; // standing at the end
-  return frames[Math.floor(((k * len) / stride) * frames.length) % frames.length];
+  const halves = Math.max(1, Math.round((2 * len) / stride)); // whole half-strides: feet together on arrival
+  const leg = (len / speed) * 1000;
+  if (t >= s.until) { // walking -> pause at the far end -> walking back
+    if (s.busy) { s.busy = false; s.until = t + rand(1500, 10000); } else { s.busy = true; s.back = !s.back; s.start = t; s.until = t + leg; }
+  }
+  const [p, q] = s.back ? [b, a] : [a, b];
+  const k = s.busy ? Math.min(1, (t - s.start) / leg) : 1;
+  const at = s.busy ? [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k] : (s.started ? q : p);
+  if (s.busy) s.started = true;
+  it.x = at[0]; it.y = at[1];
+  it.screen = project(...at);
+  const frames = s.back ? it.framesBack : it.frames;
+  if (!s.busy) return frames[0];
+  return frames[Math.floor(k * halves * (frames.length / 2)) % frames.length];
 }
 const hearth = items.find((i) => i.sprite === 'hearth').screen;
+// Smoke: soft-edged puffs released irregularly from slightly different spots, each with its own rise,
+// growth, drift and swirl, so the plume frays, bends with a light breeze and breaks up instead of
+// standing as a column of discs.
 const smoke = [];
+let smokeT = 0;
+let gust = 0;
+function drawSmoke(t) {
+  const dt = Math.min(100, t - smokeT);
+  smokeT = t;
+  gust = 0.35 + Math.sin(t / 5300) * 0.25 + Math.sin(t / 1900) * 0.12; // the breeze rises and falls
+  if (smoke.length < 70 && Math.random() < dt * (0.012 + 0.01 * Math.sin(t / 2300))) {
+    smoke.push({ x: hearth[0] + rand(-9, 9), y: hearth[1] - rand(30, 48), r: rand(4, 9), grow: rand(0.012, 0.03),
+                 rise: rand(0.035, 0.07), vx: rand(-0.012, 0.012), ph: rand(0, 6.3), life: 0, max: rand(5000, 9000),
+                 tone: Math.round(rand(150, 215)), peak: rand(0.16, 0.3), sx: rand(0.8, 1.35) });
+  }
+  for (const p of smoke) {
+    p.life += dt;
+    const k = Math.min(1, p.life / p.max);
+    p.y -= p.rise * dt * (1 - k * 0.5); // slows as it cools
+    p.x += (p.vx + gust * 0.03 * k + Math.sin(t / 900 + p.ph) * 0.01 * k) * dt;
+    p.r += p.grow * dt;
+    const a = p.peak * Math.min(1, k * 6) * (1 - k) ** 1.6; // fades in, then thins away
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+    g.addColorStop(0, `rgba(${p.tone},${p.tone - 4},${p.tone - 10},${a})`);
+    g.addColorStop(0.55, `rgba(${p.tone},${p.tone - 4},${p.tone - 10},${a * 0.5})`);
+    g.addColorStop(1, `rgba(${p.tone},${p.tone - 4},${p.tone - 10},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * p.sx, p.r, Math.sin(p.ph + t / 3000) * 0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let i = smoke.length; i--;) if (smoke[i].life >= smoke[i].max) smoke.splice(i, 1);
+}
 
 // Live flames: tongues of fire that rise, sway, shrink and cool from yellow to red, plus the odd spark.
 // 56 canvas px is a metre here; the fire stands about 0.7 m.
@@ -147,13 +191,7 @@ function draw(t) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillRect(hearth[0] - 260, hearth[1] - 280, 520, 520);
   ctx.globalCompositeOperation = 'source-over';
-  if (smoke.length < 40 && Math.random() < 0.15) smoke.push({ x: hearth[0], y: hearth[1] - 50, r: 8, a: 0.35 });
-  for (const s of smoke) {
-    s.y -= 1.1; s.x += 0.5 + Math.sin(s.y / 30) * 0.4; s.r += 0.35; s.a *= 0.988;
-    ctx.fillStyle = `rgba(210,205,195,${s.a})`;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
-  }
-  while (smoke.length && smoke[0].a < 0.02) smoke.shift();
+  drawSmoke(t);
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
