@@ -34,9 +34,15 @@ linked from the PR has everything.
   last terrain render. A few people loop an activity (cooking, grinding, sharpening a stick, carrying water
   to and from the spring): `ANIM` in `build.py` lists them, and each is 16 frames (32 for the walker) posed
   by the same code as the still figures. Tools touch what they work on in every frame, and the walker
-  moves exactly as far as the planted foot allows, so it steps instead of gliding. The page starts and stops each
-  one on its own irregular schedule, so different combinations are busy at different times. Named advisors
-  stay still so they are easy to click.
+  moves exactly as far as the planted foot allows, so it steps instead of gliding, at an even pace, easing in
+  and out, standing a while at each end and turning round on the spot. The page starts and stops each worker
+  on its own irregular schedule, so different combinations are busy at different times. Three more people
+  (`MOVERS`) come and go: each has a walk, a stand and a sit-down in 8 directions (168 frames). The camp has a
+  mood: by day they run errands (woodpile, spring, baskets, rack, spears), call at other huts and go home a
+  while, fading into the doorway; every minute or so the camp gathers and they come and sit at the fire, then
+  drift off when it breaks up. Paths bend round the fire. Named advisors stay still so they are easy to click.
+  After a render, `python d-blender/pack.py spring autumn winter` packs each season's animation frames into one
+  sprite sheet (`frames.png`), so the page loads one image instead of about 600.
 - Map: `python map/build_map.py` (about 3 minutes).
 - Screenshots: serve the repo (`python3 -m http.server 8765`), then
   `node prototypes/art/shot.cjs http://127.0.0.1:8765/prototypes/art/<page> out.png`.
@@ -45,8 +51,9 @@ linked from the PR has everything.
 
 - Wiring any of this to `observe(state)`: the layouts are hard-coded examples of what the engine would
   decide (how many huts, baskets, people, where the band and clans are).
-- Animation beyond fire, smoke, a breathing idle and four looping activities; walking figures for the
-  season replay.
+- Animation beyond fire, smoke, a breathing idle, three looping activities, a water carrier and three
+  people coming and going; walking figures for the season replay. Movers walk through still figures rather
+  than round them.
 - Phone layout and performance testing on Android.
 - Huts are still built from primitives by the script (no CC0 hut model fits the period). People are
   MakeHuman bodies posed by a few hand-placed bones in `d-blender/mh.py`, not a real rig, so hands and

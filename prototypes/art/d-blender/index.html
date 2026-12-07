@@ -45,11 +45,23 @@ const artE = params.get('art') === 'e' || hash.startsWith('e-');
 const eBase = `../e-generated/${season}/`;
 const sizes = artE ? await (await fetch('../e-generated/sizes.json')).json() : {};
 const tryLoad = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-const names = [...new Set(m.items.flatMap((i) => [i.sprite, ...(i.frames ?? []), ...(i.framesBack ?? [])]))];
+const names = [...new Set(m.items.flatMap((i) => [i.sprite, ...(i.frames ?? []), ...(i.framesBack ?? []), ...(i.stand ?? []),
+  ...(i.turn ?? []), ...(i.mover ? [...i.mover.walk.flat(), ...i.mover.stand, ...i.mover.sit.flat()] : [])]))];
 const anchors = { ...m.anchors };
+// Animation frames come packed in one sheet (pack.py) when there is one, instead of hundreds of files.
+const sheetRes = await fetch(base + 'frames.json').catch(() => null);
+const sheet = sheetRes?.ok ? await sheetRes.json() : {};
+const sheetImg = Object.keys(sheet).length ? await load(base + 'frames.png') : null;
+function fromSheet(n) {
+  const [x, y, w, h, ax, ay] = sheet[n];
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(sheetImg, x, y, w, h, 0, 0, w, h);
+  anchors[n] = [ax, ay];
+  return c;
+}
 const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => {
   const e = artE ? await tryLoad(`${eBase}${n}.png`) : null;
-  if (!e) return [n, await load(`${base}${n}.png`)];
+  if (!e) return [n, sheet[n] ? fromSheet(n) : await load(`${base}${n}.png`)];
   // Generated art: scale to the object's real width, anchored at its ground contact (bottom-centre, 85% down).
   const w = sizes[n.replace(/\d+$/, '')] ?? sizes[n] ?? 200;
   const h = (e.height / e.width) * w;
@@ -65,47 +77,224 @@ const items = m.items.map((it) => ({ ...it, screen: project(it.x, it.y, it.z) })
 
 // Looping activities: a few people work for a while, then rest, each on their own irregular schedule, so
 // at any moment some are busy and some are still. A worker's busy spell is a whole number of loops, so it
-// always ends back on its resting frame. The walker goes to the spring and back, pausing a varying time at
-// each end, stepping without sliding (see below).
+// always ends back on its resting frame.
 const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function animate(it, t) {
-  if (!it.frames) return it.sprite;
-  const s = (it.st ??= { busy: false, start: t, until: t + rand(300, 7000), back: false }); // all start at rest, staggered
-  if (!it.walk) {
-    const loop = (it.frames.length / it.fps) * 1000;
-    if (t >= s.until) {
-      s.busy = !s.busy; s.start = t;
-      s.until = t + (s.busy ? Math.round(rand(2, 9)) * loop : rand(2500, 11000));
+  const s = (it.st ??= { busy: false, start: t, until: t + rand(300, 7000) }); // all start at rest, staggered
+  const loop = (it.frames.length / it.fps) * 1000;
+  if (t >= s.until) {
+    s.busy = !s.busy; s.start = t;
+    s.until = t + (s.busy ? Math.round(rand(2, 9)) * loop : rand(2500, 11000));
+  }
+  if (!s.busy) return it.frames[0];
+  return it.frames[Math.floor(((t - s.start) / 1000) * it.fps) % it.frames.length];
+}
+
+// The ground, for putting a walking figure on it anywhere (a 1 m grid of heights from the render).
+const PL = m.places, HT = m.heights;
+function ground(x, y) {
+  const fx = clamp((x - HT.x0) / HT.step, 0, HT.n - 1.001), fy = clamp((y - HT.y0) / HT.step, 0, HT.n - 1.001);
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, z = HT.z;
+  return (z[j][i] * (1 - u) + z[j][i + 1] * u) * (1 - v) + (z[j + 1][i] * (1 - u) + z[j + 1][i + 1] * u) * v;
+}
+const place = (it, x, y) => { it.x = x; it.y = y; it.screen = project(x, y, ground(x, y)); };
+const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+// Facings are the 8 directions the sprites were rendered in: 0 = +x, counting anticlockwise in 45° steps.
+const dirOf = (dx, dy) => ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
+const turnDiff = (f, g) => ((g - f + 12) % 8) - 4; // -4..3 steps, the short way round
+const turnSteps = (f, g) => { const d = turnDiff(f, g); return Array.from({ length: Math.abs(d) }, (_, k) => (f + Math.sign(d) * (k + 1) + 8) % 8); };
+
+// Walking. The feet set the pace: each frame's advance (from the render) is how far the body moves while the
+// weight-bearing foot stays put, and the frame shown is picked by the distance covered, so steps plant at any
+// speed. A walk is a whole number of half strides (the stride stretched or squeezed a few per cent to fit),
+// starting and ending with the feet together (frame 4 or 12), and eases in and out instead of starting and
+// stopping dead.
+function startWalk(it, pts) {
+  const segs = []; let L = 0, p = [it.x, it.y];
+  for (const q of pts) { const l = dist(p, q); if (l > 1e-3) { segs.push({ p, q, l, at: L }); L += l; } p = q; }
+  return { segs, L, G: 0, g: 0, el: 0 };
+}
+function walkTick(it, w, gait, dt) {
+  const { advance, fps } = gait;
+  const N = advance.length - 1, stride = advance[N], half = stride / 2;
+  if (!w.segs.length) return { done: true, frame: 4, dir: null };
+  w.G ||= Math.max(1, Math.round(w.L / half)) * half;
+  w.el += dt;
+  const e = clamp(Math.min(0.35 + w.el / 600, 0.3 + (w.G - w.g) / (0.6 * stride)), 0.3, 1);
+  w.g = Math.min(w.G, w.g + (stride / N) * fps * e * (dt / 1000));
+  const d = (w.g / w.G) * w.L;
+  const s = w.segs.find((x) => d <= x.at + x.l) ?? w.segs[w.segs.length - 1];
+  const u = clamp((d - s.at) / s.l, 0, 1);
+  place(it, s.p[0] + (s.q[0] - s.p[0]) * u, s.p[1] + (s.q[1] - s.p[1]) * u);
+  const r = (w.g + advance[4]) % stride;
+  let f = 0;
+  while (f < N - 1 && advance[f + 1] <= r) f++;
+  return { done: w.g >= w.G, frame: f, dir: dirOf(s.q[0] - s.p[0], s.q[1] - s.p[1]) };
+}
+
+// The water carrier: to the spring and back, easing to a stop, standing a while, turning round on the spot.
+function carrier(it, t, dt) {
+  const W = it.walk;
+  const s = (it.cs ??= { q: [{ type: 'wait', ms: rand(500, 5000), spr: it.stand[0] }], back: false });
+  if (!s.q.length) {
+    const out = !s.back;
+    const turns = (out ? [0, 1, 2] : [2, 1, 0]).map((k) => ({ type: 'wait', ms: rand(110, 150), spr: it.turn[k] }));
+    s.q.push({ type: 'walk', to: out ? W.b : W.a, out }, { type: 'wait', ms: rand(1500, 9000), spr: it.stand[out ? 0 : 1] },
+      ...turns, { type: 'wait', ms: 200, spr: it.stand[out ? 1 : 0] });
+    s.back = out;
+  }
+  const a = s.q[0];
+  a.t0 ??= t;
+  let name = a.spr, done;
+  if (a.type === 'walk') {
+    a.w ??= startWalk(it, [a.to]);
+    const r = walkTick(it, a.w, W, dt);
+    name = (a.out ? it.frames : it.framesBack)[r.frame];
+    done = r.done;
+  } else done = t - a.t0 >= a.ms;
+  if (done) s.q.shift();
+  return name;
+}
+
+// People who come and go. The camp has a mood: by day they run errands (the woodpile, the spring, the
+// baskets, the drying rack), call at each other's huts and go home a while; every so often the camp gathers
+// and they come and sit at the fire, then drift off again once it breaks up. Paths bend round the fire.
+const mood = { kind: 'day', until: 0 };
+function tickMood(t) {
+  if (!mood.until) mood.until = t + 25000; // the first gathering comes soon, so it is seen
+  if (t < mood.until) return;
+  mood.kind = mood.kind === 'day' ? 'gather' : 'day';
+  mood.until = t + (mood.kind === 'gather' ? rand(40000, 60000) : rand(60000, 90000));
+}
+const taken = { seat: new Set(), spot: new Set() };
+function route(a, b) {
+  const R = PL.ring, near = R + 0.05;
+  const ab = [b[0] - a[0], b[1] - a[1]], l2 = ab[0] ** 2 + ab[1] ** 2;
+  const k = l2 ? clamp(-(a[0] * ab[0] + a[1] * ab[1]) / l2, 0, 1) : 0;
+  if (Math.hypot(a[0] + ab[0] * k, a[1] + ab[1] * k) >= R - 0.4) return [b]; // clear of the fire
+  const ang = (p) => Math.atan2(p[1], p[0]), ring = (th) => [R * Math.cos(th), R * Math.sin(th)];
+  const ra = Math.hypot(...a), rb = Math.hypot(...b);
+  const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+  const gap = wrap(ang(b) - ang(a)), s = gap >= 0 ? 1 : -1;
+  const ta = ra > near ? Math.acos(R / ra) : 0, tb = rb > near ? Math.acos(R / rb) : 0; // join and leave on tangents
+  const span = Math.max(0, Math.abs(gap) - ta - tb), t0 = ang(a) + s * ta;
+  const pts = ra > near ? [] : [ring(ang(a))];
+  const n = Math.max(1, Math.ceil(span / 0.35));
+  for (let i = 0; i <= n; i++) pts.push(ring(t0 + (s * span * i) / n));
+  pts.push(b);
+  return pts;
+}
+function plan(it, s) {
+  const mv = it.mover, q = s.q;
+  let here = [it.x, it.y], face = s.face;
+  const turn = (to) => { if (to !== face) q.push({ type: 'turn', to }); face = to; };
+  const goTo = (to) => { // straight runs, stopping to turn where the path bends a quarter turn or more
+    let run = [], p = here;
+    for (const pt of route(here, to)) {
+      if (dist(p, pt) < 0.05) continue;
+      const d = dirOf(pt[0] - p[0], pt[1] - p[1]);
+      if (!run.length) turn(d);
+      else if (Math.abs(turnDiff(face, d)) >= 2) { q.push({ type: 'walk', pts: run }); run = []; turn(d); }
+      face = d; run.push(pt); p = pt;
     }
-    if (!s.busy) return it.frames[0];
-    return it.frames[Math.floor(((t - s.start) / 1000) * it.fps) % it.frames.length];
+    if (run.length) q.push({ type: 'walk', pts: run });
+    here = to;
+  };
+  const wait = (a, b) => q.push({ type: 'wait', ms: rand(a, b) });
+  if (mood.kind === 'gather' && Math.random() < 0.85) {
+    const free = PL.seats.map((_, i) => i).filter((i) => !taken.seat.has(i));
+    if (free.length) {
+      const i = free.reduce((b, j) => (dist(here, PL.seats[j].at) < dist(here, PL.seats[b].at) ? j : b));
+      taken.seat.add(i);
+      goTo(PL.seats[i].at); turn(PL.seats[i].face);
+      q.push({ type: 'sit' }, { type: 'do', f: () => taken.seat.delete(i) });
+      wait(300, 1500);
+      return;
+    }
   }
-  // The body moves by exactly what keeps the weight-bearing foot still on the ground (advance, from the
-  // render), frame by frame; the path is trimmed to whole steps so they arrive with feet together.
-  const { a, fps, advance } = it.walk;
-  const N = it.frames.length;
-  if (!it.path) {
-    const b0 = it.walk.b;
-    const len = Math.hypot(b0[0] - a[0], b0[1] - a[1]);
-    const half = advance[N / 2];
-    const steps = Math.max(1, Math.round(len / half));
-    const u = [(b0[0] - a[0]) / len, (b0[1] - a[1]) / len];
-    const d = steps * half;
-    it.path = { b: [a[0] + u[0] * d, a[1] + u[1] * d, b0[2]], len: d, frames: (steps * N) / 2 };
+  const r = Math.random();
+  if (r < 0.35) { // home a while
+    const h = PL.huts[mv.home];
+    goTo(h.door); turn((h.face + 4) % 8); q.push({ type: 'walk', pts: [h.inside] });
+    q.push({ type: 'hide', ms: rand(6000, 20000) }, { type: 'turn', to: h.face }, { type: 'walk', pts: [h.door] });
+    wait(400, 2500);
+  } else if (r < 0.8) { // an errand
+    const free = PL.spots.map((_, i) => i).filter((i) => !taken.spot.has(i) && dist(here, PL.spots[i].at) > 1);
+    const i = free[Math.floor(Math.random() * free.length)];
+    if (i === undefined) { wait(1500, 4000); return; }
+    const sp = PL.spots[i];
+    taken.spot.add(i);
+    goTo(sp.at); turn(sp.face);
+    q.push(sp.stoop ? { type: 'stoop', ms: rand(1800, 4500) } : { type: 'wait', ms: rand(3000, 8000) });
+    q.push({ type: 'do', f: () => taken.spot.delete(i) });
+    wait(300, 1800);
+  } else { // calling at someone's hut
+    const others = PL.huts.filter((_, i) => i !== mv.home);
+    const h = others[Math.floor(Math.random() * others.length)];
+    goTo(h.door); turn((h.face + 4) % 8);
+    wait(4000, 10000);
   }
-  const { b, len, frames: total } = it.path;
-  if (t >= s.until) { // walking -> pause at the far end -> walking back
-    if (s.busy) { s.busy = false; s.until = t + rand(1500, 10000); } else { s.busy = true; s.back = !s.back; s.start = t; s.until = t + (total / fps) * 1000; s.started = true; }
+}
+function mover(it, t, dt) {
+  const mv = it.mover;
+  const s = (it.ms ??= (() => {
+    const st = { face: dirOf(-it.x, -it.y), q: [] };
+    if (mv.home === 0) { // starts at home, and comes out
+      const h = PL.huts[mv.home];
+      place(it, ...h.inside); st.face = h.face;
+      st.q.push({ type: 'hide', ms: rand(2000, 9000) }, { type: 'walk', pts: [h.door] });
+    } else st.q.push({ type: 'wait', ms: rand(1000, 7000) });
+    return st;
+  })());
+  if (!s.q.length) plan(it, s);
+  const a = s.q[0];
+  a.t0 ??= t;
+  const el = t - a.t0;
+  let name = mv.stand[s.face], done = false;
+  switch (a.type) {
+    case 'turn': {
+      a.steps ??= turnSteps(s.face, a.to);
+      const i = Math.floor(el / 120);
+      if (i >= a.steps.length) { done = true; s.face = a.to; } else name = mv.stand[a.steps[i]];
+      break;
+    }
+    case 'walk': {
+      a.w ??= startWalk(it, a.pts);
+      const r = walkTick(it, a.w, mv, dt);
+      if (r.dir !== null) s.face = r.dir;
+      done = r.done;
+      name = done ? mv.stand[s.face] : mv.walk[s.face][r.frame];
+      break;
+    }
+    case 'wait': done = el >= a.ms; break;
+    case 'hide': done = el >= a.ms; break;
+    case 'stoop': { // bend down, pick at something, straighten up
+      const k = 450, f = el < k ? (el / k) * 3 : el > a.ms - k ? ((a.ms - el) / k) * 3 : 2;
+      name = mv.sit[s.face][clamp(Math.floor(f), 0, 2)];
+      done = el >= a.ms;
+      break;
+    }
+    case 'sit': { // sit until the gathering breaks up, then linger a little and get up
+      const k = 700;
+      if (mood.kind !== 'gather' && !a.leave) a.leave = t + rand(0, 8000);
+      let f = Math.min(3, (el / k) * 4);
+      if (a.leave && t >= a.leave) { a.up ??= t; f = 3 - ((t - a.up) / k) * 4; done = t - a.up >= k; }
+      if (!done) name = mv.sit[s.face][clamp(Math.floor(f), 0, 3)];
+      break;
+    }
+    case 'do': a.f(); done = true; break;
   }
-  const [p, q] = s.back ? [b, a] : [a, b];
-  const F = s.busy ? Math.min(total, Math.floor(((t - s.start) / 1000) * fps)) : s.started ? total : 0;
-  const dist = Math.floor(F / N) * advance[N] + advance[F % N];
-  const k = Math.min(1, dist / len);
-  const at = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
-  it.x = at[0]; it.y = at[1];
-  it.screen = project(...at);
-  const frames = s.back ? it.framesBack : it.frames;
-  return frames[F % N];
+  if (done) s.q.shift();
+  // fading into (and out of) the dark of their own doorway
+  it.alpha = a.type === 'hide' ? 0 : clamp((dist([it.x, it.y], PL.huts[mv.home].inside) - 0.15) / 0.9, 0, 1);
+  return name;
+}
+let prevT = 0;
+function frameOf(it, t, dt) {
+  if (it.mover) return mover(it, t, dt);
+  if (it.walk) return carrier(it, t, dt);
+  return it.frames ? animate(it, t) : it.sprite;
 }
 const hearth = items.find((i) => i.sprite === 'hearth').screen;
 // Smoke: soft-edged puffs released irregularly from slightly different spots, each with its own rise,
@@ -182,14 +371,20 @@ function drawFlames(t, [hx, hy]) {
 
 function draw(t) {
   ctx.drawImage(terrain, 0, 0);
-  const sprite = new Map(items.map((it) => [it, animate(it, t)]));
-  items.sort((a, b) => a.screen[1] - b.screen[1]); // the walker can change places in the order
+  const dt = Math.min(100, t - (prevT || t));
+  prevT = t;
+  tickMood(t);
+  const sprite = new Map(items.map((it) => [it, frameOf(it, t, dt)]));
+  items.sort((a, b) => a.screen[1] - b.screen[1]); // walkers change places in the order
   for (const it of items) {
     const name = sprite.get(it);
+    if (it.alpha === 0) continue;
+    ctx.globalAlpha = it.alpha ?? 1;
     const img = imgs[name];
     const [ax, ay] = anchors[name];
-    const bob = it.person && !it.frames ? Math.sin(t / 900 + it.x) * 1.0 : 0; // breathing, for those standing still
+    const bob = it.person && !it.frames && !it.mover ? Math.sin(t / 900 + it.x) * 1.0 : 0; // breathing, for those standing still
     ctx.drawImage(img, it.screen[0] - ax, it.screen[1] - ay + bob);
+    ctx.globalAlpha = 1;
     if (it.sprite === 'hearth') drawFlames(t, it.screen); // in painter's order, so people in front hide it
   }
   // Fire glow + rising smoke: cheap runtime effects layered over the static sprites.
@@ -204,6 +399,7 @@ function draw(t) {
   drawSmoke(t);
   requestAnimationFrame(draw);
 }
+window.camp = { items, mood }; // for inspection from the console
 requestAnimationFrame(draw);
 
 // HTML overlays (the game's existing portrait chips and labels sit on top of any art style).

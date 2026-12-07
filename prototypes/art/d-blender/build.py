@@ -497,7 +497,7 @@ def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0, prop_pose=Non
     kind, _, idx = pose.partition('@')
     if idx:  # an animation frame: the tool touches what it works on in every frame
         _anim_props(kind, int(idx), j, h, mm)
-        pose = 'carry' if kind == 'carry' else ''
+        pose = 'carry' if kind in ('carry', 'carrystand') else ''
     if pose == 'spear':
         hand = j['r-hand']
         stick(hand + Vector((0, 0, -1.0)), hand + Vector((0.04, 0, 1.0)), 0.016, mm['wood'])
@@ -701,14 +701,22 @@ def anchor_of(sc, cam):
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
 
 
-def render_sprite(name, build, target_z=1.2):
-    if ONLY is not None and name not in ONLY and re.sub(r'_[a-z]+\d+$', '', name) not in ONLY:  # keep the last build's sprite (for quick iteration)
+PERSON_BORDER = (0.36, 0.76, 0.2, 0.72)  # a figure and its shadow fill only this part of the frame (x, then y up)
+
+
+def render_sprite(name, build, target_z=1.2, border=None):
+    if ONLY is not None and name not in ONLY and re.sub(r'_[a-z]+\d*(_\d+)?$', '', name) not in ONLY:  # keep the last build's sprite (for quick iteration)
         with open(os.path.join(OUT, 'manifest.json')) as f:
-            return json.load(f)['anchors'][name]
+            anchors = json.load(f)['anchors']
+        return anchors.get(name) or anchors['p0']  # every person sprite shares the same camera, so the same anchor
     sc = reset()
     shadow_catcher()
     build(M())
     cam = camera(sc, SPRITE_PX, SPRITE_PX, (0, 0, target_z))
+    sc.render.use_border = border is not None  # render only where the figure is: several times faster
+    if border:
+        sc.render.use_crop_to_border = False
+        sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = border
     sc.render.filepath = os.path.join(OUT, f'{name}.png')
     bpy.ops.render.render(write_still=True)
     return anchor_of(sc, cam)
@@ -928,7 +936,9 @@ def _people():
         # Coming and going: water from the spring (walks there and back); someone watching the grinding.
         ('carry', -6.0, -0.4, (0, 0), 2), ('stand', 4.6, 0.8, (3.6, 2.6), 0),
         # Children: one watching the fire, one running.
-        ('stand_child', 0.9, 1.9, (0, 0), 2), ('walk_child', -1.6, 3.0, (2, 6), 1),
+        ('stand_child', 0.9, 1.9, (0, 0), 2), ('stand_child', -1.6, 3.0, (2, 6), 1),
+        # Someone who lives in the west hut and comes and goes (see MOVERS).
+        ('stand', -5.0, -4.0, (0, 0), 1),
     ]
     out = []
     for k, row in enumerate(spec):
@@ -964,34 +974,68 @@ def _anim_poses(kind, i):
         return {'arm_l': (('Z', -26), ('X', -38)), 'fore_l': ('X', -62),
                 'arm_r': (('Z', -26), ('X', -38)), 'fore_r': (('X', -62), ('Y', 35 * sn)),
                 'thigh': (('Z', 12), ('X', -80)), 'shin': ('X', 120), 'lean': 12 + 2 * sn}
-    if kind == 'carry':  # walking, one hand steadying the basket on the head; negative thigh X swings a leg forward
-        a = 24 * sn
-        return {'arm_l': (('Z', -30), ('X', -150)), 'fore_l': ('X', -60),
-                'arm_r': (('Z', -38), ('X', -0.8 * a)), 'fore_r': ('X', -12),
-                'thigh_l': (('Z', -4), ('X', -a)), 'thigh_r': (('Z', -4), ('X', a)),
-                # the knee bends through the swing (leg moving forward) and straightens to take the weight
-                'shin_l': ('X', 4 + 42 * max(0.0, cs) ** 1.5), 'shin_r': ('X', 4 + 42 * max(0.0, -cs) ** 1.5), 'lean': 5}
+    if kind in ('carry', 'walk'):
+        tl, kl = _leg(i / FRAMES)
+        tr, kr = _leg(i / FRAMES + 0.5)
+        legs = {'thigh_l': (('Z', -4), ('X', tl)), 'thigh_r': (('Z', -4), ('X', tr)),
+                'shin_l': ('X', kl), 'shin_r': ('X', kr), 'lean': 5}
+        if kind == 'carry':  # one hand steadies the basket on the head, the other swings against its leg
+            return {'arm_l': (('Z', -30), ('X', -150)), 'fore_l': ('X', -60),
+                    'arm_r': (('Z', -38), ('X', -0.8 * tr)), 'fore_r': ('X', -12), **legs}
+        return {'arm_l': (('Z', -36), ('X', -0.8 * tl)), 'arm_r': (('Z', -36), ('X', -0.8 * tr)),
+                'fore': ('X', -15), **legs}
+    if kind == 'sitdown':  # standing (0) to sitting on the ground (3), leaning forward on the way down
+        t = i / 3
+        return {'arm': (('Z', -36 + 6 * t), ('X', -55 * t)), 'fore': ('X', -35 * t),
+                'thigh': (('Z', -5 + 17 * t), ('X', -80 * t)), 'shin': ('X', 120 * t), 'lean': 18 * math.sin(math.pi * t)}
     raise ValueError(kind)
 
 
-for _k in ('cook', 'grind', 'sharpen', 'carry'):
+STEP = 0.33  # how far ahead of the hip a foot lands, in metres
+LEG = 0.8  # hip to ankle
+
+
+def _leg(p):
+    """Thigh and knee angles for one leg at phase p of a stride. For the first half the foot is on the ground and
+    travels back at an even rate under a straight leg (so the body moves at an even speed); for the second it
+    swings forward with the knee lifting. Negative thigh angles are forward."""
+    p %= 1.0
+    if p < 0.5:
+        x, lift = STEP * (1 - 4 * p), 0.0
+    else:
+        q = (p - 0.5) / 0.5
+        x, lift = -STEP + 2 * STEP * (0.5 - 0.5 * math.cos(math.pi * q)), math.sin(math.pi * q)
+    return -math.degrees(math.asin(x / LEG)), 4 + 50 * lift
+
+
+for _k in ('cook', 'grind', 'sharpen', 'carry', 'walk'):
     for _i in range(FRAMES):
         mh.POSES[f'{_k}@{_i}'] = _anim_poses(_k, _i)
+for _i in range(4):
+    mh.POSES[f'sitdown@{_i}'] = _anim_poses('sitdown', _i)
+# Standing still with the basket on the head (ends of the water carrier's route, and turning round).
+mh.POSES['carrystand@0'] = {'arm_l': (('Z', -30), ('X', -150)), 'fore_l': ('X', -60), 'arm_r': (('Z', -38), None),
+                             'fore_r': ('X', -12), 'thigh': (('Z', -5), None)}
 
 # Person -> what they do, frames a second, and (walkers) the two ends of their path, in metres.
 ANIM = {
     'p2': {'kind': 'cook', 'fps': 16},
     'p6': {'kind': 'grind', 'fps': 15},
     'p7': {'kind': 'sharpen', 'fps': 18},
-    'p8': {'kind': 'carry', 'walk': [(-3.6, -0.2), (-10.2, -0.9)], 'fps': 16},
+    'p8': {'kind': 'carry', 'walk': [(-3.6, -0.2), (-10.2, -0.9)], 'fps': 14},
 }
+# People who come and go: out of their hut and back, on errands, to the fire to sit when the camp gathers.
+# Each has a walk (16 frames), standing and sitting down (4 frames) in each of 8 directions.
+MOVERS = {'p9': {'home': 3, 'fps': 14}, 'p11': {'home': 5, 'fps': 18}, 'p12': {'home': 0, 'fps': 14}}
+DIRS = 8
 
 
-def _walk_advance(p):
+def _walk_advance(p, kind):
     """How far forward the body is, frame by frame, if the foot bearing the weight stays where it is on the
     ground. The page moves the walker by exactly this, so feet plant instead of sliding."""
-    h = random.Random(p['seed']).uniform(1.58, 1.74)  # model_person's first draw: the same height
-    js = [mh.posed_joints(f"{ANIM[p['name']]['kind']}@{i}", h, ('l-ankle', 'r-ankle')) for i in range(FRAMES)]
+    scale = 0.62 if p['pose'].endswith('_child') else 1.0
+    h = random.Random(p['seed']).uniform(1.58, 1.74) * scale  # model_person's first draw: the same height
+    js = [mh.posed_joints(f'{kind}@{i}', h, ('l-ankle', 'r-ankle')) for i in range(FRAMES)]
     out, x = [0.0], 0.0
     for i in range(FRAMES):
         a, b = js[i], js[(i + 1) % FRAMES]
@@ -1000,6 +1044,40 @@ def _walk_advance(p):
         x += a[side].x - b[side].x
         out.append(round(x, 4))
     return out  # FRAMES + 1 values: the last is one full stride
+
+
+def _places():
+    """Where people who come and go can be: hut doorways (and just inside), places to sit at the fire, and spots
+    where errands are run. A facing is one of the DIRS sprite directions (0 = +x, counting anticlockwise)."""
+    def facing(dx, dy):
+        return round(math.atan2(dy, dx) / (math.tau / DIRS)) % DIRS
+
+    huts = []
+    for h in HUTS:
+        d = math.hypot(h['x'], h['y'])
+        ux, uy = -h['x'] / d, -h['y'] / d  # toward the hearth
+        huts.append({'door': [round(h['x'] + ux * 2.0, 2), round(h['y'] + uy * 2.0, 2)],
+                     'inside': [round(h['x'] + ux * 0.8, 2), round(h['y'] + uy * 0.8, 2)], 'face': facing(ux, uy)})
+    seats = []
+    for deg in (0, 45, 135, 180, 270, 315):  # gaps between the people already at the fire
+        a = math.radians(deg)
+        seats.append({'at': [round(2.05 * math.cos(a), 2), round(2.05 * math.sin(a), 2)], 'face': facing(-math.cos(a), -math.sin(a))})
+    spots = [  # [x, y], what it faces, and whether they stoop (pick something up) or just stand a while
+        {'at': [1.8, -2.7], 'face': facing(0, -1), 'stoop': True},  # the woodpile
+        {'at': [-9.3, 0.8], 'face': facing(-1, -0.7), 'stoop': True},  # the spring (beside where the carrier fills up)
+        {'at': [2.5, 3.5], 'face': facing(0.3, 0.9), 'stoop': True},  # the baskets
+        {'at': [-4.0, 4.1], 'face': facing(-0.4, 0.8), 'stoop': False},  # the drying rack
+        {'at': [4.4, 1.3], 'face': facing(0.6, 0.9), 'stoop': False},  # watching the grinding
+        {'at': [3.6, -2.6], 'face': facing(1, -0.2), 'stoop': True},  # the spears
+    ]
+    return {'huts': huts, 'seats': seats, 'spots': spots, 'ring': 3.4}
+
+
+def _heights():
+    """Ground height on a 1 m grid round the camp, so the page can put a walking figure on the ground anywhere."""
+    n, x0 = 33, -16
+    return {'x0': x0, 'y0': x0, 'step': 1, 'n': n,
+            'z': [[round(terrain_height(x0 + i, x0 + j), 3) for i in range(n)] for j in range(n)]}
 
 
 def layout(rng):
@@ -1037,9 +1115,19 @@ def layout(rng):
             it.update(x=ax, y=ay, frames=[f"{p['name']}_out{i}" for i in range(FRAMES)],
                       framesBack=[f"{p['name']}_back{i}" for i in range(FRAMES)],
                       walk={'a': [ax, ay, terrain_height(ax, ay)], 'b': [bx, by, terrain_height(bx, by)],
-                            'fps': a['fps'], 'advance': _walk_advance(p)})
+                            'fps': a['fps'], 'advance': _walk_advance(p, a['kind'])},
+                      stand=[f"{p['name']}_standout", f"{p['name']}_standback"], turn=[f"{p['name']}_turn{k}" for k in (1, 2, 3)])
         elif a:
             it.update(frames=[f"{p['name']}_f{i}" for i in range(FRAMES)], fps=a['fps'])
+        mv = MOVERS.get(p['name'])
+        if mv:
+            n = p['name']
+            it.update(sprite=f'{n}_s0', mover={
+                'home': mv['home'], 'fps': mv['fps'], 'child': p['pose'].endswith('_child'),
+                'advance': _walk_advance(p, 'walk'),
+                'walk': [[f'{n}_w{k}_{i}' for i in range(FRAMES)] for k in range(DIRS)],
+                'stand': [f'{n}_s{k}' for k in range(DIRS)],
+                'sit': [[f'{n}_d{k}_{i}' for i in range(4)] for k in range(DIRS)]})
         items.append(it)
     for it in items:
         it['z'] = terrain_height(it['x'], it['y'])
@@ -1059,6 +1147,7 @@ def main():
         proj = render_terrain(random.Random(77))
     manifest = {'season': SEASON, 'ppm': PPM, 'scene': [SCENE_W, SCENE_H], 'spritePx': SPRITE_PX,
                 'projection': proj, 'anchors': sprites, 'items': layout(random.Random(3)),
+                'places': _places(), 'heights': _heights(),
                 'credits': 'Textures and models: Poly Haven (polyhaven.com), CC0. People: MakeHuman base mesh (makehumancommunity.org), CC0.'}
     with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
@@ -1113,7 +1202,23 @@ def render_sprites():
             for i in range(FRAMES):
                 n = f"{p['name']}_{tag}{i}"
                 sprites[n] = render_sprite(n, lambda mm, p=p, i=i, rot=rot: model_person(
-                    random.Random(p['seed']), mm, tunic(p['tunic']), f"{a['kind']}@{i}", 1.0, rot), 0.9)
+                    random.Random(p['seed']), mm, tunic(p['tunic']), f"{a['kind']}@{i}", 1.0, rot), 0.9, PERSON_BORDER)
+        if 'walk' in a:  # standing at each end, and three steps of turning round from out to back
+            out = runs[0][1]
+            for n, rot in [('standout', out), ('standback', out + math.pi)] + [(f'turn{k}', out + k * math.pi / 4) for k in (1, 2, 3)]:
+                sprites[f"{p['name']}_{n}"] = render_sprite(f"{p['name']}_{n}", lambda mm, p=p, rot=rot: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), 'carrystand@0', 1.0, rot), 0.9, PERSON_BORDER)
+    for p in PEOPLE:
+        if p['name'] not in MOVERS:
+            continue
+        sc = 0.62 if p['pose'].endswith('_child') else 1.0
+        for k in range(DIRS):
+            rot = k * math.tau / DIRS
+            jobs = [(f"{p['name']}_w{k}_{i}", f'walk@{i}') for i in range(FRAMES)]
+            jobs += [(f"{p['name']}_s{k}", 'stand')] + [(f"{p['name']}_d{k}_{i}", f'sitdown@{i}') for i in range(4)]
+            for n, pose in jobs:
+                sprites[n] = render_sprite(n, lambda mm, p=p, pose=pose, rot=rot, sc=sc: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), pose, sc, rot), 0.9, PERSON_BORDER)
     return sprites
 
 
