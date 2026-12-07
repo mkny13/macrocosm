@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prototype D: pre-rendered 3D sprites</title>
+<title>The camp at the cane spring</title>
 <style>
   body { margin: 0; background: #f4ecd8; font-family: Georgia, serif; color: #3a2a1a; }
   .frame { position: relative; width: min(100vw, 1000px); aspect-ratio: 1000 / 620; margin: 0 auto; overflow: hidden; }
@@ -29,9 +29,9 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const frame = document.getElementById('frame');
 const params = new URLSearchParams(location.search);
-// Hash names (#autumn, #e-spring) work in hosted viewers that drop query strings; ?season=&art= work locally.
+// Hash names (#autumn) work in hosted viewers that drop query strings; ?season= works locally.
 const hash = location.hash.slice(1);
-const season = params.get('season') || hash.replace(/^e-/, '') || 'spring';
+const season = params.get('season') || hash || 'spring';
 const base = `out/${season}/`;
 const m = await (await fetch(base + 'manifest.json')).json();
 const P = m.projection;
@@ -40,11 +40,6 @@ const project = (x, y, z) => [
   P.origin[1] + x * P.ex[1] + y * P.ey[1] + z * P.ez[1],
 ];
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
-// ?art=e swaps in generated images from ../e-generated/ (prototype E); any sprite not there yet falls back to D's.
-const artE = params.get('art') === 'e' || hash.startsWith('e-');
-const eBase = `../e-generated/${season}/`;
-const sizes = artE ? await (await fetch('../e-generated/sizes.json')).json() : {};
-const tryLoad = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const names = [...new Set(m.items.flatMap((i) => [i.sprite, ...(i.frames ?? []), ...(i.framesBack ?? []), ...(i.stand ?? []),
   ...(i.turn ?? []), ...(i.mover ? [...i.mover.walk.flat(), ...i.mover.stand, ...i.mover.sit.flat()] : [])]))];
 const anchors = { ...m.anchors };
@@ -59,18 +54,8 @@ function fromSheet(n) {
   anchors[n] = [ax, ay];
   return c;
 }
-const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => {
-  const e = artE ? await tryLoad(`${eBase}${n}.png`) : null;
-  if (!e) return [n, sheet[n] ? fromSheet(n) : await load(`${base}${n}.png`)];
-  // Generated art: scale to the object's real width, anchored at its ground contact (bottom-centre, 85% down).
-  const w = sizes[n.replace(/\d+$/, '')] ?? sizes[n] ?? 200;
-  const h = (e.height / e.width) * w;
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d').drawImage(e, 0, 0, w, h);
-  anchors[n] = [w / 2, h * 0.85];
-  return [n, c];
-})));
-const terrain = (artE && (await tryLoad(`${eBase}terrain.png`))) || (await load(base + 'terrain.png'));
+const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => [n, sheet[n] ? fromSheet(n) : await load(`${base}${n}.png`)])));
+const terrain = await load(base + 'terrain.png');
 
 const items = m.items.map((it) => ({ ...it, screen: project(it.x, it.y, it.z) }))
   .sort((a, b) => a.screen[1] - b.screen[1]); // painter's order: farther (higher on screen) first
@@ -370,9 +355,8 @@ function drawFlames(t, [hx, hy]) {
 }
 
 // Drawing. Most of the scene never moves, so it is painted once into a backdrop (terrain, huts, trees, rocks,
-// stores). Each frame copies the backdrop, then paints only what changes (people, the hearth and its flames)
-// along with any still thing standing in front of them, in painter's order, so huts and trees still hide
-// whoever walks behind them.
+// stores). Each frame copies the backdrop, then repaints only the patches where something moves (people, the
+// hearth and its flames): bare ground first, then everything in the patch in painter's order.
 for (const n of Object.keys(imgs)) { // crop each picture to what shows: most of a 512 px sprite is empty
   if (sheet[n]) continue;
   const im = imgs[n], w = im.width, h = im.height;
@@ -384,6 +368,8 @@ for (const n of Object.keys(imgs)) { // crop each picture to what shows: most of
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
   if (x1 < 0) continue;
+  const pad = 48; // keep the faint outer edge of soft shadows, so they fade out instead of ending in a hard line
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
   const t = document.createElement('canvas'); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1;
   t.getContext('2d').drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
   imgs[n] = t; anchors[n] = [anchors[n][0] - x0, anchors[n][1] - y0];
@@ -392,7 +378,7 @@ const moves = (it) => it.person || it.sprite === 'hearth';
 const rectOf = (it, name, bob = 0) => {
   const [ax, ay] = anchors[name], im = imgs[name];
   const r = [it.screen[0] - ax, it.screen[1] - ay + bob, im.width, im.height];
-  if (it.sprite === 'hearth') { r[1] -= 80; r[3] += 80; } // the flames rise above the stones
+  if (it.sprite === 'hearth') { r[1] -= 160; r[3] += 160; } // the flames and sparks rise above the stones
   return r;
 };
 const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
@@ -415,15 +401,18 @@ function draw(t) {
     const bob = it.person && !it.frames && !it.mover ? Math.sin(t / 900 + it.x) * 1.0 : 0; // breathing, for those standing still
     return { it, name, bob, r: rectOf(it, name, bob), y: it.screen[1] };
   });
-  // still things in front of anything drawn this frame are drawn again over it (and so on, in front of those)
-  for (let i = 0; i < list.length; i++) {
-    for (const s of still) {
-      if (s.on !== t && s.it.screen[1] > list[i].y && overlap(s.r, list[i].r)) {
-        s.on = t;
-        list.push({ it: s.it, name: s.it.sprite, bob: 0, r: s.r, y: s.it.screen[1] });
-      }
-    }
+  // Where anything moves, start again from the bare ground and paint everything there exactly once, back
+  // to front (still things too), so huts and trees hide those behind them and no shadow is painted twice.
+  ctx.save();
+  ctx.beginPath();
+  for (const { r } of list) {
+    const x = Math.max(0, Math.floor(r[0])), y = Math.max(0, Math.floor(r[1]));
+    const w = Math.min(canvas.width, Math.ceil(r[0] + r[2])) - x, h = Math.min(canvas.height, Math.ceil(r[1] + r[3])) - y;
+    if (w > 0 && h > 0) { ctx.rect(x, y, w, h); ctx.drawImage(terrain, x, y, w, h, x, y, w, h); }
   }
+  ctx.clip();
+  const dirty = list.map((d) => d.r);
+  for (const s of still) if (dirty.some((r) => overlap(s.r, r))) list.push({ it: s.it, name: s.it.sprite, bob: 0, r: s.r, y: s.it.screen[1] });
   list.sort((a, b) => a.y - b.y);
   for (const { it, name, bob } of list) {
     if (it.alpha === 0) continue;
@@ -433,6 +422,7 @@ function draw(t) {
     ctx.globalAlpha = 1;
     if (it.sprite === 'hearth') drawFlames(t, it.screen); // in painter's order, so people in front hide it
   }
+  ctx.restore();
   // Fire glow + rising smoke: cheap runtime effects layered over the static sprites.
   const flicker = 0.75 + Math.sin(t / 260) * 0.1 + Math.sin(t / 110) * 0.06;
   const g = ctx.createRadialGradient(hearth[0], hearth[1] - 20, 5, hearth[0], hearth[1] - 20, 260);
@@ -465,7 +455,7 @@ overlay('<b>T</b><span>Taaarar</span>', 'chip', above(chip('T')));
 const reeds = items.find((i) => i.sprite === 'reeds');
 overlay('the cane spring', 'label', reeds.screen, 10);
 document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']
-  .map((s) => `<button data-h="${artE ? 'e-' : ''}${s}">${s}</button>`).join('');
+  .map((s) => `<button data-h="${s}">${s}</button>`).join('');
 for (const b of document.querySelectorAll('#seasons button')) {
   b.onclick = () => { location.hash = b.dataset.h; location.reload(); };
 }

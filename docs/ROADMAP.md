@@ -111,6 +111,16 @@ only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
       the talk (or into the first order) and comes back early as a matter to answer that season.
       Rare: 35% in a season with a stirring or close thread, never within 3 seasons of the last.
 
+## Art · the camp scene
+
+Pre-rendered 3D sprites, Civ3's method (decided 2026-12-06,
+`docs/decisions/2026-12-06-art-pre-rendered-3d.md`); the working prototype is `prototypes/art/d-blender/`.
+
+- [ ] Draw with WebGL instead of the 2D canvas (Mike, 2026-12-07). The graphics chip places thousands of
+      sprites a frame, so bigger scenes (towns, crowds, the map's land) stay smooth on phones. The 2D canvas
+      copes with the camp today (under 1 ms a frame since the still scene is painted once and only what
+      moves is redrawn), but not with many times more. Cost: more code, and a fallback for old devices.
+
 ## M6+ · Scale
 
 City-state → kingdom → empire/republic → nation → planet. Strategies that breed their own traitors
