@@ -984,6 +984,11 @@ def _people():
         ('stand_child', 0.9, 1.9, (0, 0), 2), ('stand_child', -1.6, 3.0, (2, 6), 1),
         # Someone who lives in the west hut and comes and goes (see MOVERS).
         ('stand', -5.0, -4.0, (0, 0), 1),
+        # More children, about two in five of the camp as in a real band: one listening to Taaarar, one watching
+        # the grinding, one by the hide frame, and two who come and go (see MOVERS).
+        ('stand_child', -3.9, 2.4, (-3.4, 3.2), 2), ('sit_child', 4.3, 3.4, (3.6, 2.6), 1),
+        ('sit_child', -2.6, -4.0, (-3.2, -4.6), 0),
+        ('stand_child', 3.0, -4.6, (0, 0), 2), ('stand_child', -3.0, 5.6, (0, 0), 0),
     ]
     out = []
     for k, row in enumerate(spec):
@@ -993,6 +998,14 @@ def _people():
             p['chip'] = row[5]
         out.append(p)
     return out
+
+
+# Children of different ages (relative to an adult's height); the rest are 0.62.
+CHILD_SIZE = {'p13': 0.5, 'p14': 0.56, 'p15': 0.44, 'p16': 0.74, 'p17': 0.58}
+
+
+def person_scale(p):
+    return CHILD_SIZE.get(p['name'], 0.62) if p['pose'].endswith('_child') else 1.0
 
 
 HUTS = _huts()
@@ -1074,14 +1087,15 @@ ANIM = {
 }
 # People who come and go: out of their hut and back, on errands, to the fire to sit when the camp gathers.
 # Each has a walk (16 frames), standing and sitting down (4 frames) in each of 8 directions.
-MOVERS = {'p9': {'home': 3, 'fps': 14}, 'p11': {'home': 5, 'fps': 18}, 'p12': {'home': 0, 'fps': 14}}
+MOVERS = {'p9': {'home': 3, 'fps': 14}, 'p11': {'home': 5, 'fps': 18}, 'p12': {'home': 0, 'fps': 14},
+          'p16': {'home': 2, 'fps': 18}, 'p17': {'home': 6, 'fps': 18}}
 DIRS = 8
 
 
 def _walk_advance(p, kind):
     """How far forward the body is, frame by frame, if the foot bearing the weight stays where it is on the
     ground. The page moves the walker by exactly this, so feet plant instead of sliding."""
-    scale = 0.62 if p['pose'].endswith('_child') else 1.0
+    scale = person_scale(p)
     h = random.Random(p['seed']).uniform(1.58, 1.74) * scale  # model_person's first draw: the same height
     js = [mh.posed_joints(f'{kind}@{i}', h, ('l-ankle', 'r-ankle')) for i in range(FRAMES)]
     out, x = [0.0], 0.0
@@ -1238,7 +1252,7 @@ def render_sprites():
         role = {'D': 'huntmaster', 'T': 'elder'}.get(p.get('chip'))
         sprites[p['name']] = render_sprite(
             p['name'], lambda mm, p=p, pose=pose, child=child, role=role: model_person(
-                random.Random(p['seed']), mm, tunic(p['tunic']), pose, 0.62 if child else 1.0, p['rot'], role=role),
+                random.Random(p['seed']), mm, tunic(p['tunic']), pose, person_scale(p), p['rot'], role=role),
             1.0 if role else 0.9)
         a = ANIM.get(p['name'])
         if not a:
@@ -1261,7 +1275,7 @@ def render_sprites():
     for p in PEOPLE:
         if p['name'] not in MOVERS:
             continue
-        sc = 0.62 if p['pose'].endswith('_child') else 1.0
+        sc = person_scale(p)
         for k in range(DIRS):
             rot = k * math.tau / DIRS
             jobs = [(f"{p['name']}_w{k}_{i}", f'walk@{i}') for i in range(FRAMES)]

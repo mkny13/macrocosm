@@ -26,8 +26,9 @@ everything.
   by the same code as the still figures. Tools touch what they work on in every frame, and the walker
   moves exactly as far as the planted foot allows, so it steps instead of gliding, at an even pace, easing in
   and out, standing a while at each end and turning round on the spot. The page starts and stops each worker
-  on its own irregular schedule, so different combinations are busy at different times. Three more people
-  (`MOVERS`) come and go: each has a walk, a stand and a sit-down in 8 directions (168 frames). The camp has a
+  on its own irregular schedule, so different combinations are busy at different times. About two in five
+  of the camp are children, of different ages (`CHILD_SIZE`). Five people (`MOVERS`, two adults and three
+  children) come and go: each has a walk, a stand and a sit-down in 8 directions (168 frames). The camp has a
   mood: by day they run errands (woodpile, spring, baskets, rack, spears), call at other huts and go home a
   while, fading into the doorway; every minute or so the camp gathers and they come and sit at the fire, then
   drift off when it breaks up. Paths bend round the fire. Named advisors stay still so they are easy to click,
