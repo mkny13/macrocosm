@@ -372,6 +372,12 @@ def M():
         'dark': mat('dark', (0.02, 0.015, 0.01), rough=1.0),
         'grain': mat('grain', (0.78, 0.62, 0.32), noise_scale=90, noise_mix=0.25, color2=(0.6, 0.45, 0.2), bump=1.2),
         'flint': mat('flint', (0.25, 0.25, 0.27), rough=0.35),
+        # council dress (dress_role)
+        'pelt': mat('pelt', (0.62, 0.4, 0.15), rough=0.9, noise_scale=28, noise_mix=0.03, color2=(0.07, 0.045, 0.03)),
+        'ochre': mat('ochre', (0.6, 0.12, 0.04), rough=0.7),
+        'feather': mat('feather', (0.07, 0.05, 0.035), rough=0.6),
+        'shell': mat('shell', (0.9, 0.86, 0.78), rough=0.35),
+        'robe': tex_mat('robe', 'brown_leather', 0.8, tint=(1.7, 0.6, 0.38), sat=1.25, val=1.05, rough=0.8),  # ochre-dyed
     }
 
 
@@ -487,13 +493,23 @@ def model_hut(rng, mm, rot=0.0, decay=0.0):
         pivot.rotation_euler = (0, 0, rot)
 
 
-def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0, prop_pose=None):
+def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0, prop_pose=None, role=None):
     """A MakeHuman (CC0) figure in a hide tunic, posed by mh.py, with what it holds. Faces +x before rot.
 
-    An animation frame's pose is named 'kind@n'; the props follow the kind."""
+    An animation frame's pose is named 'kind@n'; the props follow the kind. role dresses a council member for
+    their office (see dress_role), so the advisors can be told apart at a glance."""
     before = set(bpy.context.scene.objects)
     h = rng.uniform(1.58, 1.74) * scale
-    _, j = make_person(pose, h, mm['skin'], tunic, mm['hair'], hair_len=rng.uniform(0.02, 0.05), prop_pose=prop_pose)
+    if role == 'huntmaster':
+        h = 1.8  # the tallest in camp
+    hair, robe = mm['hair'], None
+    if role == 'elder':  # grey, in a pale robe to the ankles
+        hair, tunic = mat('hair_grey', (0.5, 0.48, 0.45), rough=0.7), mm['robe']
+        robe = mh._load()['joints']['l-ankle'].y + 1.1
+    _, j = make_person(pose, h, mm['skin'], tunic, hair, hair_len=rng.uniform(0.02, 0.05), tunic_to=robe,
+                       prop_pose=prop_pose, loose=0.06 if robe else 0.02)
+    if role:
+        dress_role(role, pose, h, j, mm, hair)
     kind, _, idx = pose.partition('@')
     if idx:  # an animation frame: the tool touches what it works on in every frame
         _anim_props(kind, int(idx), j, h, mm)
@@ -525,6 +541,35 @@ def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0, prop_pose=Non
             if o is not pivot:
                 o.parent = pivot
         pivot.rotation_euler = (0, 0, rot)
+
+
+def dress_role(role, pose, h, j, mm, hair):
+    """What marks out a council office, big enough to read at the size people are drawn.
+    huntmaster: a spotted cat pelt over the shoulders with its tail down the back, an ochre headband, two feathers.
+    elder: a grey beard, a shell necklace, and a tall knobbed staff."""
+    k = mh.posed_joints(pose, h, ('l-shoulder', 'r-shoulder', 'neck', 'head', 'l-hand'))
+    neck, head = k['neck'], k['head']
+    if role == 'huntmaster':
+        mid = (k['l-shoulder'] + k['r-shoulder']) / 2
+        ball(0.2, mid + Vector((-0.02, 0, -0.06)), mm['pelt'], scale=(0.85, 1.45, 0.85), sub=3)  # draped shoulders
+        stick(mid + Vector((-0.17, 0, -0.1)), Vector((mid.x - 0.24, mid.y + 0.03, mid.z - 0.75)), 0.035, mm['pelt'])  # the tail
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.108, minor_radius=0.026, location=head + Vector((0, 0, 0.04)))
+        assign(active(), mm['ochre'])
+        for dy, tilt in ((-0.03, 0.25), (0.035, -0.2)):  # two feathers standing up at the back of the head
+            base = head + Vector((-0.08, dy, 0.08))
+            f = ball(0.03, base + Vector((-0.02, tilt * 0.3, 0.13)), mm['feather'], scale=(0.35, 0.6, 3.2))
+            f.rotation_euler = (tilt, -0.25, 0)
+    if role == 'elder':
+        ball(0.06, head + Vector((0.08, 0, -0.1)), hair, scale=(0.8, 1.0, 1.4))  # beard
+        for i in range(11):  # shells on a cord
+            a = math.radians(-80 + i * 16)
+            ball(0.017, neck + Vector((0.1 * math.cos(a), 0.11 * math.sin(a), -0.07 - 0.04 * math.cos(a))), mm['shell'])
+        hand = k['l-hand']
+        foot = Vector((hand.x + 0.06, hand.y, 0))
+        top = hand + Vector((0.02, 0, 0.55))
+        stick(foot, top, 0.022, mm['wood'])
+        ball(0.05, top, mm['wood'])
+        ball(0.025, top + Vector((0.02, 0.0, -0.1)), mm['shell'], scale=(1, 1, 1.8))  # a pale binding of hide
 
 
 def _anim_props(kind, i, j, h, mm):
@@ -929,8 +974,8 @@ def _people():
     spec = [
         # Round the fire: two sit, one crouches over it cooking.
         ('sit', 1.4, -0.5, (0, 0), 0), ('sit_work', -0.5, 1.5, (0, 0), 2), ('crouch', -1.2, -0.7, (0, 0), 1),
-        # Du with his spear, looking out east; Taaarar talking with an elder by the north huts.
-        ('spear', 4.4, -1.2, (9, -4), 1, 'D'), ('talk', -3.4, 3.2, (-2.4, 4.0), 0, 'T'), ('stand', -2.4, 4.0, (-3.4, 3.2), 2),
+        # Du the huntmaster with his spear, looking out east; Taaarar the elder talking with someone by the north huts.
+        ('spear', 4.4, -1.2, (9, -4), 1, 'D'), ('elder', -3.4, 3.2, (-2.4, 4.0), 0, 'T'), ('stand', -2.4, 4.0, (-3.4, 3.2), 2),
         # Work: grinding at the mortars, sharpening a stick by the woodpile.
         ('kneel', 3.6, 2.6, (4.6, 2.6), 1), ('sit_work', 2.6, -3.9, (1.8, -3.6), 0),
         # Coming and going: water from the spring (walks there and back); someone watching the grinding.
@@ -1016,6 +1061,9 @@ for _i in range(4):
 # Standing still with the basket on the head (ends of the water carrier's route, and turning round).
 mh.POSES['carrystand@0'] = {'arm_l': (('Z', -30), ('X', -150)), 'fore_l': ('X', -60), 'arm_r': (('Z', -38), None),
                              'fore_r': ('X', -12), 'thigh': (('Z', -5), None)}
+# The elder: a little stooped, one hand on a tall staff, the other out as they talk.
+mh.POSES['elder'] = {'arm_l': (('Z', -24), ('X', -28)), 'fore_l': ('X', -38), 'arm_r': (('Z', -32), ('X', -40)),
+                     'fore_r': ('X', -70), 'thigh': (('Z', -5), None), 'lean': 9}
 
 # Person -> what they do, frames a second, and (walkers) the two ends of their path, in metres.
 ANIM = {
@@ -1187,9 +1235,11 @@ def render_sprites():
     for p in PEOPLE:
         child = p['pose'].endswith('_child')
         pose = p['pose'].replace('_child', '')
+        role = {'D': 'huntmaster', 'T': 'elder'}.get(p.get('chip'))
         sprites[p['name']] = render_sprite(
-            p['name'], lambda mm, p=p, pose=pose, child=child: model_person(
-                random.Random(p['seed']), mm, tunic(p['tunic']), pose, 0.62 if child else 1.0, p['rot']), 0.9)
+            p['name'], lambda mm, p=p, pose=pose, child=child, role=role: model_person(
+                random.Random(p['seed']), mm, tunic(p['tunic']), pose, 0.62 if child else 1.0, p['rot'], role=role),
+            1.0 if role else 0.9)
         a = ANIM.get(p['name'])
         if not a:
             continue

@@ -179,11 +179,11 @@ def _mesh(name, positions, faces, k, push=0.0, drop=0.0):
     return o
 
 
-def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None, prop_pose=None):
+def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None, prop_pose=None, loose=0.02):
     """Body, tunic and hair for one figure. Returns (objects, joint positions in Blender space).
 
     prop_pose: take the returned joints from this pose instead, so a held tool can stay put while an
-    animation frame moves the arm that works on it."""
+    animation frame moves the arm that works on it. loose: how far the garment stands off the body (metres)."""
     d = _load()
     P = _posed_positions_cached(pose)
     body_ids = [i for f in d['faces']['body'] for i in f]
@@ -207,7 +207,7 @@ def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None,
     bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=1, use_grid_fill=True)
     bm.normal_update()
     for v in bm.verts:
-        v.co += v.normal * 0.02
+        v.co += v.normal * loose
     me = bpy.data.meshes.new('tunic')
     bm.to_mesh(me)
     bm.free()

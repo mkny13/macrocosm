@@ -369,21 +369,67 @@ function drawFlames(t, [hx, hy]) {
   while (sparks.length && sparks[0].life > 90) sparks.shift();
 }
 
+// Drawing. Most of the scene never moves, so it is painted once into a backdrop (terrain, huts, trees, rocks,
+// stores). Each frame copies the backdrop, then paints only what changes (people, the hearth and its flames)
+// along with any still thing standing in front of them, in painter's order, so huts and trees still hide
+// whoever walks behind them.
+for (const n of Object.keys(imgs)) { // crop each picture to what shows: most of a 512 px sprite is empty
+  if (sheet[n]) continue;
+  const im = imgs[n], w = im.width, h = im.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+  const a = cx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 20) { // fainter than this is render noise
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) continue;
+  const t = document.createElement('canvas'); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1;
+  t.getContext('2d').drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
+  imgs[n] = t; anchors[n] = [anchors[n][0] - x0, anchors[n][1] - y0];
+}
+const moves = (it) => it.person || it.sprite === 'hearth';
+const rectOf = (it, name, bob = 0) => {
+  const [ax, ay] = anchors[name], im = imgs[name];
+  const r = [it.screen[0] - ax, it.screen[1] - ay + bob, im.width, im.height];
+  if (it.sprite === 'hearth') { r[1] -= 80; r[3] += 80; } // the flames rise above the stones
+  return r;
+};
+const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+const still = items.filter((it) => !moves(it)).map((it) => ({ it, r: rectOf(it, it.sprite) }));
+const backdrop = document.createElement('canvas');
+backdrop.width = canvas.width; backdrop.height = canvas.height;
+{
+  const b = backdrop.getContext('2d');
+  b.drawImage(terrain, 0, 0);
+  for (const { it } of still) { const [ax, ay] = anchors[it.sprite]; b.drawImage(imgs[it.sprite], it.screen[0] - ax, it.screen[1] - ay); }
+}
+const movers = items.filter(moves);
 function draw(t) {
-  ctx.drawImage(terrain, 0, 0);
+  ctx.drawImage(backdrop, 0, 0);
   const dt = Math.min(100, t - (prevT || t));
   prevT = t;
   tickMood(t);
-  const sprite = new Map(items.map((it) => [it, frameOf(it, t, dt)]));
-  items.sort((a, b) => a.screen[1] - b.screen[1]); // walkers change places in the order
-  for (const it of items) {
-    const name = sprite.get(it);
+  const list = movers.map((it) => {
+    const name = frameOf(it, t, dt);
+    const bob = it.person && !it.frames && !it.mover ? Math.sin(t / 900 + it.x) * 1.0 : 0; // breathing, for those standing still
+    return { it, name, bob, r: rectOf(it, name, bob), y: it.screen[1] };
+  });
+  // still things in front of anything drawn this frame are drawn again over it (and so on, in front of those)
+  for (let i = 0; i < list.length; i++) {
+    for (const s of still) {
+      if (s.on !== t && s.it.screen[1] > list[i].y && overlap(s.r, list[i].r)) {
+        s.on = t;
+        list.push({ it: s.it, name: s.it.sprite, bob: 0, r: s.r, y: s.it.screen[1] });
+      }
+    }
+  }
+  list.sort((a, b) => a.y - b.y);
+  for (const { it, name, bob } of list) {
     if (it.alpha === 0) continue;
     ctx.globalAlpha = it.alpha ?? 1;
-    const img = imgs[name];
     const [ax, ay] = anchors[name];
-    const bob = it.person && !it.frames && !it.mover ? Math.sin(t / 900 + it.x) * 1.0 : 0; // breathing, for those standing still
-    ctx.drawImage(img, it.screen[0] - ax, it.screen[1] - ay + bob);
+    ctx.drawImage(imgs[name], it.screen[0] - ax, it.screen[1] - ay + bob);
     ctx.globalAlpha = 1;
     if (it.sprite === 'hearth') drawFlames(t, it.screen); // in painter's order, so people in front hide it
   }
@@ -413,8 +459,9 @@ function overlay(html, cls, p, dy = 0) {
 }
 const people = items.filter((i) => i.person);
 const chip = (c) => people.find((p) => p.chip === c) ?? people.find((p) => p.sprite === { D: 'person_spear', T: 'person1' }[c]);
-overlay('<b>D</b><span>Du</span>', 'chip', chip('D').screen, -34);
-overlay('<b>T</b><span>Taaarar</span>', 'chip', chip('T').screen, -34);
+const above = (it) => [it.screen[0], it.screen[1] - anchors[it.sprite][1] - 6]; // just over the head (or spear tip)
+overlay('<b>D</b><span>Du</span>', 'chip', above(chip('D')));
+overlay('<b>T</b><span>Taaarar</span>', 'chip', above(chip('T')));
 const reeds = items.find((i) => i.sprite === 'reeds');
 overlay('the cane spring', 'label', reeds.screen, 10);
 document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']

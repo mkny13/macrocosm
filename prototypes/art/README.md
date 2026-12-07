@@ -40,7 +40,10 @@ linked from the PR has everything.
   (`MOVERS`) come and go: each has a walk, a stand and a sit-down in 8 directions (168 frames). The camp has a
   mood: by day they run errands (woodpile, spring, baskets, rack, spears), call at other huts and go home a
   while, fading into the doorway; every minute or so the camp gathers and they come and sit at the fire, then
-  drift off when it breaks up. Paths bend round the fire. Named advisors stay still so they are easy to click.
+  drift off when it breaks up. Paths bend round the fire. Named advisors stay still so they are easy to click,
+  and are dressed for their office (`dress_role` in `build.py`): the huntmaster in a spotted pelt with an ochre
+  headband and feathers, the elder grey-haired in a long ochre robe with a staff and shells. The page paints the
+  still scene once and each frame redraws only what moves and what stands in front of it.
   After a render, `python d-blender/pack.py spring autumn winter` packs each season's animation frames into one
   sprite sheet (`frames.png`), so the page loads one image instead of about 600.
 - Map: `python map/build_map.py` (about 3 minutes).
