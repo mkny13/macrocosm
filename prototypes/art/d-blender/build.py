@@ -494,7 +494,10 @@ def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0, prop_pose=Non
     before = set(bpy.context.scene.objects)
     h = rng.uniform(1.58, 1.74) * scale
     _, j = make_person(pose, h, mm['skin'], tunic, mm['hair'], hair_len=rng.uniform(0.02, 0.05), prop_pose=prop_pose)
-    pose = {'cook': 'crouch', 'grind': 'kneel', 'sharpen': 'sit_work'}.get(pose.split('@')[0], pose.split('@')[0])
+    kind, _, idx = pose.partition('@')
+    if idx:  # an animation frame: the tool touches what it works on in every frame
+        _anim_props(kind, int(idx), j, h, mm)
+        pose = 'carry' if kind == 'carry' else ''
     if pose == 'spear':
         hand = j['r-hand']
         stick(hand + Vector((0, 0, -1.0)), hand + Vector((0.04, 0, 1.0)), 0.016, mm['wood'])
@@ -522,6 +525,29 @@ def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0, prop_pose=Non
             if o is not pivot:
                 o.parent = pivot
         pivot.rotation_euler = (0, 0, rot)
+
+
+def _anim_props(kind, i, j, h, mm):
+    f = math.tau * i / FRAMES
+    mid = (j['l-hand'] + j['r-hand']) / 2
+    if kind == 'cook':  # the stick's tip stays in the embers, stirring small circles as the hands work it
+        tip = Vector((1.0 + 0.07 * math.cos(f), 0.07 * math.sin(f), 0.1))
+        d = (tip - mid).normalized()
+        stick(mid - d * 0.25, tip, 0.015, mm['wood'])
+    if kind == 'grind':  # the mortar sits under the hands' lowest point; the pestle lands in its bowl
+        low = mh.posed_joints('grind@0', h)
+        c = (low['l-hand'] + low['r-hand']) / 2
+        bowl = Vector((max(c.x, 0.45), c.y, 0.27))
+        cyl(0.22, 0.3, (bowl.x, bowl.y, 0.15), m=mm['stone'], verts=16)
+        cyl(0.16, 0.02, (bowl.x, bowl.y, 0.29), m=mm['grain'], verts=16)
+        top = mid + Vector((0, 0, 0.06))
+        length = (c + Vector((0, 0, 0.06)) - bowl).length
+        stick(top + (bowl - top).normalized() * length, top, 0.035, mm['stone'])
+    if kind == 'sharpen':  # the left hand holds the stick; it runs through the right hand, which works a flint along it
+        lh, rh = j['l-hand'], j['r-hand']
+        u = (rh - lh).normalized()
+        stick(lh - u * 0.12, rh + u * 0.3, 0.018, mm['wood'])
+        ball(0.03, j['r-hand'], mm['flint'])
 
 
 def model_tree(rng, mm, crown_mat):
@@ -929,21 +955,22 @@ def _anim_poses(kind, i):
     if kind == 'cook':  # stirring the pot with the stick: the hands go round
         return {'arm': (('Z', -28), ('X', -55 + 16 * sn)), 'fore': ('X', -30 - 20 * cs),
                 'thigh': (('Z', 14), ('X', -105)), 'shin': ('X', 135), 'lean': 25 + 3 * sn}
-    if kind == 'grind':  # pestle lifted and brought down
-        up = (1 - cs) / 2
+    if kind == 'grind':  # pestle lifted steadily, then brought down hard (frame 0 is the strike)
+        p = i / FRAMES
+        up = 0.5 - 0.5 * math.cos(math.pi * p / 0.7) if p < 0.7 else 1 - ((p - 0.7) / 0.3) ** 2
         return {'arm': (('Z', -30), ('X', -60 - 32 * up)), 'fore': ('X', -20 - 28 * up),
                 'thigh': (('Z', -5), ('X', -10)), 'shin': ('X', 95), 'lean': 22 - 10 * up}
     if kind == 'sharpen':  # the right hand draws a flint along the stick; the left holds it
         return {'arm_l': (('Z', -26), ('X', -38)), 'fore_l': ('X', -62),
-                'arm_r': (('Z', -26 + 20 * sn), ('X', -38 + 8 * cs)), 'fore_r': ('X', -62 + 30 * sn),
+                'arm_r': (('Z', -26), ('X', -38)), 'fore_r': (('X', -62), ('Y', 35 * sn)),
                 'thigh': (('Z', 12), ('X', -80)), 'shin': ('X', 120), 'lean': 12 + 2 * sn}
     if kind == 'carry':  # walking, one hand steadying the basket on the head; negative thigh X swings a leg forward
         a = 24 * sn
         return {'arm_l': (('Z', -30), ('X', -150)), 'fore_l': ('X', -60),
                 'arm_r': (('Z', -38), ('X', -0.8 * a)), 'fore_r': ('X', -12),
                 'thigh_l': (('Z', -4), ('X', -a)), 'thigh_r': (('Z', -4), ('X', a)),
-                'shin_l': ('X', 6 + 34 * max(0.0, math.sin(f + 0.9))),
-                'shin_r': ('X', 6 + 34 * max(0.0, math.sin(f + 0.9 + math.pi))), 'lean': 4}
+                # the knee bends through the swing (leg moving forward) and straightens to take the weight
+                'shin_l': ('X', 4 + 42 * max(0.0, cs) ** 1.5), 'shin_r': ('X', 4 + 42 * max(0.0, -cs) ** 1.5), 'lean': 5}
     raise ValueError(kind)
 
 
@@ -953,11 +980,26 @@ for _k in ('cook', 'grind', 'sharpen', 'carry'):
 
 # Person -> what they do, frames a second, and (walkers) the two ends of their path, in metres.
 ANIM = {
-    'p2': {'kind': 'cook', 'fps': 10},
-    'p6': {'kind': 'grind', 'fps': 12},
-    'p7': {'kind': 'sharpen', 'fps': 14},
-    'p8': {'kind': 'carry', 'walk': [(-3.6, -0.2), (-10.2, -0.9)], 'stride': 1.5, 'speed': 1.1, 'pause': 2.5},
+    'p2': {'kind': 'cook', 'fps': 16},
+    'p6': {'kind': 'grind', 'fps': 15},
+    'p7': {'kind': 'sharpen', 'fps': 18},
+    'p8': {'kind': 'carry', 'walk': [(-3.6, -0.2), (-10.2, -0.9)], 'fps': 16},
 }
+
+
+def _walk_advance(p):
+    """How far forward the body is, frame by frame, if the foot bearing the weight stays where it is on the
+    ground. The page moves the walker by exactly this, so feet plant instead of sliding."""
+    h = random.Random(p['seed']).uniform(1.58, 1.74)  # model_person's first draw: the same height
+    js = [mh.posed_joints(f"{ANIM[p['name']]['kind']}@{i}", h, ('l-ankle', 'r-ankle')) for i in range(FRAMES)]
+    out, x = [0.0], 0.0
+    for i in range(FRAMES):
+        a, b = js[i], js[(i + 1) % FRAMES]
+        # the weight is on the foot travelling backward under the body (the other is swinging forward)
+        side = max(('l-ankle', 'r-ankle'), key=lambda n: a[n].x - b[n].x)
+        x += a[side].x - b[side].x
+        out.append(round(x, 4))
+    return out  # FRAMES + 1 values: the last is one full stride
 
 
 def layout(rng):
@@ -995,7 +1037,7 @@ def layout(rng):
             it.update(x=ax, y=ay, frames=[f"{p['name']}_out{i}" for i in range(FRAMES)],
                       framesBack=[f"{p['name']}_back{i}" for i in range(FRAMES)],
                       walk={'a': [ax, ay, terrain_height(ax, ay)], 'b': [bx, by, terrain_height(bx, by)],
-                            'stride': a['stride'], 'speed': a['speed'], 'pause': a['pause']})
+                            'fps': a['fps'], 'advance': _walk_advance(p)})
         elif a:
             it.update(frames=[f"{p['name']}_f{i}" for i in range(FRAMES)], fps=a['fps'])
         items.append(it)
@@ -1067,12 +1109,11 @@ def render_sprites():
             runs = [('out', _facing(ax, ay, bx, by)), ('back', _facing(bx, by, ax, ay))]
         else:
             runs = [('f', p['rot'])]
-        prop = pose if a['kind'] == 'sharpen' else None  # the stick being worked stays still
         for tag, rot in runs:
             for i in range(FRAMES):
                 n = f"{p['name']}_{tag}{i}"
                 sprites[n] = render_sprite(n, lambda mm, p=p, i=i, rot=rot: model_person(
-                    random.Random(p['seed']), mm, tunic(p['tunic']), f"{a['kind']}@{i}", 1.0, rot, prop), 0.9)
+                    random.Random(p['seed']), mm, tunic(p['tunic']), f"{a['kind']}@{i}", 1.0, rot), 0.9)
     return sprites
 
 

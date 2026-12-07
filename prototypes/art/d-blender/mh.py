@@ -227,8 +227,20 @@ def make_person(pose, height_m, skin, tunic, hair, hair_len=0.03, tunic_to=None,
     h = _mesh('hair', P, hf, k, push=hair_len, drop=drop)
     h.data.materials.append(hair)
     objs.append(h)
-    joints = {n: _to_blender(_posed_joint(n, prop_pose or pose), k) - Vector((0, 0, drop)) for n in ('l-hand', 'r-hand', 'head')}
+    joints = posed_joints(prop_pose or pose, height_m)
     return objs, joints
+
+
+JOINTS = ('l-hand', 'r-hand', 'head', 'l-ankle', 'r-ankle')
+
+
+def posed_joints(pose, height_m, names=JOINTS):
+    """Where a pose puts some joints, in Blender metres with the figure standing on z=0 (as make_person builds it)."""
+    d = _load()
+    P = _posed_positions_cached(pose)
+    k = height_m / 16.66
+    drop = min(P[i].y for f in d['faces']['body'] for i in f) * k
+    return {n: _to_blender(_posed_joint(n, pose), k) - Vector((0, 0, drop)) for n in names}
 
 
 def _posed_joint(name, pose):

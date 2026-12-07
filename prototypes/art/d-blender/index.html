@@ -66,7 +66,7 @@ const items = m.items.map((it) => ({ ...it, screen: project(it.x, it.y, it.z) })
 // Looping activities: a few people work for a while, then rest, each on their own irregular schedule, so
 // at any moment some are busy and some are still. A worker's busy spell is a whole number of loops, so it
 // always ends back on its resting frame. The walker goes to the spring and back, pausing a varying time at
-// each end; the stride is fitted to the path so they arrive with their feet together.
+// each end, stepping without sliding (see below).
 const rand = (a, b) => a + Math.random() * (b - a);
 function animate(it, t) {
   if (!it.frames) return it.sprite;
@@ -80,22 +80,32 @@ function animate(it, t) {
     if (!s.busy) return it.frames[0];
     return it.frames[Math.floor(((t - s.start) / 1000) * it.fps) % it.frames.length];
   }
-  const { a, b, stride, speed } = it.walk;
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const halves = Math.max(1, Math.round((2 * len) / stride)); // whole half-strides: feet together on arrival
-  const leg = (len / speed) * 1000;
+  // The body moves by exactly what keeps the weight-bearing foot still on the ground (advance, from the
+  // render), frame by frame; the path is trimmed to whole steps so they arrive with feet together.
+  const { a, fps, advance } = it.walk;
+  const N = it.frames.length;
+  if (!it.path) {
+    const b0 = it.walk.b;
+    const len = Math.hypot(b0[0] - a[0], b0[1] - a[1]);
+    const half = advance[N / 2];
+    const steps = Math.max(1, Math.round(len / half));
+    const u = [(b0[0] - a[0]) / len, (b0[1] - a[1]) / len];
+    const d = steps * half;
+    it.path = { b: [a[0] + u[0] * d, a[1] + u[1] * d, b0[2]], len: d, frames: (steps * N) / 2 };
+  }
+  const { b, len, frames: total } = it.path;
   if (t >= s.until) { // walking -> pause at the far end -> walking back
-    if (s.busy) { s.busy = false; s.until = t + rand(1500, 10000); } else { s.busy = true; s.back = !s.back; s.start = t; s.until = t + leg; }
+    if (s.busy) { s.busy = false; s.until = t + rand(1500, 10000); } else { s.busy = true; s.back = !s.back; s.start = t; s.until = t + (total / fps) * 1000; s.started = true; }
   }
   const [p, q] = s.back ? [b, a] : [a, b];
-  const k = s.busy ? Math.min(1, (t - s.start) / leg) : 1;
-  const at = s.busy ? [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k] : (s.started ? q : p);
-  if (s.busy) s.started = true;
+  const F = s.busy ? Math.min(total, Math.floor(((t - s.start) / 1000) * fps)) : s.started ? total : 0;
+  const dist = Math.floor(F / N) * advance[N] + advance[F % N];
+  const k = Math.min(1, dist / len);
+  const at = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
   it.x = at[0]; it.y = at[1];
   it.screen = project(...at);
   const frames = s.back ? it.framesBack : it.frames;
-  if (!s.busy) return frames[0];
-  return frames[Math.floor(k * halves * (frames.length / 2)) % frames.length];
+  return frames[F % N];
 }
 const hearth = items.find((i) => i.sprite === 'hearth').screen;
 // Smoke: soft-edged puffs released irregularly from slightly different spots, each with its own rise,

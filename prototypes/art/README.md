@@ -33,7 +33,8 @@ linked from the PR has everything.
   (we credit them anyway). `--only hut0,tree1` re-renders just those sprites; add `--sprites-only` to keep the
   last terrain render. A few people loop an activity (cooking, grinding, sharpening a stick, carrying water
   to and from the spring): `ANIM` in `build.py` lists them, and each is 16 frames (32 for the walker) posed
-  by the same code as the still figures. The page starts and stops each
+  by the same code as the still figures. Tools touch what they work on in every frame, and the walker
+  moves exactly as far as the planted foot allows, so it steps instead of gliding. The page starts and stops each
   one on its own irregular schedule, so different combinations are busy at different times. Named advisors
   stay still so they are easy to click.
 - Map: `python map/build_map.py` (about 3 minutes).
