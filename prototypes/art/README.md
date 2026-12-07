@@ -37,7 +37,14 @@ everything.
   still scene once and each frame redraws only what moves and what stands in front of it.
   After a render, `python d-blender/pack.py spring autumn winter` packs each season's animation frames into one
   sprite sheet (`frames.png`), so the page loads one image instead of about 600.
-- Map: `python map/build_map.py` (about 3 minutes).
+- Map: `python map/build_map.py --season spring` (also `autumn`, `winter`; `--fast` for a draft). It reuses
+  D's textures, trees and huts, and renders the whole land as a raised-relief model seen from the south at
+  a tilt, in the same light as the camp, plus three small markers (the band's camp, a clan camp, a gazelle
+  herd). The river runs to a salt lake through a small delta; the freshwater sea is a real lake at this
+  scale. `out/<season>/manifest.json` carries the projection and a height grid, so the page can stand
+  places, labels and fog on the land. The page (`map/index.html#autumn` etc.) masks the true render by
+  what the chief knows: live in sight, faded where seen, an ink sketch where reported, a name where only
+  heard of. The herd drifts and smoke rises inside sight.
 - Screenshots: serve the repo (`python3 -m http.server 8765`), then
   `node prototypes/art/shot.cjs http://127.0.0.1:8765/prototypes/art/<page> out.png`.
 

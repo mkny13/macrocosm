@@ -1286,4 +1286,5 @@ def render_sprites():
     return sprites
 
 
-main()
+if __name__ == '__main__':  # the map's build imports this file for its textures and models
+    main()

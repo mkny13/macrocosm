@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prototype: detailed map with fog of knowledge</title>
+<title>The map: what the chief knows of the land</title>
 <style>
   body { margin: 0; background: #f4ecd8; font-family: Georgia, serif; color: #3a2a1a; }
   .frame { position: relative; width: min(100vw, 1000px); aspect-ratio: 1000 / 620; margin: 0 auto; }
   canvas { width: 100%; height: 100%; display: block; }
+  #fx { position: absolute; inset: 0; pointer-events: none; }
   .bar { max-width: 1000px; margin: 0 auto; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px 18px;
          font: 13px system-ui, sans-serif; align-items: center; }
   .key { display: inline-flex; align-items: center; gap: 6px; }
@@ -16,7 +17,7 @@
 </style>
 </head>
 <body>
-<div class="frame"><canvas id="c" width="2000" height="1240"></canvas></div>
+<div class="frame"><canvas id="c" width="2000" height="1240"></canvas><canvas id="fx" width="2000" height="1240"></canvas></div>
 <div class="bar">
   <span class="key"><span class="sw" style="background:#6c8a3c"></span>Here, in sight</span>
   <span class="key"><span class="sw" style="background:#a89a74"></span>Seen with your eyes (fades with time)</span>
@@ -24,21 +25,43 @@
   <span class="key"><span class="sw" style="background:#e8dcc0;text-align:center;font-size:11px;line-height:14px">?</span>Heard of</span>
   <span class="key"><span class="sw" style="background:#e8dcc0"></span>Never heard of</span>
   <button id="truth">Designer view: show the true land</button>
+  <span id="seasons"></span>
 </div>
 <script type="module">
-// The land is rendered once (truth). What the chief may see of it is decided per place by the knowledge
-// the engine already keeps in PlaceBelief: seenTurn (own eyes), reportedBy/reportedTurn (someone said),
-// a bare name (heard of), or nothing. Moving things (clans, herds) are only live inside the band's sight,
-// as in Panzer General; elsewhere they are a ghost where last seen, with how long ago.
+// The land is rendered once (truth), as a raised-relief model seen from the south at a tilt (build_map.py).
+// What the chief may see of it is decided per place by the knowledge the engine already keeps in
+// PlaceBelief: seenTurn (own eyes), reportedBy/reportedTurn (someone said), a bare name (heard of), or
+// nothing. Moving things (clans, herds) are only live inside the band's sight, as in Panzer General;
+// elsewhere they are a ghost where last seen, with how long ago.
+// Places are in the game's map space (1000 x 620); the manifest's projection puts them on the tilted render.
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
-const W = 2000, H = 1240, Z = 2; // canvas is 2x the game's 1000x620 map space
+const fx = document.getElementById('fx').getContext('2d');
+const W = 2000, H = 1240, Z = 2; // Z: canvas px per map px, for sizes of text and symbols
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
-const terrain = await load('out/terrain.png');
+const hash = location.hash.slice(1);
+const season = ['spring', 'autumn', 'winter'].includes(hash) ? hash : 'spring';
+const base = `out/${season}/`;
+const man = await (await fetch(base + 'manifest.json')).json();
+const terrain = await load(base + 'terrain.png');
+const sprite = Object.fromEntries(await Promise.all(['camp', 'clan_camp', 'herd'].map(async (n) => [n, await load(`${base}${n}.png`)])));
 const layer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
 
+// map px (u, v) -> canvas px, standing on the land
+const PJ = man.projection, HG = man.heights;
+function hAt(u, v) {
+  const fu = Math.max(0, Math.min(HG[0].length - 1.001, u / 10)), fv = Math.max(0, Math.min(HG.length - 1.001, v / 10));
+  const i = Math.floor(fu), j = Math.floor(fv), a = fu - i, b = fv - j;
+  return (HG[j][i] * (1 - a) + HG[j][i + 1] * a) * (1 - b) + (HG[j + 1][i] * (1 - a) + HG[j + 1][i + 1] * a) * b;
+}
+function S(u, v) {
+  const x = u / 10, y = -v / 10, z = hAt(u, v);
+  return [PJ.origin[0] + x * PJ.ex[0] + y * PJ.ey[0] + z * PJ.ez[0], PJ.origin[1] + x * PJ.ex[1] + y * PJ.ey[1] + z * PJ.ez[1]];
+}
+const MARK = 1.4; // markers drawn a little larger than true scale, so a camp reads as a camp
+const KY = Math.abs(PJ.ey[1] / PJ.ex[0]); // north-south is foreshortened by the tilt
+
 const NOW = 12;
-const season = (t) => ['spring', 'summer', 'autumn', 'winter'][t % 4];
 const ago = (t) => { const n = NOW - t; return n === 1 ? 'last season' : `${n} seasons ago`; };
 const PLACES = {
   'cane-spring': { x: 450, y: 260, name: 'the cane spring', here: true },
@@ -47,7 +70,7 @@ const PLACES = {
   'coastal-dunes': { x: 180, y: 260, name: 'the coastal dunes', seen: 6 },
   'oak-ridge': { x: 310, y: 160, name: 'the oak ridge', reported: 11, by: 'Du' },
   'long-river-ford': { x: 580, y: 320, name: 'the long river ford', reported: 10, by: 'Vith' },
-  'freshwater-sea': { x: 620, y: 180, name: 'the freshwater sea', reported: 10, by: 'Vith' },
+  'freshwater-sea': { x: 620, y: 172, name: 'the freshwater sea', reported: 10, by: 'Vith' },
   'salt-flats': { x: 550, y: 490, name: 'the salt flats', reported: 8, by: 'Du' },
   'cedar-pass': { x: 480, y: 90, name: 'the cedar pass', heard: true },
   'gazelle-steppe': { x: 810, y: 330, name: 'the gazelle steppe', heard: true },
@@ -56,6 +79,12 @@ const PLACES = {
 const TRAIL = ['coastal-dunes', 'flint-hills', 'fertile-terrace', 'cane-spring'];
 const SIGHT = 120; // map px around the band that the chief sees live
 const here = PLACES['cane-spring'];
+const CLANS = [
+  { name: 'Ash Clan', x: 525, y: 212, mode: 'live', sub: 'in sight now', lx: 30 },
+  { name: 'Reed Clan', x: 330, y: 450, mode: 'ghost', sub: 'seen here 3 seasons ago' },
+  { name: 'Horse People', x: 650, y: 345, mode: 'told', sub: 'Vith says, last season' },
+];
+const HERD = { x: 395, y: 205 };
 
 // ---------- parchment (the unknown)
 function parchment() {
@@ -76,12 +105,12 @@ function parchment() {
 // ---------- the land as remembered (desaturated, warm) and as reported (ink sketch from the relief)
 function remembered() {
   const c = layer(), g = c.getContext('2d');
-  g.filter = 'grayscale(0.4) sepia(0.3) contrast(1.05)';
+  g.filter = 'grayscale(0.45) sepia(0.35) contrast(1.05)';
   g.drawImage(terrain, 0, 0);
   return c;
 }
 function sketch() {
-  const src = layer().getContext('2d');
+  const src = layer().getContext('2d', { willReadFrequently: true });
   src.drawImage(terrain, 0, 0);
   const d = src.getImageData(0, 0, W, H).data;
   const lum = new Float32Array(W * H);
@@ -93,10 +122,10 @@ function sketch() {
       const i = y * W + x;
       const gx = lum[i + 1 - W] + 2 * lum[i + 1] + lum[i + 1 + W] - lum[i - 1 - W] - 2 * lum[i - 1] - lum[i - 1 + W];
       const gy = lum[i + W - 1] + 2 * lum[i + W] + lum[i + W + 1] - lum[i - W - 1] - 2 * lum[i - W] - lum[i - W + 1];
-      const e = Math.min(1, Math.hypot(gx, gy) / 160);
-      const shade = lum[i] < 90 ? 0.25 : 0; // shadowed slopes and water get a light hatch tone
+      const e = Math.min(1, Math.hypot(gx, gy) / 200);
+      const shade = lum[i] < 80 ? 0.25 : 0; // shadowed slopes, woods and water get a light hatch
       const hatch = shade && (x + y) % 6 < 1 ? 0.5 : 0;
-      const a = Math.max(e > 0.18 ? e : 0, hatch);
+      const a = Math.max(e > 0.22 ? e : 0, hatch);
       out.data[i * 4] = 92; out.data[i * 4 + 1] = 66; out.data[i * 4 + 2] = 38; out.data[i * 4 + 3] = a * 230;
     }
   }
@@ -104,11 +133,14 @@ function sketch() {
   return c;
 }
 
-// ---------- masks: soft blobs around each place, by knowledge state
-function blob(g, x, y, r, a) {
-  const gr = g.createRadialGradient(x * Z, y * Z, r * Z * 0.35, x * Z, y * Z, r * Z);
+// ---------- masks: soft patches around each place, by knowledge state (ellipses: the land is seen at a tilt)
+function blob(g, u, v, r, a) {
+  const [x, y] = S(u, v);
+  g.save(); g.translate(x, y); g.scale(1, KY);
+  const gr = g.createRadialGradient(0, 0, r * Z * 0.35, 0, 0, r * Z);
   gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr; g.beginPath(); g.arc(x * Z, y * Z, r * Z, 0, 7); g.fill();
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r * Z, 0, 7); g.fill();
+  g.restore();
 }
 function masked(img, paint) {
   const c = layer(), g = c.getContext('2d');
@@ -124,90 +156,124 @@ function trailPath(g, fn) {
   }
 }
 
-const P = parchment(), M = remembered(), S = sketch();
-const mem = masked(M, (g) => {
+const PCH = parchment(), MEM = remembered(), SK = sketch();
+const mem = masked(MEM, (g) => {
   for (const p of Object.values(PLACES)) if (p.seen) blob(g, p.x, p.y, 115, Math.max(0.55, 1 - (NOW - p.seen) * 0.07));
   trailPath(g, (gg, x, y) => blob(gg, x, y, 55, 0.75)); // the road you walked, half-remembered
 });
-const rep = masked(S, (g) => { for (const p of Object.values(PLACES)) if (p.reported) blob(g, p.x, p.y, 100, 0.95); });
+const rep = masked(SK, (g) => { for (const p of Object.values(PLACES)) if (p.reported) blob(g, p.x, p.y, 100, 0.95); });
 const live = masked(terrain, (g) => blob(g, here.x, here.y, SIGHT + 40, 1));
 
-// ---------- markers
+// ---------- markers (positions in map px; dy, in map px, moves text up or down on screen)
 const font = (px, w = 'normal', fam = 'Georgia, serif') => `${w} ${px * Z}px ${fam}`;
-function label(text, x, y, sub, color = '#2c1d0e') {
+function label(text, u, v, dy, sub, color = '#2c1d0e') {
+  const [x, y0] = S(u, v), y = y0 + dy * Z;
   ctx.textAlign = 'center';
   ctx.font = font(13, 'italic');
   ctx.lineWidth = 4 * Z; ctx.strokeStyle = 'rgba(240,230,205,0.85)'; ctx.lineJoin = 'round';
-  ctx.strokeText(text, x * Z, y * Z); ctx.fillStyle = color; ctx.fillText(text, x * Z, y * Z);
+  ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
   if (sub) {
     ctx.font = font(10.5, 'normal', 'system-ui, sans-serif');
-    ctx.strokeText(sub, x * Z, (y + 13) * Z); ctx.fillStyle = '#5a4026'; ctx.fillText(sub, x * Z, (y + 13) * Z);
+    ctx.strokeText(sub, x, y + 13 * Z); ctx.fillStyle = '#5a4026'; ctx.fillText(sub, x, y + 13 * Z);
   }
 }
-function seal(x, y, letter, color) {
-  ctx.beginPath(); ctx.arc(x * Z, y * Z, 9 * Z, 0, 7);
+function seal(u, v, dx, dy, letter, color) {
+  const [x0, y0] = S(u, v), x = x0 + dx * Z, y = y0 + dy * Z;
+  ctx.beginPath(); ctx.arc(x, y, 9 * Z, 0, 7);
   ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 1.5 * Z; ctx.strokeStyle = '#3a2412'; ctx.stroke();
-  ctx.fillStyle = '#f4ecd8'; ctx.font = font(10, 'bold'); ctx.textAlign = 'center'; ctx.fillText(letter, x * Z, (y + 3.5) * Z);
+  ctx.fillStyle = '#f4ecd8'; ctx.font = font(10, 'bold'); ctx.textAlign = 'center'; ctx.fillText(letter, x, y + 3.5 * Z);
 }
-function token(x, y, text, mode) {
-  // mode: live | ghost | told
+function drawSprite(g, name, u, v, alpha = 1) {
+  const [x, y] = S(u, v), [ax, ay] = man.anchors[name];
+  const k = MARK, im = sprite[name];
+  g.globalAlpha = alpha; g.drawImage(im, x - ax * k, y - ay * k, im.width * k, im.height * k); g.globalAlpha = 1;
+}
+function flag(u, v, mode) {
+  // mode: live | ghost | told. Clans live in sight are shown as their camp; elsewhere as a mark.
+  const [x, y0] = S(u, v), y = y0 - (mode === 'told' ? 0 : 26 * Z);
   ctx.save();
-  if (mode === 'ghost') ctx.globalAlpha = 0.45;
-  ctx.beginPath(); ctx.arc(x * Z, y * Z, 12 * Z, 0, 7);
+  if (mode === 'ghost') ctx.globalAlpha = 0.55;
+  ctx.beginPath(); ctx.arc(x, y, 10 * Z, 0, 7);
   ctx.fillStyle = mode === 'told' ? 'rgba(233,221,194,0.9)' : '#7b2e1e';
   ctx.fill();
   ctx.setLineDash(mode === 'live' ? [] : [3 * Z, 3 * Z]);
   ctx.lineWidth = 2 * Z; ctx.strokeStyle = mode === 'told' ? '#5c4026' : '#2a0e06'; ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = mode === 'told' ? '#5c4026' : '#f4ecd8';
-  ctx.font = font(13, 'bold'); ctx.textAlign = 'center'; ctx.fillText('⚑', x * Z, (y + 4.5) * Z);
+  ctx.font = font(11, 'bold'); ctx.textAlign = 'center'; ctx.fillText('⚑', x, y + 4 * Z);
   ctx.restore();
-  label(text[0], x, y + 25, text[1], mode === 'live' ? '#5a1a0c' : '#4a3420');
 }
 
 let truth = false;
 function draw() {
-  ctx.drawImage(P, 0, 0);
+  ctx.drawImage(PCH, 0, 0);
   if (truth) { ctx.drawImage(terrain, 0, 0); } else { ctx.drawImage(rep, 0, 0); ctx.drawImage(mem, 0, 0); ctx.drawImage(live, 0, 0); }
-  // sight ring
-  ctx.setLineDash([6 * Z, 5 * Z]); ctx.lineWidth = 1.5 * Z; ctx.strokeStyle = 'rgba(255,245,220,0.8)';
-  ctx.beginPath(); ctx.arc(here.x * Z, here.y * Z, SIGHT * Z, 0, 7); ctx.stroke();
-  // trail
+  // sight: an ellipse on the ground round the band
+  const [hx, hy] = S(here.x, here.y);
+  ctx.setLineDash([6 * Z, 5 * Z]); ctx.lineWidth = 1.5 * Z; ctx.strokeStyle = 'rgba(255,245,220,0.85)';
+  ctx.beginPath(); ctx.ellipse(hx, hy, SIGHT * Z, SIGHT * Z * KY, 0, 0, 7); ctx.stroke();
+  // the road the band walked
   ctx.setLineDash([2 * Z, 6 * Z]); ctx.lineWidth = 3 * Z; ctx.lineCap = 'round'; ctx.strokeStyle = '#7b2e1e';
-  ctx.beginPath(); TRAIL.forEach((id, i) => { const p = PLACES[id]; i ? ctx.lineTo(p.x * Z, p.y * Z) : ctx.moveTo(p.x * Z, p.y * Z); });
+  ctx.beginPath();
+  trailPath(ctx, (g, u, v) => { const [x, y] = S(u, v); g.lineTo(x, y); });
   ctx.stroke(); ctx.setLineDash([]);
-  for (const [id, p] of Object.entries(PLACES)) {
+  for (const p of Object.values(PLACES)) {
     if (p.here) continue;
-    if (p.seen) { label(p.name, p.x, p.y - 4, `seen ${ago(p.seen)}`); }
-    if (p.reported) { label(p.name, p.x, p.y - 4, `${p.by} said so, ${ago(p.reported)}`); seal(p.x - 78, p.y - 8, p.by[0], '#8a5a2a'); }
-    if (p.heard) { label(`${p.name} ?`, p.x, p.y, 'only a name heard at the fire', '#6a5236'); }
-    if (id === 'cane-spring') continue;
+    if (p.seen) label(p.name, p.x, p.y, -4, `seen ${ago(p.seen)}`);
+    if (p.reported) { label(p.name, p.x, p.y, -4, `${p.by} said so, ${ago(p.reported)}`); seal(p.x, p.y, -78, -8, p.by[0], '#8a5a2a'); }
+    if (p.heard) label(`${p.name} ?`, p.x, p.y, 0, 'only a name heard at the fire', '#6a5236');
   }
-  // the band (live)
-  ctx.beginPath(); ctx.arc(here.x * Z, here.y * Z, 15 * Z, 0, 7);
-  ctx.fillStyle = '#f4ecd8'; ctx.fill(); ctx.lineWidth = 3 * Z; ctx.strokeStyle = '#7a4a22'; ctx.stroke();
-  ctx.fillStyle = '#3a2a1a'; ctx.font = font(15, 'bold'); ctx.textAlign = 'center'; ctx.fillText('H', here.x * Z, (here.y + 5) * Z);
-  label('the cane spring', here.x, here.y + 32, 'your band is here', '#1e1208');
-  // clans: live inside sight, ghost where last seen, ink where only told
-  token(520, 215, ['Ash Clan', 'in sight now'], 'live');
-  token(330, 450, ['Reed Clan', 'seen here 3 seasons ago'], 'ghost');
+  // your band: its camp, live
+  if (!truth) drawSprite(ctx, 'camp', here.x, here.y);
+  label('the cane spring', here.x - 15, here.y, 26, 'your band is here', '#1e1208');
+  // clans: a live camp inside sight, a ghost where last seen, an ink mark where only told
+  for (const c of CLANS) {
+    if (c.mode === 'live') drawSprite(ctx, 'clan_camp', c.x, c.y);
+    if (c.mode === 'ghost') drawSprite(ctx, 'clan_camp', c.x, c.y, 0.35);
+    flag(c.x, c.y, c.mode);
+    label(c.name, c.x + (c.lx || 0), c.y, c.mode === 'told' ? 25 : 22, c.sub, c.mode === 'live' ? '#5a1a0c' : '#4a3420');
+  }
+  const reed = CLANS[1];
+  const [rx, ry] = S(reed.x + 15, reed.y - 5), [qx, qy] = S(reed.x + 70, reed.y + 50);
   ctx.setLineDash([4 * Z, 5 * Z]); ctx.lineWidth = 1.5 * Z; ctx.strokeStyle = 'rgba(90,60,30,0.6)';
-  ctx.beginPath(); ctx.moveTo(345 * Z, 445 * Z); ctx.quadraticCurveTo(380 * Z, 470 * Z, 400 * Z, 500 * Z); ctx.stroke(); ctx.setLineDash([]);
-  label('?', 404, 515, null, '#6a5236');
-  token(650, 345, ['Horse People', 'Vith says, last season'], 'told');
-  // herds: only shown live inside sight
-  for (const [dx, dy] of [[0, 0], [9, 3], [-8, 4], [4, -6], [14, -3], [-3, 8]]) {
-    ctx.beginPath(); ctx.ellipse((395 + dx) * Z, (210 + dy) * Z, 3.2 * Z, 1.8 * Z, 0, 0, 7);
-    ctx.fillStyle = '#c89a5a'; ctx.fill(); ctx.lineWidth = 0.8 * Z; ctx.strokeStyle = '#3a2412'; ctx.stroke();
-  }
-  label('gazelle herd', 397, 232, null, '#2c1d0e');
-  ctx.font = font(12, 'italic'); ctx.fillStyle = 'rgba(90,60,30,0.55)'; ctx.textAlign = 'left';
-  ctx.fillText('beyond here no one of the band has walked', 690 * Z, 560 * Z);
+  ctx.beginPath(); ctx.moveTo(rx, ry); ctx.quadraticCurveTo((rx + qx) / 2 + 20, (ry + qy) / 2, qx, qy); ctx.stroke(); ctx.setLineDash([]);
+  label('?', reed.x + 72, reed.y + 62, 0, null, '#6a5236');
+  label('gazelle herd', HERD.x, HERD.y, 20, null, '#2c1d0e');
+  const [ex, ey] = S(690, 560);
+  ctx.font = font(12, 'italic'); ctx.fillStyle = 'rgba(90,60,30,0.6)'; ctx.textAlign = 'left';
+  ctx.fillText('beyond here no one of the band has walked', ex, ey);
 }
 draw();
+
+// ---------- live things inside the band's sight: the herd grazes along, smoke rises from the camps
+const smoke = [];
+let last = 0;
+function animate(t) {
+  const dt = Math.min(100, t - (last || t)); last = t;
+  fx.clearRect(0, 0, W, H);
+  const hu = HERD.x + Math.sin(t / 14000) * 10, hv = HERD.y + Math.sin(t / 9000) * 4;
+  drawSprite(fx, 'herd', hu, hv);
+  for (const [u, v] of [[here.x, here.y], [CLANS[0].x, CLANS[0].y]]) {
+    if (Math.random() < dt * 0.004) { const [x, y] = S(u, v); smoke.push({ x: x + (Math.random() - 0.5) * 20, y: y - 10, r: 3, life: 0 }); }
+  }
+  for (const p of smoke) {
+    p.life += dt; p.y -= dt * 0.012; p.x += dt * 0.006; p.r += dt * 0.004;
+    const a = 0.22 * Math.min(1, p.life / 600) * Math.max(0, 1 - p.life / 4500);
+    const g = fx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+    g.addColorStop(0, `rgba(225,222,215,${a})`); g.addColorStop(1, 'rgba(225,222,215,0)');
+    fx.fillStyle = g; fx.beginPath(); fx.arc(p.x, p.y, p.r, 0, 7); fx.fill();
+  }
+  for (let i = smoke.length; i--;) if (smoke[i].life > 4500) smoke.splice(i, 1);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
 document.getElementById('truth').onclick = (e) => {
   truth = !truth; e.target.textContent = truth ? 'Back to what the chief knows' : 'Designer view: show the true land'; draw();
 };
+document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']
+  .map((s) => `<button data-h="${s}"${s === season ? ' disabled' : ''}>${s}</button>`).join(' ');
+for (const b of document.querySelectorAll('#seasons button')) b.onclick = () => { location.hash = b.dataset.h; location.reload(); };
 </script>
 </body>
 </html>
