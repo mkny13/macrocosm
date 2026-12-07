@@ -14,6 +14,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 
 import bpy  # noqa: I001  (bpy must load before bmesh)
@@ -23,6 +24,7 @@ from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from polyhaven import fetch, fetch_model  # noqa: E402
+import mh  # noqa: E402
 from mh import make_person  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -370,6 +372,12 @@ def M():
         'dark': mat('dark', (0.02, 0.015, 0.01), rough=1.0),
         'grain': mat('grain', (0.78, 0.62, 0.32), noise_scale=90, noise_mix=0.25, color2=(0.6, 0.45, 0.2), bump=1.2),
         'flint': mat('flint', (0.25, 0.25, 0.27), rough=0.35),
+        # council dress (dress_role)
+        'pelt': mat('pelt', (0.62, 0.4, 0.15), rough=0.9, noise_scale=28, noise_mix=0.03, color2=(0.07, 0.045, 0.03)),
+        'ochre': mat('ochre', (0.6, 0.12, 0.04), rough=0.7),
+        'feather': mat('feather', (0.07, 0.05, 0.035), rough=0.6),
+        'shell': mat('shell', (0.9, 0.86, 0.78), rough=0.35),
+        'robe': tex_mat('robe', 'brown_leather', 0.8, tint=(1.7, 0.6, 0.38), sat=1.25, val=1.05, rough=0.8),  # ochre-dyed
     }
 
 
@@ -485,11 +493,27 @@ def model_hut(rng, mm, rot=0.0, decay=0.0):
         pivot.rotation_euler = (0, 0, rot)
 
 
-def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0):
-    """A MakeHuman (CC0) figure in a hide tunic, posed by mh.py, with what it holds. Faces +x before rot."""
+def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0, prop_pose=None, role=None):
+    """A MakeHuman (CC0) figure in a hide tunic, posed by mh.py, with what it holds. Faces +x before rot.
+
+    An animation frame's pose is named 'kind@n'; the props follow the kind. role dresses a council member for
+    their office (see dress_role), so the advisors can be told apart at a glance."""
     before = set(bpy.context.scene.objects)
     h = rng.uniform(1.58, 1.74) * scale
-    _, j = make_person(pose, h, mm['skin'], tunic, mm['hair'], hair_len=rng.uniform(0.02, 0.05))
+    if role == 'huntmaster':
+        h = 1.8  # the tallest in camp
+    hair, robe = mm['hair'], None
+    if role == 'elder':  # grey, in a pale robe to the ankles
+        hair, tunic = mat('hair_grey', (0.5, 0.48, 0.45), rough=0.7), mm['robe']
+        robe = mh._load()['joints']['l-ankle'].y + 1.1
+    _, j = make_person(pose, h, mm['skin'], tunic, hair, hair_len=rng.uniform(0.02, 0.05), tunic_to=robe,
+                       prop_pose=prop_pose, loose=0.06 if robe else 0.02)
+    if role:
+        dress_role(role, pose, h, j, mm, hair)
+    kind, _, idx = pose.partition('@')
+    if idx:  # an animation frame: the tool touches what it works on in every frame
+        _anim_props(kind, int(idx), j, h, mm)
+        pose = 'carry' if kind in ('carry', 'carrystand') else ''
     if pose == 'spear':
         hand = j['r-hand']
         stick(hand + Vector((0, 0, -1.0)), hand + Vector((0.04, 0, 1.0)), 0.016, mm['wood'])
@@ -501,8 +525,9 @@ def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0):
     if pose == 'kneel':  # grinding at a stone mortar in front
         cyl(0.22, 0.3, (0.62 * scale, 0, 0.15), m=mm['stone'], verts=16)
         cyl(0.16, 0.02, (0.62 * scale, 0, 0.3), m=mm['grain'], verts=16)
-        mid = (j['l-hand'] + j['r-hand']) / 2
-        stick(Vector((0.6 * scale, 0, 0.28)), mid, 0.04, mm['stone'])
+        mid = (j['l-hand'] + j['r-hand']) / 2  # the pestle stands in the mortar, lifted with the hands
+        stick(Vector((0.62 * scale, 0, max(0.2, mid.z - 0.5 * scale))), Vector((0.62 * scale, 0, mid.z + 0.06)), 0.035,
+              mm['stone'])
     if pose == 'crouch':  # a cooking stick held out over the fire
         hand = (j['l-hand'] + j['r-hand']) / 2
         stick(hand - Vector((0.25, 0, 0.05)), hand + Vector((0.75, 0, -0.35)), 0.015, mm['wood'])
@@ -516,6 +541,58 @@ def model_person(rng, mm, tunic, pose='stand', scale=1.0, rot=0.0):
             if o is not pivot:
                 o.parent = pivot
         pivot.rotation_euler = (0, 0, rot)
+
+
+def dress_role(role, pose, h, j, mm, hair):
+    """What marks out a council office, big enough to read at the size people are drawn.
+    huntmaster: a spotted cat pelt over the shoulders with its tail down the back, an ochre headband, two feathers.
+    elder: a grey beard, a shell necklace, and a tall knobbed staff."""
+    k = mh.posed_joints(pose, h, ('l-shoulder', 'r-shoulder', 'neck', 'head', 'l-hand'))
+    neck, head = k['neck'], k['head']
+    if role == 'huntmaster':
+        mid = (k['l-shoulder'] + k['r-shoulder']) / 2
+        ball(0.2, mid + Vector((-0.02, 0, -0.06)), mm['pelt'], scale=(0.85, 1.45, 0.85), sub=3)  # draped shoulders
+        stick(mid + Vector((-0.17, 0, -0.1)), Vector((mid.x - 0.24, mid.y + 0.03, mid.z - 0.75)), 0.035, mm['pelt'])  # the tail
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.108, minor_radius=0.026, location=head + Vector((0, 0, 0.04)))
+        assign(active(), mm['ochre'])
+        for dy, tilt in ((-0.03, 0.25), (0.035, -0.2)):  # two feathers standing up at the back of the head
+            base = head + Vector((-0.08, dy, 0.08))
+            f = ball(0.03, base + Vector((-0.02, tilt * 0.3, 0.13)), mm['feather'], scale=(0.35, 0.6, 3.2))
+            f.rotation_euler = (tilt, -0.25, 0)
+    if role == 'elder':
+        ball(0.06, head + Vector((0.08, 0, -0.1)), hair, scale=(0.8, 1.0, 1.4))  # beard
+        for i in range(11):  # shells on a cord
+            a = math.radians(-80 + i * 16)
+            ball(0.017, neck + Vector((0.1 * math.cos(a), 0.11 * math.sin(a), -0.07 - 0.04 * math.cos(a))), mm['shell'])
+        hand = k['l-hand']
+        foot = Vector((hand.x + 0.06, hand.y, 0))
+        top = hand + Vector((0.02, 0, 0.55))
+        stick(foot, top, 0.022, mm['wood'])
+        ball(0.05, top, mm['wood'])
+        ball(0.025, top + Vector((0.02, 0.0, -0.1)), mm['shell'], scale=(1, 1, 1.8))  # a pale binding of hide
+
+
+def _anim_props(kind, i, j, h, mm):
+    f = math.tau * i / FRAMES
+    mid = (j['l-hand'] + j['r-hand']) / 2
+    if kind == 'cook':  # the stick's tip stays in the embers, stirring small circles as the hands work it
+        tip = Vector((1.0 + 0.07 * math.cos(f), 0.07 * math.sin(f), 0.1))
+        d = (tip - mid).normalized()
+        stick(mid - d * 0.25, tip, 0.015, mm['wood'])
+    if kind == 'grind':  # the mortar sits under the hands' lowest point; the pestle lands in its bowl
+        low = mh.posed_joints('grind@0', h)
+        c = (low['l-hand'] + low['r-hand']) / 2
+        bowl = Vector((max(c.x, 0.45), c.y, 0.27))
+        cyl(0.22, 0.3, (bowl.x, bowl.y, 0.15), m=mm['stone'], verts=16)
+        cyl(0.16, 0.02, (bowl.x, bowl.y, 0.29), m=mm['grain'], verts=16)
+        top = mid + Vector((0, 0, 0.06))
+        length = (c + Vector((0, 0, 0.06)) - bowl).length
+        stick(top + (bowl - top).normalized() * length, top, 0.035, mm['stone'])
+    if kind == 'sharpen':  # the left hand holds the stick; it runs through the right hand, which works a flint along it
+        lh, rh = j['l-hand'], j['r-hand']
+        u = (rh - lh).normalized()
+        stick(lh - u * 0.12, rh + u * 0.3, 0.018, mm['wood'])
+        ball(0.03, j['r-hand'], mm['flint'])
 
 
 def model_tree(rng, mm, crown_mat):
@@ -669,14 +746,22 @@ def anchor_of(sc, cam):
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
 
 
-def render_sprite(name, build, target_z=1.2):
-    if ONLY is not None and name not in ONLY:  # keep the last build's sprite (for quick iteration)
+PERSON_BORDER = (0.36, 0.76, 0.2, 0.72)  # a figure and its shadow fill only this part of the frame (x, then y up)
+
+
+def render_sprite(name, build, target_z=1.2, border=None):
+    if ONLY is not None and name not in ONLY and re.sub(r'_[a-z]+\d*(_\d+)?$', '', name) not in ONLY:  # keep the last build's sprite (for quick iteration)
         with open(os.path.join(OUT, 'manifest.json')) as f:
-            return json.load(f)['anchors'][name]
+            anchors = json.load(f)['anchors']
+        return anchors.get(name) or anchors['p0']  # every person sprite shares the same camera, so the same anchor
     sc = reset()
     shadow_catcher()
     build(M())
     cam = camera(sc, SPRITE_PX, SPRITE_PX, (0, 0, target_z))
+    sc.render.use_border = border is not None  # render only where the figure is: several times faster
+    if border:
+        sc.render.use_crop_to_border = False
+        sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = border
     sc.render.filepath = os.path.join(OUT, f'{name}.png')
     bpy.ops.render.render(write_still=True)
     return anchor_of(sc, cam)
@@ -889,14 +974,21 @@ def _people():
     spec = [
         # Round the fire: two sit, one crouches over it cooking.
         ('sit', 1.4, -0.5, (0, 0), 0), ('sit_work', -0.5, 1.5, (0, 0), 2), ('crouch', -1.2, -0.7, (0, 0), 1),
-        # Du with his spear, looking out east; Taaarar talking with an elder by the north huts.
-        ('spear', 4.4, -1.2, (9, -4), 1, 'D'), ('talk', -3.4, 3.2, (-2.4, 4.0), 0, 'T'), ('stand', -2.4, 4.0, (-3.4, 3.2), 2),
+        # Du the huntmaster with his spear, looking out east; Taaarar the elder talking with someone by the north huts.
+        ('spear', 4.4, -1.2, (9, -4), 1, 'D'), ('elder', -3.4, 3.2, (-2.4, 4.0), 0, 'T'), ('stand', -2.4, 4.0, (-3.4, 3.2), 2),
         # Work: grinding at the mortars, sharpening a stick by the woodpile.
         ('kneel', 3.6, 2.6, (4.6, 2.6), 1), ('sit_work', 2.6, -3.9, (1.8, -3.6), 0),
-        # Coming and going: water from the spring, someone walking the edge of camp.
-        ('carry', -6.0, -0.4, (0, 0), 2), ('walk', 4.6, 0.8, (5.5, -4), 0),
+        # Coming and going: water from the spring (walks there and back); someone watching the grinding.
+        ('carry', -6.0, -0.4, (0, 0), 2), ('stand', 4.6, 0.8, (3.6, 2.6), 0),
         # Children: one watching the fire, one running.
-        ('stand_child', 0.9, 1.9, (0, 0), 2), ('walk_child', -1.6, 3.0, (2, 6), 1),
+        ('stand_child', 0.9, 1.9, (0, 0), 2), ('stand_child', -1.6, 3.0, (2, 6), 1),
+        # Someone who lives in the west hut and comes and goes (see MOVERS).
+        ('stand', -5.0, -4.0, (0, 0), 1),
+        # More children, about two in five of the camp as in a real band: one listening to Taaarar, one watching
+        # the grinding, one by the hide frame, and two who come and go (see MOVERS).
+        ('stand_child', -3.9, 2.4, (-3.4, 3.2), 2), ('sit_child', 4.3, 3.4, (3.6, 2.6), 1),
+        ('sit_child', -2.6, -4.0, (-3.2, -4.6), 0),
+        ('stand_child', 3.0, -4.6, (0, 0), 2), ('stand_child', -3.0, 5.6, (0, 0), 0),
     ]
     out = []
     for k, row in enumerate(spec):
@@ -908,8 +1000,146 @@ def _people():
     return out
 
 
+# Children of different ages (relative to an adult's height); the rest are 0.62.
+CHILD_SIZE = {'p13': 0.5, 'p14': 0.56, 'p15': 0.44, 'p16': 0.74, 'p17': 0.58}
+
+
+def person_scale(p):
+    return CHILD_SIZE.get(p['name'], 0.62) if p['pose'].endswith('_child') else 1.0
+
+
 HUTS = _huts()
 PEOPLE = _people()
+
+# ---------------------------------------------------------------- animation
+# A few people loop one simple activity. Each is a short cycle of frames, posed by the same code as the
+# still figures (one mh.py pose per frame) and played back by the page. Named advisors stay still.
+FRAMES = 16
+
+
+def _anim_poses(kind, i):
+    f = math.tau * i / FRAMES
+    sn, cs = math.sin(f), math.cos(f)
+    if kind == 'cook':  # stirring the pot with the stick: the hands go round
+        return {'arm': (('Z', -28), ('X', -55 + 16 * sn)), 'fore': ('X', -30 - 20 * cs),
+                'thigh': (('Z', 14), ('X', -105)), 'shin': ('X', 135), 'lean': 25 + 3 * sn}
+    if kind == 'grind':  # pestle lifted steadily, then brought down hard (frame 0 is the strike)
+        p = i / FRAMES
+        up = 0.5 - 0.5 * math.cos(math.pi * p / 0.7) if p < 0.7 else 1 - ((p - 0.7) / 0.3) ** 2
+        return {'arm': (('Z', -30), ('X', -60 - 32 * up)), 'fore': ('X', -20 - 28 * up),
+                'thigh': (('Z', -5), ('X', -10)), 'shin': ('X', 95), 'lean': 22 - 10 * up}
+    if kind == 'sharpen':  # the right hand draws a flint along the stick; the left holds it
+        return {'arm_l': (('Z', -26), ('X', -38)), 'fore_l': ('X', -62),
+                'arm_r': (('Z', -26), ('X', -38)), 'fore_r': (('X', -62), ('Y', 35 * sn)),
+                'thigh': (('Z', 12), ('X', -80)), 'shin': ('X', 120), 'lean': 12 + 2 * sn}
+    if kind in ('carry', 'walk'):
+        tl, kl = _leg(i / FRAMES)
+        tr, kr = _leg(i / FRAMES + 0.5)
+        legs = {'thigh_l': (('Z', -4), ('X', tl)), 'thigh_r': (('Z', -4), ('X', tr)),
+                'shin_l': ('X', kl), 'shin_r': ('X', kr), 'lean': 5}
+        if kind == 'carry':  # one hand steadies the basket on the head, the other swings against its leg
+            return {'arm_l': (('Z', -30), ('X', -150)), 'fore_l': ('X', -60),
+                    'arm_r': (('Z', -38), ('X', -0.8 * tr)), 'fore_r': ('X', -12), **legs}
+        return {'arm_l': (('Z', -36), ('X', -0.8 * tl)), 'arm_r': (('Z', -36), ('X', -0.8 * tr)),
+                'fore': ('X', -15), **legs}
+    if kind == 'sitdown':  # standing (0) to sitting on the ground (3), leaning forward on the way down
+        t = i / 3
+        return {'arm': (('Z', -36 + 6 * t), ('X', -55 * t)), 'fore': ('X', -35 * t),
+                'thigh': (('Z', -5 + 17 * t), ('X', -80 * t)), 'shin': ('X', 120 * t), 'lean': 18 * math.sin(math.pi * t)}
+    raise ValueError(kind)
+
+
+STEP = 0.33  # how far ahead of the hip a foot lands, in metres
+LEG = 0.8  # hip to ankle
+
+
+def _leg(p):
+    """Thigh and knee angles for one leg at phase p of a stride. For the first half the foot is on the ground and
+    travels back at an even rate under a straight leg (so the body moves at an even speed); for the second it
+    swings forward with the knee lifting. Negative thigh angles are forward."""
+    p %= 1.0
+    if p < 0.5:
+        x, lift = STEP * (1 - 4 * p), 0.0
+    else:
+        q = (p - 0.5) / 0.5
+        x, lift = -STEP + 2 * STEP * (0.5 - 0.5 * math.cos(math.pi * q)), math.sin(math.pi * q)
+    return -math.degrees(math.asin(x / LEG)), 4 + 50 * lift
+
+
+for _k in ('cook', 'grind', 'sharpen', 'carry', 'walk'):
+    for _i in range(FRAMES):
+        mh.POSES[f'{_k}@{_i}'] = _anim_poses(_k, _i)
+for _i in range(4):
+    mh.POSES[f'sitdown@{_i}'] = _anim_poses('sitdown', _i)
+# Standing still with the basket on the head (ends of the water carrier's route, and turning round).
+mh.POSES['carrystand@0'] = {'arm_l': (('Z', -30), ('X', -150)), 'fore_l': ('X', -60), 'arm_r': (('Z', -38), None),
+                             'fore_r': ('X', -12), 'thigh': (('Z', -5), None)}
+# The elder: a little stooped, one hand on a tall staff, the other out as they talk.
+mh.POSES['elder'] = {'arm_l': (('Z', -24), ('X', -28)), 'fore_l': ('X', -38), 'arm_r': (('Z', -32), ('X', -40)),
+                     'fore_r': ('X', -70), 'thigh': (('Z', -5), None), 'lean': 9}
+
+# Person -> what they do, frames a second, and (walkers) the two ends of their path, in metres.
+ANIM = {
+    'p2': {'kind': 'cook', 'fps': 16},
+    'p6': {'kind': 'grind', 'fps': 15},
+    'p7': {'kind': 'sharpen', 'fps': 18},
+    'p8': {'kind': 'carry', 'walk': [(-3.6, -0.2), (-10.2, -0.9)], 'fps': 14},
+}
+# People who come and go: out of their hut and back, on errands, to the fire to sit when the camp gathers.
+# Each has a walk (16 frames), standing and sitting down (4 frames) in each of 8 directions.
+MOVERS = {'p9': {'home': 3, 'fps': 14}, 'p11': {'home': 5, 'fps': 18}, 'p12': {'home': 0, 'fps': 14},
+          'p16': {'home': 2, 'fps': 18}, 'p17': {'home': 6, 'fps': 18}}
+DIRS = 8
+
+
+def _walk_advance(p, kind):
+    """How far forward the body is, frame by frame, if the foot bearing the weight stays where it is on the
+    ground. The page moves the walker by exactly this, so feet plant instead of sliding."""
+    scale = person_scale(p)
+    h = random.Random(p['seed']).uniform(1.58, 1.74) * scale  # model_person's first draw: the same height
+    js = [mh.posed_joints(f'{kind}@{i}', h, ('l-ankle', 'r-ankle')) for i in range(FRAMES)]
+    out, x = [0.0], 0.0
+    for i in range(FRAMES):
+        a, b = js[i], js[(i + 1) % FRAMES]
+        # the weight is on the foot travelling backward under the body (the other is swinging forward)
+        side = max(('l-ankle', 'r-ankle'), key=lambda n: a[n].x - b[n].x)
+        x += a[side].x - b[side].x
+        out.append(round(x, 4))
+    return out  # FRAMES + 1 values: the last is one full stride
+
+
+def _places():
+    """Where people who come and go can be: hut doorways (and just inside), places to sit at the fire, and spots
+    where errands are run. A facing is one of the DIRS sprite directions (0 = +x, counting anticlockwise)."""
+    def facing(dx, dy):
+        return round(math.atan2(dy, dx) / (math.tau / DIRS)) % DIRS
+
+    huts = []
+    for h in HUTS:
+        d = math.hypot(h['x'], h['y'])
+        ux, uy = -h['x'] / d, -h['y'] / d  # toward the hearth
+        huts.append({'door': [round(h['x'] + ux * 2.0, 2), round(h['y'] + uy * 2.0, 2)],
+                     'inside': [round(h['x'] + ux * 0.8, 2), round(h['y'] + uy * 0.8, 2)], 'face': facing(ux, uy)})
+    seats = []
+    for deg in (0, 45, 135, 180, 270, 315):  # gaps between the people already at the fire
+        a = math.radians(deg)
+        seats.append({'at': [round(2.05 * math.cos(a), 2), round(2.05 * math.sin(a), 2)], 'face': facing(-math.cos(a), -math.sin(a))})
+    spots = [  # [x, y], what it faces, and whether they stoop (pick something up) or just stand a while
+        {'at': [1.8, -2.7], 'face': facing(0, -1), 'stoop': True},  # the woodpile
+        {'at': [-9.3, 0.8], 'face': facing(-1, -0.7), 'stoop': True},  # the spring (beside where the carrier fills up)
+        {'at': [2.5, 3.5], 'face': facing(0.3, 0.9), 'stoop': True},  # the baskets
+        {'at': [-4.0, 4.1], 'face': facing(-0.4, 0.8), 'stoop': False},  # the drying rack
+        {'at': [4.4, 1.3], 'face': facing(0.6, 0.9), 'stoop': False},  # watching the grinding
+        {'at': [3.6, -2.6], 'face': facing(1, -0.2), 'stoop': True},  # the spears
+    ]
+    return {'huts': huts, 'seats': seats, 'spots': spots, 'ring': 3.4}
+
+
+def _heights():
+    """Ground height on a 1 m grid round the camp, so the page can put a walking figure on the ground anywhere."""
+    n, x0 = 33, -16
+    return {'x0': x0, 'y0': x0, 'step': 1, 'n': n,
+            'z': [[round(terrain_height(x0 + i, x0 + j), 3) for i in range(n)] for j in range(n)]}
 
 
 def layout(rng):
@@ -941,6 +1171,25 @@ def layout(rng):
         it = {'sprite': p['name'], 'x': p['x'], 'y': p['y'], 'person': True}
         if 'chip' in p:
             it['chip'] = p['chip']
+        a = ANIM.get(p['name'])
+        if a and 'walk' in a:
+            (ax, ay), (bx, by) = a['walk']
+            it.update(x=ax, y=ay, frames=[f"{p['name']}_out{i}" for i in range(FRAMES)],
+                      framesBack=[f"{p['name']}_back{i}" for i in range(FRAMES)],
+                      walk={'a': [ax, ay, terrain_height(ax, ay)], 'b': [bx, by, terrain_height(bx, by)],
+                            'fps': a['fps'], 'advance': _walk_advance(p, a['kind'])},
+                      stand=[f"{p['name']}_standout", f"{p['name']}_standback"], turn=[f"{p['name']}_turn{k}" for k in (1, 2, 3)])
+        elif a:
+            it.update(frames=[f"{p['name']}_f{i}" for i in range(FRAMES)], fps=a['fps'])
+        mv = MOVERS.get(p['name'])
+        if mv:
+            n = p['name']
+            it.update(sprite=f'{n}_s0', mover={
+                'home': mv['home'], 'fps': mv['fps'], 'child': p['pose'].endswith('_child'),
+                'advance': _walk_advance(p, 'walk'),
+                'walk': [[f'{n}_w{k}_{i}' for i in range(FRAMES)] for k in range(DIRS)],
+                'stand': [f'{n}_s{k}' for k in range(DIRS)],
+                'sit': [[f'{n}_d{k}_{i}' for i in range(4)] for k in range(DIRS)]})
         items.append(it)
     for it in items:
         it['z'] = terrain_height(it['x'], it['y'])
@@ -953,9 +1202,14 @@ def main():
             sprites = json.load(f)['anchors']
     else:
         sprites = render_sprites()
-    proj = render_terrain(random.Random(77))
+    if '--sprites-only' in sys.argv:  # keep the last terrain render and its projection
+        with open(os.path.join(OUT, 'manifest.json')) as f:
+            proj = json.load(f)['projection']
+    else:
+        proj = render_terrain(random.Random(77))
     manifest = {'season': SEASON, 'ppm': PPM, 'scene': [SCENE_W, SCENE_H], 'spritePx': SPRITE_PX,
                 'projection': proj, 'anchors': sprites, 'items': layout(random.Random(3)),
+                'places': _places(), 'heights': _heights(),
                 'credits': 'Textures and models: Poly Haven (polyhaven.com), CC0. People: MakeHuman base mesh (makehumancommunity.org), CC0.'}
     with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
@@ -995,9 +1249,40 @@ def render_sprites():
     for p in PEOPLE:
         child = p['pose'].endswith('_child')
         pose = p['pose'].replace('_child', '')
+        role = {'D': 'huntmaster', 'T': 'elder'}.get(p.get('chip'))
         sprites[p['name']] = render_sprite(
-            p['name'], lambda mm, p=p, pose=pose, child=child: model_person(
-                random.Random(p['seed']), mm, tunic(p['tunic']), pose, 0.62 if child else 1.0, p['rot']), 0.9)
+            p['name'], lambda mm, p=p, pose=pose, child=child, role=role: model_person(
+                random.Random(p['seed']), mm, tunic(p['tunic']), pose, person_scale(p), p['rot'], role=role),
+            1.0 if role else 0.9)
+        a = ANIM.get(p['name'])
+        if not a:
+            continue
+        if 'walk' in a:
+            (ax, ay), (bx, by) = a['walk']
+            runs = [('out', _facing(ax, ay, bx, by)), ('back', _facing(bx, by, ax, ay))]
+        else:
+            runs = [('f', p['rot'])]
+        for tag, rot in runs:
+            for i in range(FRAMES):
+                n = f"{p['name']}_{tag}{i}"
+                sprites[n] = render_sprite(n, lambda mm, p=p, i=i, rot=rot: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), f"{a['kind']}@{i}", 1.0, rot), 0.9, PERSON_BORDER)
+        if 'walk' in a:  # standing at each end, and three steps of turning round from out to back
+            out = runs[0][1]
+            for n, rot in [('standout', out), ('standback', out + math.pi)] + [(f'turn{k}', out + k * math.pi / 4) for k in (1, 2, 3)]:
+                sprites[f"{p['name']}_{n}"] = render_sprite(f"{p['name']}_{n}", lambda mm, p=p, rot=rot: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), 'carrystand@0', 1.0, rot), 0.9, PERSON_BORDER)
+    for p in PEOPLE:
+        if p['name'] not in MOVERS:
+            continue
+        sc = person_scale(p)
+        for k in range(DIRS):
+            rot = k * math.tau / DIRS
+            jobs = [(f"{p['name']}_w{k}_{i}", f'walk@{i}') for i in range(FRAMES)]
+            jobs += [(f"{p['name']}_s{k}", 'stand')] + [(f"{p['name']}_d{k}_{i}", f'sitdown@{i}') for i in range(4)]
+            for n, pose in jobs:
+                sprites[n] = render_sprite(n, lambda mm, p=p, pose=pose, rot=rot, sc=sc: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), pose, sc, rot), 0.9, PERSON_BORDER)
     return sprites
 
 

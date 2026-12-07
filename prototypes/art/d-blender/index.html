@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prototype D: pre-rendered 3D sprites</title>
+<title>The camp at the cane spring</title>
 <style>
   body { margin: 0; background: #f4ecd8; font-family: Georgia, serif; color: #3a2a1a; }
   .frame { position: relative; width: min(100vw, 1000px); aspect-ratio: 1000 / 620; margin: 0 auto; overflow: hidden; }
@@ -29,9 +29,9 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const frame = document.getElementById('frame');
 const params = new URLSearchParams(location.search);
-// Hash names (#autumn, #e-spring) work in hosted viewers that drop query strings; ?season=&art= work locally.
+// Hash names (#autumn) work in hosted viewers that drop query strings; ?season= works locally.
 const hash = location.hash.slice(1);
-const season = params.get('season') || hash.replace(/^e-/, '') || 'spring';
+const season = params.get('season') || hash || 'spring';
 const base = `out/${season}/`;
 const m = await (await fetch(base + 'manifest.json')).json();
 const P = m.projection;
@@ -40,48 +40,302 @@ const project = (x, y, z) => [
   P.origin[1] + x * P.ex[1] + y * P.ey[1] + z * P.ez[1],
 ];
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
-// ?art=e swaps in generated images from ../e-generated/ (prototype E); any sprite not there yet falls back to D's.
-const artE = params.get('art') === 'e' || hash.startsWith('e-');
-const eBase = `../e-generated/${season}/`;
-const sizes = artE ? await (await fetch('../e-generated/sizes.json')).json() : {};
-const tryLoad = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-const names = [...new Set(m.items.map((i) => i.sprite))];
+const names = [...new Set(m.items.flatMap((i) => [i.sprite, ...(i.frames ?? []), ...(i.framesBack ?? []), ...(i.stand ?? []),
+  ...(i.turn ?? []), ...(i.mover ? [...i.mover.walk.flat(), ...i.mover.stand, ...i.mover.sit.flat()] : [])]))];
 const anchors = { ...m.anchors };
-const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => {
-  const e = artE ? await tryLoad(`${eBase}${n}.png`) : null;
-  if (!e) return [n, await load(`${base}${n}.png`)];
-  // Generated art: scale to the object's real width, anchored at its ground contact (bottom-centre, 85% down).
-  const w = sizes[n.replace(/\d+$/, '')] ?? sizes[n] ?? 200;
-  const h = (e.height / e.width) * w;
+// Animation frames come packed in one sheet (pack.py) when there is one, instead of hundreds of files.
+const sheetRes = await fetch(base + 'frames.json').catch(() => null);
+const sheet = sheetRes?.ok ? await sheetRes.json() : {};
+const sheetImg = Object.keys(sheet).length ? await load(base + 'frames.png') : null;
+function fromSheet(n) {
+  const [x, y, w, h, ax, ay] = sheet[n];
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d').drawImage(e, 0, 0, w, h);
-  anchors[n] = [w / 2, h * 0.85];
-  return [n, c];
-})));
-const terrain = (artE && (await tryLoad(`${eBase}terrain.png`))) || (await load(base + 'terrain.png'));
+  c.getContext('2d').drawImage(sheetImg, x, y, w, h, 0, 0, w, h);
+  anchors[n] = [ax, ay];
+  return c;
+}
+const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => [n, sheet[n] ? fromSheet(n) : await load(`${base}${n}.png`)])));
+const terrain = await load(base + 'terrain.png');
 
 const items = m.items.map((it) => ({ ...it, screen: project(it.x, it.y, it.z) }))
   .sort((a, b) => a.screen[1] - b.screen[1]); // painter's order: farther (higher on screen) first
+
+// Looping activities: a few people work for a while, then rest, each on their own irregular schedule, so
+// at any moment some are busy and some are still. A worker's busy spell is a whole number of loops, so it
+// always ends back on its resting frame.
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+function animate(it, t) {
+  const s = (it.st ??= { busy: false, start: t, until: t + rand(300, 7000) }); // all start at rest, staggered
+  const loop = (it.frames.length / it.fps) * 1000;
+  if (t >= s.until) {
+    s.busy = !s.busy; s.start = t;
+    s.until = t + (s.busy ? Math.round(rand(2, 9)) * loop : rand(2500, 11000));
+  }
+  if (!s.busy) return it.frames[0];
+  return it.frames[Math.floor(((t - s.start) / 1000) * it.fps) % it.frames.length];
+}
+
+// The ground, for putting a walking figure on it anywhere (a 1 m grid of heights from the render).
+const PL = m.places, HT = m.heights;
+function ground(x, y) {
+  const fx = clamp((x - HT.x0) / HT.step, 0, HT.n - 1.001), fy = clamp((y - HT.y0) / HT.step, 0, HT.n - 1.001);
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, z = HT.z;
+  return (z[j][i] * (1 - u) + z[j][i + 1] * u) * (1 - v) + (z[j + 1][i] * (1 - u) + z[j + 1][i + 1] * u) * v;
+}
+const place = (it, x, y) => { it.x = x; it.y = y; it.screen = project(x, y, ground(x, y)); };
+const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+// Facings are the 8 directions the sprites were rendered in: 0 = +x, counting anticlockwise in 45° steps.
+const dirOf = (dx, dy) => ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
+const turnDiff = (f, g) => ((g - f + 12) % 8) - 4; // -4..3 steps, the short way round
+const turnSteps = (f, g) => { const d = turnDiff(f, g); return Array.from({ length: Math.abs(d) }, (_, k) => (f + Math.sign(d) * (k + 1) + 8) % 8); };
+
+// Walking. The feet set the pace: each frame's advance (from the render) is how far the body moves while the
+// weight-bearing foot stays put, and the frame shown is picked by the distance covered, so steps plant at any
+// speed. A walk is a whole number of half strides (the stride stretched or squeezed a few per cent to fit),
+// starting and ending with the feet together (frame 4 or 12), and eases in and out instead of starting and
+// stopping dead.
+function startWalk(it, pts) {
+  const segs = []; let L = 0, p = [it.x, it.y];
+  for (const q of pts) { const l = dist(p, q); if (l > 1e-3) { segs.push({ p, q, l, at: L }); L += l; } p = q; }
+  return { segs, L, G: 0, g: 0, el: 0 };
+}
+function walkTick(it, w, gait, dt) {
+  const { advance, fps } = gait;
+  const N = advance.length - 1, stride = advance[N], half = stride / 2;
+  if (!w.segs.length) return { done: true, frame: 4, dir: null };
+  w.G ||= Math.max(1, Math.round(w.L / half)) * half;
+  w.el += dt;
+  const e = clamp(Math.min(0.35 + w.el / 600, 0.3 + (w.G - w.g) / (0.6 * stride)), 0.3, 1);
+  w.g = Math.min(w.G, w.g + (stride / N) * fps * e * (dt / 1000));
+  const d = (w.g / w.G) * w.L;
+  const s = w.segs.find((x) => d <= x.at + x.l) ?? w.segs[w.segs.length - 1];
+  const u = clamp((d - s.at) / s.l, 0, 1);
+  place(it, s.p[0] + (s.q[0] - s.p[0]) * u, s.p[1] + (s.q[1] - s.p[1]) * u);
+  const r = (w.g + advance[4]) % stride;
+  let f = 0;
+  while (f < N - 1 && advance[f + 1] <= r) f++;
+  return { done: w.g >= w.G, frame: f, dir: dirOf(s.q[0] - s.p[0], s.q[1] - s.p[1]) };
+}
+
+// The water carrier: to the spring and back, easing to a stop, standing a while, turning round on the spot.
+function carrier(it, t, dt) {
+  const W = it.walk;
+  const s = (it.cs ??= { q: [{ type: 'wait', ms: rand(500, 5000), spr: it.stand[0] }], back: false });
+  if (!s.q.length) {
+    const out = !s.back;
+    const turns = (out ? [0, 1, 2] : [2, 1, 0]).map((k) => ({ type: 'wait', ms: rand(110, 150), spr: it.turn[k] }));
+    s.q.push({ type: 'walk', to: out ? W.b : W.a, out }, { type: 'wait', ms: rand(1500, 9000), spr: it.stand[out ? 0 : 1] },
+      ...turns, { type: 'wait', ms: 200, spr: it.stand[out ? 1 : 0] });
+    s.back = out;
+  }
+  const a = s.q[0];
+  a.t0 ??= t;
+  let name = a.spr, done;
+  if (a.type === 'walk') {
+    a.w ??= startWalk(it, [a.to]);
+    const r = walkTick(it, a.w, W, dt);
+    name = (a.out ? it.frames : it.framesBack)[r.frame];
+    done = r.done;
+  } else done = t - a.t0 >= a.ms;
+  if (done) s.q.shift();
+  return name;
+}
+
+// People who come and go. The camp has a mood: by day they run errands (the woodpile, the spring, the
+// baskets, the drying rack), call at each other's huts and go home a while; every so often the camp gathers
+// and they come and sit at the fire, then drift off again once it breaks up. Paths bend round the fire.
+const mood = { kind: 'day', until: 0 };
+function tickMood(t) {
+  if (!mood.until) mood.until = t + 25000; // the first gathering comes soon, so it is seen
+  if (t < mood.until) return;
+  mood.kind = mood.kind === 'day' ? 'gather' : 'day';
+  mood.until = t + (mood.kind === 'gather' ? rand(40000, 60000) : rand(60000, 90000));
+}
+const taken = { seat: new Set(), spot: new Set() };
+function route(a, b) {
+  const R = PL.ring, near = R + 0.05;
+  const ab = [b[0] - a[0], b[1] - a[1]], l2 = ab[0] ** 2 + ab[1] ** 2;
+  const k = l2 ? clamp(-(a[0] * ab[0] + a[1] * ab[1]) / l2, 0, 1) : 0;
+  if (Math.hypot(a[0] + ab[0] * k, a[1] + ab[1] * k) >= R - 0.4) return [b]; // clear of the fire
+  const ang = (p) => Math.atan2(p[1], p[0]), ring = (th) => [R * Math.cos(th), R * Math.sin(th)];
+  const ra = Math.hypot(...a), rb = Math.hypot(...b);
+  const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+  const gap = wrap(ang(b) - ang(a)), s = gap >= 0 ? 1 : -1;
+  const ta = ra > near ? Math.acos(R / ra) : 0, tb = rb > near ? Math.acos(R / rb) : 0; // join and leave on tangents
+  const span = Math.max(0, Math.abs(gap) - ta - tb), t0 = ang(a) + s * ta;
+  const pts = ra > near ? [] : [ring(ang(a))];
+  const n = Math.max(1, Math.ceil(span / 0.35));
+  for (let i = 0; i <= n; i++) pts.push(ring(t0 + (s * span * i) / n));
+  pts.push(b);
+  return pts;
+}
+function plan(it, s) {
+  const mv = it.mover, q = s.q;
+  let here = [it.x, it.y], face = s.face;
+  const turn = (to) => { if (to !== face) q.push({ type: 'turn', to }); face = to; };
+  const goTo = (to) => { // straight runs, stopping to turn where the path bends a quarter turn or more
+    let run = [], p = here;
+    for (const pt of route(here, to)) {
+      if (dist(p, pt) < 0.05) continue;
+      const d = dirOf(pt[0] - p[0], pt[1] - p[1]);
+      if (!run.length) turn(d);
+      else if (Math.abs(turnDiff(face, d)) >= 2) { q.push({ type: 'walk', pts: run }); run = []; turn(d); }
+      face = d; run.push(pt); p = pt;
+    }
+    if (run.length) q.push({ type: 'walk', pts: run });
+    here = to;
+  };
+  const wait = (a, b) => q.push({ type: 'wait', ms: rand(a, b) });
+  if (mood.kind === 'gather' && Math.random() < 0.85) {
+    const free = PL.seats.map((_, i) => i).filter((i) => !taken.seat.has(i));
+    if (free.length) {
+      const i = free.reduce((b, j) => (dist(here, PL.seats[j].at) < dist(here, PL.seats[b].at) ? j : b));
+      taken.seat.add(i);
+      goTo(PL.seats[i].at); turn(PL.seats[i].face);
+      q.push({ type: 'sit' }, { type: 'do', f: () => taken.seat.delete(i) });
+      wait(300, 1500);
+      return;
+    }
+  }
+  const r = Math.random();
+  if (r < 0.35) { // home a while
+    const h = PL.huts[mv.home];
+    goTo(h.door); turn((h.face + 4) % 8); q.push({ type: 'walk', pts: [h.inside] });
+    q.push({ type: 'hide', ms: rand(6000, 20000) }, { type: 'turn', to: h.face }, { type: 'walk', pts: [h.door] });
+    wait(400, 2500);
+  } else if (r < 0.8) { // an errand
+    const free = PL.spots.map((_, i) => i).filter((i) => !taken.spot.has(i) && dist(here, PL.spots[i].at) > 1);
+    const i = free[Math.floor(Math.random() * free.length)];
+    if (i === undefined) { wait(1500, 4000); return; }
+    const sp = PL.spots[i];
+    taken.spot.add(i);
+    goTo(sp.at); turn(sp.face);
+    q.push(sp.stoop ? { type: 'stoop', ms: rand(1800, 4500) } : { type: 'wait', ms: rand(3000, 8000) });
+    q.push({ type: 'do', f: () => taken.spot.delete(i) });
+    wait(300, 1800);
+  } else { // calling at someone's hut
+    const others = PL.huts.filter((_, i) => i !== mv.home);
+    const h = others[Math.floor(Math.random() * others.length)];
+    goTo(h.door); turn((h.face + 4) % 8);
+    wait(4000, 10000);
+  }
+}
+function mover(it, t, dt) {
+  const mv = it.mover;
+  const s = (it.ms ??= (() => {
+    const st = { face: dirOf(-it.x, -it.y), q: [] };
+    if (mv.home === 0) { // starts at home, and comes out
+      const h = PL.huts[mv.home];
+      place(it, ...h.inside); st.face = h.face;
+      st.q.push({ type: 'hide', ms: rand(2000, 9000) }, { type: 'walk', pts: [h.door] });
+    } else st.q.push({ type: 'wait', ms: rand(1000, 7000) });
+    return st;
+  })());
+  if (!s.q.length) plan(it, s);
+  const a = s.q[0];
+  a.t0 ??= t;
+  const el = t - a.t0;
+  let name = mv.stand[s.face], done = false;
+  switch (a.type) {
+    case 'turn': {
+      a.steps ??= turnSteps(s.face, a.to);
+      const i = Math.floor(el / 120);
+      if (i >= a.steps.length) { done = true; s.face = a.to; } else name = mv.stand[a.steps[i]];
+      break;
+    }
+    case 'walk': {
+      a.w ??= startWalk(it, a.pts);
+      const r = walkTick(it, a.w, mv, dt);
+      if (r.dir !== null) s.face = r.dir;
+      done = r.done;
+      name = done ? mv.stand[s.face] : mv.walk[s.face][r.frame];
+      break;
+    }
+    case 'wait': done = el >= a.ms; break;
+    case 'hide': done = el >= a.ms; break;
+    case 'stoop': { // bend down, pick at something, straighten up
+      const k = 450, f = el < k ? (el / k) * 3 : el > a.ms - k ? ((a.ms - el) / k) * 3 : 2;
+      name = mv.sit[s.face][clamp(Math.floor(f), 0, 2)];
+      done = el >= a.ms;
+      break;
+    }
+    case 'sit': { // sit until the gathering breaks up, then linger a little and get up
+      const k = 700;
+      if (mood.kind !== 'gather' && !a.leave) a.leave = t + rand(0, 8000);
+      let f = Math.min(3, (el / k) * 4);
+      if (a.leave && t >= a.leave) { a.up ??= t; f = 3 - ((t - a.up) / k) * 4; done = t - a.up >= k; }
+      if (!done) name = mv.sit[s.face][clamp(Math.floor(f), 0, 3)];
+      break;
+    }
+    case 'do': a.f(); done = true; break;
+  }
+  if (done) s.q.shift();
+  // fading into (and out of) the dark of their own doorway
+  it.alpha = a.type === 'hide' ? 0 : clamp((dist([it.x, it.y], PL.huts[mv.home].inside) - 0.15) / 0.9, 0, 1);
+  return name;
+}
+let prevT = 0;
+function frameOf(it, t, dt) {
+  if (it.mover) return mover(it, t, dt);
+  if (it.walk) return carrier(it, t, dt);
+  return it.frames ? animate(it, t) : it.sprite;
+}
 const hearth = items.find((i) => i.sprite === 'hearth').screen;
+// Smoke: soft-edged puffs released irregularly from slightly different spots, each with its own rise,
+// growth, drift and swirl, so the plume frays, bends with a light breeze and breaks up instead of
+// standing as a column of discs.
 const smoke = [];
+let smokeT = 0;
+let gust = 0;
+function drawSmoke(t) {
+  const dt = Math.min(100, t - smokeT);
+  smokeT = t;
+  gust = 0.35 + Math.sin(t / 5300) * 0.25 + Math.sin(t / 1900) * 0.12; // the breeze rises and falls
+  if (smoke.length < 70 && Math.random() < dt * (0.012 + 0.01 * Math.sin(t / 2300))) {
+    smoke.push({ x: hearth[0] + rand(-9, 9), y: hearth[1] - rand(30, 48), r: rand(4, 9), grow: rand(0.012, 0.03),
+                 rise: rand(0.035, 0.07), vx: rand(-0.012, 0.012), ph: rand(0, 6.3), life: 0, max: rand(5000, 9000),
+                 tone: Math.round(rand(150, 215)), peak: rand(0.16, 0.3), sx: rand(0.8, 1.35) });
+  }
+  for (const p of smoke) {
+    p.life += dt;
+    const k = Math.min(1, p.life / p.max);
+    p.y -= p.rise * dt * (1 - k * 0.5); // slows as it cools
+    p.x += (p.vx + gust * 0.03 * k + Math.sin(t / 900 + p.ph) * 0.01 * k) * dt;
+    p.r += p.grow * dt;
+    const a = p.peak * Math.min(1, k * 6) * (1 - k) ** 1.6; // fades in, then thins away
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+    g.addColorStop(0, `rgba(${p.tone},${p.tone - 4},${p.tone - 10},${a})`);
+    g.addColorStop(0.55, `rgba(${p.tone},${p.tone - 4},${p.tone - 10},${a * 0.5})`);
+    g.addColorStop(1, `rgba(${p.tone},${p.tone - 4},${p.tone - 10},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * p.sx, p.r, Math.sin(p.ph + t / 3000) * 0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let i = smoke.length; i--;) if (smoke[i].life >= smoke[i].max) smoke.splice(i, 1);
+}
 
 // Live flames: tongues of fire that rise, sway, shrink and cool from yellow to red, plus the odd spark.
 // 56 canvas px is a metre here; the fire stands about 0.7 m.
+// Time-based (not per frame), so it runs at the same lazy pace on any screen.
 const flames = [];
 const sparks = [];
+let lastT = 0;
+let owed = 0;
 function drawFlames(t, [hx, hy]) {
   const base = hy - 14;
-  for (let i = 0; i < 2; i++) {
+  const dt = Math.min(100, t - lastT);
+  lastT = t;
+  for (owed += dt * 0.07; owed >= 1; owed--) { // about 70 tongues a second
     flames.push({ x: hx + (Math.random() - 0.5) * 26, y: base + (Math.random() - 0.5) * 6, life: 0,
-                  max: 24 + Math.random() * 22, w: 3.5 + Math.random() * 4, ph: Math.random() * 6 });
+                  max: 750 + Math.random() * 650, w: 3.5 + Math.random() * 4, ph: Math.random() * 6 });
   }
-  if (Math.random() < 0.06) sparks.push({ x: hx + (Math.random() - 0.5) * 16, y: base - 10, vx: (Math.random() - 0.5) * 0.8, vy: -1.6 - Math.random(), life: 0 });
+  if (Math.random() < dt * 0.002) sparks.push({ x: hx + (Math.random() - 0.5) * 16, y: base - 10, vx: (Math.random() - 0.5) * 0.4, vy: -0.8 - Math.random() * 0.5, life: 0 });
   ctx.globalCompositeOperation = 'lighter';
   for (const f of flames) {
-    f.life++;
+    f.life += dt;
     const k = Math.min(1, f.life / f.max); // 0 at the embers, 1 at the tip
     const y = f.y - k * 52;
-    const x = f.x + Math.sin(t / 120 + f.ph + k * 3) * 4 * k + (hx - f.x) * k * 0.6; // lean in toward the middle
+    const x = f.x + Math.sin(t / 420 + f.ph + k * 2.5) * 4 * k + (hx - f.x) * k * 0.6; // lean in toward the middle
     const w = Math.max(0.5, f.w * (1 - k * 0.8));
     const r = 255, g = Math.round(220 - k * 170), b = Math.round(90 - k * 80);
     const grad = ctx.createRadialGradient(x, y, 0, x, y, w * 1.6);
@@ -91,26 +345,86 @@ function drawFlames(t, [hx, hy]) {
     ctx.beginPath(); ctx.ellipse(x, y, w, w * 2.6, 0, 0, Math.PI * 2); ctx.fill();
   }
   for (const s of sparks) {
-    s.life++; s.x += s.vx + Math.sin(s.life / 6) * 0.3; s.y += s.vy; s.vy *= 0.99;
-    ctx.fillStyle = `rgba(255,${200 - s.life * 2},80,${Math.max(0, 1 - s.life / 60)})`;
+    s.life += dt / 16; s.x += (s.vx + Math.sin(s.life / 10) * 0.2) * dt / 16; s.y += (s.vy * dt) / 16; s.vy *= 0.995;
+    ctx.fillStyle = `rgba(255,${Math.max(0, 200 - s.life * 2)},80,${Math.max(0, 1 - s.life / 90)})`;
     ctx.fillRect(s.x, s.y, 2, 2);
   }
   ctx.globalCompositeOperation = 'source-over';
-  while (flames.length && flames[0].life >= flames[0].max) flames.shift();
-  while (sparks.length && sparks[0].life > 60) sparks.shift();
+  for (let i = flames.length; i--;) if (flames[i].life >= flames[i].max) flames.splice(i, 1);
+  while (sparks.length && sparks[0].life > 90) sparks.shift();
 }
 
+// Drawing. Most of the scene never moves, so it is painted once into a backdrop (terrain, huts, trees, rocks,
+// stores). Each frame copies the backdrop, then repaints only the patches where something moves (people, the
+// hearth and its flames): bare ground first, then everything in the patch in painter's order.
+for (const n of Object.keys(imgs)) { // crop each picture to what shows: most of a 512 px sprite is empty
+  if (sheet[n]) continue;
+  const im = imgs[n], w = im.width, h = im.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+  const a = cx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 20) { // fainter than this is render noise
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) continue;
+  const pad = 48; // keep the faint outer edge of soft shadows, so they fade out instead of ending in a hard line
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  const t = document.createElement('canvas'); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1;
+  t.getContext('2d').drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
+  imgs[n] = t; anchors[n] = [anchors[n][0] - x0, anchors[n][1] - y0];
+}
+const moves = (it) => it.person || it.sprite === 'hearth';
+const rectOf = (it, name, bob = 0) => {
+  const [ax, ay] = anchors[name], im = imgs[name];
+  const r = [it.screen[0] - ax, it.screen[1] - ay + bob, im.width, im.height];
+  if (it.sprite === 'hearth') { r[1] -= 160; r[3] += 160; } // the flames and sparks rise above the stones
+  return r;
+};
+const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+const still = items.filter((it) => !moves(it)).map((it) => ({ it, r: rectOf(it, it.sprite) }));
+const backdrop = document.createElement('canvas');
+backdrop.width = canvas.width; backdrop.height = canvas.height;
+{
+  const b = backdrop.getContext('2d');
+  b.drawImage(terrain, 0, 0);
+  for (const { it } of still) { const [ax, ay] = anchors[it.sprite]; b.drawImage(imgs[it.sprite], it.screen[0] - ax, it.screen[1] - ay); }
+}
+const movers = items.filter(moves);
 function draw(t) {
-  ctx.drawImage(terrain, 0, 0);
-  for (const it of items) {
-    const img = imgs[it.sprite];
-    const [ax, ay] = anchors[it.sprite];
-    const bob = it.person ? Math.sin(t / 600 + it.x) * 1.2 : 0;
-    ctx.drawImage(img, it.screen[0] - ax, it.screen[1] - ay + bob);
+  ctx.drawImage(backdrop, 0, 0);
+  const dt = Math.min(100, t - (prevT || t));
+  prevT = t;
+  tickMood(t);
+  const list = movers.map((it) => {
+    const name = frameOf(it, t, dt);
+    const bob = it.person && !it.frames && !it.mover ? Math.sin(t / 900 + it.x) * 1.0 : 0; // breathing, for those standing still
+    return { it, name, bob, r: rectOf(it, name, bob), y: it.screen[1] };
+  });
+  // Where anything moves, start again from the bare ground and paint everything there exactly once, back
+  // to front (still things too), so huts and trees hide those behind them and no shadow is painted twice.
+  ctx.save();
+  ctx.beginPath();
+  for (const { r } of list) {
+    const x = Math.max(0, Math.floor(r[0])), y = Math.max(0, Math.floor(r[1]));
+    const w = Math.min(canvas.width, Math.ceil(r[0] + r[2])) - x, h = Math.min(canvas.height, Math.ceil(r[1] + r[3])) - y;
+    if (w > 0 && h > 0) { ctx.rect(x, y, w, h); ctx.drawImage(terrain, x, y, w, h, x, y, w, h); }
+  }
+  ctx.clip();
+  const dirty = list.map((d) => d.r);
+  for (const s of still) if (dirty.some((r) => overlap(s.r, r))) list.push({ it: s.it, name: s.it.sprite, bob: 0, r: s.r, y: s.it.screen[1] });
+  list.sort((a, b) => a.y - b.y);
+  for (const { it, name, bob } of list) {
+    if (it.alpha === 0) continue;
+    ctx.globalAlpha = it.alpha ?? 1;
+    const [ax, ay] = anchors[name];
+    ctx.drawImage(imgs[name], it.screen[0] - ax, it.screen[1] - ay + bob);
+    ctx.globalAlpha = 1;
     if (it.sprite === 'hearth') drawFlames(t, it.screen); // in painter's order, so people in front hide it
   }
+  ctx.restore();
   // Fire glow + rising smoke: cheap runtime effects layered over the static sprites.
-  const flicker = 0.75 + Math.sin(t / 90) * 0.1 + Math.sin(t / 37) * 0.07;
+  const flicker = 0.75 + Math.sin(t / 260) * 0.1 + Math.sin(t / 110) * 0.06;
   const g = ctx.createRadialGradient(hearth[0], hearth[1] - 20, 5, hearth[0], hearth[1] - 20, 260);
   g.addColorStop(0, `rgba(255,170,80,${0.28 * flicker})`);
   g.addColorStop(1, 'rgba(255,150,60,0)');
@@ -118,15 +432,10 @@ function draw(t) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillRect(hearth[0] - 260, hearth[1] - 280, 520, 520);
   ctx.globalCompositeOperation = 'source-over';
-  if (smoke.length < 40 && Math.random() < 0.15) smoke.push({ x: hearth[0], y: hearth[1] - 50, r: 8, a: 0.35 });
-  for (const s of smoke) {
-    s.y -= 1.1; s.x += 0.5 + Math.sin(s.y / 30) * 0.4; s.r += 0.35; s.a *= 0.988;
-    ctx.fillStyle = `rgba(210,205,195,${s.a})`;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
-  }
-  while (smoke.length && smoke[0].a < 0.02) smoke.shift();
+  drawSmoke(t);
   requestAnimationFrame(draw);
 }
+window.camp = { items, mood }; // for inspection from the console
 requestAnimationFrame(draw);
 
 // HTML overlays (the game's existing portrait chips and labels sit on top of any art style).
@@ -140,12 +449,13 @@ function overlay(html, cls, p, dy = 0) {
 }
 const people = items.filter((i) => i.person);
 const chip = (c) => people.find((p) => p.chip === c) ?? people.find((p) => p.sprite === { D: 'person_spear', T: 'person1' }[c]);
-overlay('<b>D</b><span>Du</span>', 'chip', chip('D').screen, -34);
-overlay('<b>T</b><span>Taaarar</span>', 'chip', chip('T').screen, -34);
+const above = (it) => [it.screen[0], it.screen[1] - anchors[it.sprite][1] - 6]; // just over the head (or spear tip)
+overlay('<b>D</b><span>Du</span>', 'chip', above(chip('D')));
+overlay('<b>T</b><span>Taaarar</span>', 'chip', above(chip('T')));
 const reeds = items.find((i) => i.sprite === 'reeds');
 overlay('the cane spring', 'label', reeds.screen, 10);
 document.getElementById('seasons').innerHTML = ['spring', 'autumn', 'winter']
-  .map((s) => `<button data-h="${artE ? 'e-' : ''}${s}">${s}</button>`).join('');
+  .map((s) => `<button data-h="${s}">${s}</button>`).join('');
 for (const b of document.querySelectorAll('#seasons button')) {
   b.onclick = () => { location.hash = b.dataset.h; location.reload(); };
 }
