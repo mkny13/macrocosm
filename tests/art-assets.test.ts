@@ -23,8 +23,8 @@ function readWebpDimensions(filePath: string): { width: number; height: number }
   expect(buf.subarray(8, 12).toString('ascii')).toBe('WEBP');
   const chunk = buf.subarray(12, 16).toString('ascii');
   if (chunk === 'VP8X') {
-    const width = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
-    const height = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+    const width = 1 + ((buf[24] ?? 0) | ((buf[25] ?? 0) << 8) | ((buf[26] ?? 0) << 16));
+    const height = 1 + ((buf[27] ?? 0) | ((buf[28] ?? 0) << 8) | ((buf[29] ?? 0) << 16));
     return { width, height };
   }
   if (chunk === 'VP8 ') {
