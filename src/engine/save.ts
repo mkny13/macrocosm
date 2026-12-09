@@ -145,12 +145,22 @@ function migrateClaims(raw: unknown): unknown {
   return g;
 }
 
+/** Saves from before the chief aged: a middle-aged chief in decent health, one reign from turn 0. No rng draw. */
+function migrateChief(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g) return g;
+  if (!g.chief) g.chief = { age: 34, health: 75, reignStart: 0 };
+  if (!g.reigns) g.reigns = [{ name: g.leaderName, from: 0 }];
+  return g;
+}
+
 export const MIGRATIONS: readonly SaveMigration[] = [
   migrateV3Defaults,
   migrateClans,
   migrateRival,
   migrateVoices,
   migrateClaims,
+  migrateChief,
 ];
 
 /**

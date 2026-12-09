@@ -37,6 +37,7 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
+import { answerSuccession, chiefRng } from './succession.ts';
 import {
   endThread,
   openClanThreads,
@@ -131,6 +132,9 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
   }
   state.tribeName = `the ${makeName(rng)} people`;
   state.leaderName = makeName(rng);
+  const chiefRoll = chiefRng(seed, -1, 0);
+  state.chief = { age: chiefRoll.int(28, 38), health: chiefRoll.int(70, 90), reignStart: 0 };
+  state.reigns = [{ name: state.leaderName, from: 0 }];
   const backstoryFlag = rng.pick([...BACKSTORY_FLAGS]);
   state.flags.push(backstoryFlag);
   for (const office of STARTING_OFFICES) {
@@ -179,6 +183,7 @@ function workingCopy(prev: GameState): GameState {
 /** What the chief may still do while a coup crisis stands. */
 const CRISIS_OK: ReadonlySet<Action['type']> = new Set([
   'answerCrisis',
+  'answerSuccession',
   'record',
   'acknowledgeTriumph',
 ]);
@@ -201,7 +206,8 @@ export function reduce(prev: GameState, action: Action): GameState {
 /** Mutate `state` (a working copy) for one action. Returns false if the action is invalid. */
 function applyAction(state: GameState, rng: Rng, action: Action): boolean {
   // A coup in the night comes first: nothing that spends time or settles other matters (#259).
-  if (state.pending.some((p) => p.crisis) && !CRISIS_OK.has(action.type)) return false;
+  if (state.pending.some((p) => p.crisis || p.succession) && !CRISIS_OK.has(action.type))
+    return false;
   switch (action.type) {
     case 'order': {
       const { order } = action;
@@ -317,6 +323,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
     }
     case 'answerCrisis':
       if (!answerCrisis(state, rng, action.instanceId, action.choice)) return false;
+      break;
+    case 'answerSuccession':
+      if (!answerSuccession(state, action.instanceId, action.speakFor)) return false;
       break;
     case 'endSeason':
       endSeason(state, rng);

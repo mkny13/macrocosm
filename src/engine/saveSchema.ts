@@ -159,6 +159,13 @@ export const pendingSchema = z.object({
       turnedId: z.string().optional(),
     })
     .optional(),
+  succession: z
+    .object({
+      deadName: z.string(),
+      cause: z.enum(['age', 'illness', 'wounds']),
+      candidates: z.array(z.object({ name: z.string(), backerId: z.string().optional() })),
+    })
+    .optional(),
   parley: z
     .object({
       clanId: z.string(),
@@ -431,6 +438,24 @@ export const gameStateSchema = z.object({
   era: eraSchema,
   tribeName: z.string(),
   leaderName: z.string(),
+  chief: z
+    .object({
+      age: z.number().int(),
+      health: z.number().int(),
+      reignStart: z.number().int(),
+      injuredAt: z.number().int().optional(),
+    })
+    .optional(),
+  reigns: z
+    .array(
+      z.object({
+        name: z.string(),
+        from: z.number().int(),
+        to: z.number().int().optional(),
+        cause: z.enum(['age', 'illness', 'wounds']).optional(),
+      }),
+    )
+    .optional(),
   resources: resourcesSchema,
   believed: resourcesSchema,
   world: worldStateSchema,

@@ -1,0 +1,157 @@
+import { SUCCESSION_LINES } from '../content/index.ts';
+import { byId, living, makeName } from './characters.ts';
+import { crisisPending } from './crisis.ts';
+import { log } from './log.ts';
+import { Rng } from './rng.ts';
+import type { Character, DeathCause, GameState, Pending } from './types.ts';
+
+export const SUCCESSION_BRIEFING_ID = 'succession';
+
+/** A wound counts as the cause of death for this many turns. */
+const WOUND_WINDOW = 4;
+/** An injury (a set-piece wound) costs this much health. */
+const WOUND_COST = 20;
+
+/** The chief's life draws from its own stream so `state.rng` and replay order are untouched. */
+export function chiefRng(seed: number, turn: number, salt: number): Rng {
+  return Rng.fromSeed(
+    (seed ^ 0x63686965 ^ Math.imul(turn + 1, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b)) | 0,
+  );
+}
+
+const fillLine = (t: string, vars: Record<string, string>) =>
+  t.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+
+export function successionPending(state: GameState): Pending | undefined {
+  return state.pending.find((p) => p.briefingId === SUCCESSION_BRIEFING_ID && p.succession);
+}
+
+/** The chief is hurt in a set piece: health drops and the wound is remembered. */
+export function wound(state: GameState): void {
+  if (!state.chief) return;
+  state.chief.health = Math.max(0, state.chief.health - WOUND_COST);
+  state.chief.injuredAt = state.turn;
+}
+
+/** The winter beat: a year older, and past forty the body starts to wear. */
+export function ageChief(state: GameState): void {
+  const chief = state.chief;
+  if (!chief) return;
+  const rng = chiefRng(state.seed, state.turn, 1);
+  chief.age += 1;
+  if (chief.age > 40) {
+    chief.health = Math.max(0, chief.health - (rng.int(0, 3) + Math.floor((chief.age - 40) / 5)));
+  }
+}
+
+/** Every season: a chief in poor health mends a little if the band ate well. */
+export function recoverChief(state: GameState): void {
+  const chief = state.chief;
+  if (chief && chief.health < 60 && state.resources.food > 0) chief.health += 1;
+}
+
+/** Chance per mille that the chief dies this season. Integers only. */
+export function deathChance(chief: { age: number; health: number }): number {
+  return Math.max(0, chief.age - 45) * 2 + Math.max(0, 40 - chief.health) * 3;
+}
+
+function causeOf(state: GameState): DeathCause {
+  const chief = state.chief!;
+  if (chief.injuredAt !== undefined && state.turn - chief.injuredAt <= WOUND_WINDOW)
+    return 'wounds';
+  return chief.age >= 55 ? 'age' : 'illness';
+}
+
+function freshName(rng: Rng, taken: string[]): string {
+  let name = makeName(rng);
+  for (let i = 0; i < 20 && taken.includes(name); i++) name = makeName(rng);
+  return name;
+}
+
+/** One draw a season, after the coup check. May open the succession matter. */
+export function deathRoll(state: GameState): void {
+  const chief = state.chief;
+  if (!chief || state.status.kind !== 'playing') return;
+  const rng = chiefRng(state.seed, state.turn, 2);
+  const roll = rng.int(0, 999);
+  if (successionPending(state) || crisisPending(state)) return;
+  if (roll >= deathChance(chief)) return;
+  const cause = causeOf(state);
+  const deadName = state.leaderName;
+  log(state, 'season', fillLine(SUCCESSION_LINES.deaths[cause], { dead: deadName }));
+  const reign = state.reigns?.[state.reigns.length - 1];
+  if (reign && reign.to === undefined) {
+    reign.to = state.turn;
+    reign.cause = cause;
+  }
+  const backers = [...living(state)]
+    .sort((a, b) => b.power - a.power || a.id.localeCompare(b.id))
+    .slice(0, 3);
+  const names: string[] = [deadName];
+  const candidates: { name: string; backerId?: string }[] = [];
+  for (const b of backers) {
+    const name = freshName(rng, names);
+    names.push(name);
+    candidates.push({ name, backerId: b.id });
+  }
+  while (candidates.length < 2) {
+    const name = freshName(rng, names);
+    names.push(name);
+    candidates.push({ name });
+    log(state, 'court', fillLine(SUCCESSION_LINES.elders, { name }));
+  }
+  state.pending.push({
+    briefingId: SUCCESSION_BRIEFING_ID,
+    instanceId: `b${state.nextId++}`,
+    turn: state.turn,
+    succession: { deadName, cause, candidates },
+  });
+}
+
+/** The band acclaims a successor; you play on as them. False for an unknown matter or choice. */
+export function answerSuccession(
+  state: GameState,
+  instanceId: string,
+  speakFor: number | null,
+): boolean {
+  const p = state.pending.find((x) => x.instanceId === instanceId);
+  const matter = p?.succession;
+  if (!p || !matter || p.briefingId !== SUCCESSION_BRIEFING_ID) return false;
+  const { candidates } = matter;
+  const rng = chiefRng(state.seed, state.turn, 3);
+  if (
+    speakFor !== null &&
+    !(Number.isInteger(speakFor) && speakFor >= 0 && speakFor < candidates.length)
+  )
+    return false;
+  if (speakFor !== null) {
+    log(state, 'court', fillLine(SUCCESSION_LINES.household, { name: candidates[speakFor]!.name }));
+  } else {
+    log(state, 'court', SUCCESSION_LINES.aside);
+  }
+  const power = (id?: string): number => {
+    const c: Character | undefined = id ? byId(state, id) : undefined;
+    return c?.alive ? c.power : 0;
+  };
+  const picked = rng.weighted(
+    candidates.map((c, i) => ({
+      item: i,
+      weight: 10 + power(c.backerId) + (speakFor === i ? 25 : 0),
+    })),
+  );
+  const winner = candidates[picked ?? 0]!;
+  const backer = winner.backerId ? byId(state, winner.backerId) : undefined;
+  state.leaderName = winner.name;
+  state.chief = { age: rng.int(20, 32), health: rng.int(80, 95), reignStart: state.turn };
+  state.reigns = [...(state.reigns ?? []), { name: winner.name, from: state.turn }];
+  log(
+    state,
+    'court',
+    backer
+      ? fillLine(SUCCESSION_LINES.acclaimedBacked, { name: winner.name, backer: backer.name })
+      : fillLine(SUCCESSION_LINES.acclaimedElders, { name: winner.name }),
+    backer?.id,
+  );
+  state.pending = state.pending.filter((x) => x.instanceId !== instanceId);
+  return true;
+}

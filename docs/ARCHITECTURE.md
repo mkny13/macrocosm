@@ -15,6 +15,7 @@ src/
     lifecycle.ts    Single owner for character lifecycle (removeCharacter, appointCandidate, createAppointmentPending, reassignDeadBackers)
     season.ts       endSeason pipeline, checkSetPieces, arrivals, resolveOrders, upkeep, threats, census, checkEnd
     court.ts        Court politics, fatigue/burnout, load decay, whispers, plotting, and coups (court)
+    succession.ts   The chief ages and dies; the band acclaims a successor (ageChief, deathRoll, answerSuccession; #395)
     briefings.ts    Condition matching, briefing eligibility, drawBriefings, presenterOf
     log.ts          Shared log helper, season/turn constants
     places.ts       World of named places: initWorld, revealPlace (truth → believed), getRoutes, getNeighbors

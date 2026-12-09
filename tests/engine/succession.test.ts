@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import {
+  endSeason,
+  type GameState,
+  hashState,
+  newGame,
+  reduce,
+  successionPending,
+  upgradeSave,
+} from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
+
+/** Play seasons (ending each) until a succession matter opens, forcing a frail old chief. */
+function dyingState(seed: number): GameState {
+  let s = newGame(seed);
+  s.chief = { age: 70, health: 5, reignStart: 0 };
+  for (let i = 0; i < 40 && !successionPending(s) && s.status.kind === 'playing'; i++) {
+    s = reduce(s, { type: 'endSeason' });
+  }
+  return s;
+}
+
+describe('chief succession', () => {
+  it('a new game rolls an age and hidden health', () => {
+    const s = newGame(3);
+    expect(s.chief!.age).toBeGreaterThanOrEqual(28);
+    expect(s.chief!.age).toBeLessThanOrEqual(38);
+    expect(s.chief!.health).toBeGreaterThanOrEqual(70);
+    expect(s.chief!.health).toBeLessThanOrEqual(90);
+    expect(s.reigns).toHaveLength(1);
+    expect(s.reigns![0]!.name).toBe(s.leaderName);
+  });
+
+  it('(a) age goes up once per year, at the winter beat', () => {
+    const s = newGame(5);
+    s.chief!.health = 100;
+    const start = s.chief!.age;
+    const rng = Rng.fromState(s.rng);
+    for (let i = 0; i < 8; i++) {
+      s.pending = [];
+      endSeason(s, rng);
+      if (s.status.kind !== 'playing' || successionPending(s)) break;
+    }
+    if (s.status.kind === 'playing' && s.turn >= 8) expect(s.chief!.age).toBe(start + 2);
+    expect(s.chief!.age).toBeGreaterThanOrEqual(start);
+    expect(s.chief!.age).toBeLessThanOrEqual(start + 2);
+  });
+
+  it('(b) a frail old chief dies and a succession matter opens with 2-3 candidates', () => {
+    const s = dyingState(11);
+    const p = successionPending(s)!;
+    expect(p.briefingId).toBe('succession');
+    const c = p.succession!.candidates;
+    expect(c.length).toBeGreaterThanOrEqual(2);
+    expect(c.length).toBeLessThanOrEqual(3);
+    const backers = c.map((x) => x.backerId).filter(Boolean);
+    expect(new Set(backers).size).toBe(backers.length);
+    expect(s.reigns![0]!.to).toBeDefined();
+    expect(s.status.kind).toBe('playing');
+  });
+
+  it('(c) endSeason is rejected while the matter stands', () => {
+    const s = dyingState(11);
+    expect(reduce(s, { type: 'endSeason' })).toBe(s);
+  });
+
+  it('(d) answerSuccession installs the acclaimed candidate, deterministically', () => {
+    const s = dyingState(11);
+    const id = successionPending(s)!.instanceId;
+    const a = reduce(s, { type: 'answerSuccession', instanceId: id, speakFor: 0 });
+    const b = reduce(s, { type: 'answerSuccession', instanceId: id, speakFor: 0 });
+    expect(hashState(a)).toBe(hashState(b));
+    expect(a).not.toBe(s);
+    const names = successionPending(s)!.succession!.candidates.map((x) => x.name);
+    expect(names).toContain(a.leaderName);
+    expect(a.leaderName).not.toBe(s.leaderName);
+    expect(a.chief!.age).toBeGreaterThanOrEqual(20);
+    expect(a.chief!.age).toBeLessThanOrEqual(32);
+    expect(a.chief!.health).toBeGreaterThanOrEqual(80);
+    expect(a.chief!.reignStart).toBe(s.turn);
+    expect(a.reigns).toHaveLength(2);
+    expect(successionPending(a)).toBeUndefined();
+    expect(a.status.kind).toBe('playing');
+    expect(reduce(a, { type: 'endSeason' })).not.toBe(a);
+  });
+
+  it('the household may stand aside', () => {
+    const s = dyingState(12);
+    const id = successionPending(s)!.instanceId;
+    expect(reduce(s, { type: 'answerSuccession', instanceId: id, speakFor: null })).not.toBe(s);
+  });
+
+  it('(e) a bad instanceId or index returns the state unchanged', () => {
+    const s = dyingState(11);
+    const id = successionPending(s)!.instanceId;
+    expect(reduce(s, { type: 'answerSuccession', instanceId: 'nope', speakFor: 0 })).toBe(s);
+    expect(reduce(s, { type: 'answerSuccession', instanceId: id, speakFor: 9 })).toBe(s);
+    expect(reduce(s, { type: 'answerSuccession', instanceId: id, speakFor: -1 })).toBe(s);
+  });
+
+  it('(f) an old save without chief loads through migration', () => {
+    const s = newGame(7);
+    const raw = JSON.parse(JSON.stringify(s));
+    delete raw.chief;
+    delete raw.reigns;
+    const up = upgradeSave(raw)!;
+    expect(up.chief).toEqual({ age: 34, health: 75, reignStart: 0 });
+    expect(up.reigns).toEqual([{ name: s.leaderName, from: 0 }]);
+    expect(up.rng).toEqual(s.rng);
+  });
+});
