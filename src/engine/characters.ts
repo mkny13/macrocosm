@@ -380,3 +380,26 @@ export function createCharacter(
   };
   return fresh;
 }
+
+/** What the chief did that an advisor reads as slack or tightness on the leash. */
+export type ReinSignal = 'praise' | 'rebuke' | 'overrule' | 'reward';
+
+const REIN_STEP: Record<ReinSignal, number> = { praise: 6, reward: 4, rebuke: -8, overrule: -5 };
+
+/** Percent scaling of a step by quirk. A proud advisor takes more rope than you meant to give. */
+const REIN_QUIRK_PCT: Partial<Record<Quirk, Partial<Record<ReinSignal, number>>>> = {
+  proud: { praise: 150, reward: 150, rebuke: 50, overrule: 50 },
+  cautious: { praise: 50, reward: 50, rebuke: 150, overrule: 150 },
+};
+
+/** Hidden leash, 0 (tight) to 100 (loose). Absent reads as 50. */
+export function reinOf(c: Pick<Character, 'rein'>): number {
+  return c.rein ?? 50;
+}
+
+/** Moves an advisor's hidden leash by what the chief just did. Pure: no Rng. */
+export function nudgeRein(c: Character, signal: ReinSignal): void {
+  let pct = 100;
+  for (const q of c.quirks) pct = Math.trunc((pct * (REIN_QUIRK_PCT[q]?.[signal] ?? 100)) / 100);
+  c.rein = clamp(reinOf(c) + Math.trunc((REIN_STEP[signal] * pct) / 100), 0, 100);
+}

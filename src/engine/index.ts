@@ -27,9 +27,12 @@ export {
   generateCandidates,
   MOTIVATOR_HINT,
   makeCharacter,
+  nudgeRein,
   OFFICE_DOMAIN,
   OFFICE_TITLE,
   officeTitle,
+  type ReinSignal,
+  reinOf,
   rollImpressions,
   rollQuirks,
 } from './characters.ts';

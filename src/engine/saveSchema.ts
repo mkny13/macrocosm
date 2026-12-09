@@ -57,6 +57,7 @@ export const characterSchema = z.object({
   motivator: motivatorSchema,
   talents: z.array(officeSchema),
   perceived: perceivedTraitsSchema,
+  rein: z.number().int().optional(),
   favor: z.number().int(),
   fear: z.number().int(),
   power: z.number().int(),
