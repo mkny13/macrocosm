@@ -58,6 +58,23 @@ export default defineConfig(({ mode }) => {
               'icon-maskable-512.png',
               'apple-touch-icon.png',
             ],
+            workbox: {
+              globIgnores: ['art/**'],
+              runtimeCaching: [
+                {
+                  urlPattern: /\/art\//,
+                  handler: 'CacheFirst',
+                  options: {
+                    cacheName: 'macrocosm-art',
+                    expiration: {
+                      maxEntries: 64,
+                      maxAgeSeconds: 60 * 60 * 24 * 365,
+                    },
+                    cacheableResponse: { statuses: [0, 200] },
+                  },
+                },
+              ],
+            },
             manifest: {
               name: 'Macrocosm',
               short_name: 'Macrocosm',

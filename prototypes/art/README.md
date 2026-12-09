@@ -7,9 +7,9 @@ drawing the camp (illustrated vector, generated images) were dropped on 2026-12-
 history. `map/` is the detailed map Mike chose (`docs/decisions/2026-12-06-detailed-map-fog-of-knowledge.md`).
 
 `index.html` opens the camp (with `npm run dev`: http://localhost:5173/prototypes/art/index.html). The
-rendered images (`*/out/`) are not committed: about 20 MB, and the scripts below rebuild them exactly.
-Until you run them, the camp and the map show nothing locally; the hosted copy linked from the PR has
-everything.
+raw PNG renders (`*/out/`) are git-ignored; compressed WebP atlases and the map terrain are
+committed under `public/art/` (see `public/art/README.md`) so CI and builds never need Blender.
+The scripts below rebuild `*/out/` and `public/art/` from scratch.
 
 ## Rebuilding
 
