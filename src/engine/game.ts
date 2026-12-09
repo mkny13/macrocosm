@@ -8,7 +8,7 @@ import {
   type StandingDirectiveDef,
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
-import { assignRivals, byId, living, makeCharacter, makeName } from './characters.ts';
+import { assignRivals, byId, living, makeCharacter, makeName, nudgeRein } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
 import { answerCrisis } from './crisis.ts';
 import { inspect } from './inspect.ts';
@@ -392,6 +392,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.favor = clamp(c.favor + 10 + favorBonus, -100, 100);
       c.traits.loyalty = clamp(c.traits.loyalty + 3 + loyaltyBonus, 0, 100);
       c.fear = clamp(c.fear - 3, 0, 100);
+      nudgeRein(c, 'praise');
       log(state, 'court', `You praise ${c.name} before the council.`, c.id);
       addMemory(
         c,
@@ -409,6 +410,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.traits.loyalty = clamp(c.traits.loyalty + 6, 0, 100);
       c.power = clamp(c.power + 4, 0, 100);
       c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
+      nudgeRein(c, 'reward');
       log(state, 'court', `You reward ${c.name} with meat and furs.`, c.id);
       addMemory(
         c,
@@ -427,6 +429,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.fear = clamp(c.fear + 12, 0, 100);
       c.traits.loyalty = clamp(c.traits.loyalty - 4 + loyaltyBonus, 0, 100);
       for (const o of others) o.fear = clamp(o.fear + 2, 0, 100);
+      nudgeRein(c, 'rebuke');
       log(state, 'court', `You rebuke ${c.name} in front of everyone.`, c.id);
       addMemory(
         c,
@@ -453,6 +456,8 @@ export function hashState(state: GameState): string {
     talkMemory: undefined,
     // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
     huntParty: undefined,
+    // `rein` is the hidden leash (#392): nothing reads it yet, so it adds nothing to a replay hash.
+    characters: state.characters.map((c) => ({ ...c, rein: undefined })),
     // `seenTurn` and `trail` are belief-side map metadata (#296): display only, so they add
     // nothing to a replay hash and must not move the golden fixture.
     world: {

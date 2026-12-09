@@ -31,6 +31,9 @@ export {
   OFFICE_TITLE,
   officeTitle,
   rollImpressions,
+  nudgeRein,
+  type ReinSignal,
+  reinOf,
   rollQuirks,
 } from './characters.ts';
 export {

@@ -175,6 +175,11 @@ export interface Character {
   memories: Memory[];
   /** What the player believes about this character's traits and discovered talents. */
   perceived: Traits & { talents: Office[]; quirks: Quirk[] };
+  /**
+   * Hidden leash, 0-100 (#392). Low = tight (waits for exact orders), high = loose (improvises).
+   * Inferred from how the chief treats initiative; never shown or set by the player. Absent reads as 50.
+   */
+  rein?: number;
   /** -100..100. How the player has treated them (praise, rewards vs rebukes). */
   favor: number;
   /** 0-100. How much they fear you. Suppresses plotting but encourages lying. */
