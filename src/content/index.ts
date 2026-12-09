@@ -4,6 +4,7 @@ import { RAW_CLAN_POOLS } from './clans.ts';
 import { COUP_CRISIS_BRIEFING } from './crisis.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
+import { GROWTH_RULES as RAW_GROWTH_RULES } from './growth.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { INSPECTION_RULES, RAW_INSPECTIONS } from './inspections.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
@@ -23,6 +24,8 @@ import {
   environmentEventSchema,
   type FactorDef,
   factorSchema,
+  type GrowthRuleDef,
+  growthRuleSchema,
   type InspectionDef,
   inspectionRulesSchema,
   inspectionSchema,
@@ -67,6 +70,9 @@ export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
   interruptionLineSchema.parse(l),
 );
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
+export const GROWTH_RULES: readonly GrowthRuleDef[] = RAW_GROWTH_RULES.map((r) =>
+  growthRuleSchema.parse(r),
+);
 export const PLACES: readonly PlaceDef[] = LEVANT_PLACES.map((p) => placeDefSchema.parse(p));
 export const ROUTES: readonly RouteDef[] = LEVANT_ROUTES.map((r) => routeDefSchema.parse(r));
 const placeIndexIds = new Set(PLACES.map((p) => p.id));
@@ -118,6 +124,9 @@ for (const b of BRIEFINGS) {
       throw new Error(`Pitch ${b.id} option ${o.id} success must grant ${b.pitch.tech}`);
     }
   }
+}
+for (const r of GROWTH_RULES) {
+  if (!techIndex.has(r.tech)) throw new Error(`Growth rule names unknown tech ${r.tech}`);
 }
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
 const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
@@ -198,6 +207,8 @@ export type {
   EnvironmentEventInput,
   FactorDef,
   FactorInput,
+  GrowthRuleDef,
+  GrowthRuleInput,
   IntroBeatDef,
   IntroContentDef,
   IntroSlideBeat,
@@ -206,6 +217,7 @@ export type {
   PlaceKind,
   PlaceTraitKey,
   PlaceTraits,
+  PracticeKey,
   RouteDef,
   SeasonalModifiers,
   SetPieceDef,

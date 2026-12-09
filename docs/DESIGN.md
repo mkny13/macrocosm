@@ -334,7 +334,7 @@ menu; it emerges from what you invest in and whom you empower.
 - **Transitions are the most coup-prone moments** in the game.
 - Each era changes offices, information channels, institutions, and turn length.
 
-### 7.11 Discoveries
+### 7.11 Discoveries [built]
 
 - **Advisors pitch ideas; you back or bury them.** Each pitch is coloured by the advisor's agenda:
   the elder resists novelty, the hunter wants better spears. Backing an idea delegates the work,

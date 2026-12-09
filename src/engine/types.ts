@@ -3,6 +3,7 @@ import type {
   PlaceDef,
   PlaceKind,
   PlaceTraits,
+  PracticeKey,
   SetPieceDef,
   SetPieceOptionDef,
   SetPieceStepDef,
@@ -522,6 +523,8 @@ export interface GameState {
   rivalStrength: number;
   characters: Character[];
   techs: string[];
+  /** Hidden organic-growth practice (D-020). Absent in old saves: treated as all zero. */
+  practice?: Partial<Record<PracticeKey, number>>;
   flags: string[];
   pending: Pending[];
   orders: Order[];

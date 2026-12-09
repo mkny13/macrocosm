@@ -2,6 +2,7 @@ import { BRIEFINGS, type BriefingDef, type ConditionDef, getTech } from '../cont
 import { living } from './characters.ts';
 import { fittingClans, gatheringGuests, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
+import { pitchBoosted } from './growth.ts';
 import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
 import { attachOpinions } from './opinions.ts';
@@ -49,6 +50,12 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
   return matchesCondition(state, b.when);
 }
 
+/** Draw weight after cooldown; a pitch doubles once the band's practice points at its tech (D-020). */
+export function drawWeightOf(state: GameState, b: BriefingDef): number {
+  const w = cooledWeight(state, b);
+  return b.pitch && pitchBoosted(state, b.pitch.tech) ? w * 2 : w;
+}
+
 export function drawBriefings(state: GameState, rng: Rng): void {
   // On the road, the road comes first: one hazard briefing for the route being walked.
   let nonAppointmentCount = state.pending.filter(
@@ -74,7 +81,7 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     const open = BRIEFINGS.filter((b) => b.when.hazard === undefined && eligible(state, b));
     // Recently settled seeds are held back; if that empties the pool, fall back to all of it.
     const pick =
-      rng.weighted(open.map((b) => ({ item: b, weight: cooledWeight(state, b) }))) ??
+      rng.weighted(open.map((b) => ({ item: b, weight: drawWeightOf(state, b) }))) ??
       rng.weighted(open.map((b) => ({ item: b, weight: b.weight })));
     if (!pick) break;
     const item: Pending = {
