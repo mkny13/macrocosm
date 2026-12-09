@@ -119,9 +119,13 @@ From `docs/research/2026-12-09-gameplay-design.md`. Independent of each other an
 - [ ] The temper of fortune: hard seasons paced with build-up, peak and respite (#412)
 - [ ] The council reads the chief: habits that make advisors speak up or fall silent (#413)
 
-Open for Mike (options in the research file): who decides a judged order (judge or dice, Q1); how
-fortune is paced (Q2); a ratchet of customs for faith and culture (Q3); orders that carry intent (Q4);
-strain from orders against an advisor's nature (Q5); whether the chief is told how the council reads them (Q6).
+- [ ] Judged orders: the dice set how well it went, the judge tells what it means (#415)
+- [ ] Customs: a ratchet of rites and taboos for the band (#416)
+- [ ] Orders carry intent: a "why" advisors can adapt to (#417)
+- [ ] Strain: orders against an advisor's nature wear on them (#418)
+
+Mike's answers: `docs/decisions/2026-12-09-research-answers.md`. Still open: how fortune is paced
+(one fixed rhythm, chosen at new game, or hidden per game; Q2).
 
 ## Art · the camp scene
 

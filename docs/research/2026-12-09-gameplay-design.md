@@ -213,7 +213,9 @@ Each is also a line in ROADMAP.md ("Design research follow-ups").
 
 ## Open questions for Mike
 
-Each one changes how the game feels, so none is decided here.
+**Answered 2026-12-09:** see `docs/decisions/2026-12-09-research-answers.md`. Q1 a mix (dice set how
+well it went, the judge tells what it means, #415); Q2 still open; Q3 yes, now (#416); Q4 yes (#417);
+Q5 yes (#418); Q6 only non-verbal clues (#413). The options below are kept as they were asked.
 
 **Q1. Who decides a judged order: the judge, or the dice?**
 - *A. Keep today's rule.* The judge reads the roll, picks the outcome inside the caps, may bend the
