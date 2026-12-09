@@ -15,3 +15,11 @@ licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). We use
 Advisor and leader portraits are generated from a seed with [DiceBear](https://www.dicebear.com)
 (code MIT). The "Lorelei" style is by [Lisa Wischofsky](https://www.instagram.com/lischi_art/),
 licensed [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## 3D Camp & Map Textures and Models: Poly Haven & MakeHuman
+
+Pre-rendered camp surfaces, plants, rocks, and props use photo-scanned textures and models from
+[Poly Haven](https://polyhaven.com), licensed
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). People use the
+[MakeHuman](http://www.makehumancommunity.org) base mesh, licensed
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
