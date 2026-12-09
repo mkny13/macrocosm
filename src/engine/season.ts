@@ -1,5 +1,6 @@
 import { ARRIVALS, getBriefing, getSetPiece, SET_PIECES } from '../content/index.ts';
 import type { OptionDef } from '../content/schema.ts';
+import { applyArcs } from './arcs.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
 import { byId, living } from './characters.ts';
 import {
@@ -351,6 +352,7 @@ function census(state: GameState, rng: Rng): void {
   }
   state.believed = { ...state.resources };
   syncBelievedMoods(state);
+  applyArcs(state);
   for (const r of state.resolutions) {
     if (r.exposed || !(r.lied || r.diverted)) continue;
     if (!rng.chance(55)) continue;

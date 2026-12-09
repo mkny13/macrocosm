@@ -34,7 +34,7 @@ People first (DESIGN.md 7.14, D-025), the part Mike called one of the keys to th
 - [x] Load, burnout and growth: stars get stretched, the passed-over notice, people grow into trust (#39)
 - [x] Debts and grudges: advisors remember what you did, and quirks colour how they act (#40)
 - [x] Appointing is political: candidates with backers when an office opens (#41)
-- [ ] Motives that change through events (advisor arcs)
+- [x] Motives that change through events (advisor arcs)
 
 Clans and culture: moved to **M2b · Neighbours** below.
 

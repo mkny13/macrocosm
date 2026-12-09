@@ -1,3 +1,4 @@
+import { ARCS as RAW_ARCS } from './arcs.ts';
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
 import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLAN_POOLS } from './clans.ts';
@@ -12,7 +13,9 @@ import { LEGACY_CLANS as RAW_LEGACY_CLANS } from './legacy-clans.ts';
 import { PARLEY_BRIEFINGS } from './parley.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
+  type ArcDef,
   type ArrivalDef,
+  arcSchema,
   arrivalSchema,
   type BriefingDef,
   briefingSchema,
@@ -70,6 +73,8 @@ export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
   interruptionLineSchema.parse(l),
 );
 export const TECHS: readonly TechDef[] = TRIBAL_TECHS.map((t) => techSchema.parse(t));
+export const ARCS: readonly ArcDef[] = RAW_ARCS.map((a) => arcSchema.parse(a));
+
 export const GROWTH_RULES: readonly GrowthRuleDef[] = RAW_GROWTH_RULES.map((r) =>
   growthRuleSchema.parse(r),
 );
