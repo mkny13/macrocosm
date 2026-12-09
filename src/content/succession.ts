@@ -56,5 +56,7 @@ export const SUCCESSION_LINES = {
   acclaimedElders:
     'The band shouts the name of {name}, put forward by the elders. You play on as them.',
   household: "The old chief's household spoke for {name}.",
+  learnAgain:
+    'The old chief\'s word dies with them. The new chief must learn the council again, and the council must be won.',
   aside: "The old chief's household stood aside and let the band choose.",
 } as const;
