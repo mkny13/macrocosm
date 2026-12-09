@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createMemory, MEMORY_KINDS } from '../../src/content/index.ts';
+import { living } from '../../src/engine/characters.ts';
 import {
   type GameState,
   hashState,
@@ -6,8 +8,6 @@ import {
   reduce,
   successionPending,
 } from '../../src/engine/index.ts';
-import { living } from '../../src/engine/characters.ts';
-import { createMemory, MEMORY_KINDS } from '../../src/content/index.ts';
 
 /** A state with a known council, the chief dying, and the succession matter open. */
 function setup(seed: number): GameState {
@@ -53,7 +53,9 @@ describe('winning the council again (#397)', () => {
       const newReign = after.reigns![after.reigns!.length - 1]!;
       const winner = matter.candidates.find((c) => c.name === newReign.name)!;
       if (!winner.backerId) continue;
-      const losers = matter.candidates.filter((c) => c !== winner && c.backerId).map((c) => c.backerId!);
+      const losers = matter.candidates
+        .filter((c) => c !== winner && c.backerId)
+        .map((c) => c.backerId!);
       expect(losers.length).toBeGreaterThan(0);
       const was = (id: string) => before.characters.find((c) => c.id === id)!;
       const now = (id: string) => after.characters.find((c) => c.id === id)!;
@@ -64,7 +66,9 @@ describe('winning the council again (#397)', () => {
         expect(n.perceived.loyalty).toBe(50);
         expect(n.perceived.ambition).toBe(was(c.id).perceived.ambition);
         // ruler-treatment memories are gone; the between-advisors one stays
-        expect(n.memories.filter((m) => m.targetId === undefined && m.kind !== 'promised')).toEqual([]);
+        expect(n.memories.filter((m) => m.targetId === undefined && m.kind !== 'promised')).toEqual(
+          [],
+        );
         expect(n.memories.some((m) => m.kind === 'passed_over')).toBe(true);
       }
       const k0 = was(winner.backerId);
