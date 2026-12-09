@@ -1,4 +1,4 @@
-import { SUCCESSION_LINES } from '../content/index.ts';
+import { addMemory, createMemory, SUCCESSION_LINES } from '../content/index.ts';
 import { byId, living, makeName } from './characters.ts';
 import { crisisPending } from './crisis.ts';
 import { log } from './log.ts';
@@ -152,6 +152,48 @@ export function answerSuccession(
       : fillLine(SUCCESSION_LINES.acclaimedElders, { name: winner.name }),
     backer?.id,
   );
+  winCouncilAgain(state, winner.backerId, candidates);
   state.pending = state.pending.filter((x) => x.instanceId !== instanceId);
   return true;
+}
+
+const clamp100 = (n: number) => Math.max(0, Math.min(100, n));
+/** Fresh characters start with this perceived loyalty: the chief knows nothing yet. */
+const NEUTRAL_LOYALTY = 50;
+const KINGMAKER_LOYALTY = 15;
+const KINGMAKER_POWER = 10;
+const LOSER_LOYALTY = 10;
+
+/**
+ * Loyalty to the old ruler does not transfer (D-013). The council's bond with the new chief starts
+ * over: ruler memories go, favour zeroes, loyalty moves halfway to neutral. The kingmaker is
+ * rewarded and holds a debt; the backers of the losing candidates sour and begin to plot.
+ */
+function winCouncilAgain(
+  state: GameState,
+  kingmakerId: string | undefined,
+  candidates: { backerId?: string }[],
+): void {
+  const losers = new Set(
+    candidates.map((c) => c.backerId).filter((id): id is string => !!id && id !== kingmakerId),
+  );
+  for (const c of [...living(state)].sort((a, b) => a.id.localeCompare(b.id))) {
+    // memories aimed at another advisor stay; the rest were about the old ruler
+    c.memories = c.memories.filter((m) => m.targetId !== undefined);
+    c.favor = 0;
+    c.traits.loyalty = clamp100(Math.round((c.traits.loyalty + 50) / 2));
+    c.perceived.loyalty = NEUTRAL_LOYALTY;
+    if (c.id === kingmakerId) {
+      c.traits.loyalty = clamp100(c.traits.loyalty + KINGMAKER_LOYALTY);
+      c.power = clamp100(c.power + KINGMAKER_POWER);
+      addMemory(
+        c,
+        createMemory(state, 'promised', { summary: 'You were raised on my voice', weight: 4 }),
+      );
+    } else if (losers.has(c.id)) {
+      c.traits.loyalty = clamp100(c.traits.loyalty - LOSER_LOYALTY);
+      c.plotting += Math.floor(c.traits.ambition / 10);
+    }
+  }
+  log(state, 'court', SUCCESSION_LINES.learnAgain);
 }

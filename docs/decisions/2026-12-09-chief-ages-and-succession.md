@@ -34,4 +34,19 @@ Bands in `tests/engine/simulation.test.ts` are unchanged.
 
 ## Not here
 
-Loyalty not carrying over to the successor and rival backers (#397), UI (#398), heirs (later eras, D-021).
+UI (#398), heirs (later eras, D-021).
+
+## Winning the council again (#397)
+
+Loyalty to the old ruler does not transfer (D-013, DESIGN.md 7.3). At acclamation, `winCouncilAgain` in `src/engine/succession.ts`
+runs over every living advisor (lines in `src/content/succession.ts`, no extra rng draws):
+
+- Memories with no `targetId` (what the old ruler did: praise, reward, rebuke, the promise that bought a seat) are dropped; memories aimed at another advisor stay.
+- `favor` becomes 0 and true `loyalty` moves halfway toward 50.
+- The kingmaker (backer of the acclaimed candidate): loyalty +15, power +10, and a `promised` debt memory (weight 4) that the new chief owes them.
+- Each backer of a losing candidate: loyalty -10 and `plotting` += `floor(ambition/10)`.
+- The chief's knowledge goes stale: every advisor's perceived loyalty resets to 50 (other perceived traits are left alone). The log says the new chief must learn the council again.
+
+Balance, `npm run simulate -- 500 sensible` (80 seasons): bands in `tests/engine/simulation.test.ts` hold unchanged (sensible coups 4.6%, gathering 64.0%;
+random coups 22.6%). 84 of 500 runs saw a succession; a coup took the new chief within 8 seasons in **3 of those 84 (3.6%)**, against **4.6%** of all runs
+ending in a coup overall. The successor is not yet more exposed than the original chief in the sensible bot's hands, so the numbers were not softened.
