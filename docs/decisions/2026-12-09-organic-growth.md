@@ -18,3 +18,8 @@ Players should see ideas arise from how the band lives, without a tech picker.
 ## By
 
 Mike (D-020), Mahler build agent (#382).
+
+## Fixture and test changes
+
+- `tests/engine/__fixtures__/golden-hashes.json` is regenerated: `GameState.practice` is a new hashed field and practice-driven techs and pitch weights shift later draws. `practice: {}` is set in `newGame` so its key position is fixed (a lazily added key made JSON save/load replays hash differently).
+- `tests/engine/parley.test.ts` (parley cooldown): the idle seed-57 band now suffers a coup before the cooldown ends, so the test calms loyalty and plotting before each season. Assertions are unchanged.

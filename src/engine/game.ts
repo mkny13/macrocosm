@@ -122,6 +122,7 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     triumphs: [],
     activeTriumph: null,
     standing: [],
+    practice: {},
   };
 
   revealPlace(state, state.world.here, undefined, undefined, true);

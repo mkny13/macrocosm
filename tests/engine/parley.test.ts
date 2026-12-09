@@ -214,9 +214,17 @@ describe('parley triggers', () => {
 
 describe('parley cooldown', () => {
   it('records a clan-requested parley in its season and waits four seasons before another', () => {
+    // No coups: organic growth (#382) shifts this idle band's trajectory into one before the cooldown ends.
+    const calm = (st: GameState) => {
+      for (const c of st.characters) {
+        c.traits.loyalty = 100;
+        c.plotting = 0;
+      }
+      return st;
+    };
     let s = withRaider(newGame(57, { clanCount: 4 }));
     while (s.turn < 20 && s.status.kind === 'playing' && !parleys(s).length) {
-      s = reduce(s, { type: 'endSeason' });
+      s = reduce(calm(s), { type: 'endSeason' });
     }
     const first = parleys(s)[0];
     expect(first?.parley?.cause).toBe('asked');
@@ -229,10 +237,10 @@ describe('parley cooldown', () => {
       if (turn === firstTurn + PARLEY_COOLDOWN - 1) {
         const withoutCooldown = structuredClone(s);
         withoutCooldown.clans.parleyed![clanId] = firstTurn - 1;
-        const early = reduce(withoutCooldown, { type: 'endSeason' });
+        const early = reduce(calm(withoutCooldown), { type: 'endSeason' });
         expect(parleys(early).some((p) => p.parley?.clanId === clanId)).toBe(true);
       }
-      s = reduce(s, { type: 'endSeason' });
+      s = reduce(calm(s), { type: 'endSeason' });
       expect(s.turn).toBe(turn);
       if (turn < firstTurn + PARLEY_COOLDOWN) {
         expect(parleys(s).some((p) => p.parley?.clanId === clanId)).toBe(false);

@@ -28,7 +28,7 @@ export function accruePractice(state: GameState): void {
   for (const r of state.resolutions) {
     if (r.turn !== state.turn || r.outcome !== 'success') continue;
     const delegate = byId(state, r.delegateId);
-    if (delegate) add(state, OFFICE_TRACK[delegate.office]);
+    if (delegate?.office) add(state, OFFICE_TRACK[delegate.office]);
   }
   const place = state.world ? state.world.places[state.world.here] : undefined;
   if (place && place.traits.water >= RIVER_WATER) add(state, 'river');

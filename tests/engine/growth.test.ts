@@ -85,7 +85,7 @@ describe('organic growth', () => {
 
   it('(d) an old save without practice loads and plays', () => {
     const s = newGame(1);
-    expect(s.practice).toBeUndefined();
+    delete s.practice;
     const json = JSON.parse(JSON.stringify(s));
     expect(saveSchema.safeParse(json).success).toBe(true);
     expect(practiceOf(s, 'hunting')).toBe(0);
