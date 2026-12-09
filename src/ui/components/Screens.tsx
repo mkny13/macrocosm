@@ -138,6 +138,8 @@ export function Triumph({ state, onContinue }: { state: GameState; onContinue: (
   );
 }
 
+const CAUSE_TEXT = { age: 'died of age', illness: 'died of illness', wounds: 'died of wounds' };
+
 export function GameOver({
   state,
   onNew,
@@ -232,6 +234,24 @@ export function GameOver({
               ? 'warmed to generosity and shrugged at shows of strength.'
               : 'respected strength and thought little of gifts.'}
           </p>
+        )}
+        {state.reigns && state.reigns.length > 0 && (
+          <div data-testid="line-of-rulers">
+            <h3>Line of rulers</h3>
+            <ul>
+              {state.reigns.map((r) => (
+                <li key={`${r.name}-${r.from}`}>
+                  <strong>{r.name}</strong>, year {yearOf(r.from)}
+                  {r.to !== undefined ? ` to ${yearOf(r.to)}` : ` to ${yearOf(state.turn)}`}
+                  {r.cause
+                    ? ` (${CAUSE_TEXT[r.cause]})`
+                    : r.to === undefined
+                      ? ' (last of the line)'
+                      : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <h3>Who they really were</h3>
         <ul className="truth people">

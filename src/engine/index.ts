@@ -208,9 +208,11 @@ export { resolveStanding } from './standing.ts';
 export {
   ageChief,
   answerSuccession,
+  chiefHealthWord,
   chiefRng,
   deathChance,
   deathRoll,
+  describeChiefHealth,
   recoverChief,
   SUCCESSION_BRIEFING_ID,
   successionPending,
