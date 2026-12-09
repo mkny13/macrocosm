@@ -26,6 +26,7 @@ import {
 import { court } from './court.ts';
 import { crisisPending } from './crisis.ts';
 import { resolveEnvironment } from './environment.ts';
+import { accruePractice, organicDiscoveries } from './growth.ts';
 import { planInterruption } from './interruption.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import {
@@ -71,6 +72,8 @@ export function endSeason(state: GameState, rng: Rng): void {
   if (state.threads?.length) ignoreFiredThreads(state);
   resolveOrders(state, rng);
   resolveStanding(state, rng);
+  accruePractice(state);
+  organicDiscoveries(state);
   upkeep(state, rng);
 
   updatePlaceDepletion(state);

@@ -204,6 +204,24 @@ export const techSchema = z
   })
   .strict();
 
+export const PRACTICE_KEYS = ['hunting', 'war', 'lore', 'talk', 'river'] as const;
+export const practiceKeySchema = z.enum(PRACTICE_KEYS);
+
+/** Organic growth rule (D-020): practice piles up; past pitchBoostAt pitches double, at discoverAt the tech arrives. */
+export const growthRuleSchema = z
+  .object({
+    tech: z.string().min(1),
+    practice: practiceKeySchema,
+    pitchBoostAt: z.number().int().min(1),
+    discoverAt: z.number().int().min(1),
+    text: z.string().min(1),
+  })
+  .strict()
+  .refine((r) => r.pitchBoostAt <= r.discoverAt, 'pitchBoostAt must not exceed discoverAt');
+export type PracticeKey = z.infer<typeof practiceKeySchema>;
+export type GrowthRuleDef = z.infer<typeof growthRuleSchema>;
+export type GrowthRuleInput = z.input<typeof growthRuleSchema>;
+
 export const placeKindSchema = z.enum([
   'valley',
   'river-ford',

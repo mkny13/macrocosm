@@ -454,6 +454,9 @@ export const gameStateSchema = z.object({
   rivalStrength: z.number().int(),
   characters: z.array(characterSchema),
   techs: z.array(z.string()),
+  practice: z
+    .partialRecord(z.enum(['hunting', 'war', 'lore', 'talk', 'river']), z.number().int())
+    .optional(),
   flags: z.array(z.string()),
   pending: z.array(pendingSchema),
   orders: z.array(orderSchema),

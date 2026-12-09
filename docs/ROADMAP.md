@@ -38,7 +38,7 @@ People first (DESIGN.md 7.14, D-025), the part Mike called one of the keys to th
 
 Clans and culture: moved to **M2b · Neighbours** below.
 
-- [ ] Discoveries as pitches you back or bury, plus organic growth from what the band does (D-020)
+- [x] Discoveries as pitches you back or bury, plus organic growth from what the band does (D-020)
 - [x] Standing orders (per-advisor form of the "Standing agenda" line, DESIGN.md 7.5): advisors pursue a standing directive on their own; the sensible bot issues and revokes them, bands unchanged
 - [x] Advisor dossier (#4)
 - [x] Second opinions (#6)
