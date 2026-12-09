@@ -2,6 +2,13 @@
 
 _Sources consulted at bootstrap (2026-11-26). Add to this when research informs a decision._
 
+## Gameplay design research (2026-12-09)
+
+Storyteller pacing, emergent narrative, delegation and principal-agent mechanics, salience-based
+lines, and 2025–2026 practice for language models in games, with sources, gaps against the current
+design, filed issues (#411-#413) and open questions for Mike:
+[docs/research/2026-12-09-gameplay-design.md](research/2026-12-09-gameplay-design.md).
+
 ## Deterministic simulation
 
 - OpenFrontIO core simulation docs: pure TS core, no Math.random/Date, integer math, sorted iteration,
