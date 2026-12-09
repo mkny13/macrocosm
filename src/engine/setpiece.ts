@@ -10,6 +10,7 @@ import { effectiveCompetence, living } from './characters.ts';
 import { yearOf } from './log.ts';
 import { applyResources, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
+import { wound } from './succession.ts';
 import { fill } from './text.ts';
 import {
   lapseMeet,
@@ -248,6 +249,7 @@ export function resolveSetPiece(
       const injuryRisk = isRisky ? 45 : 20;
       if (rng.chance(injuryRisk)) {
         chiefInjured = true;
+        wound(state);
         if (!state.flags.includes('chief-injured')) {
           state.flags.push('chief-injured');
         }

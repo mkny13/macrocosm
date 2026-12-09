@@ -205,6 +205,17 @@ export {
   triggerSetPiece,
 } from './setpiece.ts';
 export { resolveStanding } from './standing.ts';
+export {
+  ageChief,
+  answerSuccession,
+  chiefRng,
+  deathChance,
+  deathRoll,
+  recoverChief,
+  SUCCESSION_BRIEFING_ID,
+  successionPending,
+  wound,
+} from './succession.ts';
 export { deltaText, fill, introSlideText, reportText, scoutExposureText } from './text.ts';
 export {
   CLAN_AMENDS_FOOD,

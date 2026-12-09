@@ -47,6 +47,7 @@ import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
+import { ageChief, deathRoll, recoverChief } from './succession.ts';
 import { exposureText, fill, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
 import { clanMeetRng } from './trading.ts';
@@ -84,8 +85,13 @@ export function endSeason(state: GameState, rng: Rng): void {
   refusedClansDrift(state, refusedClanRng(state.seed, state.turn));
   resolveEnvironment(state, rng);
   arrivals(state, rng);
-  if (seasonOf(state.turn) === 3) census(state, rng);
+  if (seasonOf(state.turn) === 3) {
+    census(state, rng);
+    ageChief(state);
+  }
+  recoverChief(state);
   court(state, rng);
+  deathRoll(state);
   // After every rival change this season (raiderStep included), so the rival clan's size mirrors rivalStrength.
   voicesStep(state, voiceSeasonRng(state.seed, state.turn));
   claimsStep(state, voiceClaimRng(state.seed, state.turn));

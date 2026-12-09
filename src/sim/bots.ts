@@ -3,6 +3,7 @@ import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { reduce } from '../engine/game.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
+import { successionPending } from '../engine/succession.ts';
 import type { Action, GameState } from '../engine/types.ts';
 
 // Simple automated players, used by tests and the balance simulator.
@@ -86,6 +87,21 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
 }
 
 /** Gives random orders to random council members; never treats anyone. */
+/** The sensible bot speaks for the candidate whose backer it perceives as most loyal. Believed values only. */
+function sensibleSuccessionAnswer(state: GameState): Action {
+  const p = successionPending(state)!;
+  let best: number | null = null;
+  let bestLoyalty = -1;
+  p.succession!.candidates.forEach((c, i) => {
+    const backer = state.characters.find((x) => x.id === c.backerId && x.alive);
+    if (backer && backer.perceived.loyalty > bestLoyalty) {
+      best = i;
+      bestLoyalty = backer.perceived.loyalty;
+    }
+  });
+  return { type: 'answerSuccession', instanceId: p.instanceId, speakFor: best };
+}
+
 /** The coup crisis, answered by sight only (believed values), when the sensible bot plays. */
 function sensibleCrisisAnswer(state: GameState): Action {
   const p = crisisPending(state)!;
@@ -106,6 +122,18 @@ function sensibleCrisisAnswer(state: GameState): Action {
 }
 
 export const randomBot: Bot = (state, rng) => {
+  const succession = successionPending(state);
+  if (succession) {
+    const n = succession.succession!.candidates.length;
+    const pick = rng.int(0, n);
+    return [
+      {
+        type: 'answerSuccession',
+        instanceId: succession.instanceId,
+        speakFor: pick === n ? null : pick,
+      },
+    ];
+  }
   const crisis = crisisPending(state);
   if (crisis) {
     return [
@@ -266,6 +294,7 @@ function compareDelegateCandidates(
 
 /** Distributes tasks across eligible council members to avoid overloading any single advisor. */
 export const sensibleBot: Bot = (state, rng) => {
+  if (successionPending(state)) return [sensibleSuccessionAnswer(state)];
   if (crisisPending(state)) return [sensibleCrisisAnswer(state)];
   const council = state.characters.filter((c) => c.alive);
   const assigned = new Map<string, number>(council.map((c) => [c.id, c.load]));
@@ -349,6 +378,7 @@ export const sensibleBot: Bot = (state, rng) => {
 
 /** Always delegates to the highest-perceived-competence advisor, testing that over-reliance triggers burnout. */
 export const favouriteBot: Bot = (state, rng) => {
+  if (successionPending(state)) return [sensibleSuccessionAnswer(state)];
   if (crisisPending(state)) return [sensibleCrisisAnswer(state)];
   const council = state.characters.filter((c) => c.alive);
   const spActions = botSetPieceActions(state, rng, false);

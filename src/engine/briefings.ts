@@ -59,7 +59,7 @@ export function drawWeightOf(state: GameState, b: BriefingDef): number {
 export function drawBriefings(state: GameState, rng: Rng): void {
   // On the road, the road comes first: one hazard briefing for the route being walked.
   let nonAppointmentCount = state.pending.filter(
-    (p) => !p.candidates && !p.parley && !p.crisis && !p.joinRequest,
+    (p) => !p.candidates && !p.parley && !p.crisis && !p.succession && !p.joinRequest,
   ).length;
   if (state.world?.travel && nonAppointmentCount < BRIEFINGS_PER_SEASON) {
     const hazards = BRIEFINGS.filter((b) => b.when.hazard !== undefined && eligible(state, b)).map(

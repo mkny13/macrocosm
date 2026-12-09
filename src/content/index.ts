@@ -46,6 +46,7 @@ import {
 } from './schema.ts';
 import { RAW_SET_PIECES } from './setpieces.ts';
 import { TRIBAL_STANDING } from './standing.ts';
+import { SUCCESSION_BRIEFING } from './succession.ts';
 import { CLAN_JOIN_REQUEST } from './tribal/briefings-clans.ts';
 import {
   ROAD_BRIEFINGS,
@@ -67,6 +68,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...CLAN_SEEDS,
   ...PARLEY_BRIEFINGS,
   COUP_CRISIS_BRIEFING,
+  SUCCESSION_BRIEFING,
 ].map((b) => briefingSchema.parse(b));
 export const FACTORS: readonly FactorDef[] = RAW_FACTORS.map((f) => factorSchema.parse(f));
 export const INTERRUPTIONS: readonly string[] = RAW_INTERRUPTIONS.map((l) =>
@@ -111,6 +113,7 @@ export { LEGACY_RIVAL_ID } from './legacy-clans.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
 export * from './quirks.ts';
+export * from './succession.ts';
 export { VOICE_OF_FACTION, VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voices.ts';
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));

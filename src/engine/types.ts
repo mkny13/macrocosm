@@ -319,6 +319,8 @@ export interface Pending {
   interrupted?: boolean;
   /** A successful coup the chief must answer (#259). Briefing id is `coup-crisis`. True state, never shown. */
   crisis?: CoupCrisis;
+  /** The chief is dead; the band acclaims a successor (#395). True state, never shown. */
+  succession?: SuccessionMatter;
   /** A face-to-face meet with a clan's chief (#238). Briefing id is `parley-<clan>`. */
   parley?: { clanId: string; cause: ParleyCause; threadId?: string; emptyMeet?: boolean };
   /** A clan asking to join the band (#239). Briefing id is `clan-join-request`. */
@@ -336,6 +338,33 @@ export interface CoupCrisis {
 }
 
 export type CrisisChoice = 'fight' | 'bargain' | 'flee';
+
+/** How a chief's reign ended. The knife stays the coup's. */
+export type DeathCause = 'age' | 'illness' | 'wounds';
+
+/** The chief's age and hidden health. Truth: the player never sees `health` exactly (#395). */
+export interface ChiefState {
+  age: number;
+  /** 0-100 truth. */
+  health: number;
+  reignStart: number;
+  /** Turn of the last set-piece wound, if any. */
+  injuredAt?: number;
+}
+
+export interface Reign {
+  name: string;
+  from: number;
+  to?: number;
+  cause?: DeathCause;
+}
+
+/** The chief has died and the band must acclaim a successor (#395). Briefing id is `succession`. */
+export interface SuccessionMatter {
+  deadName: string;
+  cause: DeathCause;
+  candidates: { name: string; backerId?: string }[];
+}
 
 export type ParleyCause = 'thread' | 'asked' | 'ordered';
 
@@ -506,6 +535,10 @@ export interface GameState {
   era: Era;
   tribeName: string;
   leaderName: string;
+  /** The chief's age and hidden health. Absent only in saves older than #395 before migration. */
+  chief?: ChiefState;
+  /** Every reign so far, oldest first. */
+  reigns?: Reign[];
   /** Ground truth. */
   resources: Resources;
   /** What the player has been told. Synced to truth by the yearly census. */
@@ -687,6 +720,8 @@ export type Action =
   | { type: 'inspect'; target: InspectTarget }
   | { type: 'endSeason' }
   | { type: 'answerCrisis'; instanceId: string; choice: CrisisChoice }
+  /** The old chief's household speaks for candidate `speakFor`, or stands aside (null). */
+  | { type: 'answerSuccession'; instanceId: string; speakFor: number | null }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }
