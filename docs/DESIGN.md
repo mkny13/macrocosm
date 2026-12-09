@@ -23,6 +23,13 @@ Some factors scale the stakes (80–125%). See D-048 and `src/engine/compose.ts`
 An unanswered briefing is decided by its presenter, who picks the option that suits their agenda and
 gains standing for it. Neglect empowers subordinates.
 
+**Pacing [planned, #412].** A hidden "temper of fortune" remembers how hard recent seasons were
+(true losses raise it, quiet seasons lower it) and moves through building, peak and respite;
+seeds tagged as trials or respites are weighted by the phase, so hard seasons come in runs with a
+breather after (after RimWorld's storytellers and Left 4 Dead's director). **Second opinions**
+are moving from nine fixed lines to a table of lines with conditions, most specific match wins
+(#411, after King of Dragon Pass and Valve's dynamic dialog).
+
 ### 1.1 Intro & tutorial [built]
 
 New games open with a dramatic preamble and guided walkthrough before handing off to unguided seasonal play:
@@ -502,6 +509,12 @@ how you reacted last time they deviated. Each advisor forms their own sense of h
 them (a hidden value that moves with these signals and with their quirks: a proud advisor takes
 more rope than you meant to give). This applies everywhere, including war (7.7): "tight" and
 "loose" describe how a commander has learned to read you, not a switch on the order.
+
+**The council reads the chief [planned, #413].** Beyond single acts, the council learns the
+chief's habits: whether counsel is heeded or overruled, whether bearers of bad news are punished,
+whether initiative is praised. A chief who never listens ends up with a council that stops arguing;
+one who heeds good counsel hears franker advice. Hidden, shown only in behaviour (Edmondson's
+psychological safety; mission command's mutual trust). See docs/research/2026-12-09-gameplay-design.md.
 
 ### 7.15 Settling down: the first settled era
 

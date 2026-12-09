@@ -111,6 +111,18 @@ only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
       the talk (or into the first order) and comes back early as a matter to answer that season.
       Rare: 35% in a season with a stirring or close thread, never within 3 seasons of the last.
 
+## Design research follow-ups (2026-12-09)
+
+From `docs/research/2026-12-09-gameplay-design.md`. Independent of each other and of the milestones above.
+
+- [ ] Counsel lines as data: second opinions from a table of lines with conditions, most specific wins (#411)
+- [ ] The temper of fortune: hard seasons paced with build-up, peak and respite (#412)
+- [ ] The council reads the chief: habits that make advisors speak up or fall silent (#413)
+
+Open for Mike (options in the research file): who decides a judged order (judge or dice, Q1); how
+fortune is paced (Q2); a ratchet of customs for faith and culture (Q3); orders that carry intent (Q4);
+strain from orders against an advisor's nature (Q5); whether the chief is told how the council reads them (Q6).
+
 ## Art · the camp scene
 
 Pre-rendered 3D sprites, Civ3's method (decided 2026-12-06,
