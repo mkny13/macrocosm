@@ -566,3 +566,44 @@ export const inspectionRulesSchema = z.object({
 export type InspectionDef = z.infer<typeof inspectionSchema>;
 export type InspectionRules = z.infer<typeof inspectionRulesSchema>;
 export type InspectionInput = z.input<typeof inspectionSchema>;
+
+const memoryKindEnum = z.enum([
+  'rebuked',
+  'praised',
+  'rewarded',
+  'passed_over',
+  'credit_taken',
+  'betrayed',
+  'promised',
+]);
+
+/** An advisor arc: a hidden motivator shift once remembered history and strain cross a bar. */
+export const arcSchema = z
+  .object({
+    id: z.string().min(1),
+    from: motivator,
+    to: motivator,
+    /** Memory kinds that count, and the combined weight they must reach. */
+    memoryKinds: z.array(memoryKindEnum).min(1).optional(),
+    minWeight: z.number().int().min(1).optional(),
+    /** Burnout or accumulated strain (0-100) at or above this. */
+    minFatigue: z.number().int().min(0).max(100).optional(),
+    minFavor: z.number().int().min(-100).max(100).optional(),
+    maxFavor: z.number().int().min(-100).max(100).optional(),
+    /** Log line; `{name}`. Must not name the motive or show numbers. */
+    hint: z
+      .string()
+      .min(1)
+      .refine((h) => h.includes('{name}') && !/\d/.test(h)),
+  })
+  .refine((a) => a.from !== a.to, 'arc must change the motivator')
+  .refine(
+    (a) => (a.memoryKinds === undefined) === (a.minWeight === undefined),
+    'memoryKinds and minWeight go together',
+  )
+  .refine(
+    (a) => a.memoryKinds !== undefined || a.minFatigue !== undefined,
+    'arc needs a memory or strain condition',
+  );
+export type ArcDef = z.infer<typeof arcSchema>;
+export type ArcInput = z.input<typeof arcSchema>;

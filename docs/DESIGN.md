@@ -474,8 +474,8 @@ talents** (a quiet herder who is a born negotiator) that surface only when you g
 chance, and one or two **quirks** (proud, cautious, pious, greedy, vengeful, soft-hearted) that are
 partly visible and colour how they act and speak.
 
-**Motives can change** through what happens to them: a slighted traditionalist turns to power, a
-wealth-seeker made rich turns to glory, a soldier who loses a son turns to kin. Advisors have arcs.
+**Motives can change [built]** through what happens to them: a slighted traditionalist turns to power, a
+wealth-seeker made rich turns to glory, a soldier who loses a son turns to kin. Advisors have arcs. Arcs are data (`src/content/arcs.ts`), checked at the winter census, one change per advisor per year; the player only sees a hint in the log, never the new motive.
 
 **People remember [built].** Each advisor keeps a short list of **debts and grudges** about you and each
 other ("you shamed me before the council", "you rewarded my service with meat and furs", "Ashka took the credit for my hunt").
