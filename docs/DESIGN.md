@@ -26,7 +26,9 @@ gains standing for it. Neglect empowers subordinates.
 **Pacing [planned, #412].** A hidden "temper of fortune" remembers how hard recent seasons were
 (true losses raise it, quiet seasons lower it) and moves through building, peak and respite;
 seeds tagged as trials or respites are weighted by the phase, so hard seasons come in runs with a
-breather after (after RimWorld's storytellers and Left 4 Dead's director). **Second opinions**
+breather after (after RimWorld's storytellers and Left 4 Dead's director). Each game draws a hidden
+temperament (gentle to relentless), named at game over; an optional new-game slider sets it (Mike,
+2026-12-09). **Second opinions**
 are moving from nine fixed lines to a table of lines with conditions, most specific match wins
 (#411, after King of Dragon Pass and Valve's dynamic dialog).
 
@@ -419,7 +421,7 @@ Working proposals for each domain's shape [open, see ROADMAP open questions]:
 | Trade | Offer and counter-offer with another clan's envoy, routes that build an economy over time | Catan, Dominion |
 | Exploration and migration | Supplies, pace and route against hazards; scouts' reports | Oregon Trail |
 | Diplomacy | Promises and reputation; a word given binds future choices | |
-| Faith and culture | Which stories, rites and taboos to uphold; they move the voices of the people | |
+| Faith and culture | Which stories, rites and taboos to uphold; they move the voices of the people. **Planned (#416, Mike 2026-12-09):** customs in short paths, each opening a stronger next one (creeping normality) | Frostpunk's book of laws |
 | Discovery | Back or bury an advisor's pitch; a wager on uncertain payoff | Civ tech, Shadowrun runs |
 
 Borrowing: mechanics and structures from other games and books are welcome (Mike: "this is a
@@ -510,10 +512,20 @@ them (a hidden value that moves with these signals and with their quirks: a prou
 more rope than you meant to give). This applies everywhere, including war (7.7): "tight" and
 "loose" describe how a commander has learned to read you, not a switch on the order.
 
+**Orders carry intent [planned, #417].** The chief may give an order a why (feed the band, keep
+the peace, show strength...). A misunderstanding then drifts toward that purpose, and a competent,
+loose-reined advisor may change a failing plan to serve it (mission command's disciplined
+initiative); a dishonest one may hide behind it.
+
+**Strain [planned, #418].** Orders against an advisor's nature (the pious elder told to fell the
+sacred grove) build a hidden strain beside fatigue. High strain dulls their work; at the edge it
+breaks out as a grudge, a step toward plotting, or a public outburst. Shown only in words.
+
 **The council reads the chief [planned, #413].** Beyond single acts, the council learns the
 chief's habits: whether counsel is heeded or overruled, whether bearers of bad news are punished,
 whether initiative is praised. A chief who never listens ends up with a council that stops arguing;
-one who heeds good counsel hears franker advice. Hidden, shown only in behaviour (Edmondson's
+one who heeds good counsel hears franker advice. Never stated: shown only in behaviour and non-verbal clues, such as a demeanour line or what the
+chief sees at the fire (Mike, 2026-12-09) (Edmondson's
 psychological safety; mission command's mutual trust). See docs/research/2026-12-09-gameplay-design.md.
 
 ### 7.15 Settling down: the first settled era
@@ -589,6 +601,11 @@ outcomes. See docs/DECISIONS.md D-005, D-044 and D-045.
 a matter "their own way". At season's end a separate model call judges the outcome, and the engine
 applies it as a `judged` action inside hard caps (`JUDGED_CAP`, and a matter's own reach for a
 settled matter), at most three a season. Bots never use it. See docs/decisions/2026-11-30-judged-orders.md.
+**[planned, #415]** Mike (2026-12-09): "a mix. Think DM." The judge will rate how plausible the
+order is (seven steps, from impossible to irrefutable), a seeded fortune roll against that rating
+sets the tier (success, partial at a cost, failure), and the judge then tells what that tier means
+in the story; it may still move the tier one step, rarely, saying why
+(docs/decisions/2026-12-09-research-answers.md).
 
 **Where it runs.** Inside a claude.ai artifact, Claude is reached through the `sample` capability on
 Mike's own plan (no API key). With a model, each matter leads with "Speak to <presenter>", the
