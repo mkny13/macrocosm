@@ -41,11 +41,18 @@ import {
 import { RAW_SET_PIECES } from './setpieces.ts';
 import { TRIBAL_STANDING } from './standing.ts';
 import { CLAN_JOIN_REQUEST } from './tribal/briefings-clans.ts';
-import { ROAD_BRIEFINGS, TRIBAL_ARRIVALS, TRIBAL_BRIEFINGS, TRIBAL_TECHS } from './tribal.ts';
+import {
+  ROAD_BRIEFINGS,
+  TRIBAL_ARRIVALS,
+  TRIBAL_BRIEFINGS,
+  TRIBAL_PITCHES,
+  TRIBAL_TECHS,
+} from './tribal.ts';
 
 // Parsed and validated once at load. A content error fails fast in tests and dev.
 export const BRIEFINGS: readonly BriefingDef[] = [
   ...TRIBAL_BRIEFINGS,
+  ...TRIBAL_PITCHES,
   ...ROAD_BRIEFINGS,
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
@@ -97,6 +104,21 @@ export { VOICE_OF_FACTION, VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voi
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));
+for (const b of BRIEFINGS) {
+  if (!b.pitch) continue;
+  if (!techIndex.has(b.pitch.tech)) {
+    throw new Error(`Pitch ${b.id} names unknown tech ${b.pitch.tech}`);
+  }
+  const backOptions = b.options.filter((o) => o.id === 'back' || o.id.startsWith('back-'));
+  if (backOptions.length === 0) {
+    throw new Error(`Pitch ${b.id} has no back option`);
+  }
+  for (const o of backOptions) {
+    if (!o.success.techs?.includes(b.pitch.tech)) {
+      throw new Error(`Pitch ${b.id} option ${o.id} success must grant ${b.pitch.tech}`);
+    }
+  }
+}
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
 const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
 const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
