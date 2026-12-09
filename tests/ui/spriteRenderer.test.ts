@@ -40,6 +40,106 @@ function makeCanvas(options: { hasWebGL?: boolean } = {}): HTMLCanvasElement {
   return canvas;
 }
 
+function makeMockWebGLContext(
+  options: { failShaderCompile?: boolean } = {},
+): WebGLRenderingContext {
+  return {
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    COMPILE_STATUS: 0x8b81,
+    LINK_STATUS: 0x8b82,
+    ARRAY_BUFFER: 0x8892,
+    DYNAMIC_DRAW: 0x88e8,
+    BLEND: 0x0be2,
+    ONE: 1,
+    ONE_MINUS_SRC_ALPHA: 0x0303,
+    TEXTURE_2D: 0x0de1,
+    TEXTURE_WRAP_S: 0x2802,
+    TEXTURE_WRAP_T: 0x2803,
+    TEXTURE_MIN_FILTER: 0x2801,
+    TEXTURE_MAG_FILTER: 0x2800,
+    CLAMP_TO_EDGE: 0x812f,
+    NEAREST: 0x2600,
+    LINEAR: 0x2601,
+    RGBA: 0x1908,
+    UNSIGNED_BYTE: 0x1401,
+    FRAMEBUFFER: 0x8d40,
+    COLOR_ATTACHMENT0: 0x8ce0,
+    COLOR_BUFFER_BIT: 0x4000,
+    TEXTURE0: 0x84c0,
+    UNPACK_PREMULTIPLY_ALPHA_WEBGL: 0x9241,
+    FLOAT: 0x1406,
+    TRIANGLES: 0x0004,
+    createShader: vi.fn(() => ({})),
+    shaderSource: vi.fn(),
+    compileShader: vi.fn(),
+    getShaderParameter: vi.fn(() => !options.failShaderCompile),
+    deleteShader: vi.fn(),
+    createProgram: vi.fn(() => ({})),
+    attachShader: vi.fn(),
+    linkProgram: vi.fn(),
+    getProgramParameter: vi.fn(() => true),
+    deleteProgram: vi.fn(),
+    getAttribLocation: vi.fn(() => 0),
+    getUniformLocation: vi.fn(() => ({})),
+    createBuffer: vi.fn(() => ({})),
+    createFramebuffer: vi.fn(() => ({})),
+    createTexture: vi.fn(() => ({})),
+    bindBuffer: vi.fn(),
+    bufferData: vi.fn(),
+    bufferSubData: vi.fn(),
+    useProgram: vi.fn(),
+    uniform1i: vi.fn(),
+    uniform2f: vi.fn(),
+    enable: vi.fn(),
+    blendFunc: vi.fn(),
+    texParameteri: vi.fn(),
+    texImage2D: vi.fn(),
+    bindTexture: vi.fn(),
+    bindFramebuffer: vi.fn(),
+    framebufferTexture2D: vi.fn(),
+    viewport: vi.fn(),
+    clearColor: vi.fn(),
+    clear: vi.fn(),
+    activeTexture: vi.fn(),
+    enableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    drawArrays: vi.fn(),
+    pixelStorei: vi.fn(),
+    deleteTexture: vi.fn(),
+    deleteFramebuffer: vi.fn(),
+    deleteBuffer: vi.fn(),
+    isContextLost: vi.fn(() => false),
+    getExtension: vi.fn(() => null),
+  } as unknown as WebGLRenderingContext;
+}
+
+/**
+ * Enforces the HTML spec's single-context-mode lock per canvas element:
+ * once a canvas acquires 'webgl'/'webgl2', getContext('2d') on that same
+ * canvas returns null permanently.
+ */
+function installSpecSingleContextMock(options: { failShaderCompile?: boolean } = {}): void {
+  const lockedMode = new WeakMap<HTMLCanvasElement, '2d' | 'webgl'>();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+    this: HTMLCanvasElement,
+    contextId: string,
+  ) {
+    const mode = lockedMode.get(this);
+    if (contextId === '2d') {
+      if (mode && mode !== '2d') return null;
+      lockedMode.set(this, '2d');
+      return makeMock2DContext();
+    }
+    if (contextId === 'webgl2' || contextId === 'webgl') {
+      if (mode && mode !== 'webgl') return null;
+      lockedMode.set(this, 'webgl');
+      return makeMockWebGLContext(options);
+    }
+    return null;
+  });
+}
+
 function makeAtlas(width: number, height: number): Atlas {
   const image = document.createElement('canvas');
   image.width = width;
@@ -101,6 +201,67 @@ describe('createSpriteRenderer', () => {
     expect(() => renderer.setAtlas(makeAtlas(512, MAX_ATLAS_SIZE + 1))).toThrow(/4096/);
     expect(() => renderer.setAtlas(makeAtlas(MAX_ATLAS_SIZE, MAX_ATLAS_SIZE))).not.toThrow();
 
+    renderer.dispose();
+  });
+
+  it('falls back to 2d on a fresh canvas when shader compilation fails after WebGL context creation', () => {
+    installSpecSingleContextMock({ failShaderCompile: true });
+    const host = document.createElement('div');
+    const canvas = document.createElement('canvas');
+    canvas.id = 'scene';
+    canvas.className = 'stage';
+    canvas.width = 390;
+    canvas.height = 844;
+    host.appendChild(canvas);
+
+    const renderer = createSpriteRenderer(canvas, { prefer: 'webgl', search: '' });
+    expect(renderer.kind).toBe('2d');
+    const activeCanvas = host.querySelector('canvas');
+    expect(activeCanvas).not.toBeNull();
+    expect(activeCanvas).not.toBe(canvas);
+    expect(activeCanvas?.id).toBe('scene');
+    expect(activeCanvas?.className).toBe('stage');
+    expect(activeCanvas?.width).toBe(390);
+    expect(activeCanvas?.height).toBe(844);
+
+    renderer.setAtlas(makeAtlas(128, 128));
+    renderer.setStatic([{ id: 's1', frame: 'hut', x: 50, y: 60, depth: 10 }]);
+    expect(() =>
+      renderer.drawFrame([{ id: 'm1', frame: 'hut', x: 70, y: 80, depth: 20 }]),
+    ).not.toThrow();
+    renderer.dispose();
+  });
+
+  it('switches to 2d on a fresh canvas on webglcontextlost and preserves atlas and static sprites', () => {
+    installSpecSingleContextMock({ failShaderCompile: false });
+    const host = document.createElement('div');
+    const canvas = document.createElement('canvas');
+    canvas.id = 'scene';
+    canvas.width = 390;
+    canvas.height = 844;
+    host.appendChild(canvas);
+
+    const renderer = createSpriteRenderer(canvas, { prefer: 'webgl', search: '' });
+    expect(renderer.kind).toBe('webgl');
+
+    renderer.setAtlas(makeAtlas(128, 128));
+    renderer.setStatic([{ id: 's1', frame: 'hut', x: 50, y: 60, depth: 10 }]);
+
+    const lostEvent = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lostEvent);
+    expect(lostEvent.defaultPrevented).toBe(true);
+
+    expect(renderer.kind).toBe('2d');
+    const activeCanvas = host.querySelector('canvas');
+    expect(activeCanvas).not.toBeNull();
+    expect(activeCanvas).not.toBe(canvas);
+    expect(activeCanvas?.id).toBe('scene');
+    expect(activeCanvas?.width).toBe(390);
+    expect(activeCanvas?.height).toBe(844);
+
+    expect(() =>
+      renderer.drawFrame([{ id: 'm1', frame: 'hut', x: 70, y: 80, depth: 20 }]),
+    ).not.toThrow();
     renderer.dispose();
   });
 });

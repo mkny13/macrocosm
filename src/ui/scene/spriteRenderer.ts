@@ -22,6 +22,24 @@ function isForced2D(search?: string): boolean {
   return new URLSearchParams(query).get('renderer') === '2d';
 }
 
+function replaceWithFreshCanvas(oldCanvas: HTMLCanvasElement): HTMLCanvasElement {
+  const fresh = document.createElement('canvas');
+  fresh.width = oldCanvas.width;
+  fresh.height = oldCanvas.height;
+  if (oldCanvas.id) fresh.id = oldCanvas.id;
+  if (oldCanvas.className) fresh.className = oldCanvas.className;
+  if (oldCanvas.style.cssText) fresh.style.cssText = oldCanvas.style.cssText;
+  oldCanvas.replaceWith(fresh);
+  return fresh;
+}
+
+function acquire2DCanvas(current: HTMLCanvasElement): HTMLCanvasElement {
+  if (current.getContext('2d')) {
+    return current;
+  }
+  return replaceWithFreshCanvas(current);
+}
+
 export function createSpriteRenderer(
   canvas: HTMLCanvasElement,
   options: SpriteRendererOptions = {},
@@ -29,13 +47,19 @@ export function createSpriteRenderer(
   const prefer = options.prefer ?? 'webgl';
   const force2D = isForced2D(options.search);
 
+  let targetCanvas = canvas;
   let currentAtlas: Atlas | null = null;
   let currentStatic: readonly Sprite[] = [];
   let active: SpriteRenderer;
 
+  function createFallback2D(): SpriteRenderer {
+    targetCanvas = acquire2DCanvas(targetCanvas);
+    return createCanvasRenderer(targetCanvas);
+  }
+
   function switchTo2D(): void {
     if (active.kind === '2d') return;
-    const fallback = createCanvasRenderer(canvas);
+    const fallback = createFallback2D();
     if (currentAtlas) {
       fallback.setAtlas(currentAtlas);
     }
@@ -46,9 +70,9 @@ export function createSpriteRenderer(
   }
 
   if (force2D || prefer === '2d') {
-    active = createCanvasRenderer(canvas);
+    active = createCanvasRenderer(targetCanvas);
   } else {
-    active = createWebGLRenderer(canvas, switchTo2D) ?? createCanvasRenderer(canvas);
+    active = createWebGLRenderer(targetCanvas, switchTo2D) ?? createFallback2D();
   }
 
   return {
