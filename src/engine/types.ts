@@ -283,6 +283,8 @@ export interface Effects {
   delegate?: { power?: number; loyalty?: number; favor?: number; ambition?: number };
   /** A clan memory with this weight (negative: less lands); moves the clan's true feeling. */
   clan?: { kind: ClanMemoryKind; weight: number };
+  /** A memory added to the briefing's presenter when this effect applies. */
+  presenterMemory?: { kind: MemoryKind; weight: number };
 }
 
 /** One advisor's unasked comment on a briefing, recommending an option (or arguing against one). */

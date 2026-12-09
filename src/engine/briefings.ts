@@ -1,4 +1,4 @@
-import { BRIEFINGS, type BriefingDef, type ConditionDef } from '../content/index.ts';
+import { BRIEFINGS, type BriefingDef, type ConditionDef, getTech } from '../content/index.ts';
 import { living } from './characters.ts';
 import { fittingClans, gatheringGuests, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
@@ -41,6 +41,11 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
   if (state.pending.some((p) => p.briefingId === b.id)) return false;
   if (!living(state).some((c) => c.office === b.presenter)) return false;
   if (b.clanFit && fittingClans(state, b.clanFit).length === 0) return false;
+  if (b.pitch) {
+    if (state.techs.includes(b.pitch.tech)) return false;
+    const tech = getTech(b.pitch.tech);
+    if (tech.requires.some((req) => !state.techs.includes(req))) return false;
+  }
   return matchesCondition(state, b.when);
 }
 

@@ -46,6 +46,22 @@ export const effectsSchema = z
       })
       .strict()
       .optional(),
+    /** Memory added to the briefing's presenter (e.g. burying a discovery pitch). */
+    presenterMemory: z
+      .object({
+        kind: z.enum([
+          'rebuked',
+          'praised',
+          'rewarded',
+          'passed_over',
+          'credit_taken',
+          'betrayed',
+          'promised',
+        ]),
+        weight: z.number().int(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -135,6 +151,13 @@ export const briefingSchema = z
     crisis: z.boolean().optional(),
     /** A clan asks to join the band (#239). Opened by the engine at season end, never drawn at random. */
     joinRequest: z.boolean().optional(),
+    /** A discovery pitch (#381): offered only while the tech is unknown and its prerequisites are met. */
+    pitch: z
+      .object({
+        tech: z.string().min(1),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

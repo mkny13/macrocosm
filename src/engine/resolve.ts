@@ -10,6 +10,7 @@ import {
   type StandingDirectiveDef,
 } from '../content/index.ts';
 
+import { presenterOf } from './briefings.ts';
 import { byId, effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
 import { addRivalStrength, gatheringEffects, gatheringSuccessBonus } from './clans.ts';
 import { composedScalePct, scaleEffects } from './compose.ts';
@@ -106,6 +107,7 @@ export function mergeEffects(a: Effects, b: Effects | undefined): Effects {
           },
         }
       : {}),
+    presenterMemory: b.presenterMemory ?? a.presenterMemory,
     delegate: {
       power: (a.delegate?.power ?? 0) + (b.delegate?.power ?? 0),
       loyalty: (a.delegate?.loyalty ?? 0) + (b.delegate?.loyalty ?? 0),
@@ -180,6 +182,26 @@ export function standingBriefingBonus(
   return bonus;
 }
 
+/** Apply a memory to the briefing's presenter (e.g. when burying a pitch). */
+function applyPresenterMemory(
+  state: GameState,
+  briefing: BriefingDef,
+  pm: Effects['presenterMemory'],
+): void {
+  if (!pm) return;
+  const presenter = presenterOf(state, briefing);
+  if (!presenter) return;
+  const briefingTitle = briefing.title ? fill(briefing.title, state, presenter) : 'my counsel';
+  addMemory(
+    presenter,
+    createMemory(state, pm.kind, {
+      weight: pm.weight,
+      summary:
+        pm.kind === 'passed_over' ? `You buried my counsel on "${briefingTitle}"` : undefined,
+    }),
+  );
+}
+
 /**
  * Resolve one order. Mutates `state` (resources, believed, delegate) and returns the record.
  * `forced` marks orders the council carried out on its own because the leader gave none.
@@ -249,6 +271,7 @@ export function resolveOrder(
 
   applyTrueEffects(state, delegate, trueFx);
   applyResources(state.believed, reportedFx.resources);
+  applyPresenterMemory(state, briefing, trueFx.presenterMemory);
 
   // Delegation itself confers influence.
   delegate.power = clamp(delegate.power + 2, 0, 100);

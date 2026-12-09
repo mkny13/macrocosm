@@ -3,6 +3,7 @@ import { TRIBAL_ARRIVALS } from './tribal/arrivals.ts';
 import { BRIEFINGS_CAMP_AND_KIN } from './tribal/briefings-camp-and-kin.ts';
 import { BRIEFINGS_COUNCIL } from './tribal/briefings-council.ts';
 import { BRIEFINGS_HUNT_AND_TRADE } from './tribal/briefings-hunt-and-trade.ts';
+import { TRIBAL_PITCHES } from './tribal/pitches.ts';
 import { ROAD_BRIEFINGS } from './tribal/roads.ts';
 import { TRIBAL_TECHS } from './tribal/techs.ts';
 
@@ -18,4 +19,4 @@ export const TRIBAL_BRIEFINGS: BriefingInput[] = [
   ...BRIEFINGS_COUNCIL,
 ];
 
-export { ROAD_BRIEFINGS, TRIBAL_ARRIVALS, TRIBAL_TECHS };
+export { ROAD_BRIEFINGS, TRIBAL_ARRIVALS, TRIBAL_PITCHES, TRIBAL_TECHS };
