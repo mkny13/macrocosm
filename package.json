@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "test:sim": "vitest run tests/engine/simulation.test.ts",
     "e2e": "playwright test --trace off",
+    "bench:scene": "playwright test -c playwright.bench.config.ts",
     "check": "bash scripts/verify.sh",
     "simulate": "node --experimental-strip-types scripts/simulate.ts",
     "verify": "bash scripts/verify.sh",
