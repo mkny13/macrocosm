@@ -22,6 +22,21 @@ export function chiefRng(seed: number, turn: number, salt: number): Rng {
 const fillLine = (t: string, vars: Record<string, string>) =>
   t.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
 
+/** One word for the chief's health, so the UI never reads the hidden number. */
+export function describeChiefHealth(health: number): 'hale' | 'tiring' | 'ailing' | 'failing' {
+  if (health >= 75) return 'hale';
+  if (health >= 50) return 'tiring';
+  if (health >= 25) return 'ailing';
+  return 'failing';
+}
+
+/** The word for the chief's health in this state, or undefined for a save without a chief. */
+export function chiefHealthWord(
+  state: GameState,
+): ReturnType<typeof describeChiefHealth> | undefined {
+  return state.chief ? describeChiefHealth(state.chief.health) : undefined;
+}
+
 export function successionPending(state: GameState): Pending | undefined {
   return state.pending.find((p) => p.briefingId === SUCCESSION_BRIEFING_ID && p.succession);
 }

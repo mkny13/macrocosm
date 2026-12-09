@@ -1,5 +1,5 @@
 import type { GameState } from '../../engine/index.ts';
-import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
+import { chiefHealthWord, SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import { type VoiceMark, voiceMarks } from '../../engine/voices.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
@@ -65,6 +65,15 @@ export function StatusBar({
           {yearOf(state.turn)}
         </span>
       </Tip>
+      {state.chief && (
+        <Tip
+          content={`${state.leaderName}, your chief: ${state.chief.age} years old, and ${chiefHealthWord(state)}. Age and health decide how long the reign lasts.`}
+        >
+          <span className="chip chief" data-chip="chief">
+            age {state.chief.age} · {chiefHealthWord(state)}
+          </span>
+        </Tip>
+      )}
       <Tip content={`People: everyone in the band. More hands, more mouths.${ATTRIBUTION}`}>
         <span className="chip" data-chip="people">
           <Icon name="meeple" size={16} /> {b.population}
