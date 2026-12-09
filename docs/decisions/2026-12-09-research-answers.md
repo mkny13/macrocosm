@@ -24,11 +24,17 @@ outcome."
 Supersedes the part of `2026-11-30-judged-orders.md` and the chronicle amendment that let the judge
 read a page roll and pick the outcome freely. Issue: #415.
 
-## Q2. How should fortune be paced? **Explained; still open.**
+## Q2. How should fortune be paced? **Hidden per game, with an optional slider.**
 
-Mike asked "what's pacing?". Pacing is the rhythm of hard and easy seasons (runs of trouble, then a
-breather), not how hard the game is overall. #412 builds one fixed rhythm; the choice between one
-fixed rhythm, a choice at new game, or a hidden one per game stays open.
+Mike asked "what's pacing?" (the rhythm of hard and easy seasons: runs of trouble, then a breather,
+not overall difficulty), then answered (10:35 UTC): "Hidden with an optional slider to set it."
+
+**Decision:** each new game draws a hidden temperament for the temper of fortune (#412) from the
+seed. The new-game screen offers an optional slider that sets it instead, from gentle (long calms,
+short runs of trouble) through steady (a rising rhythm with breathers) to relentless (short
+breathers, long hard runs); one end may be "no pattern" (pure chance) if that tunes well. Left
+alone, the slider reads "Hidden" and the temperament is named on the game-over screen. Claude's
+reading of "slider": a few named stops, not a continuous number. Issue: #412 (updated).
 
 ## Q3. A ratchet of customs for faith and culture, now? **Yes.**
 

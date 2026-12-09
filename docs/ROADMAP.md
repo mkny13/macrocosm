@@ -124,8 +124,8 @@ From `docs/research/2026-12-09-gameplay-design.md`. Independent of each other an
 - [ ] Orders carry intent: a "why" advisors can adapt to (#417)
 - [ ] Strain: orders against an advisor's nature wear on them (#418)
 
-Mike's answers: `docs/decisions/2026-12-09-research-answers.md`. Still open: how fortune is paced
-(one fixed rhythm, chosen at new game, or hidden per game; Q2).
+Mike's answers: `docs/decisions/2026-12-09-research-answers.md` (all six answered; pacing is
+hidden per game with an optional new-game slider, #412).
 
 ## Art · the camp scene
 

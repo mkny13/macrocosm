@@ -26,7 +26,9 @@ gains standing for it. Neglect empowers subordinates.
 **Pacing [planned, #412].** A hidden "temper of fortune" remembers how hard recent seasons were
 (true losses raise it, quiet seasons lower it) and moves through building, peak and respite;
 seeds tagged as trials or respites are weighted by the phase, so hard seasons come in runs with a
-breather after (after RimWorld's storytellers and Left 4 Dead's director). **Second opinions**
+breather after (after RimWorld's storytellers and Left 4 Dead's director). Each game draws a hidden
+temperament (gentle to relentless), named at game over; an optional new-game slider sets it (Mike,
+2026-12-09). **Second opinions**
 are moving from nine fixed lines to a table of lines with conditions, most specific match wins
 (#411, after King of Dragon Pass and Valve's dynamic dialog).
 
