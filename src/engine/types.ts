@@ -601,7 +601,18 @@ export interface GameState {
   inspectedAt?: Partial<Record<InspectTarget, number>>;
   /** The hunters the chief saw ride out this season; they come home when it turns (#295). */
   huntParty?: { leaderId: string; turn: number };
+  /** Active or most recent war expedition (#393). */
+  war?: {
+    clanId: string;
+    objective: WarObjective;
+    commanderId: string | 'chief';
+    turn: number;
+    deviations: number;
+  };
 }
+
+export type WarObjective = 'raid' | 'grounds' | 'break';
+export type WarPosture = 'hold' | 'feint' | 'strike';
 
 export interface SetPieceChoice {
   optionId: string;
@@ -708,6 +719,7 @@ export type Action =
   /** Offline way to settle a returned clan thread: send food and word. Costs food. */
   | { type: 'settleClanThread'; id: string }
   | { type: 'meetClan'; clanId: string }
+  | { type: 'wageWar'; clanId: string; objective: WarObjective; commanderId: string | 'chief' }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
   /** The season's planned interruption breaks into the talk (#172). */

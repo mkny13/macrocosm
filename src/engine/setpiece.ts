@@ -6,7 +6,7 @@ import {
   type SetPieceStepDef,
 } from '../content/index.ts';
 import { matchesCondition } from './briefings.ts';
-import { effectiveCompetence, living } from './characters.ts';
+import { advisorLieOdds, effectiveCompetence, living } from './characters.ts';
 import { yearOf } from './log.ts';
 import { applyResources, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -28,8 +28,10 @@ import type {
   Outcome,
   SetPieceResolution,
 } from './types.ts';
+import { resolveWarSetPiece, warStepPrompt } from './war.ts';
 
 export function canTriggerSetPiece(state: GameState, def: SetPieceDef): boolean {
+  if (def.actionOnly) return false;
   if (state.setPiece) return false;
   if (def.era !== state.era) return false;
   if (state.world?.travel) return false;
@@ -86,6 +88,9 @@ export function getSetPieceStep(
   if (!step) return undefined;
   if (def.clanMeet && state.setPiece?.defId === def.id) {
     return negotiationStep(state, step, state.setPiece);
+  }
+  if (def.id === 'war-party') {
+    return warStepPrompt(state, step, stepIndex);
   }
   const hunter = living(state).find((c) => c.office === 'huntmaster');
   const hunterName = hunter?.name ?? 'The huntmaster';
@@ -148,6 +153,9 @@ export function resolveSetPiece(
   if (def.clanMeet) {
     lapseMeet(state, active);
     return active.resolution!;
+  }
+  if (def.id === 'war-party') {
+    return resolveWarSetPiece(state, def, active);
   }
   // Generic option extraction across all steps
   const chosenOptions: SetPieceOptionDef[] = [];
@@ -277,14 +285,7 @@ export function resolveSetPiece(
   };
 
   if (hunter && outcome !== 'success') {
-    const lieOdds = clamp(
-      Math.round(
-        (100 - hunter.traits.honesty) * 0.7 + hunter.fear * 0.3 - hunter.traits.loyalty * 0.1,
-      ),
-      0,
-      90,
-    );
-    if (rng.chance(lieOdds)) {
+    if (rng.chance(advisorLieOdds(hunter))) {
       lied = true;
       reportedOutcome = 'success';
       const trueFood = fx.resources?.food ?? 0;

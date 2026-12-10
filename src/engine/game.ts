@@ -57,6 +57,7 @@ import type {
 } from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
 import { initVoices } from './voices.ts';
+import { startWar } from './war.ts';
 
 export {
   ATTENTION_PER_SEASON,
@@ -282,6 +283,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'meetClan':
       if (!openParley(state, action.clanId, 'ordered')) return false;
+      break;
+    case 'wageWar':
+      if (!startWar(state, action.clanId, action.objective, action.commanderId)) return false;
       break;
     case 'tickThread':
       if (!tickThread(state, action.id, action.by)) return false;

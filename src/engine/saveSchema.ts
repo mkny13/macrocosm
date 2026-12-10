@@ -512,4 +512,13 @@ export const gameStateSchema = z.object({
     })
     .optional(),
   huntParty: z.object({ leaderId: z.string(), turn: z.number().int() }).optional(),
+  war: z
+    .object({
+      clanId: z.string(),
+      objective: z.enum(['raid', 'grounds', 'break']),
+      commanderId: z.string(),
+      turn: z.number().int(),
+      deviations: z.number().int(),
+    })
+    .optional(),
 });
