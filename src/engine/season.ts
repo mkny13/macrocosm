@@ -236,6 +236,15 @@ function resolveOrders(state: GameState, rng: Rng): void {
 
 const PRODUCE = [6, 7, 8, 2];
 
+function huntingGroundsBonus(state: GameState): number {
+  let bonus = 0;
+  for (const groundId of state.world?.huntingGrounds ?? []) {
+    const ground = state.world.places[groundId];
+    if (ground) bonus += Math.floor(ground.traits.game / 10);
+  }
+  return bonus;
+}
+
 function upkeep(state: GameState, rng: Rng): void {
   const r = state.resources;
   const season = seasonOf(state.turn);
@@ -249,6 +258,7 @@ function upkeep(state: GameState, rng: Rng): void {
     if (currentPlace) {
       produce = Math.floor((produce * currentPlace.traits.game) / 50);
     }
+    produce += huntingGroundsBonus(state);
   }
   if (season === 3 && state.techs.includes('foraging-lore'))
     produce += Math.floor(r.population / 5);

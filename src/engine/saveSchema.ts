@@ -286,6 +286,7 @@ export const worldStateSchema = z.object({
   places: z.record(z.string(), placeTruthSchema),
   believed: z.record(z.string(), placeBeliefSchema.optional()),
   trail: z.array(z.string()).optional(),
+  huntingGrounds: z.array(z.string()).optional(),
 });
 
 export const setPieceChoiceSchema = z.object({
@@ -404,6 +405,7 @@ export const clanStateSchema = z.object({
       memories: z.array(clanMemorySchema),
       lastMeet: z.number().int().optional(),
       status: z.enum(['free', 'joined', 'gone']).optional(),
+      brokenUntil: z.number().int().optional(),
     }),
   ),
   rivalId: z.string().optional(),

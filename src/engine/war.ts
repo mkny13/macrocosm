@@ -28,6 +28,7 @@ import type {
 
 export const WAR_MIN_WARRIORS = 5;
 export const WAR_SETPIECE_ID = 'war-party';
+export const BREAK_RECOVERY_SEASONS = 16;
 
 const POSTURES: readonly WarPosture[] = ['hold', 'feint', 'strike'];
 
@@ -185,9 +186,22 @@ function groundsEffects(
   const clan = state.clans.truth[clanId];
   if (outcome === 'success') {
     if (clan) {
-      revealPlace(state, clan.placeId, cmdName, rng);
-      const alt = (clanIdentity(state, clanId)?.range ?? []).filter((p) => p !== clan.placeId);
-      if (alt.length > 0) clan.placeId = rng.pick(alt);
+      const takenPlaceId = clan.placeId;
+      revealPlace(state, takenPlaceId, cmdName, rng);
+      const grounds = state.world.huntingGrounds ?? [];
+      if (!grounds.includes(takenPlaceId)) {
+        state.world.huntingGrounds = [...grounds, takenPlaceId];
+      }
+      if (clan.identity) {
+        const remaining = clan.identity.range.filter((p) => p !== takenPlaceId);
+        if (remaining.length > 0) {
+          clan.identity.range = remaining;
+          clan.placeId = rng.pick(remaining);
+        }
+      } else {
+        const alt = (clanIdentity(state, clanId)?.range ?? []).filter((p) => p !== takenPlaceId);
+        if (alt.length > 0) clan.placeId = rng.pick(alt);
+      }
     }
     recordClanMemory(
       state,
@@ -224,7 +238,10 @@ function breakEffects(state: GameState, clanId: string, outcome: Outcome): Effec
   const targetName = clanName(state, clanId);
   const clan = state.clans.truth[clanId];
   if (outcome === 'success') {
-    if (clan) clan.size = Math.max(CLAN_SIZE_MIN, Math.floor(clan.size / 2));
+    if (clan) {
+      clan.size = Math.max(CLAN_SIZE_MIN, Math.floor(clan.size / 2));
+      clan.brokenUntil = state.turn + BREAK_RECOVERY_SEASONS;
+    }
     if (state.clans.rivalId === clanId) {
       state.rivalStrength = 0;
       delete state.clans.rivalId;

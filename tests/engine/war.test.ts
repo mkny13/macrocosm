@@ -260,4 +260,69 @@ describe('war by objective, commander, and leash (#393)', () => {
     expect(gameStateSchema.safeParse(s).success).toBe(true);
     expect(upgradeSave(JSON.parse(JSON.stringify(s)))).not.toBeNull();
   });
+
+  it('grounds removes the place from clan range and gives the band a hunting ground even if already known', () => {
+    let won = false;
+    for (let seed = 1; seed <= 100; seed++) {
+      const { state, clanId, commanderId } = setupMetClan(seed);
+      const cmd = state.characters.find((c) => c.id === commanderId)!;
+      cmd.traits.competence = 100;
+      cmd.rein = 0;
+      const targetPlace = state.clans.truth[clanId]!.placeId;
+      // Pre-reveal the place so revealPlace alone cannot count as acquiring a ground
+      const truthPlace = state.world.places[targetPlace]!;
+      state.world.believed[targetPlace] = {
+        id: truthPlace.id,
+        name: truthPlace.name,
+        kind: truthPlace.kind,
+        traits: { ...truthPlace.traits },
+        reportedTurn: 0,
+        turn: 0,
+      };
+      const beforeRangeLen = state.clans.truth[clanId]!.identity!.range.length;
+      const beforeFeeling = state.clans.truth[clanId]!.feeling;
+      const after = playWar(state, clanId, 'grounds', commanderId);
+      if (after.clans.truth[clanId]!.feeling < beforeFeeling - 10) {
+        won = true;
+        expect(after.clans.truth[clanId]!.identity!.range).not.toContain(targetPlace);
+        expect(after.clans.truth[clanId]!.identity!.range.length).toBe(beforeRangeLen - 1);
+        expect(after.clans.truth[clanId]!.placeId).not.toBe(targetPlace);
+        expect(after.world.huntingGrounds).toContain(targetPlace);
+        // Holding the hunting ground yields more food on endSeason than without it
+        const withoutGround = structuredClone(after);
+        delete withoutGround.world.huntingGrounds;
+        const nextWith = reduce(after, { type: 'endSeason' });
+        const nextWithout = reduce(withoutGround, { type: 'endSeason' });
+        expect(nextWith.resources.food).toBeGreaterThan(nextWithout.resources.food);
+        break;
+      }
+    }
+    expect(won).toBe(true);
+  });
+
+  it('a broken hostile raider does not immediately return as raider on the next endSeason', () => {
+    let tested = false;
+    for (let seed = 1; seed <= 50; seed++) {
+      const { state, commanderId } = setupMetClan(seed);
+      const raiderId = state.clans.rivalId ?? Object.keys(state.clans.truth).sort()[0]!;
+      state.clans.rivalId = raiderId;
+      state.rivalStrength = 12;
+      state.clans.truth[raiderId]!.feeling = -80;
+      if (!state.clans.met.includes(raiderId)) state.clans.met.push(raiderId);
+      const cmd = state.characters.find((c) => c.id === commanderId)!;
+      cmd.traits.competence = 100;
+      cmd.rein = 0;
+      const after = playWar(state, raiderId, 'break', commanderId);
+      if (!after.clans.rivalId) {
+        tested = true;
+        let next = after;
+        for (let i = 0; i < 4; i++) {
+          next = reduce(next, { type: 'endSeason' });
+          expect(next.clans.rivalId).not.toBe(raiderId);
+        }
+        break;
+      }
+    }
+    expect(tested).toBe(true);
+  });
 });

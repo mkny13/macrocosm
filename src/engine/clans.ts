@@ -379,6 +379,7 @@ export function raiderStep(state: GameState, rng: Rng): void {
   const candidates = ids.filter((id) => {
     const t = state.clans.truth[id]!;
     if (t.status === 'joined' || t.status === 'gone') return false;
+    if (t.brokenUntil !== undefined && state.turn < t.brokenUntil) return false;
     return t.feeling <= HOSTILE_FEELING || isStarving(state, id, t);
   });
   if (!candidates.length) return;
