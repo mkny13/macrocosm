@@ -181,6 +181,7 @@
 
     const glRenderer = detectGlRenderer();
     const frameTimes = [];
+    const drawTimes = [];
     let frameIndex = 0;
     let prevTime = 0;
     let recorded = false;
@@ -229,7 +230,11 @@
         };
       });
 
+      const drawStart = performance.now();
       renderer.drawFrame(movingSprites);
+      if (prevTime > 0 && drawTimes.length < targetFrames) {
+        drawTimes.push(performance.now() - drawStart);
+      }
 
       if (!recorded && frameTimes.length >= targetFrames) {
         recorded = true;
@@ -237,6 +242,11 @@
         const medianMs = percentile(sorted, 0.5);
         const p95Ms = percentile(sorted, 0.95);
         const meanMs = frameTimes.reduce((acc, v) => acc + v, 0) / frameTimes.length;
+        // Time spent inside drawFrame (CPU side; GPU work is async). Unlike the frame interval it
+        // is not rounded to the display's refresh, so it separates the renderers on a busy machine.
+        const sortedDraw = [...drawTimes].sort((a, b) => a - b);
+        const drawMedianMs = percentile(sortedDraw, 0.5);
+        const drawP95Ms = percentile(sortedDraw, 0.95);
         window.__bench = {
           done: true,
           kind: renderer.kind,
@@ -246,6 +256,8 @@
           medianMs: Number(medianMs.toFixed(2)),
           p95Ms: Number(p95Ms.toFixed(2)),
           meanMs: Number(meanMs.toFixed(2)),
+          drawMedianMs: Number(drawMedianMs.toFixed(3)),
+          drawP95Ms: Number(drawP95Ms.toFixed(3)),
           glRenderer,
           width,
           height,

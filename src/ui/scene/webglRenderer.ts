@@ -223,15 +223,17 @@ export function createWebGLRenderer(
   function ensureQuadCapacity(count: number): void {
     if (!gl || count <= quadCapacity) return;
     while (quadCapacity < count) quadCapacity *= 2;
-    vertexData = new Float32Array(quadCapacity * FLOATS_PER_QUAD);
+    const grown = new Float32Array(quadCapacity * FLOATS_PER_QUAD);
+    grown.set(vertexData); // keep quads already written this frame
+    vertexData = grown;
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.bufferData(gl.ARRAY_BUFFER, vertexData.byteLength, gl.DYNAMIC_DRAW);
   }
 
-  function uploadAndDrawSprites(sprites: readonly Sprite[]): void {
-    if (!gl || !atlas || !atlasTex || sprites.length === 0) return;
-    ensureQuadCapacity(sprites.length);
-
+  /** Writes quads for `sprites` into `vertexData` starting at quad `firstQuad`; returns the count. */
+  function writeSpriteQuads(sprites: readonly Sprite[], firstQuad: number): number {
+    if (!atlas) return 0;
+    ensureQuadCapacity(firstQuad + sprites.length);
     let quadCount = 0;
     for (const sprite of sprites) {
       const alpha = sprite.alpha ?? 1;
@@ -241,24 +243,38 @@ export function createWebGLRenderer(
 
       const x0 = sprite.x - frame.ax;
       const y0 = sprite.y - frame.ay;
-      const x1 = x0 + frame.w;
-      const y1 = y0 + frame.h;
       const u0 = frame.x / atlasWidth;
       const v0 = frame.y / atlasHeight;
       const u1 = (frame.x + frame.w) / atlasWidth;
       const v1 = (frame.y + frame.h) / atlasHeight;
-
-      writeQuad(vertexData, quadCount * FLOATS_PER_QUAD, x0, y0, x1, y1, u0, v0, u1, v1, alpha);
+      const offset = (firstQuad + quadCount) * FLOATS_PER_QUAD;
+      writeQuad(vertexData, offset, x0, y0, x0 + frame.w, y0 + frame.h, u0, v0, u1, v1, alpha);
       quadCount++;
     }
+    return quadCount;
+  }
 
-    if (quadCount === 0) return;
-
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+  /** One upload, then one draw per texture: the buffer is never rewritten mid-frame, which
+   * would make the driver wait for the GPU (or copy the buffer) before the second draw. */
+  function uploadQuads(totalQuads: number): void {
+    if (!gl) return;
     bindVertexAttributes();
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexData.subarray(0, quadCount * FLOATS_PER_QUAD));
-    gl.drawArrays(gl.TRIANGLES, 0, quadCount * VERTICES_PER_QUAD);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexData.subarray(0, totalQuads * FLOATS_PER_QUAD));
+  }
+
+  function drawQuads(tex: WebGLTexture, firstQuad: number, quadCount: number): void {
+    if (!gl || quadCount === 0) return;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.drawArrays(gl.TRIANGLES, firstQuad * VERTICES_PER_QUAD, quadCount * VERTICES_PER_QUAD);
+  }
+
+  function uploadAndDrawSprites(sprites: readonly Sprite[]): void {
+    if (!gl || !atlasTex || sprites.length === 0) return;
+    const quadCount = writeSpriteQuads(sprites, 0);
+    if (quadCount === 0) return;
+    uploadQuads(quadCount);
+    drawQuads(atlasTex, 0, quadCount);
   }
 
   function ensureStaticFboSize(width: number, height: number): void {
@@ -366,19 +382,16 @@ export function createWebGLRenderer(
       bindProgram();
       gl.uniform2f(uResolution, w, h);
 
-      if (hasStaticContent) {
-        writeQuad(vertexData, 0, 0, 0, w, h, 0, 1, 1, 0, 1);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, staticTex);
-        bindVertexAttributes();
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexData.subarray(0, FLOATS_PER_QUAD));
-        gl.drawArrays(gl.TRIANGLES, 0, VERTICES_PER_QUAD);
-      }
-
-      if (atlas && atlasTex && movingSprites.length > 0) {
-        const sortedMoving = sortSprites(movingSprites);
-        uploadAndDrawSprites(sortedMoving);
-      }
+      const staticQuads = hasStaticContent ? 1 : 0;
+      if (staticQuads) writeQuad(vertexData, 0, 0, 0, w, h, 0, 1, 1, 0, 1);
+      const movingQuads =
+        atlas && atlasTex && movingSprites.length > 0
+          ? writeSpriteQuads(sortSprites(movingSprites), staticQuads)
+          : 0;
+      if (staticQuads + movingQuads === 0) return;
+      uploadQuads(staticQuads + movingQuads);
+      if (staticQuads) drawQuads(staticTex!, 0, 1);
+      if (atlasTex) drawQuads(atlasTex, staticQuads, movingQuads);
     },
 
     resize(width: number, height: number): void {

@@ -9,6 +9,8 @@ interface BenchResult {
   medianMs: number;
   p95Ms: number;
   meanMs: number;
+  drawMedianMs: number;
+  drawP95Ms: number;
   glRenderer: string;
   width: number;
   height: number;
@@ -45,6 +47,7 @@ test.describe('Scene sprite renderer phone bench (390x844 @3x, 4x CPU throttle)'
         console.log(
           `[bench] ${scenario.label} | requested=${renderer} actual=${result.kind} | ` +
             `median=${result.medianMs}ms p95=${result.p95Ms}ms mean=${result.meanMs}ms | ` +
+            `drawFrame median=${result.drawMedianMs}ms p95=${result.drawP95Ms}ms | ` +
             `gl="${result.glRenderer}" (${result.width}x${result.height} dpr=${result.dpr})`,
         );
 

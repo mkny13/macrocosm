@@ -264,4 +264,45 @@ describe('createSpriteRenderer', () => {
     ).not.toThrow();
     renderer.dispose();
   });
+
+  it('uploads the vertex buffer once per frame and keeps the static quad when the buffer grows', () => {
+    const gl = makeMockWebGLContext();
+    const canvas = document.createElement('canvas');
+    canvas.width = 390;
+    canvas.height = 844;
+    vi.spyOn(canvas, 'getContext').mockImplementation((id: string) =>
+      id === 'webgl2' || id === 'webgl' ? gl : null,
+    );
+    const renderer = createSpriteRenderer(canvas, { prefer: 'webgl', search: '' });
+    expect(renderer.kind).toBe('webgl');
+    renderer.setAtlas(makeAtlas(128, 128));
+    renderer.setStatic([{ id: 's1', frame: 'hut', x: 50, y: 60, depth: 10 }]);
+
+    // More moving sprites than the initial 256-quad buffer holds, so it must grow mid-frame.
+    const moving: Sprite[] = Array.from({ length: 300 }, (_, i) => ({
+      id: `m${i}`,
+      frame: 'hut',
+      x: i,
+      y: i,
+      depth: i,
+    }));
+    const upload = vi.mocked(gl.bufferSubData);
+    const draw = vi.mocked(gl.drawArrays);
+    upload.mockClear();
+    draw.mockClear();
+    renderer.drawFrame(moving);
+
+    // One upload: rewriting the buffer between draws would stall on the GPU.
+    expect(upload).toHaveBeenCalledTimes(1);
+    const data = upload.mock.calls[0]?.[2] as Float32Array;
+    expect(data.length).toBe(301 * 30);
+    // The full-canvas static quad survives the growth at quad 0: TL (0,0), then TR (390,0).
+    expect(Array.from(data.subarray(0, 10))).toEqual([0, 0, 0, 1, 1, 390, 0, 1, 1, 1]);
+    // Static layer, then all moving sprites from the same buffer.
+    expect(draw.mock.calls).toEqual([
+      [gl.TRIANGLES, 0, 6],
+      [gl.TRIANGLES, 6, 300 * 6],
+    ]);
+    renderer.dispose();
+  });
 });
