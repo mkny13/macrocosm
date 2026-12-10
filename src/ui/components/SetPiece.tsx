@@ -1,4 +1,4 @@
-import { type Ref, useState } from 'react';
+import { type ReactNode, type Ref, useState } from 'react';
 import { getSetPiece } from '../../content/index.ts';
 import {
   type Action,
@@ -427,22 +427,18 @@ function MeetStep({
       <div className="reply">
         <div className="choices">
           {step.options.map((o) => (
-            <button
-              type="button"
+            <OptionChoice
               key={o.id}
-              aria-pressed={selected === o.id}
-              className={`choice setpiece-choice ${selected === o.id ? 'chosen' : ''}`}
-              data-testid={`meet-option-${o.id}`}
-              onClick={() => (isEnd ? undefined : setSelected(o.id))}
+              label={o.label}
+              chosen={selected === o.id}
+              testId={`meet-option-${o.id}`}
+              onPick={() => (isEnd ? undefined : setSelected(o.id))}
               disabled={isEnd}
             >
-              <div className="choice-header">
-                <strong>{o.label}</strong>
-              </div>
               {o.trade && o.trade.cost > 0 && (
                 <div className="choice-sub muted">Costs {o.trade.cost} food</div>
               )}
-            </button>
+            </OptionChoice>
           ))}
         </div>
 
@@ -512,6 +508,39 @@ function MeetStep({
 
 type Step = NonNullable<ReturnType<typeof getSetPieceStep>>;
 
+/** One pickable option in a set-piece step. */
+function OptionChoice({
+  label,
+  chosen,
+  testId,
+  onPick,
+  disabled,
+  children,
+}: {
+  label: string;
+  chosen: boolean;
+  testId: string;
+  onPick: () => void;
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={chosen}
+      className={`choice setpiece-choice ${chosen ? 'chosen' : ''}`}
+      data-testid={testId}
+      onClick={onPick}
+      disabled={disabled}
+    >
+      <div className="choice-header">
+        <strong>{label}</strong>
+      </div>
+      {children}
+    </button>
+  );
+}
+
 /** Who leads the spears, as the scene names them. Never their rein. */
 function warCommander(state: GameState) {
   const id = state.war?.commanderId;
@@ -535,7 +564,11 @@ function WarPostureStep({
   return (
     <div className="setpiece-step" data-testid={`setpiece-war-${step.id}`}>
       <div className="msg from-advisor briefing setpiece-prompt-block">
-        {cmd ? <Portrait c={cmd} size={36} /> : <LeaderPortrait seed={state.leaderName} size={36} />}
+        {cmd ? (
+          <Portrait c={cmd} size={36} />
+        ) : (
+          <LeaderPortrait seed={state.leaderName} size={36} />
+        )}
         <div className="bubble">
           <div className="speaker">
             {cmd ? (
@@ -555,18 +588,13 @@ function WarPostureStep({
         <div className="reply-label">{cmd ? `Your word to ${cmd.name}` : 'Your call'}</div>
         <div className="choices">
           {step.options.map((o) => (
-            <button
-              type="button"
+            <OptionChoice
               key={o.id}
-              aria-pressed={selected === o.id}
-              className={`choice setpiece-choice ${selected === o.id ? 'chosen' : ''}`}
-              data-testid={`war-posture-${o.id}`}
-              onClick={() => setSelected(o.id)}
-            >
-              <div className="choice-header">
-                <strong>{o.label}</strong>
-              </div>
-            </button>
+              label={o.label}
+              chosen={selected === o.id}
+              testId={`war-posture-${o.id}`}
+              onPick={() => setSelected(o.id)}
+            />
           ))}
         </div>
         <button

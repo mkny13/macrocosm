@@ -16,7 +16,11 @@ function withMetClan(seed = 42): { state: GameState; id: string; otherId: string
   const state = structuredClone(newGame(seed));
   const [id, otherId] = Object.keys(state.clans.truth).sort() as [string, string];
   state.clans.met = [id];
-  state.clans.believed[id] = { placeId: state.clans.truth[id]!.placeId, sizeGuess: 20, lastHeard: 0 };
+  state.clans.believed[id] = {
+    placeId: state.clans.truth[id]!.placeId,
+    sizeGuess: 20,
+    lastHeard: 0,
+  };
   state.resources.warriors = WAR_MIN_WARRIORS + 5;
   state.believed.warriors = state.resources.warriors;
   return { state, id, otherId };
@@ -113,8 +117,18 @@ function warWithDeviation(): { state: GameState; cmdName: string } {
     cmd.rein = REIN;
     let s = reduce(state, { type: 'wageWar', clanId: id, objective: 'raid', commanderId: cmd.id });
     if (s.setPiece?.defId !== 'war-party') continue;
-    s = reduce(s, { type: 'setPieceChoice', stepIndex: 0, optionId: 'hold', roleCharacterId: cmd.id });
-    s = reduce(s, { type: 'setPieceChoice', stepIndex: 1, optionId: 'hold', roleCharacterId: cmd.id });
+    s = reduce(s, {
+      type: 'setPieceChoice',
+      stepIndex: 0,
+      optionId: 'hold',
+      roleCharacterId: cmd.id,
+    });
+    s = reduce(s, {
+      type: 'setPieceChoice',
+      stepIndex: 1,
+      optionId: 'hold',
+      roleCharacterId: cmd.id,
+    });
     if ((s.war?.deviations ?? 0) > 0) return { state: s, cmdName: cmd.name };
   }
   throw new Error('no deviating war found');
@@ -123,7 +137,12 @@ function warWithDeviation(): { state: GameState; cmdName: string } {
 describe('the war set piece in the scene (#394)', () => {
   it('renders the posture call with the fogged scout reading and dispatches it for the commander', () => {
     const { state, id } = withMetClan();
-    const s = reduce(state, { type: 'wageWar', clanId: id, objective: 'grounds', commanderId: 'chief' });
+    const s = reduce(state, {
+      type: 'wageWar',
+      clanId: id,
+      objective: 'grounds',
+      commanderId: 'chief',
+    });
     const dispatch = vi.fn();
     render(<SetPiece state={s} dispatch={dispatch} onSelect={() => {}} />);
     expect(screen.getByText(/The War Party/)).toBeDefined();
@@ -160,8 +179,18 @@ describe('the war set piece in the scene (#394)', () => {
   it('when the chief leads, the return tells no tale of disobedience', () => {
     const { state, id } = withMetClan();
     let s = reduce(state, { type: 'wageWar', clanId: id, objective: 'raid', commanderId: 'chief' });
-    s = reduce(s, { type: 'setPieceChoice', stepIndex: 0, optionId: 'hold', roleCharacterId: 'chief' });
-    s = reduce(s, { type: 'setPieceChoice', stepIndex: 1, optionId: 'strike', roleCharacterId: 'chief' });
+    s = reduce(s, {
+      type: 'setPieceChoice',
+      stepIndex: 0,
+      optionId: 'hold',
+      roleCharacterId: 'chief',
+    });
+    s = reduce(s, {
+      type: 'setPieceChoice',
+      stepIndex: 1,
+      optionId: 'strike',
+      roleCharacterId: 'chief',
+    });
     render(<SetPiece state={s} dispatch={vi.fn()} onSelect={() => {}} />);
     expect(screen.queryByText(/against your word/)).toBeNull();
     expect(screen.getByTestId('setpiece-war-return')).toBeDefined();
