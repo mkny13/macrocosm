@@ -403,3 +403,12 @@ export function nudgeRein(c: Character, signal: ReinSignal): void {
   for (const q of c.quirks) pct = Math.trunc((pct * (REIN_QUIRK_PCT[q]?.[signal] ?? 100)) / 100);
   c.rein = clamp(reinOf(c) + Math.trunc((REIN_STEP[signal] * pct) / 100), 0, 100);
 }
+
+/** Percent chance (0-90) an advisor lies when reporting a non-success outcome. */
+export function advisorLieOdds(c: Pick<Character, 'traits' | 'fear'>): number {
+  return clamp(
+    Math.round((100 - c.traits.honesty) * 0.7 + c.fear * 0.3 - c.traits.loyalty * 0.1),
+    0,
+    90,
+  );
+}

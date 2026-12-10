@@ -477,6 +477,8 @@ export const setPieceDefSchema = z
       .object({ cooldown: z.number().int().min(1), minFeeling: z.number().int() })
       .strict()
       .optional(),
+    /** Opened only by a player action (such as wageWar), never auto-triggered by season. */
+    actionOnly: z.boolean().optional(),
     resolutionSummary: z.string().optional(),
   })
   .strict();

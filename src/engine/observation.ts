@@ -165,6 +165,9 @@ function awayParties(state: GameState): AwayParty[] {
         ? state.huntParty.leaderId
         : undefined;
   if (huntLeader) out.push({ kind: 'hunt', leaderId: huntLeader });
+  if (sp?.defId === 'war-party' && state.war) {
+    out.push({ kind: 'war', leaderId: state.war.commanderId });
+  }
   return out;
 }
 

@@ -100,6 +100,8 @@ export interface ClanTruth {
    * part of the band and it no longer roams or sends meets. 'gone': it went to the Ash Clan
    * after a refused join request and is removed from play. */
   status?: 'free' | 'joined' | 'gone';
+  /** Turn until which a broken clan cannot turn raider (#393). */
+  brokenUntil?: number;
 }
 
 /** What the player has heard of a clan. */
@@ -529,6 +531,8 @@ export interface WorldState {
   believed: Record<string, PlaceBelief | undefined>;
   /** Place ids the band has visited, in visit order, most-recent last (capped). Absent on old saves. */
   trail?: string[];
+  /** Place ids seized as hunting grounds in war (#393). Absent on old saves. */
+  huntingGrounds?: string[];
 }
 
 export interface GameState {
@@ -601,7 +605,18 @@ export interface GameState {
   inspectedAt?: Partial<Record<InspectTarget, number>>;
   /** The hunters the chief saw ride out this season; they come home when it turns (#295). */
   huntParty?: { leaderId: string; turn: number };
+  /** Active or most recent war expedition (#393). */
+  war?: {
+    clanId: string;
+    objective: WarObjective;
+    commanderId: string | 'chief';
+    turn: number;
+    deviations: number;
+  };
 }
+
+export type WarObjective = 'raid' | 'grounds' | 'break';
+export type WarPosture = 'hold' | 'feint' | 'strike';
 
 export interface SetPieceChoice {
   optionId: string;
@@ -708,6 +723,7 @@ export type Action =
   /** Offline way to settle a returned clan thread: send food and word. Costs food. */
   | { type: 'settleClanThread'; id: string }
   | { type: 'meetClan'; clanId: string }
+  | { type: 'wageWar'; clanId: string; objective: WarObjective; commanderId: string | 'chief' }
   | { type: 'tickThread'; id: string; by: number }
   | { type: 'endThread'; id: string; outcome: ThreadEnd }
   /** The season's planned interruption breaks into the talk (#172). */

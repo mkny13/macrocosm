@@ -220,4 +220,91 @@ export const RAW_SET_PIECES: readonly SetPieceInput[] = [
       },
     ],
   },
+  {
+    id: 'war-party',
+    title: 'The War Party',
+    era: 'tribal',
+    actionOnly: true,
+    resolutionSummary: 'The spears return to camp with what the day gave or took.',
+    steps: [
+      {
+        id: 'approach',
+        title: 'The Approach',
+        prompt:
+          'Dawn mist clings to the brush outside {clan} ground. Scouts bring a muddled word of their line. Call the approach.',
+        options: [
+          {
+            id: 'hold',
+            label: 'Hold the ridge and let them come to you.',
+            clarity: 85,
+            difficulty: 45,
+            delegates: ['warleader', 'huntmaster', 'elder'],
+            riskyRole: false,
+          },
+          {
+            id: 'feint',
+            label: 'Feint at their flank to draw their spears out.',
+            clarity: 75,
+            difficulty: 55,
+            delegates: ['warleader', 'huntmaster', 'speaker'],
+            riskyRole: false,
+          },
+          {
+            id: 'strike',
+            label: 'Strike hard into their camp before they form.',
+            clarity: 70,
+            difficulty: 65,
+            delegates: ['warleader', 'huntmaster'],
+            riskyRole: true,
+          },
+        ],
+      },
+      {
+        id: 'clash',
+        title: 'The Clash',
+        prompt:
+          'Shields lock at spear-length against {clan}. Call the final posture and who holds the front.',
+        options: [
+          {
+            id: 'hold',
+            label: 'Lock shields and bleed their charge.',
+            clarity: 85,
+            difficulty: 45,
+            delegates: ['warleader', 'huntmaster', 'elder'],
+            riskyRole: false,
+          },
+          {
+            id: 'feint',
+            label: 'Give ground in the centre and turn their wing.',
+            clarity: 75,
+            difficulty: 55,
+            delegates: ['warleader', 'huntmaster', 'speaker'],
+            riskyRole: true,
+          },
+          {
+            id: 'strike',
+            label: 'Drive the wedge straight through their chief’s banner.',
+            clarity: 70,
+            difficulty: 65,
+            delegates: ['warleader', 'huntmaster'],
+            riskyRole: true,
+          },
+        ],
+      },
+      {
+        id: 'resolution',
+        title: 'The Return',
+        prompt: 'The war party files back into camp under a low sky.',
+        options: [
+          {
+            id: 'conclude',
+            label: 'Hear the reckoning',
+            clarity: 100,
+            difficulty: 10,
+            delegates: ['warleader', 'elder', 'speaker'],
+          },
+        ],
+      },
+    ],
+  },
 ];

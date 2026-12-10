@@ -240,3 +240,4 @@ export { clanMeetRng, MAX_PUSHES, meetCandidates } from './trading.ts';
 export { coupPlotterId, hindsightTrail, type TrailClue, type TrailClueKind } from './trail.ts';
 export type * from './types.ts';
 export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';
+export { canWageWar, startWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID, warRng } from './war.ts';
