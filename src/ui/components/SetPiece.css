@@ -120,3 +120,16 @@
 .spoil-item.danger {
   color: var(--danger);
 }
+/* What the war party did beside what the chief ordered (#394). */
+.war-deeds {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.war-deed.broke {
+  border-left: 3px solid var(--danger, #a33);
+  padding-left: 6px;
+}

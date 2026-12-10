@@ -612,6 +612,8 @@ export interface GameState {
     commanderId: string | 'chief';
     turn: number;
     deviations: number;
+    /** What the war party actually did at each posture call, seen by the chief on its return (#394). */
+    executed?: WarPosture[];
   };
 }
 

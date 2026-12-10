@@ -384,6 +384,7 @@ function executePostureSteps(
     : maybeDeviate(ordered1, truth1, commander, warRng(state.seed, war.turn, 31));
   if (exec0 !== ordered0) war.deviations += 1;
   if (exec1 !== ordered1) war.deviations += 1;
+  war.executed = [exec0, exec1];
   const matches = (exec0 === truth0 ? 1 : 0) + (exec1 === truth1 ? 1 : 0);
   return { ordered0, exec0, matches };
 }
