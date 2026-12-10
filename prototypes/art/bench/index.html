@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Macrocosm Scene Renderer Bench</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #2b3324;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #f4ecd8;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #hud {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      padding: 8px 10px;
+      background: rgba(20, 18, 15, 0.8);
+      border: 1px solid rgba(244, 236, 216, 0.25);
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="hud">Initializing…</div>
+  <script type="module">
+    import { createSpriteRenderer } from '/src/ui/scene/spriteRenderer.ts';
+
+    const params = new URLSearchParams(window.location.search);
+    const n = Math.max(0, Number.parseInt(params.get('n') ?? '200', 10) || 200);
+    const defaultM = Math.max(1, Math.round(n * 0.15));
+    const m = Math.max(0, Number.parseInt(params.get('m') ?? String(defaultM), 10) || defaultM);
+    const targetFrames = Math.max(10, Number.parseInt(params.get('frames') ?? '300', 10) || 300);
+    const preferParam = params.get('renderer') === '2d' ? '2d' : 'webgl';
+
+    function makeSyntheticAtlas() {
+      const size = 512;
+      const atlasCanvas = document.createElement('canvas');
+      atlasCanvas.width = size;
+      atlasCanvas.height = size;
+      const ctx = atlasCanvas.getContext('2d');
+
+      // Frame 0: hut (128x128)
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(68, 96, 42, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8b633c';
+      ctx.beginPath();
+      ctx.moveTo(64, 18);
+      ctx.lineTo(106, 86);
+      ctx.lineTo(22, 86);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#5a3d24';
+      ctx.fillRect(54, 64, 20, 22);
+
+      // Frame 1: tree (128x128)
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(194, 102, 34, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4e3622';
+      ctx.fillRect(186, 66, 16, 36);
+      ctx.fillStyle = '#3c6b35';
+      ctx.beginPath();
+      ctx.arc(194, 54, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Frame 2: rock (96x96)
+      ctx.fillStyle = 'rgba(0,0,0,0.24)';
+      ctx.beginPath();
+      ctx.ellipse(306, 72, 26, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7b7871';
+      ctx.beginPath();
+      ctx.moveTo(282, 68);
+      ctx.lineTo(294, 38);
+      ctx.lineTo(320, 42);
+      ctx.lineTo(330, 68);
+      ctx.closePath();
+      ctx.fill();
+
+      // Frame 3: person (64x96)
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.beginPath();
+      ctx.ellipse(384, 80, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c48f5a';
+      ctx.beginPath();
+      ctx.arc(384, 30, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#9e4736';
+      ctx.fillRect(374, 42, 20, 34);
+
+      return {
+        image: atlasCanvas,
+        frames: {
+          hut: { x: 0, y: 0, w: 128, h: 128, ax: 64, ay: 96 },
+          tree: { x: 128, y: 0, w: 128, h: 128, ax: 64, ay: 102 },
+          rock: { x: 256, y: 0, w: 96, h: 96, ax: 48, ay: 72 },
+          person: { x: 352, y: 0, w: 64, h: 96, ax: 32, ay: 80 },
+        },
+      };
+    }
+
+    function detectGlRenderer() {
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2') ?? probe.getContext('webgl');
+      if (!gl) return 'unavailable';
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) {
+        return String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+      }
+      return String(gl.getParameter(gl.RENDERER));
+    }
+
+    // Deterministic LCG so static + moving layouts are identical across backends.
+    function makeRng(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    const canvas = document.getElementById('scene');
+    const hud = document.getElementById('hud');
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(window.innerWidth * dpr));
+    const height = Math.max(1, Math.round(window.innerHeight * dpr));
+    canvas.width = width;
+    canvas.height = height;
+
+    const renderer = createSpriteRenderer(canvas, { prefer: preferParam });
+    const atlas = makeSyntheticAtlas();
+    renderer.setAtlas(atlas);
+
+    const rng = makeRng(42);
+    const staticFrames = ['hut', 'tree', 'rock'];
+    const staticSprites = [];
+    for (let i = 0; i < n; i++) {
+      const y = 80 + rng() * Math.max(100, height - 120);
+      staticSprites.push({
+        id: `s-${String(i).padStart(5, '0')}`,
+        frame: staticFrames[i % staticFrames.length],
+        x: 40 + rng() * Math.max(100, width - 80),
+        y,
+        depth: y,
+      });
+    }
+    renderer.setStatic(staticSprites);
+
+    const movingBase = [];
+    for (let i = 0; i < m; i++) {
+      const bx = 40 + rng() * Math.max(100, width - 80);
+      const by = 80 + rng() * Math.max(100, height - 120);
+      movingBase.push({
+        id: `m-${String(i).padStart(5, '0')}`,
+        bx,
+        by,
+        phase: rng() * Math.PI * 2,
+        speed: 0.03 + rng() * 0.04,
+        radius: 16 + rng() * 32,
+      });
+    }
+
+    const glRenderer = detectGlRenderer();
+    const frameTimes = [];
+    const drawTimes = [];
+    let frameIndex = 0;
+    let prevTime = 0;
+    let recorded = false;
+
+    window.__bench = {
+      done: false,
+      kind: renderer.kind,
+      staticCount: n,
+      movingCount: m,
+      frames: targetFrames,
+      medianMs: 0,
+      p95Ms: 0,
+      meanMs: 0,
+      glRenderer,
+      width,
+      height,
+      dpr,
+    };
+
+    function percentile(sorted, p) {
+      if (sorted.length === 0) return 0;
+      const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * p));
+      return sorted[idx];
+    }
+
+    function step(now) {
+      if (prevTime > 0) {
+        const dt = now - prevTime;
+        if (frameIndex < targetFrames) {
+          frameTimes.push(dt);
+        }
+        frameIndex++;
+      }
+      prevTime = now;
+
+      const movingSprites = movingBase.map((item) => {
+        const angle = item.phase + frameIndex * item.speed;
+        const x = item.bx + Math.cos(angle) * item.radius;
+        const y = item.by + Math.sin(angle) * (item.radius * 0.5);
+        return {
+          id: item.id,
+          frame: 'person',
+          x,
+          y,
+          depth: y,
+        };
+      });
+
+      const drawStart = performance.now();
+      renderer.drawFrame(movingSprites);
+      if (prevTime > 0 && drawTimes.length < targetFrames) {
+        drawTimes.push(performance.now() - drawStart);
+      }
+
+      if (!recorded && frameTimes.length >= targetFrames) {
+        recorded = true;
+        const sorted = [...frameTimes].sort((a, b) => a - b);
+        const medianMs = percentile(sorted, 0.5);
+        const p95Ms = percentile(sorted, 0.95);
+        const meanMs = frameTimes.reduce((acc, v) => acc + v, 0) / frameTimes.length;
+        // Time spent inside drawFrame (CPU side; GPU work is async). Unlike the frame interval it
+        // is not rounded to the display's refresh, so it separates the renderers on a busy machine.
+        const sortedDraw = [...drawTimes].sort((a, b) => a - b);
+        const drawMedianMs = percentile(sortedDraw, 0.5);
+        const drawP95Ms = percentile(sortedDraw, 0.95);
+        window.__bench = {
+          done: true,
+          kind: renderer.kind,
+          staticCount: n,
+          movingCount: m,
+          frames: frameTimes.length,
+          medianMs: Number(medianMs.toFixed(2)),
+          p95Ms: Number(p95Ms.toFixed(2)),
+          meanMs: Number(meanMs.toFixed(2)),
+          drawMedianMs: Number(drawMedianMs.toFixed(3)),
+          drawP95Ms: Number(drawP95Ms.toFixed(3)),
+          glRenderer,
+          width,
+          height,
+          dpr,
+        };
+        hud.textContent =
+          `${renderer.kind.toUpperCase()} | ${n} static + ${m} moving | ` +
+          `median ${medianMs.toFixed(2)}ms | p95 ${p95Ms.toFixed(2)}ms | ${glRenderer}`;
+      } else if (!recorded) {
+        hud.textContent = `Warming/measuring ${renderer.kind.toUpperCase()} (${frameTimes.length}/${targetFrames})…`;
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    requestAnimationFrame(step);
+  </script>
+</body>
+</html>
