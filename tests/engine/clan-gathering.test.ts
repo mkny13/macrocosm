@@ -17,8 +17,8 @@ import { odds, resolveOrder } from '../../src/engine/resolve.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { sensibleBot } from '../../src/sim/bots.ts';
 
-function setupBaseGatheringState(seed = 42) {
-  const state = newGame(seed, { clanCount: 4 });
+function setupBaseGatheringState(seed = 42, clanCount: 1 | 2 | 3 | 4 = 4) {
+  const state = newGame(seed, { clanCount });
   state.techs.push('oral-law');
   state.resources.population = 105;
   state.believed.population = 105;
@@ -220,6 +220,35 @@ describe('The Gathering of Clans (#240)', () => {
     expect(eraLog).toBeDefined();
     expect(eraLog!.text).toContain(clanName(s, ids[0]!).replace(/^the /i, ''));
     expect(eraLog!.text).toContain(clanName(s, ids[1]!).replace(/^the /i, ''));
+  });
+
+  it('one-clan game makes clan-gathering eligible with 1 guest and can trigger TRIUMPH_GATHERING (#387)', () => {
+    let s = setupBaseGatheringState(106, 1);
+    const b = getBriefing('clan-gathering');
+    const ids = Object.keys(s.clans.truth);
+    expect(ids).toHaveLength(1);
+    const loneId = ids[0]!;
+
+    // Ineligible with 0 guests
+    expect(gatheringGuests(s)).toHaveLength(0);
+    expect(eligible(s, b)).toBe(false);
+
+    // Eligible once the lone clan is met and warm (or kin/joined)
+    s.clans.met = [loneId];
+    s.clans.truth[loneId]!.feeling = 40;
+    expect(gatheringGuests(s)).toEqual([loneId]);
+    expect(eligible(s, b)).toBe(true);
+
+    // Triggers TRIUMPH_GATHERING when clans-joined and WIN_POPULATION are met
+    s.flags.push('clans-joined');
+    s.resources.population = WIN_POPULATION;
+    s.believed.population = WIN_POPULATION;
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.activeTriumph).toBe(TRIUMPH_GATHERING);
+    expect(s.triumphs.some((t) => t.id === TRIUMPH_GATHERING)).toBe(true);
+    const eraLog = s.log.find((l) => l.kind === 'era' && l.text.includes('chiefdom is born'));
+    expect(eraLog).toBeDefined();
+    expect(eraLog!.text).toContain(clanName(s, loneId).replace(/^the /i, ''));
   });
 });
 

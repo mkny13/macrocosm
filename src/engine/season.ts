@@ -11,8 +11,8 @@ import {
   clanReportRng,
   clanSeasonRng,
   formatClanList,
-  GATHERING_MIN_GUESTS,
   gatheringGuests,
+  gatheringMinGuests,
   hasRaider,
   joinRequestReady,
   moveClans,
@@ -396,7 +396,7 @@ function checkEnd(state: GameState): void {
   const guests = gatheringGuests(state);
   if (
     state.flags.includes('clans-joined') &&
-    guests.length >= GATHERING_MIN_GUESTS &&
+    guests.length >= gatheringMinGuests(state) &&
     r.population >= WIN_POPULATION &&
     !state.triumphs.some((t) => t.id === TRIUMPH_GATHERING)
   ) {

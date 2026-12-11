@@ -62,6 +62,7 @@ export {
   gatheringGoodwill,
   gatheringGrudges,
   gatheringGuests,
+  gatheringMinGuests,
   gatheringSuccessBonus,
   HOSTILE_FEELING,
   hasRaider,
