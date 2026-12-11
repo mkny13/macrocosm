@@ -255,10 +255,63 @@ describe('war by objective, commander, and leash (#393)', () => {
   });
 
   it('old saves without war field still load and validate', () => {
-    const s = newGame(7);
+    const s = JSON.parse(JSON.stringify(newGame(7))) as GameState;
     delete s.war;
+    delete s.world.huntingGrounds;
     expect(gameStateSchema.safeParse(s).success).toBe(true);
-    expect(upgradeSave(JSON.parse(JSON.stringify(s)))).not.toBeNull();
+    const loaded = upgradeSave(s);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.war).toBeUndefined();
+    expect(loaded!.world.huntingGrounds).toBeUndefined();
+    const clanId = Object.keys(loaded!.clans.truth).sort()[0]!;
+    if (!loaded!.clans.met.includes(clanId)) loaded!.clans.met.push(clanId);
+    loaded!.resources.warriors = Math.max(loaded!.resources.warriors, WAR_MIN_WARRIORS + 5);
+    const commanderId = loaded!.characters.find((c) => c.alive)!.id;
+    expect(canWageWar(loaded!, clanId, commanderId)).toBe(true);
+    const after = reduce(loaded!, {
+      type: 'wageWar',
+      clanId,
+      objective: 'raid',
+      commanderId,
+    });
+    expect(after.war).toBeDefined();
+  });
+
+  it('saves with populated war and hunting grounds round-trip through upgradeSave', () => {
+    let won = false;
+    for (let seed = 1; seed <= 100 && !won; seed++) {
+      const { state, clanId, commanderId } = setupMetClan(seed);
+      const cmd = state.characters.find((c) => c.id === commanderId)!;
+      cmd.traits.competence = 100;
+      cmd.rein = 0;
+      const after = playWar(state, clanId, 'grounds', commanderId);
+      if (!after.war || !after.world.huntingGrounds?.length) continue;
+      won = true;
+      const cloned = JSON.parse(JSON.stringify(after)) as GameState;
+      expect(gameStateSchema.safeParse(cloned).success).toBe(true);
+      const upgraded = upgradeSave(cloned);
+      expect(upgraded).not.toBeNull();
+      expect(upgraded!.war?.clanId).toBe(after.war.clanId);
+      expect(upgraded!.war?.objective).toBe(after.war.objective);
+      expect(upgraded!.war?.commanderId).toBe(after.war.commanderId);
+      expect(upgraded!.war?.turn).toBe(after.war.turn);
+      expect(upgraded!.war?.deviations).toBe(after.war.deviations);
+      expect(upgraded!.world.huntingGrounds).toEqual(after.world.huntingGrounds);
+    }
+    expect(won).toBe(true);
+  });
+
+  it('upgradeSave rejects an invalid war objective', () => {
+    const s = JSON.parse(JSON.stringify(newGame(7))) as GameState;
+    s.war = {
+      clanId: 'x',
+      objective: 'invalid' as unknown as WarObjective,
+      commanderId: 'y',
+      turn: 1,
+      deviations: 0,
+    };
+    expect(gameStateSchema.safeParse(s).success).toBe(false);
+    expect(upgradeSave(s)).toBeNull();
   });
 
   it('grounds removes the place from clan range and gives the band a hunting ground even if already known', () => {
