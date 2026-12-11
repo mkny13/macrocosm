@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getBriefing } from '../../src/content/index.ts';
+import { BRIEFINGS, getBriefing } from '../../src/content/index.ts';
 import {
   CLAN_FEELING_MAX,
   clanName,
+  drawBriefings,
   eligible,
   fill,
   gatheringGrudges,
@@ -14,6 +15,7 @@ import {
 } from '../../src/engine/index.ts';
 import { odds, resolveOrder } from '../../src/engine/resolve.ts';
 import { Rng } from '../../src/engine/rng.ts';
+import { sensibleBot } from '../../src/sim/bots.ts';
 
 function setupBaseGatheringState(seed = 42) {
   const state = newGame(seed, { clanCount: 4 });
@@ -218,5 +220,88 @@ describe('The Gathering of Clans (#240)', () => {
     expect(eraLog).toBeDefined();
     expect(eraLog!.text).toContain(clanName(s, ids[0]!).replace(/^the /i, ''));
     expect(eraLog!.text).toContain(clanName(s, ids[1]!).replace(/^the /i, ''));
+  });
+});
+
+describe('Oral law availability and option-level when (#388)', () => {
+  it('hides known-tech options on elders-teaching and marks it ineligible once all 3 are known', () => {
+    const b = getBriefing('elders-teaching');
+    const state = newGame(201);
+    state.resources.knowledge = 50;
+    state.believed.knowledge = 50;
+    if (!state.characters.some((c) => c.alive && c.office === 'elder')) {
+      state.characters.find((c) => c.alive)!.office = 'elder';
+    }
+
+    // With pottery and foraging-lore known, only 'law' remains eligible.
+    state.techs.push('pottery', 'foraging-lore');
+    expect(eligible(state, b)).toBe(true);
+
+    let drawnPending: (typeof state.pending)[number] | undefined;
+    for (let seed = 1; seed <= 200 && !drawnPending; seed++) {
+      const s = structuredClone(state);
+      s.pending = [];
+      drawBriefings(s, Rng.fromSeed(seed));
+      drawnPending = s.pending.find((p) => p.briefingId === 'elders-teaching');
+    }
+    expect(drawnPending).toBeDefined();
+    expect(drawnPending!.options?.map((o) => o.id)).toEqual(['law']);
+
+    // When narrowed to 1 option, odds() has 100% understanding (cannot misunderstand into a hidden option).
+    const elder = state.characters.find((c) => c.alive && c.office === 'elder')!;
+    const lawOpt = b.options.find((o) => o.id === 'law')!;
+    const o = odds(elder, lawOpt, b, false, 0, state, drawnPending!.options!.length);
+    expect(o.understand).toBe(100);
+
+    // Once oral-law is also known, elders-teaching has zero eligible options -> ineligible.
+    state.techs.push('oral-law');
+    expect(eligible(state, b)).toBe(false);
+  });
+
+  it('provides a second non-pitch tribal briefing route to oral-law', () => {
+    const state = newGame(202);
+    state.turn = 10;
+    state.resources.population = 80;
+    state.believed.population = 80;
+    for (const office of ['elder', 'speaker'] as const) {
+      if (!state.characters.some((c) => c.alive && c.office === office)) {
+        const c = state.characters.find((x) => x.alive && x.office !== 'elder')!;
+        c.office = office;
+      }
+    }
+
+    const secondRoutes = BRIEFINGS.filter(
+      (b) =>
+        b.era === 'tribal' &&
+        b.id !== 'elders-teaching' &&
+        !b.pitch &&
+        b.options.some((o) => o.success.techs?.includes('oral-law')),
+    );
+    expect(secondRoutes.length).toBeGreaterThanOrEqual(1);
+    expect(secondRoutes.some((b) => eligible(state, b))).toBe(true);
+
+    // Once oral-law is known, the second route should no longer be eligible.
+    state.techs.push('oral-law');
+    expect(secondRoutes.every((b) => !eligible(state, b))).toBe(true);
+  });
+
+  it('sensibleBot avoids options that only teach already-known techs', () => {
+    const state = newGame(203);
+    state.techs.push('pottery', 'foraging-lore');
+    state.pending = [
+      {
+        briefingId: 'elders-teaching',
+        instanceId: 'b-test',
+        turn: state.turn,
+      },
+    ];
+    for (let seed = 1; seed <= 20; seed++) {
+      const actions = sensibleBot(state, Rng.fromSeed(seed));
+      const order = actions.find((a) => a.type === 'order');
+      expect(order).toBeDefined();
+      if (order?.type === 'order') {
+        expect(order.order.optionId).toBe('law');
+      }
+    }
   });
 });
