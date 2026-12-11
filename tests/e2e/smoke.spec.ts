@@ -853,3 +853,49 @@ test('a note can be left during the telling and leaves it where it was', async (
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('intro-slide')).toBeVisible();
 });
+
+test('make war on a met clan, lead it yourself, and see the war party come home', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await beginGame(page);
+  await expect(page.locator('.topbar .who')).toBeVisible();
+  // Seed the saved game with one met clan and enough spears to march, then load it.
+  await page.evaluate(() => {
+    const key = 'macrocosm.save.v3';
+    const s = JSON.parse(localStorage.getItem(key) ?? '{}');
+    const id = Object.keys(s.clans.truth).sort()[0] as string;
+    s.clans.met = [id];
+    s.clans.believed[id] = { placeId: s.clans.truth[id].placeId, sizeGuess: 20, lastHeard: s.turn };
+    s.resources.warriors = 12;
+    s.believed.warriors = 12;
+    localStorage.setItem(key, JSON.stringify(s));
+  });
+  await page.reload();
+  await showCouncil(page);
+
+  await page
+    .getByRole('button', { name: /make war/i })
+    .first()
+    .click();
+  const sheet = page.getByTestId('war-sheet');
+  await expect(sheet).toBeVisible();
+  await sheet.getByTestId('war-objective-raid').click();
+  await sheet.getByTestId('war-commander-chief').click();
+  await sheet.getByRole('button', { name: 'Go to war' }).click();
+  await page
+    .getByRole('dialog', { name: /^War on / })
+    .getByRole('button', { name: 'March' })
+    .click();
+  await expect(sheet).toBeHidden();
+
+  const scene = page.getByTestId('setpiece');
+  await expect(scene).toBeVisible();
+  for (const posture of ['hold', 'strike']) {
+    await scene.getByTestId(`war-posture-${posture}`).click();
+    await scene.getByRole('button', { name: 'Give the word' }).click();
+  }
+  await expect(scene.getByTestId('setpiece-war-return')).toBeVisible();
+  await scene.getByTestId('conclude-war').click();
+  await expect(scene).toBeHidden();
+});

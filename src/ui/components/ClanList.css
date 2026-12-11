@@ -44,3 +44,14 @@
   font-size: 0.85rem;
   color: var(--muted);
 }
+.clan-war {
+  margin-top: 4px;
+  min-height: 44px;
+}
+.war-sheet .choices {
+  display: grid;
+  gap: 6px;
+}
+.war-sheet .confirm-actions {
+  margin-top: 12px;
+}

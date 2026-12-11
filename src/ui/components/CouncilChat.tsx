@@ -98,7 +98,7 @@ export function CouncilChat({
       <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
       <Meets state={state} dispatch={dispatch} />
       <ThreadList state={state} />
-      <ClanList state={state} />
+      <ClanList state={state} dispatch={dispatch} />
       <div className="feed" ref={feedRef}>
         {groups.map((g) => {
           const folded = g.turn < state.turn - 1 && !open.has(g.turn);

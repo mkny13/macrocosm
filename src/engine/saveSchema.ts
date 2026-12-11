@@ -521,6 +521,7 @@ export const gameStateSchema = z.object({
       commanderId: z.string(),
       turn: z.number().int(),
       deviations: z.number().int(),
+      executed: z.array(z.enum(['hold', 'feint', 'strike'])).optional(),
     })
     .optional(),
 });
