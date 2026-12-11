@@ -38,6 +38,12 @@
   white-space: nowrap;
 }
 
+.matter-wrap,
+.setpiece-wrap {
+  /* Jumping to a chip scrolls the card into view; keep its top clear of the sticky chip bar. */
+  scroll-margin-top: 5rem;
+}
+
 .matter-wrap.flash,
 .setpiece-wrap.flash {
   outline: 2px solid var(--accent, currentColor);

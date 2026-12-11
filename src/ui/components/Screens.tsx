@@ -56,10 +56,10 @@ export function Title({
       </p>
       <div className="paper">
         <p>
-          You lead a small tribe. Each season your four advisors bring you matters to decide. You
-          choose what is done and who does it. They may misunderstand you, fail you, bend your
-          orders to their own ends, or lie about how it went. Treat them well or badly; either has a
-          price. The winter count reveals the truth, sometimes.
+          You lead a small tribe. Each season your advisors bring you matters to decide. You choose
+          what is done and who does it. They may misunderstand you, fail you, bend your orders to
+          their own ends, or lie about how it went. Treat them well or badly; either has a price.
+          The winter count reveals the truth, sometimes.
         </p>
         <p>
           <strong>Goal:</strong> grow to {WIN_POPULATION} people and unite the clans into a

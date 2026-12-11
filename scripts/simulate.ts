@@ -2,7 +2,7 @@
 // Usage: npm run simulate -- [games=500] [bot=sensible|random|favourite]
 
 import { newGame } from '../src/engine/game.ts';
-import { TRIUMPH_GATHERING } from '../src/engine/index.ts';
+import { isCoupLoss, TRIUMPH_GATHERING } from '../src/engine/index.ts';
 import { classifyLoss, favouriteBot, playGame, randomBot, sensibleBot } from '../src/sim/bots.ts';
 
 const games = Number(process.argv[2] ?? 500);
@@ -41,7 +41,9 @@ for (let seed = 1; seed <= games; seed++) {
   }
   const key =
     state.status.kind === 'lost'
-      ? state.status.reason.replace(/^\S+ seized power.*/, 'lost: coup')
+      ? isCoupLoss(state.status.reason) || /^\S+ seized power.*/.test(state.status.reason)
+        ? 'lost: coup'
+        : state.status.reason
       : hasGathering
         ? 'playing: gathered clans'
         : 'playing: unfinished';

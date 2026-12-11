@@ -297,6 +297,47 @@ describe('environment content', () => {
       expect(offices).toContain('elder');
       expect(offices).toContain('huntmaster');
     });
+
+    it('names neither a storehouse nor "hold this land" (#389)', () => {
+      const all = INTRO_BEATS.map((b) => `${b.title} ${b.body}`).join(' ');
+      expect(all).not.toContain('storehouse');
+      expect(all).not.toContain('hold this land');
+    });
+  });
+
+  describe('intro slide text follows the raider flag (#273, #389)', () => {
+    function raiderFreeState(): GameState {
+      for (let seed = 1; seed <= 200; seed++) {
+        const g = newGame(seed);
+        if (!g.clans.rivalId) return g;
+      }
+      throw new Error('no raider-free start');
+    }
+
+    function raiderState(): GameState {
+      for (let seed = 1; seed <= 200; seed++) {
+        const g = newGame(seed);
+        if (g.clans.rivalId) return g;
+      }
+      throw new Error('no raiding start');
+    }
+
+    const slide = INTRO_BEATS.find((b) => b.id === 'land-and-rival')!;
+
+    it('shows the calm telling when clans.rivalId is absent', () => {
+      const { title, body } = introSlideText(raiderFreeState(), slide);
+      expect(title).toBe('The Land and Its Neighbours');
+      expect(body).toContain('quiet');
+      expect(body).not.toContain('hold this land');
+      expect(body).not.toContain('{rival}');
+    });
+
+    it('shows the rival telling when clans.rivalId is present', () => {
+      const { title, body } = introSlideText(raiderState(), slide);
+      expect(title).toBe('The Land and the Rival');
+      expect(body).toContain('campfires');
+      expect(body).not.toContain('hold this land');
+    });
   });
 
   describe('set pieces content', () => {
