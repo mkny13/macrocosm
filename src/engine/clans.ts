@@ -109,6 +109,11 @@ export const GATHERING_WARM_FEELING = 20;
 /** #240: minimum number of warm, kin, or joined met clans needed for the Gathering of Clans. */
 export const GATHERING_MIN_GUESTS = 2;
 
+/** #387: guest threshold capped by the number of clans in the game (1 in a 1-clan game, 2 otherwise). */
+export function gatheringMinGuests(state: GameState): number {
+  return Math.min(GATHERING_MIN_GUESTS, Object.keys(state.clans.truth).length);
+}
+
 /** #240: met clans that are warm, kin (marriage memory), or joined. Engine-side truth only. */
 export function gatheringGuests(state: GameState): string[] {
   return Object.keys(state.clans.truth)

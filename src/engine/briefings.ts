@@ -32,7 +32,11 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
     if (seen[k as keyof Resources] <= v) return false;
   if (!raiderMatches(state, w)) return false;
   if (w.clanMet !== undefined && !state.clans.met.includes(w.clanMet)) return false;
-  if (w.minGatheringGuests !== undefined && gatheringGuests(state).length < w.minGatheringGuests)
+  if (
+    w.minGatheringGuests !== undefined &&
+    gatheringGuests(state).length <
+      Math.min(w.minGatheringGuests, Object.keys(state.clans.truth).length)
+  )
     return false;
   if (w.hazard !== undefined && !currentRouteHazards(state).includes(w.hazard)) return false;
   return true;
