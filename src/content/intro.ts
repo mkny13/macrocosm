@@ -16,12 +16,12 @@ const RAW_INTRO_CONTENT = {
     {
       id: 'band',
       title: 'The State of the Band',
-      body: 'The band numbers barely enough people to beat the brush for game. A lean winter or a spoiled storehouse will scatter {tribe} to the stones. If you cannot lead them to sustenance and safety, they will starve in the dust—or choose another to sit by the council fire.',
+      body: 'The band numbers barely enough people to beat the brush for game. A lean winter or spoiled caches will scatter {tribe} to the stones. If you cannot lead them to sustenance and safety, they will starve in the dust—or choose another to sit by the council fire.',
     },
     {
       id: 'land-and-rival',
       title: 'The Land and the Rival',
-      body: 'Spring breathes life into {here}, and game trails wind toward the watering shallows. Yet beyond the eastern hills, the {rival} watch your campfires rise. They are fierce, proud, and quick to test whether the new leader of {tribe} has the spine to hold this land.',
+      body: 'Spring breathes life into {here}, and game trails wind toward the watering shallows. Yet beyond the eastern hills, the {rival} watch your campfires rise. They are fierce, proud, and quick to test whether the new leader of {tribe} has the spine to keep {tribe} safe.',
       calm: {
         title: 'The Land and Its Neighbours',
         body: 'Spring breathes life into {here}, and game trails wind toward the watering shallows. The hills around are quiet, and no strange fires burn on the ridges. But other peoples walk this country, and a new leader of {tribe} is watched by all of them. How you treat them will decide what they become.',

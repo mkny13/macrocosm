@@ -25,7 +25,7 @@
   color: var(--muted);
 }
 
-.title input {
+.title .seed input {
   width: 9rem;
   font: inherit;
   padding: 0.2rem 0.4rem;
@@ -33,6 +33,19 @@
   color: var(--ink);
   border: 1px solid var(--paper-edge);
   border-radius: 4px;
+}
+
+.title .clan-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+.title .clan-count input[type="radio"],
+.title .clan-count input[type="checkbox"] {
+  width: auto;
+  min-width: 0;
 }
 
 .big {
