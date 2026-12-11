@@ -52,11 +52,11 @@ export function odds(
   primaryOfficeVacant = false,
   bonusSuccess = 0,
   state?: GameState,
+  optionCount = briefing.options.length,
 ): Odds {
   const comp = effectiveCompetence(c, opt.delegates, primaryOfficeVacant);
   const t = c.traits;
-  const understand =
-    briefing.options.length > 1 ? clamp(30 + opt.clarity * 0.4 + comp * 0.4, 5, 98) : 100;
+  const understand = optionCount > 1 ? clamp(30 + opt.clarity * 0.4 + comp * 0.4, 5, 98) : 100;
   const mDef = getMotivator(c.motivator);
   const tempted = opt.tempts.includes(c.motivator);
   const restless = t.ambition - t.loyalty;
@@ -225,7 +225,7 @@ export function resolveOrder(
     (c) => c.alive && c.office === ordered.delegates[0],
   );
   const standingBonus = standingBriefingBonus(state, briefing.id, ordered.id);
-  const p = odds(delegate, ordered, briefing, isPrimaryVacant, standingBonus, state);
+  const p = odds(delegate, ordered, briefing, isPrimaryVacant, standingBonus, state, opts.length);
 
   // 1. Interpretation
   const misunderstood = !rng.chance(p.understand);
@@ -242,7 +242,7 @@ export function resolveOrder(
   );
   const standingExecBonus = standingBriefingBonus(state, briefing.id, executed.id);
   const pe = misunderstood
-    ? odds(delegate, executed, briefing, isExecPrimaryVacant, standingExecBonus, state)
+    ? odds(delegate, executed, briefing, isExecPrimaryVacant, standingExecBonus, state, opts.length)
     : p;
 
   // 2. Agenda

@@ -11,6 +11,7 @@
       "rival-raid-plan",
       "elders-teaching",
       "planting-question",
+      "council-of-customs",
       "bronze-smith",
       "winter-stores",
       "marriage-alliance",
@@ -27,7 +28,7 @@
       "appoint-huntmaster",
       "appoint-speaker"
     ],
-    "length": 23380
+    "length": 24723
   },
   "ROAD_BRIEFINGS": {
     "ids": [

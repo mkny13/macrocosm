@@ -65,41 +65,6 @@ export const effectsSchema = z
   })
   .strict();
 
-export const optionSchema = z
-  .object({
-    id: z.string().min(1),
-    /** The order as the player gives it. */
-    label: z.string().min(1),
-    /** How easy the order is to understand correctly (0-100). */
-    clarity: pct,
-    /** How hard it is to carry out well (0-100). */
-    difficulty: pct,
-    /** Offices allowed to carry it out. First is the natural choice. */
-    delegates: z.array(office).min(1),
-    /** Motivators that will be tempted to bend this order to their own ends. */
-    tempts: z.array(motivator).default([]),
-    success: effectsSchema,
-    partial: effectsSchema,
-    failure: effectsSchema,
-    /** Extra effects when the delegate diverts the order for their agenda. */
-    divert: effectsSchema.optional(),
-    /** Short past-tense phrase used in reports, e.g. "led the hunt north". */
-    done: z.string().min(1),
-    /**
-     * Settling the matter this way leaves it unresolved with the clan (a refused marriage, an
-     * unanswered insult, an unpaid debt): `openClanThreads` opens a thread. `{clan}` is the name.
-     */
-    opens: z
-      .object({
-        title: z.string().min(1),
-        stakes: z.string().min(1),
-        size: z.number().int().min(4).max(6),
-      })
-      .strict()
-      .optional(),
-  })
-  .strict();
-
 export const conditionSchema = z
   .object({
     minTurn: z.number().int().optional(),
@@ -120,6 +85,43 @@ export const conditionSchema = z
     clanMet: z.string().min(1).optional(),
     /** Matches only when at least this many met clans are warm, kin, or joined (#240). */
     minGatheringGuests: z.number().int().min(1).optional(),
+  })
+  .strict();
+
+export const optionSchema = z
+  .object({
+    id: z.string().min(1),
+    /** The order as the player gives it. */
+    label: z.string().min(1),
+    /** How easy the order is to understand correctly (0-100). */
+    clarity: pct,
+    /** How hard it is to carry out well (0-100). */
+    difficulty: pct,
+    /** Offices allowed to carry it out. First is the natural choice. */
+    delegates: z.array(office).min(1),
+    /** Motivators that will be tempted to bend this order to their own ends. */
+    tempts: z.array(motivator).default([]),
+    /** Optional condition for when this option is offered (#388). */
+    when: conditionSchema.optional(),
+    success: effectsSchema,
+    partial: effectsSchema,
+    failure: effectsSchema,
+    /** Extra effects when the delegate diverts the order for their agenda. */
+    divert: effectsSchema.optional(),
+    /** Short past-tense phrase used in reports, e.g. "led the hunt north". */
+    done: z.string().min(1),
+    /**
+     * Settling the matter this way leaves it unresolved with the clan (a refused marriage, an
+     * unanswered insult, an unpaid debt): `openClanThreads` opens a thread. `{clan}` is the name.
+     */
+    opens: z
+      .object({
+        title: z.string().min(1),
+        stakes: z.string().min(1),
+        size: z.number().int().min(4).max(6),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

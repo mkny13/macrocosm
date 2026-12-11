@@ -1,4 +1,10 @@
-import { BRIEFINGS, type BriefingDef, type ConditionDef, getTech } from '../content/index.ts';
+import {
+  BRIEFINGS,
+  type BriefingDef,
+  type ConditionDef,
+  getTech,
+  type OptionDef,
+} from '../content/index.ts';
 import { living } from './characters.ts';
 import { fittingClans, gatheringGuests, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
@@ -32,6 +38,10 @@ export function matchesCondition(state: GameState, w: ConditionDef): boolean {
   return true;
 }
 
+export function eligibleOptions(state: GameState, b: BriefingDef): OptionDef[] {
+  return b.options.filter((o) => (o.when ? matchesCondition(state, o.when) : true));
+}
+
 export function eligible(state: GameState, b: BriefingDef): boolean {
   if (b.appointment || b.parley || b.crisis || b.joinRequest) return false;
   if (b.era !== state.era) return false;
@@ -47,7 +57,9 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
     const tech = getTech(b.pitch.tech);
     if (tech.requires.some((req) => !state.techs.includes(req))) return false;
   }
-  return matchesCondition(state, b.when);
+  if (!matchesCondition(state, b.when)) return false;
+  if (!b.routeOptions && !b.scoutOptions && eligibleOptions(state, b).length === 0) return false;
+  return true;
 }
 
 /** Draw weight after cooldown; a pitch doubles once the band's practice points at its tech (D-020). */
@@ -67,11 +79,15 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     );
     const hazard = rng.weighted(hazards);
     if (hazard) {
+      const hazardOpts = eligibleOptions(state, hazard);
       const hazardItem: Pending = {
         briefingId: hazard.id,
         instanceId: `b${state.nextId++}`,
         turn: state.turn,
       };
+      if (hazardOpts.length < hazard.options.length) {
+        hazardItem.options = hazardOpts;
+      }
       attachOpinions(state, hazardItem, presenterOf(state, hazard));
       state.pending.push(hazardItem);
       nonAppointmentCount++;
@@ -91,9 +107,13 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     };
     if (pick.routeOptions) {
       item.options = buildMigrationOptions(state);
-    }
-    if (pick.scoutOptions) {
+    } else if (pick.scoutOptions) {
       item.options = generateScoutOptions(state);
+    } else {
+      const opts = eligibleOptions(state, pick);
+      if (opts.length < pick.options.length) {
+        item.options = opts;
+      }
     }
     if (pick.clanFit) {
       // A clan seed binds one fitting clan; the turn picks among several, so no dice are drawn.

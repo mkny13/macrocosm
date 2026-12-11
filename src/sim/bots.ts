@@ -241,6 +241,21 @@ function standingActions(
   return out;
 }
 
+function teachesOnlyKnownTechs(
+  state: GameState,
+  opt: NonNullable<(typeof BRIEFINGS)[number]['options']>[number],
+): boolean {
+  const techs = opt.success.techs;
+  return !!techs && techs.length > 0 && techs.every((t) => state.techs.includes(t));
+}
+
+function teachesUnknownTech(
+  state: GameState,
+  opt: NonNullable<(typeof BRIEFINGS)[number]['options']>[number],
+): boolean {
+  return (opt.success.techs ?? []).some((t) => !state.techs.includes(t));
+}
+
 function pickSensibleOption(
   state: GameState,
   rng: Rng,
@@ -267,12 +282,16 @@ function pickSensibleOption(
       options.find((o) => o.id === (state.believed.food >= 40 ? 'host' : 'demand')) ?? options[0]!
     );
   }
-  const friendly = options.filter((o) => {
+  const useful = options.filter((o) => !teachesOnlyKnownTechs(state, o));
+  const pool = useful.length > 0 ? useful : options;
+  const techChoices = pool.filter((o) => teachesUnknownTech(state, o));
+  if (techChoices.length > 0) return rng.pick(techChoices);
+  const friendly = pool.filter((o) => {
     const c = o.success.clan;
     return c && c.weight > 0 && (c.kind === 'gift' || c.kind === 'marriage' || c.kind === 'join');
   });
   if (friendly.length > 0) return rng.pick(friendly);
-  return rng.pick(options);
+  return rng.pick(pool);
 }
 
 /** Order candidates by burnout, load, domain fit, perceived competence, and id. */
