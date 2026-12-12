@@ -460,8 +460,9 @@ export function hashState(state: GameState): string {
     talkMemory: undefined,
     // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
     huntParty: undefined,
-    // `rein` is the hidden leash (#392): nothing reads it yet, so it adds nothing to a replay hash.
-    characters: state.characters.map((c) => ({ ...c, rein: undefined })),
+    // `rein` is the hidden leash (#392): it is now read in war (`maybeDeviate`) and the
+    // sensible bot moves it with praise/rebuke after a war, so it is part of the replay hash (#396).
+    characters: state.characters,
     // `seenTurn` and `trail` are belief-side map metadata (#296): display only, so they add
     // nothing to a replay hash and must not move the golden fixture.
     world: {
