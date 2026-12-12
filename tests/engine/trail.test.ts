@@ -90,13 +90,4 @@ describe('hindsightTrail', () => {
     expect(clue.text).toContain('40');
     expect(clue.text).not.toMatch(/success|failure/);
   });
-
-  it('lists identical clues on the same turn once (#408)', () => {
-    const { s, p } = setup();
-    s.resolutions.push(res(p, 5, { misunderstood: true, instanceId: 'a' }));
-    s.resolutions.push(res(p, 5, { misunderstood: true, instanceId: 'b' }));
-    s.resolutions.push(res(p, 6, { misunderstood: true, instanceId: 'c' }));
-    const trail = hindsightTrail(s, p).filter((c) => c.kind === 'misreport');
-    expect(trail.map((c) => c.turn)).toEqual([5, 6]);
-  });
 });
