@@ -56,6 +56,24 @@ describe('loadSave', () => {
     expect(loadSave()).toBeNull();
   });
 
+  it('loads an old tribal save without a settlement unchanged (#399)', () => {
+    const old = JSON.parse(JSON.stringify(newGame(1)));
+    delete old.settlement;
+    store['macrocosm.save.v3'] = JSON.stringify(old);
+    const loaded = loadSave();
+    expect(loaded?.era).toBe('tribal');
+    expect(loaded?.settlement).toBeUndefined();
+  });
+
+  it('round-trips a settled save with its settlement (#399)', () => {
+    const settled = newGame(1, { start: 'settling' });
+    store['macrocosm.save.v3'] = JSON.stringify(settled);
+    const loaded = loadSave();
+    expect(loaded?.era).toBe('chiefdom');
+    expect(loaded?.settlement).toEqual(settled.settlement);
+    expect(loaded?.turn).toBe(settled.turn);
+  });
+
   it('loads a save without standing field and initializes it as an empty array', () => {
     const current = newGame(1);
     const saveWithoutStanding = JSON.parse(JSON.stringify(current));

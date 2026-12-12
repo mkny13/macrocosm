@@ -439,6 +439,7 @@ export const gameStateSchema = z.object({
   rng: z.array(z.number().int()),
   turn: z.number().int(),
   era: eraSchema,
+  settlement: z.object({ sinceTurn: z.number().int(), placeId: z.string() }).optional(),
   tribeName: z.string(),
   leaderName: z.string(),
   chief: z

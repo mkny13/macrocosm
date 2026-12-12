@@ -7,7 +7,7 @@ import {
 } from '../content/index.ts';
 import { matchesCondition } from './briefings.ts';
 import { advisorLieOdds, effectiveCompetence, living } from './characters.ts';
-import { yearOf } from './log.ts';
+import { yearOfState } from './log.ts';
 import { applyResources, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { wound } from './succession.ts';
@@ -38,7 +38,7 @@ export function canTriggerSetPiece(state: GameState, def: SetPieceDef): boolean 
   if (def.clanMeet) {
     return matchesCondition(state, def.when) && meetCandidates(state, def).length > 0;
   }
-  const year = yearOf(state.turn);
+  const year = yearOfState(state);
   const flag = `setpiece:${def.id}:${year}`;
   if (state.flags.includes(flag)) return false;
   return matchesCondition(state, def.when);
@@ -50,7 +50,7 @@ export function triggerSetPiece(state: GameState, rng: Rng, defId = 'the-great-h
     startMeet(state, meet, rng);
     return;
   }
-  const year = yearOf(state.turn);
+  const year = yearOfState(state);
   const flag = `setpiece:${defId}:${year}`;
   if (!state.flags.includes(flag)) {
     state.flags.push(flag);

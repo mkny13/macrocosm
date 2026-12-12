@@ -2,7 +2,7 @@ import { getMemoryDecay, getMotivator, getQuirkModifiers, MEMORY_KINDS } from '.
 import { byId, living } from './characters.ts';
 import { startCrisis } from './crisis.ts';
 import { removeCharacter } from './lifecycle.ts';
-import { log, seasonOf } from './log.ts';
+import { isHarvestBeat, log } from './log.ts';
 import { clamp, type Rng } from './rng.ts';
 import { whisperText } from './text.ts';
 import type { GameState, Memory } from './types.ts';
@@ -61,8 +61,8 @@ export function court(state: GameState, rng: Rng): void {
     c.load = Math.max(0, Math.floor(c.load / 2));
   }
 
-  // Memories fade at the winter census.
-  if (seasonOf(state.turn) === 3) {
+  // Memories fade at the year-end count: Winter on the road, Harvest once settled.
+  if (isHarvestBeat(state)) {
     for (const c of council.slice().sort((a, b) => a.id.localeCompare(b.id))) {
       const remaining: Memory[] = [];
       for (const m of c.memories) {

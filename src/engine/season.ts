@@ -32,12 +32,14 @@ import { planInterruption } from './interruption.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
+  type BEATS,
+  beatName,
+  isHarvestBeat,
   log,
-  SEASONS,
   seasonOf,
   TRIUMPH_GATHERING,
   WIN_POPULATION,
-  yearOf,
+  yearOfState,
 } from './log.ts';
 import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './migration.ts';
 import { attachOpinions } from './opinions.ts';
@@ -85,7 +87,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   refusedClansDrift(state, refusedClanRng(state.seed, state.turn));
   resolveEnvironment(state, rng);
   arrivals(state, rng);
-  if (seasonOf(state.turn) === 3) {
+  if (isHarvestBeat(state)) {
     census(state, rng);
     ageChief(state);
   }
@@ -103,7 +105,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   state.turn++;
   for (const p of state.pending) p.turn = state.turn;
   state.attention = ATTENTION_PER_SEASON;
-  log(state, 'season', `${SEASONS[seasonOf(state.turn)]} of year ${yearOf(state.turn)} begins.`);
+  log(state, 'season', `${beatName(state)} of year ${yearOfState(state)} begins.`);
   joinRequestStep(state, clanSeasonRng(state.seed, state.turn));
   askToMeetStep(state, parleyRng(state.seed, state.turn));
   checkSetPieces(state, rng);
@@ -235,6 +237,11 @@ function resolveOrders(state: GameState, rng: Rng): void {
 }
 
 const PRODUCE = [6, 7, 8, 2];
+/**
+ * Settled-era food per half-year beat, per ten people: a lean sowing and a full harvest.
+ * Placeholder until fields and herds land (#403).
+ */
+const PRODUCE_BEAT: Record<(typeof BEATS)[number], number> = { Sowing: 5, Harvest: 9 };
 
 function huntingGroundsBonus(state: GameState): number {
   let bonus = 0;
@@ -245,7 +252,14 @@ function huntingGroundsBonus(state: GameState): number {
   return bonus;
 }
 
-function upkeep(state: GameState, rng: Rng): void {
+/** One turn's food: what is gathered, whether unstored food rots, whether the band can grow. */
+interface Harvest {
+  produce: number;
+  rots: boolean;
+  grows: boolean;
+}
+
+function tribalHarvest(state: GameState): Harvest {
   const r = state.resources;
   const season = seasonOf(state.turn);
   let produce = Math.floor((r.population * PRODUCE[season]!) / 10);
@@ -263,12 +277,28 @@ function upkeep(state: GameState, rng: Rng): void {
   if (season === 3 && state.techs.includes('foraging-lore'))
     produce += Math.floor(r.population / 5);
   if (season !== 3 && state.techs.includes('agriculture')) produce += Math.floor(r.population / 4);
+  return { produce, rots: season === 3, grows: season < 3 };
+}
+
+/** A settled half-year beat: placeholder numbers until fields and herds land (#403). */
+function settledHarvest(state: GameState): Harvest {
+  const r = state.resources;
+  const harvest = isHarvestBeat(state);
+  let produce = Math.floor((r.population * PRODUCE_BEAT[harvest ? 'Harvest' : 'Sowing']) / 10);
+  if (harvest && state.techs.includes('agriculture')) produce += Math.floor(r.population / 4);
+  return { produce, rots: harvest, grows: true };
+}
+
+function upkeep(state: GameState, rng: Rng): void {
+  const r = state.resources;
+  const settled = state.era === 'chiefdom';
+  const { produce, rots, grows } = settled ? settledHarvest(state) : tribalHarvest(state);
   const eat = Math.floor((r.population * 5) / 10 + (r.warriors * 3) / 10);
   // Food rots: a little always (more without pottery), and a surplus rots faster.
   const surplus = Math.max(0, r.food - r.population * 2);
   const spoil =
     Math.floor(surplus / 5) +
-    (season === 3 && !state.techs.includes('pottery') ? Math.floor(r.food / 8) : 0);
+    (rots && !state.techs.includes('pottery') ? Math.floor(r.food / 8) : 0);
   const delta = produce - eat - spoil;
   const food = r.food + delta;
   const change: Partial<Resources> = { food: delta };
@@ -276,7 +306,7 @@ function upkeep(state: GameState, rng: Rng): void {
     change.population = -Math.ceil(-food / 3);
     change.cohesion = -6;
     log(state, 'season', 'The stores are empty. People are starving.');
-  } else if (season < 3 && food > r.population) {
+  } else if (grows && food > r.population) {
     change.population = Math.max(1, Math.floor(r.population / 18));
   }
   change.cohesion = (change.cohesion ?? 0) + (r.cohesion < 50 ? 1 : r.cohesion > 60 ? -1 : 0);
@@ -289,7 +319,13 @@ function upkeep(state: GameState, rng: Rng): void {
   if (rng.chance(5)) {
     applyResources(state.resources, { food: 15 });
     applyResources(state.believed, { food: 15 });
-    log(state, 'season', 'A beached whale! The gods are generous this season.');
+    log(
+      state,
+      'season',
+      settled
+        ? 'The grain stood thicker than anyone hoped. The stores swell.'
+        : 'A beached whale! The gods are generous this season.',
+    );
   }
 }
 

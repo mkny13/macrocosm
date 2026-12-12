@@ -25,6 +25,14 @@ export type {
 
 export type Era = 'tribal' | 'chiefdom';
 
+/** Where and when the band settled. Present only in the settled era (#399). */
+export interface Settlement {
+  /** The turn the band settled; settled beats count from here. */
+  sinceTurn: number;
+  /** The place the band settled at. */
+  placeId: string;
+}
+
 /** Offices a character can hold in the tribal era. Later eras add more. */
 export type Office = 'elder' | 'warleader' | 'huntmaster' | 'speaker';
 
@@ -542,6 +550,8 @@ export interface GameState {
   rng: number[];
   turn: number;
   era: Era;
+  /** Where and when the band settled; absent in the tribal era (#399). */
+  settlement?: Settlement;
   tribeName: string;
   leaderName: string;
   /** The chief's age and hidden health. Absent only in saves older than #395 before migration. */
