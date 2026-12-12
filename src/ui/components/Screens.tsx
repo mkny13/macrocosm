@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { BRIEFINGS } from '../../content/index.ts';
 import {
+  type Character,
   type ClanSetting,
   clanIdentity,
   coupPlotterId,
+  fill,
   type GameState,
   getMotivator,
   hindsightTrail,
   isCoupLoss,
   OFFICE_TITLE,
   officeTitle,
+  type Resolution,
   SEASONS,
   seasonOf,
   WIN_POPULATION,
@@ -206,21 +209,12 @@ export function GameOver({
                   </li>
                 );
               }
-              const b = BRIEFINGS.find((x) => x.id === r.briefingId);
-              const ordered = b?.options.find((o) => o.id === r.orderedOptionId)?.label;
-              const did = b?.options.find((o) => o.id === r.executedOptionId)?.label;
               return (
                 <li key={r.instanceId}>
                   <strong>
                     {SEASONS[seasonOf(r.turn)]} y{yearOf(r.turn)}, {name(r.delegateId)}:
                   </strong>{' '}
-                  {r.misunderstood && (
-                    <>
-                      misunderstood "{ordered}" and did "{did}".{' '}
-                    </>
-                  )}
-                  {r.diverted && <>bent the order to serve themselves. </>}
-                  {r.lied && <>told you it went well; it was a {r.outcome}. </>}
+                  {notableLine(state, r)}{' '}
                   {r.exposed ? <em>(you found out)</em> : <em>(you never knew)</em>}
                 </li>
               );
@@ -279,4 +273,28 @@ export function GameOver({
       </div>
     </div>
   );
+}
+
+/** An order's label as the player gave it: slots filled, without its closing full stop. */
+function quotedLabel(
+  state: GameState,
+  label: string | undefined,
+  presenter: Character | undefined,
+  clanId: string | undefined,
+): string {
+  return `"${fill(label ?? '?', state, presenter, clanId).replace(/[.\s]+$/, '')}"`;
+}
+
+/** One sentence for what an advisor really did with an order: misread, bent, and lied about. */
+function notableLine(state: GameState, r: Resolution): string {
+  const b = BRIEFINGS.find((x) => x.id === r.briefingId);
+  const delegate = state.characters.find((c) => c.id === r.delegateId);
+  const label = (id: string) => b?.options.find((o) => o.id === id)?.label;
+  const clauses = [
+    r.misunderstood &&
+      `misunderstood ${quotedLabel(state, label(r.orderedOptionId), delegate, r.clanId)} and did ${quotedLabel(state, label(r.executedOptionId), delegate, r.clanId)}`,
+    r.diverted && 'bent the order to serve themselves',
+    r.lied && `told you it went well when it was a ${r.outcome}`,
+  ].filter((c): c is string => Boolean(c));
+  return `${clauses.join('; then ')}.`;
 }

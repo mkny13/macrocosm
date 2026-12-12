@@ -197,7 +197,7 @@ export function MatterCard({
       ) : order && !changing && ordered && delegate ? (
         <div className="msg from-you">
           <div className="bubble you">
-            <div className="speaker">You</div>"{fill(ordered.label, state)}" {delegate.name} will
+            <div className="speaker">You</div>"{fill(ordered.label, state, undefined, p.clanId)}" {delegate.name} will
             see to it.
             <button type="button" className="link" onClick={() => setChanging(true)}>
               Change

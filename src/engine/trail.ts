@@ -83,8 +83,15 @@ export function hindsightTrail(state: GameState, plotterId: string): TrailClue[]
     if (m.kind === 'credit_taken' || m.kind === 'passed_over')
       clues.push({ turn: m.turn, kind: 'grudge', text: m.summary });
   }
+  const seen = new Set<string>();
   return clues
     .map((c, i) => ({ c, i }))
     .sort((a, b) => a.c.turn - b.c.turn || a.i - b.i)
-    .map((x) => x.c);
+    .map((x) => x.c)
+    .filter((c) => {
+      const key = `${c.turn}|${c.kind}|${c.text}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
