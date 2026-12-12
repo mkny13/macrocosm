@@ -16,7 +16,7 @@ async function beginGame(page: import('@playwright/test').Page, skipIntro = true
       await skipCheckbox.check();
     }
   }
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
 }
 
 /** Phones open on the Council tab while matters wait; go to the Camp pane when a test needs it. */
@@ -33,7 +33,7 @@ async function showCouncil(page: import('@playwright/test').Page) {
 
 test('start a game with guided intro, give an order, end a season', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
 
   // Intro narration slides are visible
   const introContainer = page.getByTestId('intro-container');
@@ -122,7 +122,7 @@ test('skip the telling on Title skips intro directly and persists across reloads
   await expect(skipCheckbox).toBeVisible();
   await skipCheckbox.check();
 
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
   await expect(page.getByTestId('intro-container')).toBeHidden();
   await showCamp(page);
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
@@ -844,7 +844,7 @@ test('on the PWA a note is kept on the device and handed over from the title', a
 
 test('a note can be left during the telling and leaves it where it was', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
   await expect(page.getByTestId('intro-slide')).toBeVisible();
   await page.getByRole('button', { name: 'Note' }).click();
   const sheet = page.getByRole('dialog', { name: 'Leave a note' });
@@ -898,4 +898,21 @@ test('make war on a met clan, lead it yourself, and see the war party come home'
   await expect(scene.getByTestId('setpiece-war-return')).toBeVisible();
   await scene.getByTestId('conclude-war').click();
   await expect(scene).toBeHidden();
+});
+
+test('begin at the settling: the HUD shows the sowing, and one beat ends on the harvest', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin at the settling' }).click();
+  await expect(page.getByTestId('intro-container')).toBeHidden();
+  await expect(page.locator('.chip.season').first()).toHaveText(/Sowing, year 5/);
+  await page.getByRole('button', { name: /End the season/ }).click();
+  const confirm = page.getByTestId('end-season');
+  if (await confirm.isVisible()) await confirm.click();
+  const summary = page.getByTestId('season-summary');
+  await expect(summary).toBeVisible();
+  await summary.getByRole('button', { name: /Continue to Harvest/i }).click();
+  await expect(summary).toBeHidden();
+  await expect(page.locator('.chip.season').first()).toHaveText(/Harvest, year 5/);
 });

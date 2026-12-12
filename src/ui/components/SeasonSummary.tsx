@@ -1,15 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { BRIEFINGS, getStandingDirective, type OptionDef, VOICES } from '../../content/index.ts';
 import {
+  beatName,
   type Character,
   deltaText,
   fill,
   type GameState,
   type Outcome,
   type Resolution,
-  SEASONS,
-  seasonOf,
-  yearOf,
+  yearOfState,
 } from '../../engine/index.ts';
 import { buildMigrationOptions } from '../../engine/migration.ts';
 import { generateScoutOptions } from '../../engine/scouting.ts';
@@ -105,11 +104,11 @@ export function SeasonSummary({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const prevTurn = state.turn - 1;
-  const prevSeasonName = SEASONS[seasonOf(prevTurn)];
-  const prevYear = yearOf(prevTurn);
+  const prevSeasonName = beatName({ ...state, turn: prevTurn });
+  const prevYear = yearOfState({ ...state, turn: prevTurn });
 
-  const nextSeasonName = SEASONS[seasonOf(state.turn)];
-  const nextYear = yearOf(state.turn);
+  const nextSeasonName = beatName(state);
+  const nextYear = yearOfState(state);
 
   useEffect(() => {
     const dialog = dialogRef.current;

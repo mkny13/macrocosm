@@ -1,5 +1,11 @@
 import type { GameState } from '../../engine/index.ts';
-import { chiefHealthWord, SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
+import {
+  beatName,
+  chiefHealthWord,
+  isHarvestBeat,
+  seasonOf,
+  yearOfState,
+} from '../../engine/index.ts';
 import { type VoiceMark, voiceMarks } from '../../engine/voices.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
@@ -28,6 +34,11 @@ export function StatusBar({
 }) {
   const b = state.believed;
   const season = seasonOf(state.turn);
+  const when = beatName(state);
+  const year = yearOfState(state);
+  const settled = state.era === 'chiefdom';
+  // Settled beats: Sowing shows the sprout, Harvest the falling leaf.
+  const icon = settled ? (isHarvestBeat(state) ? 'falling-leaf' : 'sprout') : SEASON_ICON[season];
   const isTravelling = state.world.travel !== undefined;
   const hereBelief = state.world.believed[state.world.here];
   const hereName = hereBelief?.name ?? 'our camp';
@@ -58,11 +69,10 @@ export function StatusBar({
         </Tip>
       )}
       <Tip
-        content={`${SEASONS[season]}, year ${yearOf(state.turn)}. The season governs what grows and what the band needs.${ATTRIBUTION}`}
+        content={`${when}, year ${year}. ${settled ? 'Half a year: the sowing, then the harvest.' : 'The season governs what grows and what the band needs.'}${ATTRIBUTION}`}
       >
         <span className="chip season">
-          <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} /> {SEASONS[season]}, year{' '}
-          {yearOf(state.turn)}
+          <Icon name={icon ?? 'sun'} size={16} /> {when}, year {year}
         </span>
       </Tip>
       {state.chief && (

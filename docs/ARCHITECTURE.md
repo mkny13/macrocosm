@@ -17,7 +17,7 @@ src/
     court.ts        Court politics, fatigue/burnout, load decay, whispers, plotting, and coups (court)
     succession.ts   The chief ages and dies; the band acclaims a successor (ageChief, deathRoll, answerSuccession; #395)
     briefings.ts    Condition matching, briefing eligibility, drawBriefings, presenterOf
-    log.ts          Shared log helper, season/turn constants
+    log.ts          Shared log helper, season/turn constants, era-aware calendar (beatName, yearOfState, isHarvestBeat)
     places.ts       World of named places: initWorld, revealPlace (truth → believed), getRoutes, getNeighbors
     migration.ts    Travel progression, road hazards, camp moves
     scouting.ts     Scout orders, border exploration, rumor revelation
@@ -171,7 +171,7 @@ The full seasonal cycle runs deterministically when `reduce(state, { type: 'endS
 7. **Threats & raids (`threats`)**: Compares rival strength against camp defenses (warriors and guard-camp directives). Raids deduct warriors/cohesion and log threat warnings.
 8. **Seasonal environment (`resolveEnvironment`)**: Evaluates seasonal environmental hazards (e.g. harsh winter, floods, droughts) against current season and era conditions.
 9. **Advisor arrivals (`arrivals`)**: Checks unrepresented council offices (`warleader`, `speaker`). If era conditions match, logs arrival text and creates a pending appointment.
-10. **Winter census (`census`)**: Triggers only in winter (`seasonOf(state.turn) === 3`). Synchronizes `state.believed = { ...state.resources }`. Uncovers discrepancies and lies in past resolutions and place beliefs, logging exposures.
+10. **Winter census (`census`)**: Triggers at the year's end, `isHarvestBeat(state)`: winter in the tribal era, the Harvest beat once settled. Synchronizes `state.believed = { ...state.resources }`. Uncovers discrepancies and lies in past resolutions and place beliefs, logging exposures.
 11. **Court politics & coups (`court` in `src/engine/court.ts`)**: Updates living advisor plotting counters based on loyalty, fear, ambition, and rivalries. Tests for coup attempts; if a coup succeeds, the leader is deposed. Decays accumulated advisor power.
 12. **End-game check (`checkEnd`)**: Evaluates win condition (Gathering triumph at population ≥ 80 with clan-unification flags) or loss conditions (population < 15, cohesion ≤ 0, or successful coup).
 13. **Halt on terminal status**: If `state.status.kind !== 'playing'`, the pipeline halts immediately without advancing the turn counter.
@@ -189,7 +189,8 @@ Every top-level field of `GameState` (`src/engine/types.ts`) has a clear writer 
 | `seed` | `number` | `engine/game.ts` (`newGame`) | `ui/store.ts`, tests | Initial game seed |
 | `rng` | `number[]` | `engine/game.ts` (`newGame`, `reduce`) | `engine/rng.ts` | Serialized pure-rand xoroshiro128+ state |
 | `turn` | `number` | `engine/game.ts` (`newGame`), `engine/season.ts` (`endSeason`) | `engine/*`, `sim/*`, `ui/*` | Current turn index (season) |
-| `era` | `Era` | `engine/game.ts` (`newGame`) | `engine/*`, `content/*`, `ui/*` | Current civilization era (`'tribal'`) |
+| `era` | `Era` | `engine/game.ts` (`newGame`) | `engine/*`, `content/*`, `ui/*` | Current civilization era (`'tribal'`, or `'chiefdom'` once settled) |
+| `settlement` | `Settlement?` | `engine/game.ts` (`newGame` with `start: 'settling'`) | `engine/log.ts` (calendar), `engine/*`, `ui/*` | Where and when the band settled (`sinceTurn`, `placeId`); absent in the tribal era. In `'chiefdom'` a turn is a half-year beat (Sowing, Harvest): read the calendar with `beatName(state)`, `yearOfState(state)` and `isHarvestBeat(state)`, not `seasonOf(turn)`/`yearOf(turn)` (docs/decisions/2026-12-09-settled-era-state.md) |
 | `tribeName` | `string` | `engine/game.ts` (`newGame`) | `ui/*`, `engine/game.ts` | Procedurally generated tribe name |
 | `leaderName` | `string` | `engine/game.ts` (`newGame`) | `ui/*`, `engine/game.ts`, `engine/season.ts` | Procedurally generated chief name |
 | `resources` | `Resources` | `engine/game.ts`, `engine/season.ts`, `engine/resolve.ts`, `engine/standing.ts`, `engine/setpiece.ts` | `engine/*` (hidden from player) | Ground truth resources (food, population, warriors, cohesion, knowledge) |

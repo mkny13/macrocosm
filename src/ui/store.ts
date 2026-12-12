@@ -5,6 +5,7 @@ import {
   type GameState,
   newGame,
   reduce,
+  type StartPoint,
   upgradeSave,
 } from '../engine/index.ts';
 import { composeMatters, needsText } from '../llm/composeMatter.ts';
@@ -109,8 +110,9 @@ export function useGame() {
     });
   }, [turn]);
   const dispatch = useCallback((a: Action) => setState((s) => (s ? reduce(s, a) : s)), []);
-  const start = useCallback((seed?: number, clanCount?: ClanSetting) => {
-    const s = newGame(seed ?? randomSeed(), clanCount ? { clanCount } : undefined);
+  const start = useCallback((seed?: number, clanCount?: ClanSetting, from?: StartPoint) => {
+    const opts = { ...(clanCount ? { clanCount } : {}), ...(from ? { start: from } : {}) };
+    const s = newGame(seed ?? randomSeed(), Object.keys(opts).length ? opts : undefined);
     // A reused seed must not inherit the last game's talk as memory (#205).
     clearTranscripts(s.seed);
     setState(s);
