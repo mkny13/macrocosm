@@ -129,7 +129,7 @@ describe('correctness scan 4/4: LLM advisor layer', () => {
     expect(actions).toHaveLength(1);
   });
 
-  it.fails('threadMatter jsonArray parses a valid JSON array even when trailing [brackets] appear in prose (#474)', () => {
+  it('threadMatter jsonArray parses a valid JSON array even when trailing [brackets] appear in prose (#474)', () => {
     const s = newGame(7);
     s.pending = [
       {
@@ -158,6 +158,60 @@ describe('correctness scan 4/4: LLM advisor layer', () => {
       `${JSON.stringify([{ thread_id: 't1', end: 'escalate', stakes: 'Worse.', size: 4 }])} [1]`,
     );
     expect(ignored).toHaveLength(1);
+    // Any trailing bracketed prose, not just [1], is ignored.
+    expect(parseThreadText(s, `${raw} [note: short]`)).toHaveLength(1);
+    // A bracketed note before the JSON array does not hide it either.
+    expect(parseThreadText(s, `[note] ${raw}`)).toHaveLength(1);
+    // ] (and [) inside JSON string values do not end the array early.
+    const withBrackets = `${JSON.stringify([
+      { instanceId: 'bt1', situation: 'They wait at the ] gate [now].', ways: ['Go ] now'] },
+    ])} [1]`;
+    const bracketedText = parseThreadText(s, withBrackets);
+    expect(bracketedText).toHaveLength(1);
+    expect(bracketedText[0]).toMatchObject({
+      type: 'setThreadText',
+      instanceId: 'bt1',
+      situation: 'They wait at the ] gate [now].',
+    });
+    const bracketedIgnored = parseIgnored(
+      [
+        {
+          id: 't1',
+          title: 'T',
+          stakes: 'S',
+          about: [],
+          opened: 0,
+          clock: { filled: 1, size: 1 },
+          status: 'fired',
+          penalty: { resources: {} },
+          escalations: 0,
+        },
+      ],
+      `${JSON.stringify([{ thread_id: 't1', end: 'escalate', stakes: 'Worse ] now.', size: 4 }])} [note]`,
+    );
+    expect(bracketedIgnored).toHaveLength(1);
+    expect(bracketedIgnored[0]).toMatchObject({
+      type: 'endThread',
+      id: 't1',
+      outcome: { escalate: { stakes: 'Worse ] now.', size: 4 } },
+    });
+  });
+
+  it('threadMatter jsonArray returns [] on malformed replies (#474)', () => {
+    const s = newGame(7);
+    s.pending = [
+      {
+        briefingId: 'thread',
+        instanceId: 'bt1',
+        turn: s.turn,
+        threadId: 't1',
+      },
+    ];
+    expect(parseThreadText(s, 'not json')).toEqual([]);
+    expect(parseThreadText(s, '[{broken}] [1]')).toEqual([]);
+    expect(parseThreadText(s, '[{"instanceId": "bt1"}')).toEqual([]);
+    expect(parseIgnored([], 'not json')).toEqual([]);
+    expect(parseIgnored([], '[{broken}] [1]')).toEqual([]);
   });
 
   it('buildTurns with keep = 0 returns only the brief, not the entire transcript (#475)', () => {
