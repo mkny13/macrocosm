@@ -9,12 +9,19 @@
   display: grid;
   gap: 4px;
 }
+.clan-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
+}
 .clan-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
-  width: 100%;
+  flex: 1 1 200px;
+  min-width: 0;
   min-height: 44px;
   padding: 6px 10px;
   text-align: left;
@@ -44,8 +51,9 @@
   font-size: 0.85rem;
   color: var(--muted);
 }
+.clan-meet,
 .clan-war {
-  margin-top: 4px;
+  flex: none;
   min-height: 44px;
 }
 .war-sheet .choices {

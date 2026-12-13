@@ -4,7 +4,9 @@ import {
   canWageWar,
   clanIdentity,
   describeLevel,
+  getNeighbors,
   officeTitle,
+  PARLEY_COOLDOWN,
   SEASONS,
   seasonOf,
   yearOf,
@@ -36,6 +38,9 @@ export function ClanList({
     return def && b ? [{ id, def, b }] : [];
   });
   if (!rows.length) return null;
+  const near = state.world.travel
+    ? null
+    : new Set([state.world.here, ...getNeighbors(state.world.here)]);
   return (
     <div className="clans" data-testid="clans">
       <div className="reply-label">Clans</div>
@@ -46,34 +51,51 @@ export function ClanList({
             : 'your own eyes';
           const isOpen = open === id;
           const remembered = b.remembered ?? [];
+          const lastParley = state.clans.parleyed?.[id];
+          const canMeet =
+            Boolean(dispatch) &&
+            Boolean(near && b.placeId && near.has(b.placeId)) &&
+            !state.pending.some((p) => p.parley?.clanId === id) &&
+            (lastParley === undefined || state.turn - lastParley >= PARLEY_COOLDOWN);
           return (
             <li key={id}>
-              <button
-                type="button"
-                className={`clan-row clan-age-${clanAge(state.turn, b.lastHeard)}`}
-                data-testid="clan-row"
-                aria-expanded={isOpen}
-                onClick={() => setOpen(isOpen ? null : id)}
-              >
-                <span className="clan-name">{def.name}</span>
-                <span className="clan-chief">chief {def.chief.name}</span>
-                <span className="clan-facts">
-                  {sizeWords(b.sizeGuess)}, {b.mood ?? 'mood unknown'}
-                </span>
-                <span className="clan-heard muted">
-                  Last heard {seasonYear(b.lastHeard)}, from {by}
-                </span>
-              </button>
-              {dispatch && canWageWar(state, id) && (
+              <div className="clan-item-row">
                 <button
                   type="button"
-                  className="danger small clan-war"
-                  data-testid={`make-war-${id}`}
-                  onClick={() => setWarOn(id)}
+                  className={`clan-row clan-age-${clanAge(state.turn, b.lastHeard)}`}
+                  data-testid="clan-row"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpen(isOpen ? null : id)}
                 >
-                  <Icon name="crossed-swords" size={14} /> Make war
+                  <span className="clan-name">{def.name}</span>
+                  <span className="clan-chief">chief {def.chief.name}</span>
+                  <span className="clan-facts">
+                    {sizeWords(b.sizeGuess)}, {b.mood ?? 'mood unknown'}
+                  </span>
+                  <span className="clan-heard muted">
+                    Last heard {seasonYear(b.lastHeard)}, from {by}
+                  </span>
                 </button>
-              )}
+                {canMeet && dispatch && (
+                  <button
+                    type="button"
+                    className="secondary small clan-meet"
+                    onClick={() => dispatch({ type: 'meetClan', clanId: id })}
+                  >
+                    Go meet {def.chief.name}
+                  </button>
+                )}
+                {dispatch && canWageWar(state, id) && (
+                  <button
+                    type="button"
+                    className="danger small clan-war"
+                    data-testid={`make-war-${id}`}
+                    onClick={() => setWarOn(id)}
+                  >
+                    <Icon name="crossed-swords" size={14} /> Make war
+                  </button>
+                )}
+              </div>
               {isOpen && (
                 <ul className="clan-dossier" data-testid="clan-dossier">
                   {remembered.length ? (
