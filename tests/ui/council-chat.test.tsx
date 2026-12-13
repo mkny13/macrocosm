@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
 import {
+  clanName,
   court,
   crisisPending,
   newGame,
@@ -14,6 +15,7 @@ import { Rng } from '../../src/engine/rng.ts';
 import type { Action } from '../../src/engine/types.ts';
 import { AdvisorSheet } from '../../src/ui/components/AdvisorSheet.tsx';
 import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
+import { ICONS } from '../../src/ui/icons.generated.ts';
 
 afterEach(() => {
   cleanup();
@@ -454,8 +456,60 @@ describe('EndSeason set-piece cross-link', () => {
     expect(calls.length).toBe(1);
     expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
     // Same target as the agenda's set-piece chip.
+    const chip = screen.getByTestId('agenda-setpiece');
+    expect(chip.textContent).toContain('The Great Hunt');
+    const huntPath = chip.querySelector('svg path')?.getAttribute('d');
+    expect(huntPath).toBeTruthy();
+    expect(ICONS['hunting-horn'].body).toContain(huntPath!);
     calls.length = 0;
-    fireEvent.click(screen.getByTestId('agenda-setpiece'));
+    fireEvent.click(chip);
+    expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('links the locked End Season note and agenda chip to the active Trading Meet', () => {
+    const calls: HTMLElement[] = [];
+    window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      calls.push(this);
+    };
+    const state = newGame(42);
+    const clanId = Object.keys(state.clans.truth)[0]!;
+    if (!state.clans.met.includes(clanId)) state.clans.met.push(clanId);
+    state.clans.truth[clanId]!.feeling = 10;
+    state.clans.truth[clanId]!.placeId = state.world.here;
+    triggerSetPiece(state, Rng.fromSeed(42), 'trading-meet');
+    expect(state.setPiece?.defId).toBe('trading-meet');
+    expect(state.setPiece?.clanId).toBe(clanId);
+
+    const dispatch = vi.fn<(action: Action) => void>();
+    render(<CouncilChat state={state} dispatch={dispatch} onSelect={() => {}} />);
+
+    const endButton = screen.getByRole('button', { name: 'End the season' }) as HTMLButtonElement;
+    expect(endButton.disabled).toBe(true);
+    expect(
+      screen.getByText(
+        new RegExp(
+          `The Trading Meet with ${clanName(state, clanId)} waits on you\\. Settle it before the season can end\\.`,
+        ),
+      ),
+    ).toBeDefined();
+
+    const link = screen.getByTestId('end-season-setpiece-link');
+    expect(link.textContent).toBe('Settle the meet');
+    expect(link.closest('p.warn')).not.toBeNull();
+
+    calls.length = 0;
+    fireEvent.click(link);
+    expect(calls.length).toBe(1);
+    expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
+
+    const chip = screen.getByTestId('agenda-setpiece');
+    expect(chip.textContent).toContain('The Trading Meet');
+    const meetPath = chip.querySelector('svg path')?.getAttribute('d');
+    expect(meetPath).toBeTruthy();
+    expect(ICONS.campfire.body).toContain(meetPath!);
+    calls.length = 0;
+    fireEvent.click(chip);
     expect(calls[0]!.hasAttribute('data-setpiece-wrap')).toBe(true);
     expect(dispatch).not.toHaveBeenCalled();
   });

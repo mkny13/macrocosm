@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { getTech } from '../../content/index.ts';
+import { getSetPiece, getTech } from '../../content/index.ts';
 import {
   type Action,
   type Character,
+  clanName,
   type GameState,
   type LogEntry,
   OFFICE_TITLE,
@@ -321,6 +322,14 @@ function techName(id: string) {
   }
 }
 
+function safeSetPiece(id: string) {
+  try {
+    return getSetPiece(id);
+  } catch {
+    return undefined;
+  }
+}
+
 function EndSeason({
   state,
   onEnd,
@@ -337,17 +346,29 @@ function EndSeason({
   );
   const pendingAppointments = state.pending.filter((p) => p.candidates && p.candidates.length > 0);
   const needsConfirm = unansweredMatters.length > 0 || pendingAppointments.length > 0;
-  const isSetPieceActive = Boolean(state.setPiece);
+  const setPiece = state.setPiece;
+  const setPieceDef = setPiece ? safeSetPiece(setPiece.defId) : undefined;
+  const isSetPieceActive = Boolean(setPiece);
+  const isClanMeet = Boolean(setPieceDef?.clanMeet);
   const locked = Boolean(coup) || isSetPieceActive;
 
   const warnParts: string[] = [];
   if (coup) {
     warnParts.push('The coup must be answered before the season can end.');
   }
-  if (isSetPieceActive) {
-    warnParts.push(
-      'The Great Hunt requires your command. Resolve the hunt before the season can end.',
-    );
+  if (setPiece) {
+    if (isClanMeet && setPieceDef) {
+      const meetClan = setPiece.clanId ? clanName(state, setPiece.clanId) : undefined;
+      warnParts.push(
+        meetClan
+          ? `${setPieceDef.title} with ${meetClan} waits on you. Settle it before the season can end.`
+          : `${setPieceDef.title} waits on you. Settle it before the season can end.`,
+      );
+    } else {
+      warnParts.push(
+        'The Great Hunt requires your command. Resolve the hunt before the season can end.',
+      );
+    }
   } else if (!coup) {
     // A thread come-back is a lead whether it arrives as a thread matter or as a
     // face-to-face parley carrying the thread (#283). Either way, leaving it
@@ -390,7 +411,7 @@ function EndSeason({
               data-testid="end-season-setpiece-link"
               onClick={() => onJump('setpiece')}
             >
-              Resolve the hunt
+              {isClanMeet ? 'Settle the meet' : 'Resolve the hunt'}
             </button>
           )}
         </p>
