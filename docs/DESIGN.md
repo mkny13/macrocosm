@@ -23,14 +23,18 @@ Some factors scale the stakes (80–125%). See D-048 and `src/engine/compose.ts`
 An unanswered briefing is decided by its presenter, who picks the option that suits their agenda and
 gains standing for it. Neglect empowers subordinates.
 
-**Pacing [planned, #412].** A hidden "temper of fortune" remembers how hard recent seasons were
-(true losses raise it, quiet seasons lower it) and moves through building, peak and respite;
-seeds tagged as trials or respites are weighted by the phase, so hard seasons come in runs with a
-breather after (after RimWorld's storytellers and Left 4 Dead's director). Each game draws a hidden
-temperament (gentle to relentless), named at game over; an optional new-game slider sets it (Mike,
-2026-12-09). **Second opinions**
-are moving from nine fixed lines to a table of lines with conditions, most specific match wins
-(#411, after King of Dragon Pass and Valve's dynamic dialog).
+**The temper of fortune [built, #412].** A hidden tension meter (`0..100`) tracks how hard recent
+seasons were from true outcomes: population, food, or cohesion losses, raids, and coups or
+succession crises raise it; quiet seasons and respites cool it. Tension drives a three-phase
+cycle (`building` -> `peak` -> `respite`) that reweights briefing seeds tagged as `trial` or
+`respite`, so hard seasons come in runs followed by a breather rather than by pure streak chance.
+Each game draws a temperament (`gentle`, `steady`, `relentless`, or `chaos` / "No pattern") from
+the seed, or uses the one chosen on the new-game slider (`Hidden` by default). Tension and phase
+stay hidden during play; the temperament and whether it was chosen or drawn appear on the
+game-over screen. See `docs/decisions/2026-12-09-temper-of-fortune.md` and `src/engine/temper.ts`.
+
+**Second opinions [planned, #411].** Moving from nine fixed lines to a table of lines with
+conditions, most specific match wins (after King of Dragon Pass and Valve's dynamic dialog).
 
 ### 1.1 Intro & tutorial [built]
 

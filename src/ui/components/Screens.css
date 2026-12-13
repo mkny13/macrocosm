@@ -48,6 +48,49 @@
   min-width: 0;
 }
 
+.title .temper {
+  margin-top: 1rem;
+  font-family: var(--sans);
+}
+
+.title .temper-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.9rem;
+}
+
+.title .temper-value {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.title .temper input[type="range"] {
+  display: block;
+  inline-size: 100%;
+  margin: 0.35rem 0 0.2rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.title .temper input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.title .temper-stops {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.title .temper-stops .active {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .big {
   font-size: 1.25rem;
 }
