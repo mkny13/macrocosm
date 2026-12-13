@@ -109,10 +109,10 @@ export function Title({
             </label>
           ))}
         </fieldset>
-        <div className="temper">
-          <div className="temper-head">
+        <div className="temperament">
+          <div className="temperament-head">
             <label htmlFor={temperId}>Temper of fortune</label>
-            <span className="temper-value">{selectedTemper.label}</span>
+            <span className="temperament-value">{selectedTemper.label}</span>
           </div>
           <input
             id={temperId}
@@ -124,7 +124,7 @@ export function Title({
             aria-valuetext={selectedTemper.label}
             onChange={(e) => setTemperIndex(Number(e.target.value))}
           />
-          <div className="temper-stops" aria-hidden="true">
+          <div className="temperament-stops" aria-hidden="true">
             {TEMPER_STOPS.map((s, i) => (
               <span key={s.label} className={i === temperIndex ? 'active' : undefined}>
                 {s.label}
@@ -206,7 +206,7 @@ export function GameOver({
     ...trail.filter((c) => !c.unattributed),
     ...trail.filter((c) => c.unattributed),
   ];
-  const temper = temperOf(state);
+  const fortune = temperOf(state);
   return (
     <div className="title">
       <h1>The end of your rule</h1>
@@ -216,8 +216,8 @@ export function GameOver({
           Year {yearOf(state.turn)} · seed {state.seed} · {state.resources.population} people
         </p>
         <p className="muted" data-testid="temperament">
-          Temper of fortune: {TEMPER_LABEL[temper.temperament]} (
-          {temper.chosen ? 'chosen' : 'drawn'})
+          Temper of fortune: {TEMPER_LABEL[fortune.temperament]} (
+          {fortune.chosen ? 'chosen' : 'drawn'})
         </p>
         {plotterId && (
           <div data-testid="hindsight-trail">
