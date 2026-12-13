@@ -537,6 +537,17 @@ export interface WorldState {
   huntingGrounds?: string[];
 }
 
+export type TemperPhase = 'building' | 'peak' | 'respite';
+export type Temperament = 'gentle' | 'steady' | 'relentless' | 'chaos';
+
+export interface TemperState {
+  tension: number;
+  phase: TemperPhase;
+  since: number;
+  temperament: Temperament;
+  chosen: boolean;
+}
+
 export interface GameState {
   version: 3;
   seed: number;
@@ -569,6 +580,8 @@ export interface GameState {
   techs: string[];
   /** Hidden council-wide habit counters formed by how the chief leads (#413). Never shown directly. */
   habits?: CouncilHabits;
+  /** Hidden pacing state for the temper of fortune (#412). Absent on old saves: reads as steady. */
+  temper?: TemperState;
   /** Hidden organic-growth practice (D-020). Absent in old saves: treated as all zero. */
   practice?: Partial<Record<PracticeKey, number>>;
   flags: string[];

@@ -54,6 +54,8 @@ import type {
   GameState,
   Office,
   Resources,
+  Temperament,
+  TemperState,
   Treatment,
 } from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
@@ -89,13 +91,36 @@ export const BACKSTORY_FLAGS = [
 ] as const;
 export type BackstoryFlag = (typeof BACKSTORY_FLAGS)[number];
 
+export const TEMPERAMENTS: readonly Temperament[] = ['gentle', 'steady', 'relentless', 'chaos'];
+
+const DEFAULT_TEMPER: TemperState = {
+  tension: 0,
+  phase: 'building',
+  since: 0,
+  temperament: 'steady',
+  chosen: false,
+};
+
+/** Read-only view of the hidden temper of fortune; absent on old saves reads as steady. */
+export function temperOf(state: GameState): TemperState {
+  return state.temper ?? { ...DEFAULT_TEMPER };
+}
+
+function temperStreamSeed(seed: number): number {
+  return (seed ^ 0x74656d70) | 0;
+}
+
 const START: Resources = { food: 120, population: 60, warriors: 10, cohesion: 55, knowledge: 10 };
 
-export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameState {
+export function newGame(
+  seed: number,
+  opts?: { clanCount?: ClanSetting; temperament?: Temperament },
+): GameState {
   const rng = Rng.fromSeed(seed);
   const world = initWorld(rng);
   const clanRng = Rng.fromSeed(clanStreamSeed(seed));
   const clans = initClans(clanRng, opts?.clanCount ?? 'random');
+  const temperament = opts?.temperament ?? Rng.fromSeed(temperStreamSeed(seed)).pick(TEMPERAMENTS);
   const state: GameState = {
     version: 3,
     seed,
@@ -126,6 +151,13 @@ export function newGame(seed: number, opts?: { clanCount?: ClanSetting }): GameS
     activeTriumph: null,
     standing: [],
     practice: {},
+    temper: {
+      tension: 0,
+      phase: 'building',
+      since: 0,
+      temperament,
+      chosen: opts?.temperament !== undefined,
+    },
   };
 
   revealPlace(state, state.world.here, undefined, undefined, true);
@@ -460,10 +492,12 @@ export function hashState(state: GameState): string {
   // Second opinions depend on seed, matter id, and council candor at draw time; they are stored
   // on Pending and excluded from replay hashes.
   // `habits` is hidden council climate (#413); excluded here so golden replays are untouched.
+  // `temper` is hidden pacing state (#412); excluded here while phase reweighting is not yet wired.
   const s = JSON.stringify({
     ...state,
     talkMemory: undefined,
     habits: undefined,
+    temper: undefined,
     // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
     huntParty: undefined,
     // `rein` is the hidden leash (#392): nothing reads it yet, so it adds nothing to a replay hash.

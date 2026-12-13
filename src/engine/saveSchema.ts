@@ -493,6 +493,15 @@ export const gameStateSchema = z.object({
       initiativePraised: z.number().int(),
     })
     .optional(),
+  temper: z
+    .object({
+      tension: z.number().int(),
+      phase: z.enum(['building', 'peak', 'respite']),
+      since: z.number().int(),
+      temperament: z.enum(['gentle', 'steady', 'relentless', 'chaos']),
+      chosen: z.boolean(),
+    })
+    .optional(),
   flags: z.array(z.string()),
   pending: z.array(pendingSchema),
   orders: z.array(orderSchema),
