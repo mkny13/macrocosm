@@ -123,8 +123,34 @@ function parseReply(text: string): z.infer<typeof replySchema> {
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/```\s*$/, '');
   const start = t.indexOf('[');
-  const end = t.lastIndexOf(']');
-  if (start < 0 || end < start) return [];
+  if (start < 0) return [];
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let end = -1;
+  for (let i = start; i < t.length; i++) {
+    const ch = t[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+    } else if (ch === '"') {
+      inString = true;
+    } else if (ch === '[') {
+      depth++;
+    } else if (ch === ']') {
+      depth--;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+  }
+  if (end < 0) return [];
   const parsed = replySchema.safeParse(JSON.parse(t.slice(start, end + 1)));
   return parsed.success ? parsed.data : [];
 }

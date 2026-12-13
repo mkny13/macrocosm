@@ -119,7 +119,7 @@ describe('correctness scan 4/4: LLM advisor layer', () => {
     expect(lines).toEqual(['Welcome to our fire.']);
   });
 
-  it.fails('composeMatters parses a valid JSON array even when trailing [brackets] appear in prose (#473)', async () => {
+  it('composeMatters parses a valid JSON array even when trailing [brackets] appear in prose (#473)', async () => {
     const s = composedState();
     const id = s.pending[0]!.instanceId;
     const sample = stub(
