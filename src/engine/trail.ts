@@ -9,6 +9,7 @@ export interface TrailClue {
   turn: number;
   kind: TrailClueKind;
   text: string;
+  unattributed?: boolean;
 }
 
 /** The plotter of a coup ending: the open crisis, else the actor of the last coup log entry. */
@@ -52,9 +53,16 @@ function logClues(state: GameState, plotterId: string): TrailClue[] {
   const clues: TrailClue[] = [];
   for (const e of state.log) {
     const involved = e.characterId === plotterId || e.targetCharacterId === plotterId;
-    if (!involved && !isAggregateCensusGap(e)) continue;
+    const unattributed = !involved && isAggregateCensusGap(e);
+    if (!involved && !unattributed) continue;
     if (e.kind === 'whisper') clues.push({ turn: e.turn, kind: 'whisper', text: e.text });
-    else if (e.kind === 'census') clues.push({ turn: e.turn, kind: 'census', text: e.text });
+    else if (e.kind === 'census')
+      clues.push({
+        turn: e.turn,
+        kind: 'census',
+        text: e.text,
+        ...(unattributed ? { unattributed: true } : {}),
+      });
     else if (e.kind === 'coup') clues.push({ turn: e.turn, kind: 'plot', text: e.text });
   }
   return clues;
