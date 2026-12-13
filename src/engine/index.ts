@@ -129,6 +129,7 @@ export {
   WIN_POPULATION,
   yearOf,
 } from './game.ts';
+export { briefHabitLine, candor, fireClue, habitsOf } from './habits.ts';
 export { inspectRefusal } from './inspect.ts';
 export {
   INTERRUPTION_MIN_GAP,
@@ -164,6 +165,7 @@ export {
   updatePlaceDepletion,
 } from './migration.ts';
 export { bandOf, observe } from './observation.ts';
+export { attachOpinions } from './opinions.ts';
 export {
   askToMeetStep,
   clanIsNear,

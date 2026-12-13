@@ -299,6 +299,8 @@ export interface Effects {
 export interface Opinion {
   advisorId: string;
   optionId: string;
+  /** How the advisor came to speak: honest counsel, personal agenda, or rival undercut. */
+  kind?: 'honest' | 'agenda' | 'undercut';
   text: string;
 }
 
@@ -565,6 +567,8 @@ export interface GameState {
   rivalStrength: number;
   characters: Character[];
   techs: string[];
+  /** Hidden council-wide habit counters formed by how the chief leads (#413). Never shown directly. */
+  habits?: CouncilHabits;
   /** Hidden organic-growth practice (D-020). Absent in old saves: treated as all zero. */
   practice?: Partial<Record<PracticeKey, number>>;
   flags: string[];
@@ -676,12 +680,21 @@ export interface DossierEntry {
   kind?: LogKind;
 }
 
+export interface CouncilHabits {
+  heeded: number;
+  overruled: number;
+  messengersPunished: number;
+  initiativePraised: number;
+}
+
 export interface AdvisorDossier {
   reports: DossierEntry[];
   exposures: DossierEntry[];
   treatments: DossierEntry[];
   whispers: DossierEntry[];
   memories?: Memory[];
+  /** Non-verbal demeanor clue when council candor is noticeably high or low (#413). */
+  demeanor?: string;
 }
 
 export interface ChronicleEntry {

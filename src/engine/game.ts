@@ -11,6 +11,7 @@ import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefi
 import { assignRivals, byId, living, makeCharacter, makeName, nudgeRein } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
 import { answerCrisis } from './crisis.ts';
+import { recordPraiseHabit, recordRebukeHabit } from './habits.ts';
 import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
 import { applyJudged } from './judged.ts';
@@ -397,6 +398,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.traits.loyalty = clamp(c.traits.loyalty + 3 + loyaltyBonus, 0, 100);
       c.fear = clamp(c.fear - 3, 0, 100);
       nudgeRein(c, 'praise');
+      recordPraiseHabit(state, c);
       log(state, 'court', `You praise ${c.name} before the council.`, c.id);
       addMemory(
         c,
@@ -434,6 +436,7 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
       c.traits.loyalty = clamp(c.traits.loyalty - 4 + loyaltyBonus, 0, 100);
       for (const o of others) o.fear = clamp(o.fear + 2, 0, 100);
       nudgeRein(c, 'rebuke');
+      recordRebukeHabit(state, c);
       log(state, 'court', `You rebuke ${c.name} in front of everyone.`, c.id);
       addMemory(
         c,
@@ -454,10 +457,13 @@ function treat(state: GameState, rng: Rng, c: Character, t: Treatment): void {
 /** Stable hash of a state, for replay/determinism tests and desync detection. */
 export function hashState(state: GameState): string {
   // talkMemory is written by the optional talk layer, so it must not move replay hashes.
-  // Second opinions are a pure function of seed and matter id, so they add nothing to a replay hash.
+  // Second opinions depend on seed, matter id, and council candor at draw time; they are stored
+  // on Pending and excluded from replay hashes.
+  // `habits` is hidden council climate (#413); excluded here so golden replays are untouched.
   const s = JSON.stringify({
     ...state,
     talkMemory: undefined,
+    habits: undefined,
     // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
     huntParty: undefined,
     // `rein` is the hidden leash (#392): nothing reads it yet, so it adds nothing to a replay hash.

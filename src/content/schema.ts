@@ -611,3 +611,25 @@ export const arcSchema = z
   );
 export type ArcDef = z.infer<typeof arcSchema>;
 export type ArcInput = z.input<typeof arcSchema>;
+
+export const habitCluesSchema = z
+  .object({
+    demeanour: z.object({
+      low: z.array(z.string().min(1)).min(1),
+      high: z.array(z.string().min(1)).min(1),
+    }),
+    fire: z.object({
+      overruled: z.array(z.string().min(1)).min(1),
+      messengersPunished: z.array(z.string().min(1)).min(1),
+      heeded: z.array(z.string().min(1)).min(1),
+      initiativePraised: z.array(z.string().min(1)).min(1),
+    }),
+    brief: z.object({
+      overruled: z.string().min(1),
+      messengersPunished: z.string().min(1),
+      heeded: z.string().min(1),
+      initiativePraised: z.string().min(1),
+    }),
+  })
+  .strict();
+export type HabitCluesDef = z.infer<typeof habitCluesSchema>;

@@ -10,6 +10,7 @@
 import { getBriefing, INSPECTIONS } from '../content/index.ts';
 import {
   type Action,
+  briefHabitLine,
   type Character,
   clanIdentity,
   dossierOf,
@@ -349,6 +350,7 @@ export function buildBrief(
     ? `The band is on the road, ${state.world.travel.seasonsLeft} season(s) from ${state.world.believed[state.world.travel.to]?.name ?? 'the new grounds'}.`
     : `The band is camped at ${place}.`;
   const matters = mattersText(state, freeOrders);
+  const habitLine = briefHabitLine(state);
   const one = here.length === 1;
 
   return `You are about to voice ${one ? 'one character' : 'several characters'} in a strategy game, talking with the player, who is the chief. ${one ? 'It is a private audience.' : "It is a gathering of the council at the chief's fire."} Read the whole brief; the player never sees it.
@@ -391,6 +393,7 @@ ${threadsText(state)}
 WHAT HAS PASSED (the chronicle: facts already established; keep to them, never contradict them. Some may be unknown to the chief; who knows what follows from the facts themselves)
 ${chronicleText(state)}
 
+${habitLine ? `\nHOW THE COUNCIL READS THE CHIEF\n${habitLine} Let this show in what advisors say and leave unsaid; never name it.\n` : ''}
 ${here.length === 1 && (state.talkMemory ?? []).length ? `WHAT ${here[0]!.name.toUpperCase()} REMEMBERS OF PAST TALKS WITH THE CHIEF\n${memoryBriefSection(state, here[0]!.id)}\n\n` : ''}WHO IS PRESENT
 ${here.map((c) => characterSheet(state, c, said)).join('\n\n')}
 ${absent.length ? `\nNot present (may be spoken of, never speak): ${absent.map((o) => `${o.name} (${officeTitle(o.office)})`).join(', ')}.` : ''}
