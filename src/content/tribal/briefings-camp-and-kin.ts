@@ -297,14 +297,19 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
     presenter: 'speaker',
     weight: 7,
     tone: 'respite',
-    when: { requiresTechs: ['oral-law'], above: { population: 100 }, minGatheringGuests: 2 },
+    when: {
+      forbidsFlags: ['clans-spurned'],
+      requiresTechs: ['oral-law'],
+      above: { population: 100 },
+      minGatheringGuests: 2,
+    },
     body: '{presenter} is breathless. "{guests} are coming to our fire. If they hear the law sung and see full bellies, they may stay and call you chief of all."',
     options: [
       {
         id: 'host',
         label: 'Host the gathering with every honor.',
         clarity: 75,
-        difficulty: 55,
+        difficulty: 62,
         delegates: ['speaker', 'elder'],
         tempts: ['power', 'glory', 'recognition'],
         success: {
@@ -312,7 +317,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
           flags: ['clans-joined'],
         },
         partial: { resources: { population: 10, food: -40 } },
-        failure: { resources: { food: -40, cohesion: -5 } },
+        failure: { resources: { food: -40, cohesion: -5 }, flags: ['clans-spurned'] },
         divert: { delegate: { power: 12, ambition: 4 } },
         done: 'hosted the gathering of clans',
       },
@@ -332,6 +337,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
         failure: {
           resources: { warriors: -4, cohesion: -8 },
           rivalStrength: 5,
+          flags: ['clans-spurned'],
         },
         divert: { delegate: { power: 12, ambition: 4 } },
         done: 'demanded the clans submit',

@@ -46,7 +46,7 @@ describe('balance bands (bots, 80-season horizon)', () => {
 
   it('a sensible ruler reaches the Gathering triumph sometimes, but not always', () => {
     expect(sensible.gathered).toBeGreaterThan(0.2);
-    expect(sensible.gathered).toBeLessThan(0.9);
+    expect(sensible.gathered).toBeLessThan(0.7);
   });
 
   it('ruling carelessly is clearly worse', () => {
