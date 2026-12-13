@@ -102,6 +102,8 @@ export const optionSchema = z
     delegates: z.array(office).min(1),
     /** Motivators that will be tempted to bend this order to their own ends. */
     tempts: z.array(motivator).default([]),
+    /** Motivators offended by carrying out this order (#418). */
+    offends: z.array(motivator).default([]),
     /** Optional condition for when this option is offered (#388). */
     when: conditionSchema.optional(),
     success: effectsSchema,

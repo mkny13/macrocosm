@@ -83,6 +83,7 @@ export function createAppointmentPending(state: GameState, rng: Rng, office: Off
     difficulty: 0,
     delegates: [office],
     tempts: [],
+    offends: [],
     success: {},
     partial: {},
     failure: {},

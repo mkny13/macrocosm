@@ -1,4 +1,5 @@
 import { getQuirk } from '../content/index.ts';
+import { describeStrain } from './characters.ts';
 import { demeanorClue } from './habits.ts';
 import type { AdvisorDossier, Character, DossierEntry, GameState } from './types.ts';
 
@@ -78,6 +79,7 @@ export function dossierOf(state: GameState, characterId: string): AdvisorDossier
     whispers,
     memories: character ? [...character.memories] : [],
     demeanor: character?.alive ? demeanorClue(state, characterId) : undefined,
+    demeanour: character?.alive ? describeStrain(character) || undefined : undefined,
   };
 }
 

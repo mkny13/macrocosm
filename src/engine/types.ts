@@ -201,8 +201,10 @@ export interface Character {
   clanId?: string;
   /** Current tasks held plus decaying recent burden. */
   load: number;
-  /** 0-100 accumulated strain. */
+  /** 0-100 accumulated load fatigue. */
   fatigue: number;
+  /** 0-100 hidden conscience strain from orders against their nature (#418). Absent = 0. */
+  strain?: number;
   /** Hidden per-advisor threshold before strain builds (e.g. 2-3 matters/season). */
   capacity: number;
   /** Burnout flag resulting from sustained overload. */
@@ -708,6 +710,8 @@ export interface AdvisorDossier {
   memories?: Memory[];
   /** Non-verbal demeanor clue when council candor is noticeably high or low (#413). */
   demeanor?: string;
+  /** Non-verbal strain clue when advisor strain >= 30 (#418), in words only. */
+  demeanour?: string;
 }
 
 export interface ChronicleEntry {

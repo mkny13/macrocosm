@@ -143,6 +143,7 @@ export function makeCharacter(
     since: state.turn,
     load: 0,
     fatigue: 0,
+    strain: 0,
     capacity: rng.int(2, 3),
     burnout: false,
     idleSeasons: 0,
@@ -287,6 +288,9 @@ export function effectiveCompetence(
   if (c.fatigue > 50) {
     comp -= 10;
   }
+  if ((c.strain ?? 0) >= 50) {
+    comp -= 10;
+  }
   if (c.burnout) {
     comp -= 20;
   }
@@ -305,6 +309,38 @@ export function describeFatigue(c: Character): string {
     return 'bearing the pace steadily';
   }
   return 'alert and fresh';
+}
+
+const STRAIN_QUIET: Record<Motivator, string> = {
+  faith: 'quietly troubled in spirit, glancing often toward the sacred stones',
+  kin: 'tight-lipped when camp families are named, guarding a quiet ache',
+  tradition: 'uneasy at the fire, muttering of old ways set aside',
+  duty: 'stiff-jawed, carrying out orders with a heavy, silent reluctance',
+  craft: 'restless and sharp-tongued when good work is wasted',
+  recognition: 'bruised in pride, speaking less than their wont',
+  glory: 'chafing at caution, restless for a bolder stroke',
+  wealth: 'counting every lost skin with a sour, pinched look',
+  power: 'watchful and cool, weighing what each slight costs them',
+};
+
+const STRAIN_STRONG: Record<Motivator, string> = {
+  faith: 'torn in conscience, praying under their breath as though the spirits turn away',
+  kin: 'hollow-eyed with grief and anger at what was asked of their own blood',
+  tradition: 'bitterly estranged, scarcely able to look at the hearth they no longer know',
+  duty: 'worn raw by orders that twist their sense of what they owe the band',
+  craft: 'seething at the waste of honest labour, hands clenched at their sides',
+  recognition: 'wounded and proud, nursing every slight behind a cold stare',
+  glory: 'smouldering under restraint, spoiling to prove their worth by force',
+  wealth: 'embittered by ruinous waste, watching the stores with dark resentment',
+  power: 'cold and coiled, measuring how much longer they will endure being bent',
+};
+
+/** Describe an advisor's hidden strain in words only (never digits); empty below 30. */
+export function describeStrain(c: Pick<Character, 'strain' | 'motivator'>): string {
+  const strain = c.strain ?? 0;
+  if (strain >= 60) return STRAIN_STRONG[c.motivator];
+  if (strain >= 30) return STRAIN_QUIET[c.motivator];
+  return '';
 }
 
 export function living(state: GameState): Character[] {
@@ -372,6 +408,7 @@ export function createCharacter(
     since: state.turn,
     load: 0,
     fatigue: 0,
+    strain: 0,
     capacity: rng.int(2, 3),
     burnout: false,
     idleSeasons: 0,

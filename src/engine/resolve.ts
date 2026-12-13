@@ -20,8 +20,10 @@ import type {
   Character,
   Effects,
   GameState,
+  Motivator,
   Outcome,
   Pending,
+  Quirk,
   Resolution,
   ResourceKey,
   Resources,
@@ -85,6 +87,49 @@ export function odds(
 }
 
 const LEVEL: Outcome[] = ['failure', 'partial', 'success'];
+
+const QUIRK_STRAIN_OFFENCE: Partial<Record<Quirk, Motivator>> = {
+  pious: 'faith',
+  greedy: 'wealth',
+  proud: 'recognition',
+  'soft-hearted': 'kin',
+  cautious: 'glory',
+};
+
+function optionOffends(briefingId: string, optionId: string): Motivator[] {
+  if (briefingId === 'scouts' && optionId.startsWith('scout:')) return ['kin'];
+  try {
+    return getBriefing(briefingId).options.find((o) => o.id === optionId)?.offends ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function hasRecentSameOffence(state: GameState, delegate: Character): boolean {
+  for (const r of state.resolutions) {
+    if (r.delegateId !== delegate.id) continue;
+    if (state.turn - r.turn >= 4) continue;
+    if (optionOffends(r.briefingId, r.executedOptionId).includes(delegate.motivator)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function applyOrderStrain(state: GameState, delegate: Character, executed: OptionDef): void {
+  const m = delegate.motivator;
+  const current = delegate.strain ?? 0;
+  if ((executed.offends ?? []).includes(m)) {
+    let gain = 20;
+    if (delegate.quirks.some((q) => QUIRK_STRAIN_OFFENCE[q] === m)) gain += 10;
+    if (hasRecentSameOffence(state, delegate)) gain += 10;
+    delegate.strain = clamp(current + gain, 0, 100);
+    return;
+  }
+  if ((executed.tempts ?? []).includes(m)) {
+    delegate.strain = clamp(current - 5, 0, 100);
+  }
+}
 export const downgrade = (o: Outcome): Outcome =>
   LEVEL[Math.max(0, LEVEL.indexOf(o) - 1)] as Outcome;
 
@@ -272,6 +317,7 @@ export function resolveOrder(
   applyTrueEffects(state, delegate, trueFx);
   applyResources(state.believed, reportedFx.resources);
   applyPresenterMemory(state, briefing, trueFx.presenterMemory);
+  applyOrderStrain(state, delegate, executed);
 
   // Delegation itself confers influence.
   delegate.power = clamp(delegate.power + 2, 0, 100);

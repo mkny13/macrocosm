@@ -121,6 +121,7 @@ export const BRIEFINGS_COUNCIL: BriefingInput[] = [
         difficulty: 40,
         delegates: ['huntmaster', 'elder'],
         tempts: ['power', 'glory'],
+        offends: ['tradition', 'duty'],
         success: {
           resources: { cohesion: 2 },
           delegate: { favor: -10, loyalty: -5 },

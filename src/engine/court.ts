@@ -1,11 +1,54 @@
-import { getMemoryDecay, getMotivator, getQuirkModifiers, MEMORY_KINDS } from '../content/index.ts';
+import {
+  addMemory,
+  createMemory,
+  getMemoryDecay,
+  getMotivator,
+  getQuirkModifiers,
+  MEMORY_KINDS,
+} from '../content/index.ts';
 import { byId, living } from './characters.ts';
 import { startCrisis } from './crisis.ts';
 import { removeCharacter } from './lifecycle.ts';
 import { log, seasonOf } from './log.ts';
+import { applyResources } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { whisperText } from './text.ts';
-import type { GameState, Memory } from './types.ts';
+import type { Character, GameState, Memory } from './types.ts';
+
+function applyStrainBreakingPoint(state: GameState, c: Character): void {
+  if ((c.strain ?? 0) < 80) return;
+  c.strain = 40;
+  if (getMotivator(c.motivator).canPlot) {
+    if (c.plotting === 0) c.plotting = 1;
+    addMemory(
+      c,
+      createMemory(state, 'betrayed', {
+        weight: 6,
+        summary: 'You made me betray what I am.',
+      }),
+    );
+    return;
+  }
+  if (c.quirks.includes('vengeful') || c.quirks.includes('proud')) {
+    addMemory(
+      c,
+      createMemory(state, 'betrayed', {
+        weight: 8,
+        summary: 'You forced my hand against my own nature.',
+      }),
+    );
+    c.traits.loyalty = clamp(c.traits.loyalty - 5, 0, 100);
+    return;
+  }
+  applyResources(state.resources, { cohesion: -3 });
+  applyResources(state.believed, { cohesion: -3 });
+  log(
+    state,
+    'court',
+    `${c.name} snaps before the fire over orders against their nature; the camp falls silent.`,
+    c.id,
+  );
+}
 
 export function court(state: GameState, rng: Rng): void {
   const council = living(state);
@@ -46,6 +89,8 @@ export function court(state: GameState, rng: Rng): void {
     } else {
       c.idleSeasons = 0;
     }
+    const strainDecay = c.load === 0 ? 15 : 5;
+    c.strain = clamp((c.strain ?? 0) - strainDecay, 0, 100);
   }
 
   // Advisors idle for 3+ seasons lose skill and interest
@@ -111,6 +156,11 @@ export function court(state: GameState, rng: Rng): void {
         c.plotting++;
       }
     }
+  }
+
+  // Strain breaking points: deterministic by priority, no rng draw.
+  for (const c of council) {
+    applyStrainBreakingPoint(state, c);
   }
 
   // Whispers: true warnings from the loyal and honest, false ones from ambitious rivals.

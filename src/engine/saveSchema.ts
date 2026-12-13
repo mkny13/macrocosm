@@ -68,6 +68,7 @@ export const characterSchema = z.object({
   clanId: z.string().optional(),
   load: z.number().int(),
   fatigue: z.number().int(),
+  strain: z.number().int().min(0).max(100).optional(),
   capacity: z.number().int(),
   burnout: z.boolean(),
   idleSeasons: z.number().int(),

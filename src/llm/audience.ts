@@ -13,6 +13,7 @@ import {
   briefHabitLine,
   type Character,
   clanIdentity,
+  describeStrain,
   dossierOf,
   fill,
   type GameState,
@@ -151,12 +152,13 @@ function characterSheet(state: GameState, c: Character, said: SampleMessage[] = 
     .slice(0, 6)
     .map((e) => `  - ${when(e.turn)}: ${e.text}`);
   const hidden = secrets(state, c);
+  const strainLine = describeStrain(c);
   return `### ${c.name}, the ${officeTitle(c.office)} (advisor_id "${c.id}")
 - On the council since year ${yearOf(c.since)}.
 - VOICE (keep it in every line they speak): ${voiceOf(state, c, { habit })}${avoid.length ? `\n- Avoid these overused phrases and images this turn (you used them in your last lines): ${avoid.map((x) => `"${x}"`).join(', ')}.` : ''}
 - What drives them (hidden; let it show through what they care about, never name it): ${m.name}. ${m.description}. Others see them as someone who ${m.hint}.
 - Skill: ${level(t.competence, ['clumsy at their work', 'ordinary at their work', 'capable', 'gifted'])}. Loyalty to the chief: ${level(t.loyalty, ['none to speak of', 'thin', 'real', 'deep'])}. Ambition: ${level(t.ambition, ['content', 'modest', 'ambitious', 'hungry for more'])}.
-- Feeling toward the chief: ${c.favor > 20 ? 'warm' : c.favor < -20 ? 'resentful' : 'wary but civil'}${c.fear > 60 ? ', and afraid' : c.fear > 35 ? ', and somewhat afraid' : ''}. Standing in the band: ${level(c.power, ['minor', 'respected', 'powerful', 'dominant'])}. ${c.burnout ? 'Worn to the bone from too many tasks.' : c.fatigue > 50 ? 'Tired and stretched thin.' : c.load === 0 ? 'Has nothing to do and feels passed over.' : 'Carries their share.'}
+- Feeling toward the chief: ${c.favor > 20 ? 'warm' : c.favor < -20 ? 'resentful' : 'wary but civil'}${c.fear > 60 ? ', and afraid' : c.fear > 35 ? ', and somewhat afraid' : ''}. Standing in the band: ${level(c.power, ['minor', 'respected', 'powerful', 'dominant'])}. ${c.burnout ? 'Worn to the bone from too many tasks.' : c.fatigue > 50 ? 'Tired and stretched thin.' : c.load === 0 ? 'Has nothing to do and feels passed over.' : 'Carries their share.'}${strainLine ? `\n- Conscience: ${strainLine}.` : ''}
 ${c.talents.length ? `- A hidden gift: would also make a fine ${c.talents.map((x) => OFFICE_TITLE[x]).join(' or ')}. May hint at it if it comes up naturally.\n` : ''}${rival ? `- Resents ${rival.name}, the ${officeTitle(rival.office)}, and will needle them.\n` : ''}${c.plotting > 0 ? `- SECRET: quietly gathering support to overthrow the chief (${c.plotting} season(s) so far). Conceals it. Never admits it.\n` : ''}- Candor: ${candorRule(c)}
 ${hidden.length ? `- Things they did that the chief does not know about:\n${hidden.map((x) => `  - ${x}`).join('\n')}\n` : ''}- What has passed between them and the chief:
 ${history.length ? history.join('\n') : '  - Nothing of note yet.'}`;

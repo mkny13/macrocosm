@@ -655,6 +655,7 @@ describe('Standing orders: engine and content', () => {
           difficulty: 0,
           delegates: ['elder'],
           tempts: [],
+          offends: [],
           success: {},
           partial: {},
           failure: {},
