@@ -88,6 +88,15 @@ describe('audience brief', () => {
     expect(turns.at(-1)?.role).toBe('user');
     expect(turns.some((t) => t.content === 'stray')).toBe(false);
   });
+
+  it('buildTurns with keep = 0 returns only the brief, not the entire transcript', () => {
+    const said = [
+      { role: 'user' as const, content: 'hi' },
+      { role: 'assistant' as const, content: 'hello' },
+    ];
+    expect(buildTurns('BRIEF', said, 0)).toEqual([{ role: 'user', content: 'BRIEF' }]);
+    expect(buildTurns('BRIEF', said, -1)).toEqual([{ role: 'user', content: 'BRIEF' }]);
+  });
 });
 
 describe('audience tools', () => {
