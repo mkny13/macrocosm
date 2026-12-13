@@ -81,6 +81,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
     title: 'A marriage offered',
     presenter: 'speaker',
     weight: 4,
+    tone: 'respite',
     when: { minTurn: 4, hasRaider: true, rivalAbove: 10 },
     body: '{presenter} smiles too broadly. "The {rival} offer a daughter of their headman, if we send one of ours in return. Peace, for a time. Or a knife sleeping in our camp."',
     options: [
@@ -121,6 +122,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
     title: 'Coughing in the camp',
     presenter: 'elder',
     weight: 5,
+    tone: 'trial',
     when: { minTurn: 2, above: { population: 40 } },
     body: '{presenter} looks grey. "Three families cough blood on the march. The old way is to send the sick away from the line. The new way, if there is one, nobody knows."',
     options: [
@@ -291,6 +293,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
     title: 'The gathering of clans',
     presenter: 'speaker',
     weight: 7,
+    tone: 'respite',
     when: { requiresTechs: ['oral-law'], above: { population: 100 }, minGatheringGuests: 2 },
     body: '{presenter} is breathless. "{guests} are coming to our fire. If they hear the law sung and see full bellies, they may stay and call you chief of all."',
     options: [

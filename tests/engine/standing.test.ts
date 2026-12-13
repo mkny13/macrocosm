@@ -817,7 +817,7 @@ describe('Standing orders: engine and content', () => {
       // Seed 5 opens with the great hunt. Before the fix the departed huntmaster's
       // +10 turned this hunt from failure into partial success.
       const play = (issueTraining: boolean): GameState => {
-        let s = newGame(5);
+        let s = newGame(5, { temperament: 'steady' });
         const p = s.pending.find((x) => x.briefingId === 'great-hunt')!;
         expect(p).toBeDefined();
         const hm = s.characters.find((c) => c.office === 'huntmaster')!;

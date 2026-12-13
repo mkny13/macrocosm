@@ -43,6 +43,7 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
     title: 'The herds move north',
     presenter: 'huntmaster',
     weight: 10,
+    tone: 'respite',
     when: { seasons: [0, 1, 2] },
     body: '{presenter} kneels at your fire. "The great herds pass the northern ridge within days. We can follow them far, with many hunters, or take what strays close to camp. Far is richer, and riskier."',
     options: [
@@ -132,6 +133,7 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
     title: 'The {rival} grow bolder',
     presenter: 'warleader',
     weight: 8,
+    tone: 'trial',
     when: { minTurn: 3, hasRaider: true, rivalAbove: 15 },
     body: '{presenter} draws in the dirt with a spear. "The {rival} were seen at our fishing stones again. Let me strike their camp before they strike ours. Or we ring our next camp with stakes and wait."',
     options: [

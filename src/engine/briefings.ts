@@ -8,12 +8,14 @@ import {
 import { living } from './characters.ts';
 import { fittingClans, gatheringGuests, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
+import { temperOf } from './game.ts';
 import { pitchBoosted } from './growth.ts';
 import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
 import { attachOpinions } from './opinions.ts';
 import type { Rng } from './rng.ts';
 import { generateScoutOptions } from './scouting.ts';
+import { TEMPERAMENT_DATA } from './temper.ts';
 import type { Character, GameState, Pending, Resources } from './types.ts';
 
 export function matchesCondition(state: GameState, w: ConditionDef): boolean {
@@ -66,10 +68,21 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
   return true;
 }
 
-/** Draw weight after cooldown; a pitch doubles once the band's practice points at its tech (D-020). */
+/** Scale a tagged seed's weight by the active temper phase; chaos and untagged seeds stay unchanged. */
+function temperWeight(state: GameState, b: BriefingDef, weight: number): number {
+  if (weight <= 0 || !b.tone) return weight;
+  const t = temperOf(state);
+  if (t.temperament === 'chaos') return weight;
+  const factor = TEMPERAMENT_DATA[t.temperament].weights[t.phase][b.tone];
+  if (factor === 100) return weight;
+  return Math.max(1, Math.floor((weight * factor) / 100));
+}
+
+/** Draw weight after cooldown, pitch boost, and temper phase reweighting (D-020, #423). */
 export function drawWeightOf(state: GameState, b: BriefingDef): number {
   const w = cooledWeight(state, b);
-  return b.pitch && pitchBoosted(state, b.pitch.tech) ? w * 2 : w;
+  const pitched = b.pitch && pitchBoosted(state, b.pitch.tech) ? w * 2 : w;
+  return temperWeight(state, b, pitched);
 }
 
 export function drawBriefings(state: GameState, rng: Rng): void {
@@ -102,7 +115,7 @@ export function drawBriefings(state: GameState, rng: Rng): void {
     // Recently settled seeds are held back; if that empties the pool, fall back to all of it.
     const pick =
       rng.weighted(open.map((b) => ({ item: b, weight: drawWeightOf(state, b) }))) ??
-      rng.weighted(open.map((b) => ({ item: b, weight: b.weight })));
+      rng.weighted(open.map((b) => ({ item: b, weight: temperWeight(state, b, b.weight) })));
     if (!pick) break;
     const item: Pending = {
       briefingId: pick.id,
