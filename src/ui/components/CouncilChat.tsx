@@ -350,6 +350,7 @@ function EndSeason({
   const setPieceDef = setPiece ? safeSetPiece(setPiece.defId) : undefined;
   const isSetPieceActive = Boolean(setPiece);
   const isClanMeet = Boolean(setPieceDef?.clanMeet);
+  const isHunt = setPiece?.defId === 'the-great-hunt';
   const locked = Boolean(coup) || isSetPieceActive;
 
   const warnParts: string[] = [];
@@ -364,10 +365,13 @@ function EndSeason({
           ? `${setPieceDef.title} with ${meetClan} waits on you. Settle it before the season can end.`
           : `${setPieceDef.title} waits on you. Settle it before the season can end.`,
       );
-    } else {
+    } else if (isHunt) {
       warnParts.push(
         'The Great Hunt requires your command. Resolve the hunt before the season can end.',
       );
+    } else {
+      const title = setPieceDef?.title ?? 'Set piece';
+      warnParts.push(`${title} requires your command. Resolve it before the season can end.`);
     }
   } else if (!coup) {
     // A thread come-back is a lead whether it arrives as a thread matter or as a
@@ -411,7 +415,7 @@ function EndSeason({
               data-testid="end-season-setpiece-link"
               onClick={() => onJump('setpiece')}
             >
-              {isClanMeet ? 'Settle the meet' : 'Resolve the hunt'}
+              {isClanMeet ? 'Settle the meet' : isHunt ? 'Resolve the hunt' : 'Resolve it'}
             </button>
           )}
         </p>
