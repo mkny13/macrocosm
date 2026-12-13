@@ -160,7 +160,7 @@ describe('correctness scan 4/4: LLM advisor layer', () => {
     expect(ignored).toHaveLength(1);
   });
 
-  it.fails('buildTurns with keep = 0 returns only the brief, not the entire transcript (#475)', () => {
+  it('buildTurns with keep = 0 returns only the brief, not the entire transcript (#475)', () => {
     const turns = buildTurns(
       'BRIEF',
       [
