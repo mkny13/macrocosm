@@ -159,6 +159,10 @@ export function GameOver({
   const visibleNotable = notable.length > 12 && !showAll ? notable.slice(-12) : notable;
   const plotterId = isCoupLoss(reason) ? coupPlotterId(state) : undefined;
   const trail = plotterId ? hindsightTrail(state, plotterId) : [];
+  const orderedTrail = [
+    ...trail.filter((c) => !c.unattributed),
+    ...trail.filter((c) => c.unattributed),
+  ];
   return (
     <div className="title">
       <h1>The end of your rule</h1>
@@ -174,11 +178,12 @@ export function GameOver({
               <p>The signs were hidden well.</p>
             ) : (
               <ul className="truth trail">
-                {trail.map((c) => (
+                {orderedTrail.map((c) => (
                   <li key={`${c.turn}-${c.kind}-${c.text}`}>
                     <strong>
                       {SEASONS[seasonOf(c.turn)]} y{yearOf(c.turn)}:
                     </strong>{' '}
+                    {c.unattributed && <em>(unexplained gap) </em>}
                     {c.text}
                   </li>
                 ))}

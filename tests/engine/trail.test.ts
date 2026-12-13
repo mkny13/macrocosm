@@ -67,8 +67,26 @@ describe('hindsightTrail', () => {
     const trail = hindsightTrail(s, p);
     const clue = trail.find((c) => c.kind === 'census');
     expect(clue).toBeDefined();
+    expect(clue!.unattributed).toBe(true);
     expect(clue!.text).toContain('differs from what you were told');
     expect(clue!.text).toContain('food +5');
+  });
+
+  it('marks aggregate census gaps unattributed while leaving plotter-tied clues attributed in turn order', () => {
+    const { s, p } = setup();
+    s.log.push({
+      turn: 3,
+      kind: 'census',
+      text: 'The winter count differs from what you were told: food -14.',
+    });
+    s.log.push({ turn: 7, kind: 'census', text: 'count off', characterId: p });
+    s.resolutions.push(res(p, 5, { lied: true }));
+
+    const trail = hindsightTrail(s, p);
+    expect(trail.map((c) => c.turn)).toEqual([3, 5, 7]);
+    expect(trail[0]!.unattributed).toBe(true);
+    expect(trail[1]!.unattributed).toBeUndefined();
+    expect(trail[2]!.unattributed).toBeUndefined();
   });
 
   it('describes a clan misreport by the real mood and size, not a synthetic outcome', () => {
