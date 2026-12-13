@@ -105,9 +105,16 @@ describe('temper of fortune (slice 1: state model & new-game draw)', () => {
     const obs = observe(state) as unknown as Record<string, unknown>;
     expect('temper' in obs).toBe(false);
 
+    // #424 rationale: GameOver (src/ui/components/Screens.tsx) may read temperOf(state)
+    // for temperament and chosen, while tension, .phase, and raw state.temper must never
+    // appear in src/ui (per docs/decisions/2026-12-09-temper-of-fortune.md).
     for (const file of tsxFiles('src/ui')) {
       const src = readFileSync(file, 'utf8');
-      expect(/\btemper\b/.test(src), `${file} should not reference state.temper`).toBe(false);
+      expect(/\.temper\b/.test(src), `${file} should not reference state.temper`).toBe(false);
+      expect(/\btension\b/.test(src), `${file} should not reference tension`).toBe(false);
+      // Intro.tsx uses a local `phase` state ('slides' | 'council' | 'coached'), so we check
+      // for `.phase` (property access) rather than bare `phase` to avoid false positives.
+      expect(/\.phase\b/.test(src), `${file} should not reference .phase on temper`).toBe(false);
     }
   });
 });
