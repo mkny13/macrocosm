@@ -72,7 +72,7 @@ export function attachOpinions(
       advisorId: c.id,
       optionId: option.id,
       kind,
-      text: opinionText(kind, presenter, option, rng.int(0, 2)),
+      text: opinionText(state, c, kind, presenter, option, rng),
     });
   }
   item.opinions = out;
