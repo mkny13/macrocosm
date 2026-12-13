@@ -125,7 +125,9 @@ export {
   SEASONS,
   STARTING_OFFICES,
   seasonOf,
+  TEMPERAMENTS,
   TRIUMPH_GATHERING,
+  temperOf,
   WIN_POPULATION,
   yearOf,
 } from './game.ts';
