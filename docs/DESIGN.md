@@ -139,11 +139,11 @@ consumption = population/2 + warriors×0.3. Surplus beyond 2× population rots; 
 without Pottery. Growth when food exceeds population (not in winter). Starvation kills people and
 cohesion. The rival clan grows 0-4 strength per season and raids when stronger than your defense.
 
-**Triumph:** host or force the Gathering of Clans (needs Oral Law, 100+ people, and at least two warm, kin, or joined met clans) and reach 110 people with those clans united. Reaching it is a milestone you play past.
+**Triumph:** host or force the Gathering of Clans (needs Oral Law, 100+ people, and at least two warm, kin, or joined met clans) and reach 110 people with those clans united. The clans come once in earnest: a Gathering that fails (hosted or forced) sends them home slighted and they never gather again; a half-success leaves the door open. Reaching it is a milestone you play past.
 **Lose:** fewer than 15 people, cohesion 0, or a successful coup. There is no turn limit (D-013). (Coups become playable crises in M3, see 7.1 and 7.6.)
 
 Tuning target (bots over 80-season horizon, enforced by tests): a sensible bot reaches the Gathering triumph in 20-70%, a random bot clearly less (at least 10 percentage points lower);
-coups 2-40% of games. Current: sensible ≈39%, random ≈11%, coups ≈10-16%.
+coups 2-40% of games. Current (#450): sensible ≈52%, random ≈15%, sensible coups ≈5%.
 
 ## 7. Campaign design [planned]
 
