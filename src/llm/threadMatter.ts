@@ -97,15 +97,41 @@ const textSchema = z.array(
   }),
 );
 
+function balancedEnd(t: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < t.length; i++) {
+    const ch = t[i]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') {
+      inString = true;
+    } else if (ch === '[') {
+      depth++;
+    } else if (ch === ']') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
 function jsonArray(text: string): unknown {
   const t = text.trim();
-  const start = t.indexOf('[');
-  const end = t.lastIndexOf(']');
-  if (start < 0 || end < start) return [];
-  try {
-    return JSON.parse(t.slice(start, end + 1));
-  } catch {
-    return [];
+  let searchFrom = 0;
+  for (;;) {
+    const start = t.indexOf('[', searchFrom);
+    if (start < 0) return [];
+    const end = balancedEnd(t, start);
+    if (end >= 0) {
+      try {
+        return JSON.parse(t.slice(start, end + 1));
+      } catch {}
+    }
+    searchFrom = start + 1;
   }
 }
 
