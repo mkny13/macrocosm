@@ -49,6 +49,7 @@ import { handleScoutOrder } from './scouting.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
 import { resolveStanding } from './standing.ts';
 import { ageChief, deathRoll, recoverChief } from './succession.ts';
+import { captureTemperBefore, updateTemper } from './temper.ts';
 import { exposureText, fill, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
 import { clanMeetRng } from './trading.ts';
@@ -63,6 +64,7 @@ import {
 } from './voices.ts';
 
 export function endSeason(state: GameState, rng: Rng): void {
+  const temperBefore = captureTemperBefore(state);
   if (state.setPiece && !state.setPiece.resolution) {
     const def = getSetPiece(state.setPiece.defId);
     if (def) {
@@ -98,6 +100,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   claimsStep(state, voiceClaimRng(state.seed, state.turn));
   moveClans(state, clanSeasonRng(state.seed, state.turn));
   clanContactStep(state, clanReportRng(state.seed, state.turn));
+  state.temper = updateTemper(state, temperBefore).temper;
   checkEnd(state);
   if (state.status.kind !== 'playing') return;
   if (state.threads?.length) tickThreads(state, rng);
