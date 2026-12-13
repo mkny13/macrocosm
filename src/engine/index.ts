@@ -226,6 +226,16 @@ export {
   successionPending,
   wound,
 } from './succession.ts';
+export {
+  captureTemperBefore,
+  TEMPERAMENT_DATA,
+  type TemperamentDef,
+  type TemperBefore,
+  type TemperLosses,
+  type TemperPhaseWeights,
+  type TemperUpdateResult,
+  updateTemper,
+} from './temper.ts';
 export { deltaText, fill, introSlideText, reportText, scoutExposureText } from './text.ts';
 export {
   CLAN_AMENDS_FOOD,
