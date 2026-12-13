@@ -180,7 +180,7 @@ describe('migration engine', () => {
   });
 
   it('food falls each season on the road and road food cost is applied', () => {
-    let state = newGame(303);
+    let state = newGame(303, { temperament: 'steady' });
     // Set up a multi-season journey (6 days -> 2 seasons)
     // Long route: long-river-ford to salt-flats is 6 days
     state.world.here = 'long-river-ford';

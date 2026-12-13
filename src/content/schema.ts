@@ -132,6 +132,8 @@ export const briefingSchema = z
     title: z.string().min(1),
     presenter: office,
     weight: z.number().int().min(1),
+    /** Optional pacing tone for the temper of fortune (#412, #423). */
+    tone: z.enum(['trial', 'respite']).optional(),
     once: z.boolean().default(false),
     when: conditionSchema.default({}),
     /** Template: {presenter} {tribe} {leader} {rival} are substituted. */

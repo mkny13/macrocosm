@@ -51,10 +51,15 @@ Each temperament defines thresholds, phase durations, cooling, and percentage we
 `chaos` disables phase reweighting (all factors `100` in every phase; pure chance).
 
 ### Seed tone tags
-Briefing seeds carry an optional `tone?: 'trial' | 'respite' | 'neutral'` tag (default `'neutral'`, factor `100`):
+Briefing seeds carry an optional `tone?: 'trial' | 'respite'` tag (untagged seeds keep factor `100`):
 - `trial`: hardship, raid, scarcity, sickness, crisis, external pressure.
 - `respite`: recovery, calm, harvest, festivity, trade, internal opportunity.
-- `neutral`: everyday governance, exploration, diplomacy.
+- Untagged: everyday governance, exploration, diplomacy, tech pitches, road hazards, and engine-opened matters.
+
+Tribal seed tags (slice 3, #423):
+- `trial`: `rival-raid-plan`, `sickness`
+- `respite`: `great-hunt`, `marriage-alliance`, `clan-gathering`
+- Untagged: all remaining tribal briefings, pitches, road hazards, and engine-opened matters (`appointment`, `clan-join-request`).
 
 ## Why
 Currently nothing tracks how hard recent seasons were, so a famine, a raid, and a sickness can chain back-to-back or leave long flat stretches by chance alone. Tracking true losses in a hidden tension meter and pacing trials vs. respites produces dramatic arcs without exposing numbers to the player.
