@@ -434,7 +434,7 @@ ${parleyRule(state)}- Each advisor keeps their own VOICE: word choice and rhythm
 
 /** Turns for the model: the brief, then the conversation so far. Keeps the newest turns. */
 export function buildTurns(brief: string, said: SampleMessage[], keep = 40): SampleMessage[] {
-  const recent = said.slice(-keep);
+  const recent = keep <= 0 ? [] : said.slice(-keep);
   while (recent.length && recent[0]?.role !== 'user') recent.shift();
   return [{ role: 'user', content: brief }, ...recent];
 }
