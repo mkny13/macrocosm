@@ -2,6 +2,7 @@ import { ARCS as RAW_ARCS } from './arcs.ts';
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
 import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLAN_POOLS } from './clans.ts';
+import { RAW_COUNSEL_LINES } from './counsel.ts';
 import { COUP_CRISIS_BRIEFING } from './crisis.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
@@ -22,8 +23,10 @@ import {
   briefingSchema,
   type ClanDef,
   type ClanPools,
+  type CounselLineDef,
   clanDefSchema,
   clanPoolsSchema,
+  counselLineSchema,
   type EnvironmentEventDef,
   environmentEventSchema,
   type FactorDef,
@@ -147,6 +150,23 @@ const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
 
 export const HABIT_CLUES: HabitCluesDef = habitCluesSchema.parse(RAW_HABIT_CLUES);
 
+export const COUNSEL_LINES: readonly CounselLineDef[] = RAW_COUNSEL_LINES.map((l) =>
+  counselLineSchema.parse(l),
+);
+const counselIds = new Set<string>();
+for (const l of COUNSEL_LINES) {
+  if (counselIds.has(l.id)) throw new Error(`Duplicate counsel line id ${l.id}`);
+  counselIds.add(l.id);
+}
+for (const kind of ['honest', 'agenda', 'undercut'] as const) {
+  const fallbacks = COUNSEL_LINES.filter((l) => l.kind === kind && !l.when);
+  if (fallbacks.length < 3) {
+    throw new Error(
+      `Counsel kind ${kind} needs at least 3 fallback lines, found ${fallbacks.length}`,
+    );
+  }
+}
+
 export function getBriefing(id: string): BriefingDef {
   const b = briefingIndex.get(id);
   if (!b) throw new Error(`Unknown briefing ${id}`);
@@ -214,6 +234,9 @@ export type {
   CoachedStepBeat,
   ConditionDef,
   ConditionInput,
+  CounselLineDef,
+  CounselLineInput,
+  CounselWhenDef,
   EnvironmentConditionDef,
   EnvironmentEffectsDef,
   EnvironmentEventDef,

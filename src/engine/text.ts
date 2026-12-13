@@ -1,6 +1,9 @@
 import {
   BRIEFINGS,
   type BriefingDef,
+  COUNSEL_LINES,
+  type CounselLineDef,
+  type CounselWhenDef,
   ENVIRONMENT_EVENTS,
   getBriefing,
   getPlace,
@@ -15,6 +18,7 @@ import {
   hasRaider,
   rivalName,
 } from './clans.ts';
+import type { Rng } from './rng.ts';
 import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta } from './types.ts';
 
 // Deterministic text templates. A future LLM layer may rephrase these, but it
@@ -144,33 +148,82 @@ export function scoutExposureText(
 
 export type OpinionKind = 'honest' | 'agenda' | 'undercut';
 
+function hasMetHostileClan(state: GameState): boolean {
+  return state.clans.met.some((id) => {
+    const t = state.clans.truth[id];
+    if (t?.status === 'joined' || t?.status === 'gone') return false;
+    return state.clans.believed[id]?.mood === 'hostile';
+  });
+}
+
+function counselScore(
+  when: CounselWhenDef | undefined,
+  state: GameState,
+  speaker: Character,
+  presenter: Character | undefined,
+): number {
+  if (!when) return 0;
+  const checks: [boolean, boolean][] = [
+    [when.office !== undefined, speaker.office === when.office],
+    [when.motivator !== undefined, speaker.motivator === when.motivator],
+    [when.quirks !== undefined, when.quirks?.some((q) => speaker.quirks.includes(q)) ?? false],
+    [when.season !== undefined, state.turn % 4 === when.season],
+    [when.hungry !== undefined, state.believed.food < state.believed.population === when.hungry],
+    [when.hostileClan !== undefined, hasMetHostileClan(state) === when.hostileClan],
+    [
+      when.rivalPresenter !== undefined,
+      Boolean(presenter && speaker.rivalId === presenter.id) === when.rivalPresenter,
+    ],
+  ];
+  let score = 0;
+  for (const [active, passes] of checks) {
+    if (!active) continue;
+    if (!passes) return -1;
+    score++;
+  }
+  return score;
+}
+
+/** Returns all counsel lines of `kind` tied for the highest matching specificity score. */
+export function selectCounselPool(
+  state: GameState,
+  speaker: Character,
+  kind: OpinionKind,
+  presenter: Character | undefined,
+): CounselLineDef[] {
+  let bestScore = -1;
+  let pool: CounselLineDef[] = [];
+  for (const line of COUNSEL_LINES) {
+    if (line.kind !== kind) continue;
+    const score = counselScore(line.when, state, speaker, presenter);
+    if (score < bestScore) continue;
+    if (score > bestScore) {
+      bestScore = score;
+      pool = [line];
+    } else {
+      pool.push(line);
+    }
+  }
+  return pool;
+}
+
 /** A second opinion in the speaker's voice. `option` is the one they back (or, for an undercut,
  * the one they steer toward); `presenter` is who raised the matter. */
 export function opinionText(
+  state: GameState,
+  speaker: Character,
   kind: OpinionKind,
   presenter: Character | undefined,
   option: OptionDef,
-  pick: number,
+  rng: Rng,
 ): string {
+  const pool = selectCounselPool(state, speaker, kind, presenter);
+  const picked = rng.pick(pool);
   const label = option.label.replace(/[.!]+$/, '');
+  const labelLower = `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   const who = presenter?.name ?? 'the one who brought this';
-  const lines: Record<OpinionKind, string[]> = {
-    honest: [
-      `"I would ${label.charAt(0).toLowerCase()}${label.slice(1)}. It serves the whole tribe, not one voice."`,
-      `"Weigh it as I have: ${label}. The tribe is better for it."`,
-      `"Hear me, chief. ${label}. I see no wiser road for us."`,
-    ],
-    agenda: [
-      `"${label}. Trust me on this, chief. I have my reasons, and they are good ones."`,
-      `"Do ${label.charAt(0).toLowerCase()}${label.slice(1)} and you will not regret it. Let me see it done."`,
-      `"Others dither. ${label}, and put it in my hands."`,
-    ],
-    undercut: [
-      `"${who} would have you walk the easy path. Choose better: ${label}."`,
-      `"Do not take ${who}'s counsel as the whole truth. ${label}."`,
-      `"${who} has misjudged this before. I say ${label}."`,
-    ],
-  };
-  const list = lines[kind];
-  return list[Math.abs(pick) % list.length] as string;
+  return picked.text
+    .replaceAll('{labelLower}', labelLower)
+    .replaceAll('{label}', label)
+    .replaceAll('{presenter}', who);
 }

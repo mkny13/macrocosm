@@ -4,6 +4,7 @@ import { z } from 'zod';
 // by editing src/content/*.ts; `tests/content.test.ts` validates everything.
 
 const office = z.enum(['elder', 'warleader', 'huntmaster', 'speaker']);
+const quirk = z.enum(['proud', 'cautious', 'pious', 'greedy', 'vengeful', 'soft-hearted']);
 const motivator = z.enum([
   'duty',
   'kin',
@@ -635,3 +636,36 @@ export const habitCluesSchema = z
   })
   .strict();
 export type HabitCluesDef = z.infer<typeof habitCluesSchema>;
+
+export const COUNSEL_PLACEHOLDERS = new Set(['label', 'labelLower', 'presenter']);
+
+export const counselWhenSchema = z
+  .object({
+    office: office.optional(),
+    motivator: motivator.optional(),
+    quirks: z.array(quirk).min(1).optional(),
+    season: z.number().int().min(0).max(3).optional(),
+    hungry: z.boolean().optional(),
+    hostileClan: z.boolean().optional(),
+    rivalPresenter: z.boolean().optional(),
+  })
+  .strict();
+
+export const counselLineSchema = z
+  .object({
+    id: z.string().min(1),
+    kind: z.enum(['honest', 'agenda', 'undercut']),
+    text: z.string().min(1),
+    when: counselWhenSchema.optional(),
+  })
+  .strict()
+  .refine((l) => {
+    for (const m of l.text.matchAll(/\{([^}]+)\}/g)) {
+      if (!COUNSEL_PLACEHOLDERS.has(m[1] ?? '')) return false;
+    }
+    return true;
+  }, 'counsel line uses an unknown placeholder (allowed: {label}, {labelLower}, {presenter})');
+
+export type CounselWhenDef = z.infer<typeof counselWhenSchema>;
+export type CounselLineDef = z.infer<typeof counselLineSchema>;
+export type CounselLineInput = z.input<typeof counselLineSchema>;
