@@ -13,6 +13,7 @@ const SAMPLE_OPTION: OptionDef = {
   difficulty: 30,
   delegates: ['huntmaster'],
   tempts: ['glory'],
+  offends: [],
   success: { resources: { food: 2 } },
   partial: {},
   failure: {},

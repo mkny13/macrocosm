@@ -133,6 +133,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
         difficulty: 35,
         delegates: ['elder', 'warleader'],
         tempts: ['tradition', 'duty'],
+        offends: ['kin'],
         success: { resources: { population: -3, cohesion: -2 } },
         partial: { resources: { population: -6, cohesion: -4 } },
         failure: { resources: { population: -10, cohesion: -6 } },
@@ -167,6 +168,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
         difficulty: 35,
         delegates: ['warleader', 'huntmaster'],
         tempts: ['power', 'glory', 'recognition'],
+        offends: ['kin'],
         success: {
           resources: { warriors: 6, food: -10 },
           delegate: { power: 4 },
@@ -221,6 +223,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
         difficulty: 20,
         delegates: ['huntmaster', 'speaker'],
         tempts: ['wealth', 'craft'],
+        offends: ['faith', 'tradition'],
         success: { resources: { food: 10, cohesion: -2 } },
         partial: { resources: { cohesion: -4 } },
         failure: { resources: { cohesion: -8 } },
@@ -320,6 +323,7 @@ export const BRIEFINGS_CAMP_AND_KIN: BriefingInput[] = [
         difficulty: 65,
         delegates: ['warleader', 'speaker'],
         tempts: ['glory', 'power', 'duty'],
+        offends: ['recognition'],
         success: {
           resources: { population: 20, warriors: 4, cohesion: -4 },
           flags: ['clans-joined'],

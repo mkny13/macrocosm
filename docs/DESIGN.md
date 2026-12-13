@@ -521,9 +521,10 @@ the peace, show strength...). A misunderstanding then drifts toward that purpose
 loose-reined advisor may change a failing plan to serve it (mission command's disciplined
 initiative); a dishonest one may hide behind it.
 
-**Strain [planned, #418].** Orders against an advisor's nature (the pious elder told to fell the
-sacred grove) build a hidden strain beside fatigue. High strain dulls their work; at the edge it
-breaks out as a grudge, a step toward plotting, or a public outburst. Shown only in words.
+**Strain [built].** Orders against an advisor's nature (the pious elder told to fell the
+sacred grove) build a hidden strain beside fatigue, eased by fitting orders and rest. High strain
+dulls their work; at the edge it breaks out as a grudge, a step toward plotting, or a public
+outburst. Shown only in words (`docs/decisions/2026-12-09-strain.md`).
 
 **The council reads the chief [built].** Beyond single acts, the council forms hidden habits from how
 the chief leads: whether counsel is heeded or overruled, whether bearers of bad news are punished,

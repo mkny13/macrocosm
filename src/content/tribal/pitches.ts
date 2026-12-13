@@ -12,6 +12,7 @@ function buryOption(label: string, delegates: Office[], done: string): OptionInp
     difficulty: 10,
     delegates,
     tempts: [],
+    offends: ['craft'],
     success: memory,
     partial: memory,
     failure: memory,

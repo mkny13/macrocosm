@@ -918,6 +918,7 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
           difficulty: 0,
           delegates: [vacantOffice],
           tempts: [],
+          offends: [],
           success: {},
           partial: {},
           failure: {},

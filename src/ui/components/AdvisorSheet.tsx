@@ -203,6 +203,11 @@ export function AdvisorDossier({
               At the fire: {dossier.demeanor}
             </div>
           )}
+          {dossier.demeanour && (
+            <div className="muted small" data-testid="advisor-strain">
+              Demeanour: {dossier.demeanour}
+            </div>
+          )}
         </div>
       </div>
       <ul className="traits">

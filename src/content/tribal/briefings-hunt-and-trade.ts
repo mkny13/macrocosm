@@ -54,6 +54,7 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
         difficulty: 55,
         delegates: ['huntmaster', 'warleader'],
         tempts: ['glory', 'recognition'],
+        offends: ['kin'],
         success: { resources: { food: 60 }, delegate: { power: 3 } },
         partial: { resources: { food: 25 } },
         failure: { resources: { food: 5, population: -3 } },
@@ -106,6 +107,7 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
         difficulty: 35,
         delegates: ['warleader', 'speaker'],
         tempts: ['glory', 'duty'],
+        offends: ['tradition'],
         success: { resources: { cohesion: 4 }, rivalStrength: -2 },
         partial: { resources: { warriors: -1 } },
         failure: { resources: { warriors: -3 }, rivalStrength: 4 },
@@ -144,6 +146,7 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
         difficulty: 60,
         delegates: ['warleader', 'huntmaster'],
         tempts: ['glory', 'power', 'recognition'],
+        offends: ['kin'],
         success: {
           rivalStrength: -10,
           resources: { food: 20, cohesion: 5 },
@@ -251,6 +254,7 @@ export const BRIEFINGS_HUNT_AND_TRADE: BriefingInput[] = [
         difficulty: 55,
         delegates: ['elder', 'huntmaster'],
         tempts: ['power', 'craft'],
+        offends: ['tradition'],
         success: {
           techs: ['agriculture'],
           resources: { knowledge: -25, food: -15 },

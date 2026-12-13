@@ -345,6 +345,7 @@ describe('CouncilChat travel lines and mismatch', () => {
             difficulty: 10,
             delegates: ['huntmaster'],
             tempts: ['glory'],
+            offends: [],
             success: {},
             partial: {},
             failure: {},

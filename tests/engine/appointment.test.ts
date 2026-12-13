@@ -382,6 +382,7 @@ describe('Political appointments (issue #41)', () => {
             difficulty: 0,
             delegates: ['speaker'],
             tempts: [],
+            offends: [],
             success: {},
             partial: {},
             failure: {},

@@ -36,6 +36,7 @@ export const CLAN_JOIN_REQUEST: BriefingInput = {
       difficulty: 0,
       delegates: ['speaker', 'warleader'],
       tempts: ['power', 'tradition'],
+      offends: ['kin', 'duty'],
       success: {},
       partial: {},
       failure: {},

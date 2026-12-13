@@ -23,6 +23,7 @@ export {
   createCharacter,
   describeFatigue,
   describeLevel,
+  describeStrain,
   effectiveCompetence,
   generateCandidates,
   MOTIVATOR_HINT,
