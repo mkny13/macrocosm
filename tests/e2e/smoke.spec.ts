@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { BRIEFINGS } from '../../src/content/index.ts';
+import { clanIdentity, getNeighbors, newGame } from '../../src/engine/index.ts';
 
 const toRegex = (template: string) =>
   new RegExp(
@@ -898,4 +899,107 @@ test('make war on a met clan, lead it yourself, and see the war party come home'
   await expect(scene.getByTestId('setpiece-war-return')).toBeVisible();
   await scene.getByTestId('conclude-war').click();
   await expect(scene).toBeHidden();
+});
+
+test('late-game council feed stays above height threshold with 4 met clans, 2 threads, and a venture', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(isMobile ? { width: 412, height: 915 } : { width: 1280, height: 800 });
+  const s = newGame(42, { clanCount: 4 });
+  s.turn = 40;
+  const clanIds = Object.keys(s.clans.truth).sort();
+  const neighbor = getNeighbors(s.world.here)[0]!;
+  s.clans.met = clanIds;
+  for (let i = 0; i < clanIds.length; i++) {
+    const id = clanIds[i]!;
+    s.clans.believed[id] = {
+      placeId: i === 0 ? neighbor : s.clans.truth[id]!.placeId,
+      sizeGuess: 25,
+      mood: 'warm',
+      lastHeard: s.turn - 1,
+      reporterId: s.characters[0]?.id,
+    };
+  }
+  const neighbourDef = clanIdentity(s, clanIds[0]!)!;
+  s.threads = [
+    {
+      id: 't1',
+      title: 'The missing scouts at Red Gorge',
+      stakes: 'Scouts may be lost',
+      about: [s.characters[0]!.id],
+      opened: 36,
+      clock: { filled: 1, size: 4 },
+      status: 'open',
+      penalty: {},
+      escalations: 0,
+    },
+    {
+      id: 't2',
+      title: 'A promise of salt at the crossing',
+      stakes: 'Trade goodwill',
+      about: [s.characters[1]!.id],
+      opened: 37,
+      clock: { filled: 2, size: 4 },
+      status: 'open',
+      penalty: {},
+      escalations: 0,
+    },
+  ];
+  s.ventures = [
+    {
+      id: 'v1',
+      title: 'Find the river people',
+      goal: 'Learn if they trade',
+      holderId: s.characters[0]!.id,
+      since: 35,
+      progress: 40,
+      status: 'active',
+    },
+  ];
+
+  await page.addInitScript((saveJson: string) => {
+    localStorage.setItem('macrocosm.skipIntro', 'true');
+    localStorage.setItem('macrocosm.save.v3', saveJson);
+  }, JSON.stringify(s));
+
+  await page.goto('/');
+  const summary = page.getByTestId('season-summary');
+  if (await summary.isVisible()) {
+    await summary.getByRole('button', { name: /Continue to/i }).click();
+    await expect(summary).toBeHidden();
+  }
+  await showCouncil(page);
+
+  await expect(page.getByTestId('clans')).toBeVisible();
+  await expect(page.getByTestId('threads')).toBeVisible();
+  await expect(page.getByTestId('ventures')).toBeVisible();
+  await expect(page.getByTestId('meets')).toHaveCount(0);
+  await expect(page.getByTestId('clan-row')).toHaveCount(4);
+
+  const neighbourItem = page.locator('[data-testid="clans"] li', {
+    hasText: neighbourDef.name,
+  });
+  await expect(neighbourItem).toHaveCount(1);
+  await expect(
+    neighbourItem.getByRole('button', { name: `Go meet ${neighbourDef.chief.name}` }),
+  ).toBeVisible();
+
+  const metrics = await page.evaluate(() => {
+    const feed = document.querySelector('.feed');
+    const pane = document.querySelector('.council-pane');
+    if (!feed || !pane) return null;
+    return {
+      feedHeight: feed.getBoundingClientRect().height,
+      paneHeight: pane.getBoundingClientRect().height,
+      innerHeight: window.innerHeight,
+    };
+  });
+
+  expect(metrics).not.toBeNull();
+  if (isMobile) {
+    expect(metrics!.feedHeight).toBeGreaterThanOrEqual(metrics!.innerHeight * 0.5);
+  } else {
+    expect(metrics!.feedHeight).toBeGreaterThanOrEqual(metrics!.paneHeight * 0.6);
+  }
 });

@@ -3,16 +3,18 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyClanEffect,
   clanContactStep,
   clanIdentity,
+  getNeighbors,
   newGame,
+  PARLEY_COOLDOWN,
   recordClanMemory,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import type { GameState, PlaceBelief } from '../../src/engine/types.ts';
+import type { Action, GameState, PlaceBelief } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
 import { metClanMarks } from '../../src/ui/clanView.ts';
 import { ClanList } from '../../src/ui/components/ClanList.tsx';
@@ -136,6 +138,58 @@ describe('clans list', () => {
     expect(row.textContent).toContain('your own eyes');
     fireEvent.click(row);
     expect(screen.getByText('Nothing remembered yet')).toBeDefined();
+  });
+
+  it('shows Go meet on the same row when neighbouring and dispatches meetClan', () => {
+    const { state, id, def } = withMetClan();
+    const neighbor = getNeighbors(state.world.here)[0]!;
+    state.clans.believed[id]!.placeId = neighbor;
+    const dispatch = vi.fn<(a: Action) => void>();
+    render(<ClanList state={state} dispatch={dispatch} />);
+    const row = screen.getByTestId('clan-row');
+    const item = row.closest('li')!;
+    const meetBtn = within(item).getByRole('button', { name: `Go meet ${def.chief.name}` });
+    fireEvent.click(meetBtn);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'meetClan', clanId: id });
+  });
+
+  it('hides Go meet when traveling, on cooldown, already pending parley, or not neighbouring', () => {
+    const { state, id, def } = withMetClan(0, 10);
+    const neighbor = getNeighbors(state.world.here)[0]!;
+    state.clans.believed[id]!.placeId = neighbor;
+    const dispatch = vi.fn<(a: Action) => void>();
+
+    // Traveling
+    state.world.travel = { to: neighbor, seasonsLeft: 1, startedTurn: 10 };
+    const { rerender } = render(<ClanList state={state} dispatch={dispatch} />);
+    expect(screen.queryByRole('button', { name: `Go meet ${def.chief.name}` })).toBeNull();
+    state.world.travel = undefined;
+
+    // On cooldown
+    state.clans.parleyed = { [id]: 10 - (PARLEY_COOLDOWN - 1) };
+    rerender(<ClanList state={state} dispatch={dispatch} />);
+    expect(screen.queryByRole('button', { name: `Go meet ${def.chief.name}` })).toBeNull();
+    state.clans.parleyed = undefined;
+
+    // Pending parley
+    state.pending.push({
+      instanceId: 'p-parley',
+      briefingId: 'parley-meet',
+      turn: 10,
+      parley: { clanId: id, cause: 'ordered' },
+    });
+    rerender(<ClanList state={state} dispatch={dispatch} />);
+    expect(screen.queryByRole('button', { name: `Go meet ${def.chief.name}` })).toBeNull();
+    state.pending.pop();
+
+    // Far away (not here or neighbor)
+    const near = new Set([state.world.here, ...getNeighbors(state.world.here)]);
+    const farPlace = Object.keys(state.world.places).find((p) => !near.has(p));
+    if (farPlace) {
+      state.clans.believed[id]!.placeId = farPlace;
+      rerender(<ClanList state={state} dispatch={dispatch} />);
+      expect(screen.queryByRole('button', { name: `Go meet ${def.chief.name}` })).toBeNull();
+    }
   });
 });
 

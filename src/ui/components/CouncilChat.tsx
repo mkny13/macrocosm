@@ -19,7 +19,6 @@ import { AttentionMeter } from './AttentionMeter.tsx';
 import { ClanList } from './ClanList.tsx';
 import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
-import { Meets } from './Meets.tsx';
 import { Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
 import { ThreadList } from './ThreadList.tsx';
@@ -96,11 +95,10 @@ export function CouncilChat({
         <AttentionMeter attention={state.attention} />
       </header>
       <Agenda state={state} onJump={jump} />
-      <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
-      <Meets state={state} dispatch={dispatch} />
-      <ThreadList state={state} />
-      <ClanList state={state} dispatch={dispatch} />
       <div className="feed" ref={feedRef}>
+        <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
+        <ThreadList state={state} />
+        <ClanList state={state} dispatch={dispatch} />
         {groups.map((g) => {
           const folded = g.turn < state.turn - 1 && !open.has(g.turn);
           if (folded) {
