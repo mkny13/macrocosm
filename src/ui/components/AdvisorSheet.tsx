@@ -198,6 +198,11 @@ export function AdvisorDossier({
               Revealed talent: {c.perceived.talents.map((t) => OFFICE_TITLE[t]).join(', ')}
             </div>
           )}
+          {dossier.demeanor && (
+            <div className="muted small" data-testid="advisor-demeanor">
+              At the fire: {dossier.demeanor}
+            </div>
+          )}
         </div>
       </div>
       <ul className="traits">

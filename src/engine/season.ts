@@ -28,6 +28,7 @@ import { court } from './court.ts';
 import { crisisPending } from './crisis.ts';
 import { resolveEnvironment } from './environment.ts';
 import { accruePractice, organicDiscoveries } from './growth.ts';
+import { decayHabits, recordOrderHabit } from './habits.ts';
 import { planInterruption } from './interruption.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import {
@@ -221,6 +222,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
       );
     }
     const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
+    if (byRuler) recordOrderHabit(state, p, order.optionId);
     state.resolutions.push(r);
     if (!p.parley?.emptyMeet) landClanEffect(state, r, p.clanId ?? b.clanId, availableOptions);
     if (p.parley) settleParley(state, p.parley, r.executedOptionId !== 'leave');
@@ -369,6 +371,7 @@ function census(state: GameState, rng: Rng): void {
   state.believed = { ...state.resources };
   syncBelievedMoods(state);
   applyArcs(state);
+  decayHabits(state);
   for (const r of state.resolutions) {
     if (r.exposed || !(r.lied || r.diverted)) continue;
     if (!rng.chance(55)) continue;

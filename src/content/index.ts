@@ -6,6 +6,7 @@ import { COUP_CRISIS_BRIEFING } from './crisis.ts';
 import { ENVIRONMENT_BRIEFINGS, RAW_ENVIRONMENT_EVENTS } from './environment.ts';
 import { RAW_FACTORS } from './factors.ts';
 import { GROWTH_RULES as RAW_GROWTH_RULES } from './growth.ts';
+import { RAW_HABIT_CLUES } from './habits.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { INSPECTION_RULES, RAW_INSPECTIONS } from './inspections.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
@@ -29,6 +30,8 @@ import {
   factorSchema,
   type GrowthRuleDef,
   growthRuleSchema,
+  type HabitCluesDef,
+  habitCluesSchema,
   type InspectionDef,
   inspectionRulesSchema,
   inspectionSchema,
@@ -142,6 +145,8 @@ const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
 const standingDirectiveIndex = new Map(STANDING_DIRECTIVES.map((s) => [s.id, s]));
 const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
 
+export const HABIT_CLUES: HabitCluesDef = habitCluesSchema.parse(RAW_HABIT_CLUES);
+
 export function getBriefing(id: string): BriefingDef {
   const b = briefingIndex.get(id);
   if (!b) throw new Error(`Unknown briefing ${id}`);
@@ -217,6 +222,7 @@ export type {
   FactorInput,
   GrowthRuleDef,
   GrowthRuleInput,
+  HabitCluesDef,
   IntroBeatDef,
   IntroContentDef,
   IntroSlideBeat,

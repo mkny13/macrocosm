@@ -521,12 +521,14 @@ initiative); a dishonest one may hide behind it.
 sacred grove) build a hidden strain beside fatigue. High strain dulls their work; at the edge it
 breaks out as a grudge, a step toward plotting, or a public outburst. Shown only in words.
 
-**The council reads the chief [planned, #413].** Beyond single acts, the council learns the
-chief's habits: whether counsel is heeded or overruled, whether bearers of bad news are punished,
-whether initiative is praised. A chief who never listens ends up with a council that stops arguing;
-one who heeds good counsel hears franker advice. Never stated: shown only in behaviour and non-verbal clues, such as a demeanour line or what the
-chief sees at the fire (Mike, 2026-12-09) (Edmondson's
-psychological safety; mission command's mutual trust). See docs/research/2026-12-09-gameplay-design.md.
+**The council reads the chief [built].** Beyond single acts, the council forms hidden habits from how
+the chief leads: whether counsel is heeded or overruled, whether bearers of bad news are punished,
+whether initiative is praised (decaying each winter so habits can be unlearned). Low candor makes
+honest and undercut second opinions rarer (yes-men); high candor makes frank advice more common,
+while agenda pushes are unchanged. Never stated as numbers or facts: shown only in behaviour,
+the talk brief, dossier demeanour, and an occasional fire-side clue in the season summary (Mike,
+2026-12-09) (Edmondson's psychological safety; mission command's mutual trust). See
+`docs/decisions/2026-12-13-council-reads-the-chief.md`.
 
 ### 7.15 Settling down: the first settled era
 

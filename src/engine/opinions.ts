@@ -1,11 +1,18 @@
 import { getBriefing, type OptionDef } from '../content/index.ts';
 import { living } from './characters.ts';
-import { Rng } from './rng.ts';
+import { candor } from './habits.ts';
+import { clamp, Rng } from './rng.ts';
 import { type OpinionKind, opinionText } from './text.ts';
 import type { Character, GameState, Opinion, Pending } from './types.ts';
 
 const MAX_OPINIONS = 2;
 const CHANCE: Record<OpinionKind, number> = { undercut: 80, agenda: 60, honest: 45 };
+
+function opinionChance(kind: OpinionKind, state: GameState): number {
+  const base = CHANCE[kind];
+  if (kind === 'agenda') return base;
+  return clamp(base + candor(state), 5, 95);
+}
 
 /** What an option is worth to the tribe: expected resource gain plus how clearly it can be done. */
 export function optionValue(o: OptionDef): number {
@@ -60,10 +67,11 @@ export function attachOpinions(
   const out: Opinion[] = [];
   for (const { c, kind, option } of order) {
     if (out.length >= MAX_OPINIONS) break;
-    if (!rng.chance(CHANCE[kind])) continue;
+    if (!rng.chance(opinionChance(kind, state))) continue;
     out.push({
       advisorId: c.id,
       optionId: option.id,
+      kind,
       text: opinionText(kind, presenter, option, rng.int(0, 2)),
     });
   }

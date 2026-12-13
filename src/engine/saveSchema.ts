@@ -485,6 +485,14 @@ export const gameStateSchema = z.object({
   practice: z
     .partialRecord(z.enum(['hunting', 'war', 'lore', 'talk', 'river']), z.number().int())
     .optional(),
+  habits: z
+    .object({
+      heeded: z.number().int(),
+      overruled: z.number().int(),
+      messengersPunished: z.number().int(),
+      initiativePraised: z.number().int(),
+    })
+    .optional(),
   flags: z.array(z.string()),
   pending: z.array(pendingSchema),
   orders: z.array(orderSchema),

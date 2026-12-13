@@ -4,6 +4,7 @@ import {
   type Character,
   deltaText,
   fill,
+  fireClue,
   type GameState,
   type Outcome,
   type Resolution,
@@ -110,6 +111,7 @@ export function SeasonSummary({
 
   const nextSeasonName = SEASONS[seasonOf(state.turn)];
   const nextYear = yearOf(state.turn);
+  const fireLine = fireClue(state);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -220,6 +222,11 @@ export function SeasonSummary({
           <p className="muted small">
             What you commanded vs. what your council reported before the {nextSeasonName} begins.
           </p>
+          {fireLine && (
+            <p className="muted small" data-testid="season-fire-clue">
+              {fireLine}
+            </p>
+          )}
         </header>
 
         <section className="season-summary-resolutions">

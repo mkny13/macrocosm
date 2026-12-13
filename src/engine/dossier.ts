@@ -1,4 +1,5 @@
 import { getQuirk } from '../content/index.ts';
+import { demeanorClue } from './habits.ts';
 import type { AdvisorDossier, Character, DossierEntry, GameState } from './types.ts';
 
 const TREATMENT_PREFIXES = ['You praise', 'You reward', 'You rebuke', 'You banish'] as const;
@@ -76,6 +77,7 @@ export function dossierOf(state: GameState, characterId: string): AdvisorDossier
     treatments,
     whispers,
     memories: character ? [...character.memories] : [],
+    demeanor: character?.alive ? demeanorClue(state, characterId) : undefined,
   };
 }
 
