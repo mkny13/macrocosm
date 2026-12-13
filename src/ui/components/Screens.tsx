@@ -152,9 +152,11 @@ export function GameOver({
   onNew: () => void;
   onQuit: () => void;
 }) {
+  const [showAll, setShowAll] = useState(false);
   const reason = state.status.kind === 'lost' ? state.status.reason : '';
   const name = (id: string) => state.characters.find((c) => c.id === id)?.name ?? '?';
   const notable = state.resolutions.filter((r) => r.lied || r.diverted || r.misunderstood);
+  const visibleNotable = notable.length > 12 && !showAll ? notable.slice(-12) : notable;
   const plotterId = isCoupLoss(reason) ? coupPlotterId(state) : undefined;
   const trail = plotterId ? hindsightTrail(state, plotterId) : [];
   return (
@@ -188,38 +190,46 @@ export function GameOver({
         {notable.length === 0 ? (
           <p>Your advisors served you faithfully, as far as anyone knows.</p>
         ) : (
-          <ul className="truth">
-            {notable.map((r) => {
-              if (r.clanReport) {
-                const clan = clanIdentity(state, r.clanReport.clanId);
-                const { truth, told } = r.clanReport;
-                const said = [
-                  told.mood !== truth.mood && `they were ${told.mood}, but they were ${truth.mood}`,
-                  told.size !== truth.size &&
-                    `they numbered about ${told.size}, but they numbered ${truth.size}`,
-                  told.placeId !== truth.placeId && 'they were still where they had been',
-                ].filter(Boolean);
+          <>
+            <ul className="truth">
+              {visibleNotable.map((r) => {
+                if (r.clanReport) {
+                  const clan = clanIdentity(state, r.clanReport.clanId);
+                  const { truth, told } = r.clanReport;
+                  const said = [
+                    told.mood !== truth.mood &&
+                      `they were ${told.mood}, but they were ${truth.mood}`,
+                    told.size !== truth.size &&
+                      `they numbered about ${told.size}, but they numbered ${truth.size}`,
+                    told.placeId !== truth.placeId && 'they were still where they had been',
+                  ].filter(Boolean);
+                  return (
+                    <li key={r.instanceId}>
+                      <strong>
+                        {SEASONS[seasonOf(r.turn)]} y{yearOf(r.turn)}, {name(r.delegateId)}:
+                      </strong>{' '}
+                      told you of {clan?.name ?? 'a neighbouring clan'} that {said.join('; ')}.{' '}
+                      {r.exposed ? <em>(you found out)</em> : <em>(you never knew)</em>}
+                    </li>
+                  );
+                }
                 return (
                   <li key={r.instanceId}>
                     <strong>
                       {SEASONS[seasonOf(r.turn)]} y{yearOf(r.turn)}, {name(r.delegateId)}:
                     </strong>{' '}
-                    told you of {clan?.name ?? 'a neighbouring clan'} that {said.join('; ')}.{' '}
+                    {notableLine(state, r)}{' '}
                     {r.exposed ? <em>(you found out)</em> : <em>(you never knew)</em>}
                   </li>
                 );
-              }
-              return (
-                <li key={r.instanceId}>
-                  <strong>
-                    {SEASONS[seasonOf(r.turn)]} y{yearOf(r.turn)}, {name(r.delegateId)}:
-                  </strong>{' '}
-                  {notableLine(state, r)}{' '}
-                  {r.exposed ? <em>(you found out)</em> : <em>(you never knew)</em>}
-                </li>
-              );
-            })}
-          </ul>
+              })}
+            </ul>
+            {notable.length > 12 && (
+              <button type="button" className="ghost" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? 'Show fewer' : `Show all (${notable.length})`}
+              </button>
+            )}
+          </>
         )}
         {state.neighbourDoctrine && (
           <p data-testid="neighbour-doctrine">
