@@ -41,12 +41,12 @@ At each season end, tension updates from **true** seasonal outcomes (never repor
 ### Temperaments (data table)
 Each temperament defines thresholds, phase durations, cooling, and percentage weight factors (`100` = neutral) applied to tagged briefing seeds per phase:
 
-| Temperament | `peakThreshold` | `peakDuration` | `respiteLength` | `quietCool` | `respiteCool` | `building` (trial / respite) | `peak` (trial / respite) | `respite` (trial / respite) |
-|---|---|---|---|---|---|---|---|---|
-| `gentle` | 55 | 2 | 4 | 14 | 15 | 90 / 110 | 120 / 90 | 40 / 160 |
-| `steady` | 40 | 3 | 3 | 10 | 12 | 100 / 100 | 140 / 70 | 50 / 150 |
-| `relentless` | 25 | 4 | 2 | 6 | 8 | 115 / 85 | 165 / 55 | 70 / 130 |
-| `chaos` | 100 | 0 | 0 | 0 | 0 | 100 / 100 | 100 / 100 | 100 / 100 |
+| Temperament | `peakThreshold` | `peakExit` | `peakDuration` | `respiteLength` | `buildingResumeThreshold` | `quietCool` | `respiteCool` | `building` (trial / respite) | `peak` (trial / respite) | `respite` (trial / respite) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `gentle` | 55 | 35 | 2 | 4 | 25 | 14 | 15 | 90 / 110 | 120 / 90 | 40 / 160 |
+| `steady` | 40 | 25 | 3 | 3 | 20 | 10 | 12 | 100 / 100 | 140 / 70 | 50 / 150 |
+| `relentless` | 25 | 15 | 4 | 2 | 15 | 6 | 8 | 115 / 85 | 165 / 55 | 70 / 130 |
+| `chaos` | 100 | 0 | 0 | 0 | 100 | 0 | 0 | 100 / 100 | 100 / 100 | 100 / 100 |
 
 `chaos` disables phase reweighting (all factors `100` in every phase; pure chance).
 
