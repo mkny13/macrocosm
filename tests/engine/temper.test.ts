@@ -100,14 +100,19 @@ describe('temper of fortune (slice 1: state model & new-game draw)', () => {
     expect(next.turn).toBe(1);
   });
 
-  it('never exposes temper to observation or UI code', () => {
+  it('never exposes tension or phase to observation or UI code, and only Screens.tsx reads temperament', () => {
     const state = newGame(7);
     const obs = observe(state) as unknown as Record<string, unknown>;
     expect('temper' in obs).toBe(false);
 
     for (const file of tsxFiles('src/ui')) {
       const src = readFileSync(file, 'utf8');
-      expect(/\btemper\b/.test(src), `${file} should not reference state.temper`).toBe(false);
+      expect(/\btension\b/.test(src), `${file} should not reference tension`).toBe(false);
+      expect(/\.phase\b/.test(src), `${file} should not reference temper phase`).toBe(false);
+      if (!file.endsWith('/Screens.tsx')) {
+        expect(/\btemper\b/.test(src), `${file} should not reference state.temper`).toBe(false);
+        expect(/\btemperOf\b/.test(src), `${file} should not call temperOf`).toBe(false);
+      }
     }
   });
 });
