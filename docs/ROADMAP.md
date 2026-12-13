@@ -116,7 +116,7 @@ only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
 From `docs/research/2026-12-09-gameplay-design.md`. Independent of each other and of the milestones above.
 
 - [ ] Counsel lines as data: second opinions from a table of lines with conditions, most specific wins (#411)
-- [ ] The temper of fortune: hard seasons paced with build-up, peak and respite (#412)
+- [x] The temper of fortune: hard seasons paced with build-up, peak and respite (#412)
 - [ ] The council reads the chief: habits that make advisors speak up or fall silent (#413)
 
 - [ ] Judged orders: the dice set how well it went, the judge tells what it means (#415)

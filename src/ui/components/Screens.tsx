@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { BRIEFINGS } from '../../content/index.ts';
 import {
   type Character,
@@ -15,6 +15,8 @@ import {
   type Resolution,
   SEASONS,
   seasonOf,
+  type Temperament,
+  temperOf,
   WIN_POPULATION,
   yearOf,
 } from '../../engine/index.ts';
@@ -22,17 +24,35 @@ import { LocalNotes } from './LocalNotes.tsx';
 import { Portrait } from './Portrait.tsx';
 import './Screens.css';
 
+const TEMPER_STOPS: ReadonlyArray<{ label: string; value: Temperament | undefined }> = [
+  { label: 'Hidden', value: undefined },
+  { label: 'Gentle', value: 'gentle' },
+  { label: 'Steady', value: 'steady' },
+  { label: 'Relentless', value: 'relentless' },
+  { label: 'No pattern', value: 'chaos' },
+];
+
+const TEMPER_LABEL: Record<Temperament, string> = {
+  gentle: 'Gentle',
+  steady: 'Steady',
+  relentless: 'Relentless',
+  chaos: 'No pattern',
+};
+
 export function Title({
   onStart,
   skipIntro: propSkipIntro,
   onToggleSkipIntro,
 }: {
-  onStart: (seed?: number, clanCount?: ClanSetting) => void;
+  onStart: (seed?: number, clanCount?: ClanSetting, temperament?: Temperament) => void;
   skipIntro?: boolean;
   onToggleSkipIntro?: (skip: boolean) => void;
 }) {
   const [seed, setSeed] = useState('');
   const [clanCount, setClanCount] = useState<ClanSetting>('random');
+  const [temperIndex, setTemperIndex] = useState(0);
+  const temperId = useId();
+  const selectedTemper = TEMPER_STOPS[temperIndex] ?? TEMPER_STOPS[0]!;
   const [localSkip, setLocalSkip] = useState(() => {
     try {
       return localStorage.getItem('macrocosm.skipIntro') === 'true';
@@ -71,7 +91,7 @@ export function Title({
         <button
           type="button"
           className="primary"
-          onClick={() => onStart(seed ? Number(seed) : undefined, clanCount)}
+          onClick={() => onStart(seed ? Number(seed) : undefined, clanCount, selectedTemper.value)}
         >
           Begin
         </button>
@@ -89,6 +109,29 @@ export function Title({
             </label>
           ))}
         </fieldset>
+        <div className="temperament">
+          <div className="temperament-head">
+            <label htmlFor={temperId}>Temper of fortune</label>
+            <span className="temperament-value">{selectedTemper.label}</span>
+          </div>
+          <input
+            id={temperId}
+            type="range"
+            min={0}
+            max={TEMPER_STOPS.length - 1}
+            step={1}
+            value={temperIndex}
+            aria-valuetext={selectedTemper.label}
+            onChange={(e) => setTemperIndex(Number(e.target.value))}
+          />
+          <div className="temperament-stops" aria-hidden="true">
+            {TEMPER_STOPS.map((s, i) => (
+              <span key={s.label} className={i === temperIndex ? 'active' : undefined}>
+                {s.label}
+              </span>
+            ))}
+          </div>
+        </div>
         <label className="skip-intro">
           <input
             type="checkbox"
@@ -163,6 +206,7 @@ export function GameOver({
     ...trail.filter((c) => !c.unattributed),
     ...trail.filter((c) => c.unattributed),
   ];
+  const fortune = temperOf(state);
   return (
     <div className="title">
       <h1>The end of your rule</h1>
@@ -170,6 +214,10 @@ export function GameOver({
         <p className="big">{reason}</p>
         <p className="muted">
           Year {yearOf(state.turn)} · seed {state.seed} · {state.resources.population} people
+        </p>
+        <p className="muted" data-testid="temperament">
+          Temper of fortune: {TEMPER_LABEL[fortune.temperament]} (
+          {fortune.chosen ? 'chosen' : 'drawn'})
         </p>
         {plotterId && (
           <div data-testid="hindsight-trail">

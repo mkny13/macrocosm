@@ -156,7 +156,7 @@ export function App() {
   if (!state)
     return (
       <Title
-        onStart={(s, clanCount) => {
+        onStart={(s, clanCount, temperament) => {
           const shouldSkip = (() => {
             try {
               return localStorage.getItem('macrocosm.skipIntro') === 'true';
@@ -166,7 +166,7 @@ export function App() {
           })();
           setIntroPhase(shouldSkip ? 'done' : 'slides');
           setCoachedStep(0);
-          start(s, clanCount);
+          start(s, clanCount, temperament);
         }}
         skipIntro={skipIntro}
         onToggleSkipIntro={(checked) => {
