@@ -90,10 +90,13 @@ function secrets(state: GameState, c: Character): string[] {
   return out;
 }
 
+/** Matches a [[speaker_id]] marker, including [[clan:<id>]] parley markers (#472). */
+export const SPEAKER_MARKER = /\[\[\s*([A-Za-z0-9_:-]+)\s*\]\]/g;
+
 /** Lines this advisor has already spoken in the transcript, oldest first. */
 export function linesOf(said: SampleMessage[], id: string): string[] {
   const out: string[] = [];
-  const re = /\[\[\s*([A-Za-z0-9_-]+)\s*\]\]/g;
+  const re = SPEAKER_MARKER;
   for (const m of said) {
     if (m.role !== 'assistant') continue;
     let cur: string | null = null;
@@ -460,7 +463,7 @@ export function splitSpeech(
 ): { id: string; text: string }[] {
   const ids = new Set([...present.map((c) => c.id), ...foreign]);
   const out: { id: string; text: string }[] = [];
-  const re = /\[\[\s*([A-Za-z0-9_:-]+)\s*\]\]/g;
+  const re = SPEAKER_MARKER;
   let cur: string | null = present[0]?.id ?? null;
   let last = 0;
   const push = (id: string | null, t: string) => {
