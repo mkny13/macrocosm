@@ -85,7 +85,7 @@ describe('correctness scan 4/4: LLM advisor layer', () => {
     expect(actions[0]?.clan).toEqual({ kind: 'gift', weight: 5 });
   });
 
-  it('seasonTalks does not leak private you lines without `to` from one transcript into another advisor talk (#471)', () => {
+  it("seasonTalks does not leak private you lines without 'to' from one transcript into another advisor talk (#471)", () => {
     const s = newGame(3);
     const [a, b] = s.characters;
     const t = s.turn;
