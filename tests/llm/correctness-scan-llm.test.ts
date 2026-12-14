@@ -22,7 +22,7 @@ function composedState(): GameState {
 }
 
 describe('correctness scan 4/4: LLM advisor layer', () => {
-  it.fails('parseJudgement emits at most one JudgedAction per order_id when the model duplicates an order_id (#469)', () => {
+  it('parseJudgement emits at most one JudgedAction per order_id when the model duplicates an order_id (#469)', () => {
     const s = newGame(7);
     const o: FreeOrder = {
       id: 'fo1',

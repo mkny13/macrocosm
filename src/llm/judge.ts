@@ -283,14 +283,17 @@ export function parseJudgement(
 ): JudgedAction[] {
   if (!Array.isArray(raw)) return [];
   const out: JudgedAction[] = [];
+  const seen = new Set<string>();
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const j = item as Record<string, unknown>;
     const order = orders.find((o) => o.id === j.order_id);
     if (!order) continue;
+    if (seen.has(order.id)) continue;
     const outcome = OUTCOMES.includes(j.outcome as Outcome) ? (j.outcome as Outcome) : 'failure';
     const report = typeof j.report === 'string' ? j.report.trim() : '';
     if (!report) continue;
+    seen.add(order.id);
     const bent = typeof j.bent === 'string' ? j.bent.trim() : '';
     const parley = parleyOf(state, order);
     const nearest = nearestOption(j, state, order);
