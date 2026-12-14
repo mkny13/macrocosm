@@ -63,6 +63,8 @@ export const effectsSchema = z
       })
       .strict()
       .optional(),
+    /** A line appended to the delegate's outcome report when this effect plays out (e.g. a one-shot moment such as a final Gathering). */
+    reportLine: z.string().min(1).optional(),
   })
   .strict();
 
