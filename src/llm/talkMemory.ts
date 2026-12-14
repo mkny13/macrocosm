@@ -40,12 +40,23 @@ export function seasonTalks(
   for (const id of spoke) {
     const talk: TalkLine[] = [];
     for (const lines of transcripts) {
+      // A `you` line with no `to` lives in a private transcript: only the
+      // advisor who actually speaks in that transcript hears it. A council
+      // broadcast (`to: []`) goes to everyone in `spoke`; `to: [id]` goes
+      // only to that advisor.
+      const idSpeaksHere = lines.some(
+        (l) => l.kind === 'them' && l.id === id && l.turn === turn && !l.failed && l.text.trim(),
+      );
       for (const l of lines) {
         if (l.turn !== turn || !l.text.trim()) continue;
-        if (l.kind === 'you' && (!l.to?.length || l.to.includes(id)))
+        if (l.kind === 'you') {
+          if (l.to === undefined) {
+            if (!idSpeaksHere) continue;
+          } else if (l.to.length > 0 && !l.to.includes(id)) continue;
           talk.push({ role: 'user', content: l.text });
-        else if (l.kind === 'them' && l.id === id && !l.failed)
+        } else if (l.kind === 'them' && l.id === id && !l.failed) {
           talk.push({ role: 'assistant', content: l.text });
+        }
       }
     }
     // A transcript for one advisor alone has no `to`; one with only the chief's words is no talk.
