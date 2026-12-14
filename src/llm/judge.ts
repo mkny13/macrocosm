@@ -260,7 +260,7 @@ function parleyEffects(
     unknown
   > | null;
   if (c && CLAN_KINDS.includes(c.kind as (typeof CLAN_KINDS)[number])) {
-    const about = c.id === undefined ? clanId : String(c.id);
+    const about = c.id === undefined || c.id === null ? clanId : String(c.id);
     const weight = Math.max(-PARLEY_CLAN_CAP, Math.min(PARLEY_CLAN_CAP, num(c.weight)));
     if (about === clanId && weight)
       out.clan = { kind: c.kind as (typeof CLAN_KINDS)[number], weight };
