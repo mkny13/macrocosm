@@ -51,7 +51,7 @@ describe('correctness scan 4/4: LLM advisor layer', () => {
     expect(actions).toHaveLength(1);
   });
 
-  it.fails('parleyEffects treats clan.id: null as omitted and records the parley clan memory (#470)', () => {
+  it('parleyEffects treats clan.id: null as omitted and records the parley clan memory (#470)', () => {
     const s = newGame(7, { clanCount: 4 });
     const clanId = Object.keys(s.clans.truth).find((c) => c !== 'ash')!;
     s.pending = [
