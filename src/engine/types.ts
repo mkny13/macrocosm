@@ -295,6 +295,8 @@ export interface Effects {
   clan?: { kind: ClanMemoryKind; weight: number };
   /** A memory added to the briefing's presenter when this effect applies. */
   presenterMemory?: { kind: MemoryKind; weight: number };
+  /** A line appended to the delegate's outcome report when this effect plays out. */
+  reportLine?: string;
 }
 
 /** One advisor's unasked comment on a briefing, recommending an option (or arguing against one). */
