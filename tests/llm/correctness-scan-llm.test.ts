@@ -104,7 +104,7 @@ describe('correctness scan 4/4: LLM advisor layer', () => {
     ]);
   });
 
-  it.fails('linesOf stops an advisor speech at a [[clan:...]] parley marker (#472)', () => {
+  it('linesOf stops an advisor speech at a [[clan:...]] parley marker (#472)', () => {
     const s = newGame(7);
     const a = s.characters[0]!;
     const lines = linesOf(
