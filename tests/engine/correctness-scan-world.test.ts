@@ -3,6 +3,7 @@ import { getSetPiece } from '../../src/content/index.ts';
 import {
   acceptJoin,
   clanContactStep,
+  makeCharacter,
   newGame,
   refusedClansDrift,
   refuseJoin,
@@ -63,17 +64,58 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
     expect(drifted).toBe(true);
   });
 
-  it.fails('clanContactStep should not meet or refresh a clan whose status is gone (#489)', () => {
+  it('clanContactStep should not meet or refresh a clan whose status is gone (#489)', () => {
     const state = newGame(42, { clanCount: 2 });
-    const clanId = Object.keys(state.clans.truth)[0]!;
-    const t = state.clans.truth[clanId]!;
-    t.status = 'gone';
-    t.placeId = state.world.here;
-    state.clans.met = state.clans.met.filter((id) => id !== clanId);
+    const goneId = Object.keys(state.clans.truth)[0]!;
+    const gone = state.clans.truth[goneId]!;
+    gone.status = 'gone';
+    gone.placeId = state.world.here;
+    state.clans.met = state.clans.met.filter((id) => id !== goneId);
 
     clanContactStep(state, Rng.fromSeed(42));
 
-    expect(state.clans.met).not.toContain(clanId);
+    expect(state.clans.met).not.toContain(goneId);
+    expect(state.clans.believed[goneId]).toBeUndefined();
+  });
+
+  it('clanContactStep should not meet or refresh a clan whose status is joined (#489)', () => {
+    const state = newGame(42, { clanCount: 2 });
+    const joinedId = Object.keys(state.clans.truth)[0]!;
+    const joined = state.clans.truth[joinedId]!;
+    joined.status = 'joined';
+    joined.placeId = state.world.here;
+    state.clans.met = state.clans.met.filter((id) => id !== joinedId);
+
+    clanContactStep(state, Rng.fromSeed(42));
+
+    expect(state.clans.met).not.toContain(joinedId);
+    expect(state.clans.believed[joinedId]).toBeUndefined();
+  });
+
+  it('clanContactStep speaker should not refresh beliefs of met gone or joined clans (#489)', () => {
+    const state = newGame(42, { clanCount: 2 });
+    const rng = Rng.fromSeed(42 + 77);
+    const speaker = makeCharacter(rng, state, 'speaker');
+    speaker.alive = true;
+    state.nextId += 1;
+    state.characters.push(speaker);
+
+    for (const status of ['gone', 'joined'] as const) {
+      const clone = structuredClone(state);
+      const clanId = Object.keys(clone.clans.truth)[0]!;
+      const t = clone.clans.truth[clanId]!;
+      t.status = status;
+      t.placeId = clone.world.here;
+      clone.clans.met = [clanId];
+      clone.clans.believed = {};
+      clone.turn = 3;
+
+      clanContactStep(clone, Rng.fromSeed(42));
+
+      expect(clone.clans.met).toContain(clanId);
+      expect(clone.clans.believed[clanId]?.lastHeard).not.toBe(3);
+      expect(clone.clans.believed[clanId]).toBeUndefined();
+    }
   });
 
   it('meetCandidates should exclude joined and gone clans from trading meets (#490)', () => {
