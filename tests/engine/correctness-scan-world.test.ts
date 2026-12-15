@@ -76,7 +76,7 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
     expect(state.clans.met).not.toContain(clanId);
   });
 
-  it.fails('meetCandidates should exclude joined and gone clans from trading meets (#490)', () => {
+  it('meetCandidates should exclude joined and gone clans from trading meets (#490)', () => {
     const state = newGame(42, { clanCount: 2 });
     const [clanA, clanB] = Object.keys(state.clans.truth);
     state.clans.met = [clanA!, clanB!];

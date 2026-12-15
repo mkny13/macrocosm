@@ -8,6 +8,7 @@ import {
   clanMeetRng,
   getSetPieceStep,
   MAX_PUSHES,
+  meetCandidates,
   triggerSetPiece,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
@@ -91,6 +92,15 @@ describe('trigger rules', () => {
     const busy = setup();
     start(busy);
     expect(canTriggerSetPiece(busy, def)).toBe(false);
+  });
+
+  it('meetCandidates excludes joined and gone clans from trading meets', () => {
+    for (const status of ['joined', 'gone'] as const) {
+      const s = setup();
+      s.clans.truth[CLAN.id]!.status = status;
+      expect(meetCandidates(s, def), status).toEqual([]);
+      expect(canTriggerSetPiece(s, def), status).toBe(false);
+    }
   });
 });
 
