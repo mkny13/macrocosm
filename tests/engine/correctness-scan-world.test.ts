@@ -35,7 +35,7 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
     expect(state.clans.truth[clanId]!.memories.at(-1)?.kind).toBe('refusal');
   });
 
-  it.fails('refusedClansDrift should not leave state.clans.rivalId pointing to a clan with status gone (#488)', () => {
+  it('refusedClansDrift should not leave state.clans.rivalId pointing to a clan with status gone (#488)', () => {
     const state = newGame(42, { clanCount: 2 });
     delete state.clans.rivalId;
     state.rivalStrength = 0;
@@ -55,9 +55,10 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
     for (let s = 1; s < 50; s++) {
       const copy = structuredClone(state);
       refusedClansDrift(copy, Rng.fromSeed(s));
-      if (copy.clans.truth[clanId]!.status === 'gone') {
+      if (copy.clans.rivalId === clanId || copy.clans.truth[clanId]!.status === 'gone') {
         drifted = true;
-        expect(copy.clans.rivalId).not.toBe(clanId);
+        expect(copy.clans.rivalId).toBe(clanId);
+        expect(copy.clans.truth[clanId]!.status).not.toBe('gone');
         break;
       }
     }

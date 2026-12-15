@@ -828,12 +828,13 @@ export function refusedClansDrift(state: GameState, rng: Rng): void {
     if (!rng.chance(REFUSAL_DRIFT_PCT)) continue;
     if (state.clans.rivalId) {
       addRivalStrength(state, t.size);
+      t.status = 'gone';
+      log(state, 'season', `${clanName(state, id)}, spurned by us, have gone over to the rival.`);
     } else {
       state.clans.rivalId = id;
       state.rivalStrength = clamp(t.size, CLAN_SIZE_MIN, CLAN_SIZE_MAX);
+      log(state, 'season', `${clanName(state, id)}, spurned by us, have turned rival against us.`);
     }
-    t.status = 'gone';
-    log(state, 'season', `${clanName(state, id)}, spurned by us, have gone over to the rival.`);
   }
 }
 
