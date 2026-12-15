@@ -108,7 +108,9 @@ export function reportText(
   const how = OUTCOME_WORDS[r.reportedOutcome];
   const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
   const flavor = quirkReportFlavor(c, r.reportedOutcome);
-  return `${c.name}: "We ${did}. ${how}."${confusion}${flavor}${deltaText(r.reportedEffects.resources)}`;
+  const note = executed?.[r.reportedOutcome]?.reportLine;
+  const finality = note ? ` ${fill(note, state, c, r.clanId)}` : '';
+  return `${c.name}: "We ${did}. ${how}."${confusion}${flavor}${deltaText(r.reportedEffects.resources)}${finality}`;
 }
 
 export function whisperText(speaker: Character, target: Character, memory?: Memory): string {
@@ -130,7 +132,14 @@ export function exposureText(state: GameState, r: Resolution, c: Character | und
   const who = c?.name ?? 'Someone';
   if (r.diverted && !r.lied)
     return `The census shows ${who} bent your order on "${fill(title, state)}" to serve their own ends.`;
-  return `The census shows ${who} lied about "${fill(title, state)}". It did not go well at all.`;
+  let text = `The census shows ${who} lied about "${fill(title, state)}". It did not go well at all.`;
+  if (r.lied) {
+    const note = b
+      ? b.options.find((o) => o.id === r.executedOptionId)?.[r.outcome]?.reportLine
+      : undefined;
+    if (note) text += ` ${fill(note, state, c, r.clanId)}`;
+  }
+  return text;
 }
 
 export function scoutExposureText(

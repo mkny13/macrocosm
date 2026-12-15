@@ -15,6 +15,8 @@ import {
 } from '../../src/engine/index.ts';
 import { odds, resolveOrder } from '../../src/engine/resolve.ts';
 import { Rng } from '../../src/engine/rng.ts';
+import { exposureText, reportText } from '../../src/engine/text.ts';
+import type { Outcome, Resolution } from '../../src/engine/types.ts';
 import { sensibleBot } from '../../src/sim/bots.ts';
 
 function setupBaseGatheringState(seed = 42, clanCount: 1 | 2 | 3 | 4 = 4) {
@@ -332,5 +334,64 @@ describe('Oral law availability and option-level when (#388)', () => {
         expect(order.order.optionId).toBe('law');
       }
     }
+  });
+});
+
+describe('A failed Gathering of Clans is final (#478)', () => {
+  const FINALITY = 'will not gather';
+
+  function failedGathering(optionId: 'host' | 'demand', outcome: Outcome, lied: boolean) {
+    const state = newGame(7);
+    const c = state.characters.find((x) => x.alive)!;
+    const r: Resolution = {
+      turn: state.turn,
+      instanceId: 'g1',
+      briefingId: 'clan-gathering',
+      orderedOptionId: optionId,
+      executedOptionId: optionId,
+      delegateId: c.id,
+      misunderstood: false,
+      diverted: false,
+      outcome,
+      reportedOutcome: lied ? 'success' : outcome,
+      lied,
+      trueEffects: {},
+      reportedEffects: {},
+      exposed: false,
+    };
+    return { state, c, r };
+  }
+
+  it('tells the player the clans will not gather again on an honest host failure', () => {
+    const { state, c, r } = failedGathering('host', 'failure', false);
+    expect(reportText(state, r, c)).toContain(FINALITY);
+  });
+
+  it('tells the player the clans will not gather again on an honest demand failure', () => {
+    const { state, c, r } = failedGathering('demand', 'failure', false);
+    expect(reportText(state, r, c)).toContain(FINALITY);
+  });
+
+  it('omits the finality line on partial and success', () => {
+    for (const outcome of ['partial', 'success'] as const) {
+      const { state, c, r } = failedGathering('host', outcome, false);
+      expect(reportText(state, r, c)).not.toContain(FINALITY);
+    }
+  });
+
+  it('keeps the finality line out of the report when the delegate lied about a failure', () => {
+    const { state, c, r } = failedGathering('host', 'failure', true);
+    expect(reportText(state, r, c)).not.toContain(FINALITY);
+  });
+
+  it('reveals the finality line at census when a failure was lied about', () => {
+    const { state, c, r } = failedGathering('host', 'failure', true);
+    expect(exposureText(state, r, c)).toContain(FINALITY);
+  });
+
+  it('reveals the demand finality line at census when a lied failure is exposed', () => {
+    const { state, c, r } = failedGathering('demand', 'failure', true);
+    expect(exposureText(state, r, c)).toContain(FINALITY);
+    expect(reportText(state, r, c)).not.toContain(FINALITY);
   });
 });
