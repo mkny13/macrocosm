@@ -623,7 +623,13 @@ export function clanContactStep(state: GameState, rng: Rng): void {
   const ids = Object.keys(state.clans.truth).sort();
   for (const id of ids) {
     const t = state.clans.truth[id]!;
-    if (state.clans.met.includes(id) || !nearBand(state, t.placeId)) continue;
+    if (
+      state.clans.met.includes(id) ||
+      !nearBand(state, t.placeId) ||
+      t.status === 'gone' ||
+      t.status === 'joined'
+    )
+      continue;
     const def = clanIdentity(state, id);
     const seer = whoSaw(state);
     if (!def || !seer) continue;
@@ -641,7 +647,13 @@ export function clanContactStep(state: GameState, rng: Rng): void {
   if (!speaker) return;
   for (const id of ids) {
     const t = state.clans.truth[id]!;
-    if (!state.clans.met.includes(id) || !nearBand(state, t.placeId)) continue;
+    if (
+      !state.clans.met.includes(id) ||
+      !nearBand(state, t.placeId) ||
+      t.status === 'gone' ||
+      t.status === 'joined'
+    )
+      continue;
     if (state.clans.believed[id]?.lastHeard === state.turn) continue;
     hear(state, rng, id, speaker);
   }
