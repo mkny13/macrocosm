@@ -249,6 +249,25 @@ describe('open threads', () => {
     );
   });
 
+  it('endThread resolved/faded sets ended so immediate escalation is allowed (#491)', () => {
+    const s = open(newGame(7));
+    const id = s.threads![0]!.id;
+    const resolved = reduce(s, { type: 'endThread', id, outcome: 'resolved' });
+    expect(resolved.threads![0]!.status).toBe('resolved');
+    expect(resolved.threads![0]!.ended).toBe(resolved.turn);
+    const esc = reduce(resolved, {
+      type: 'endThread',
+      id,
+      outcome: { escalate: { stakes: 'Worse.', size: 5 } },
+    });
+    expect(esc.threads![0]!.status).toBe('open');
+    expect(esc.threads![0]!.ended).toBeUndefined();
+
+    const faded = reduce(s, { type: 'endThread', id, outcome: 'faded' });
+    expect(faded.threads![0]!.status).toBe('faded');
+    expect(faded.threads![0]!.ended).toBe(faded.turn);
+  });
+
   it('saves with threads and without them both load', () => {
     const s = open(newGame(7));
     expect(upgradeSave(JSON.parse(JSON.stringify(s)))?.threads).toEqual(s.threads);
