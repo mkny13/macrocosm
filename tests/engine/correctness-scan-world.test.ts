@@ -93,7 +93,7 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
     expect(candidates).toEqual([]);
   });
 
-  it.fails('endThread(state, id, "resolved") should set thread.ended so immediate escalation is allowed (#491)', () => {
+  it('endThread(state, id, "resolved") should set thread.ended so immediate escalation is allowed (#491)', () => {
     const state = newGame(42, { clanCount: 2 });
     state.turn = 3;
     state.threads = [
