@@ -14,7 +14,7 @@ import { endThread } from '../../src/engine/threads.ts';
 import { meetCandidates } from '../../src/engine/trading.ts';
 
 describe('Correctness scan 3/4: world systems (#429)', () => {
-  it.fails('acceptJoin should join a clan created by initClans (whose status is undefined, defaulting to free) (#487)', () => {
+  it('acceptJoin should join a clan created by initClans (whose status is undefined, defaulting to free) (#487)', () => {
     const state = newGame(42, { clanCount: 2 });
     const clanId = Object.keys(state.clans.truth)[0]!;
     expect(state.clans.truth[clanId]!.status).toBeUndefined();
@@ -24,7 +24,7 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
     expect(state.clans.truth[clanId]!.status).toBe('joined');
   });
 
-  it.fails('refuseJoin should record a refusal memory on a clan created by initClans (status undefined) (#487)', () => {
+  it('refuseJoin should record a refusal memory on a clan created by initClans (status undefined) (#487)', () => {
     const state = newGame(42, { clanCount: 2 });
     const clanId = Object.keys(state.clans.truth)[0]!;
     const beforeMemories = state.clans.truth[clanId]!.memories.length;
@@ -33,6 +33,32 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
 
     expect(state.clans.truth[clanId]!.memories.length).toBe(beforeMemories + 1);
     expect(state.clans.truth[clanId]!.memories.at(-1)?.kind).toBe('refusal');
+  });
+
+  it('refusedClansDrift should drift a recently-refused clan created by initClans (status undefined) to gone (#487)', () => {
+    const state = newGame(42, { clanCount: 2 });
+    const clanId = Object.keys(state.clans.truth).find((id) => id !== state.clans.rivalId)!;
+    const t = state.clans.truth[clanId]!;
+    expect(state.clans.rivalId).toBeTruthy();
+    expect(t.status).toBeUndefined();
+    t.memories.push({
+      id: 'ref-487',
+      kind: 'refusal',
+      summary: 'Refused',
+      turn: state.turn,
+      weight: 8,
+    });
+
+    let drifted = false;
+    for (let s = 1; s < 50; s++) {
+      const copy = structuredClone(state);
+      refusedClansDrift(copy, Rng.fromSeed(s));
+      if (copy.clans.truth[clanId]!.status === 'gone') {
+        drifted = true;
+        break;
+      }
+    }
+    expect(drifted).toBe(true);
   });
 
   it('refusedClansDrift should not leave state.clans.rivalId pointing to a clan with status gone (#488)', () => {
