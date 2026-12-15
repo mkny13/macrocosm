@@ -274,7 +274,7 @@ export function resolveSetPiece(
     }
   }
 
-  // Pipeline: Gate 4 (Reporting and Hunter Lying)
+  // Pipeline: Gate 4 (Reporting and Delegate Lying)
   // Per core game philosophy: advisors lie only about bad outcomes to claim success
   let lied = false;
   let reportedOutcome: Outcome = outcome;
@@ -284,8 +284,8 @@ export function resolveSetPiece(
     delegate: fx.delegate ? { ...fx.delegate } : undefined,
   };
 
-  if (hunter && outcome !== 'success') {
-    if (rng.chance(advisorLieOdds(hunter))) {
+  if (!finalIsChief && delegate && outcome !== 'success') {
+    if (rng.chance(advisorLieOdds(delegate))) {
       lied = true;
       reportedOutcome = 'success';
       const trueFood = fx.resources?.food ?? 0;
@@ -353,14 +353,14 @@ export function resolveSetPiece(
 
   const injuryText = chiefInjured ? ' You suffered severe wounds from the thrashing quarry.' : '';
   const boastText = lied
-    ? ` ${hunter?.name ?? 'The hunter'} boasts: "A magnificent kill! The winter stores overflow!"`
+    ? ` ${delegate?.name ?? 'The leader'} boasts: "A magnificent kill! The winter stores overflow!"`
     : '';
 
   state.log.push({
     turn: state.turn,
     kind: 'report',
     text: `${resultText}${injuryText}${boastText}`,
-    characterId: delegate?.id ?? hunter?.id,
+    characterId: finalIsChief ? undefined : delegate?.id,
   });
 
   return {
