@@ -118,10 +118,14 @@ export function useGame() {
     // A reused seed must not inherit the last game's talk as memory (#205).
     clearTranscripts(s.seed);
     rememberedTurn.current = null;
+    // A reused seed must not inherit the last game's composed matters either; clear the "asked"
+    // tracker so turn-0 matters of the new game get their text composed (issue #504).
+    asked.current.clear();
     setState(s);
   }, []);
   const quit = useCallback(() => {
     rememberedTurn.current = null;
+    asked.current.clear();
     setState(null);
   }, []);
   return { state, dispatch, start, quit };
