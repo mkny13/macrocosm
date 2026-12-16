@@ -173,7 +173,8 @@ export function updatePlaceDepletion(state: GameState): void {
 
     if (!isTravelling && id === here) {
       place.seasonsStayed = (place.seasonsStayed ?? 0) + 1;
-      place.traits.game = Math.max(GAME_FLOOR, place.traits.game - GAME_DEPLETION_RATE);
+      const floor = Math.min(place.traits.game, GAME_FLOOR);
+      place.traits.game = Math.max(floor, place.traits.game - GAME_DEPLETION_RATE);
       const hereBelief = state.world.believed[here];
       if (hereBelief) {
         hereBelief.traits.game = place.traits.game;
