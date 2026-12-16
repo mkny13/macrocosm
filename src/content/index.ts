@@ -114,6 +114,7 @@ export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
 
 export { CLAN_SLOT_IDS } from './clans.ts';
 export * from './crisis.ts';
+export * from './intents.ts';
 export * from './intro.ts';
 export { LEGACY_RIVAL_ID } from './legacy-clans.ts';
 export * from './memories.ts';

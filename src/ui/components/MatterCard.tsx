@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getBriefing } from '../../content/index.ts';
+import { getBriefing, getIntent, INTENT_IDS, type IntentId } from '../../content/index.ts';
 import {
   type Action,
   clanIdentity,
@@ -41,6 +41,44 @@ function speakLabel(state: GameState, p: Pending, presenterName?: string): strin
   return `Face ${clanIdentity(state, clanId)?.chief.name ?? 'their chief'}`;
 }
 
+function orderKeyOf(order?: { optionId: string; delegateId: string; intent?: IntentId }): string {
+  return order ? `${order.optionId}:${order.delegateId}:${order.intent ?? ''}` : '';
+}
+
+function formatOrderWhy(intent?: IntentId): string {
+  return intent ? ` — why: ${getIntent(intent).label}` : '';
+}
+
+function IntentChips({
+  intent,
+  onChange,
+}: {
+  intent: IntentId | undefined;
+  onChange: (next: IntentId | undefined) => void;
+}) {
+  return (
+    <>
+      <div className="reply-label">Why?</div>
+      <div className="intent-chips" data-testid="intent-chips">
+        {INTENT_IDS.map((id) => {
+          const pressed = intent === id;
+          return (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={pressed}
+              className={pressed ? 'intent-chip chosen' : 'intent-chip'}
+              onClick={() => onChange(pressed ? undefined : id)}
+            >
+              {getIntent(id).label}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export function MatterCard({
   state,
   instanceId,
@@ -59,18 +97,20 @@ export function MatterCard({
   const order = state.orders.find((o) => o.instanceId === instanceId);
   const [optionId, setOptionId] = useState<string | null>(order?.optionId ?? null);
   const [delegateId, setDelegateId] = useState<string | null>(order?.delegateId ?? null);
+  const [intent, setIntent] = useState<IntentId | undefined>(order?.intent);
   // `changing` is only true after the chief chooses to change an order that already stands, so an
   // order given elsewhere (an audience) shows as an order, not as a decision still to make.
   const [changing, setChanging] = useState(false);
   const talkFirst = hasModel() && !p?.candidates?.length;
   const [plain, setPlain] = useState(false);
-  const orderKey = order ? `${order.optionId}:${order.delegateId}` : '';
+  const orderKey = orderKeyOf(order);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new order (from anywhere) resets the editing mode
   useEffect(() => {
     setChanging(false);
     if (orderKey) {
       setOptionId(order?.optionId ?? null);
       setDelegateId(order?.delegateId ?? null);
+      setIntent(order?.intent);
     }
   }, [orderKey]);
   if (!p) return null;
@@ -198,7 +238,7 @@ export function MatterCard({
         <div className="msg from-you">
           <div className="bubble you">
             <div className="speaker">You</div>"{fill(ordered.label, state, undefined, p.clanId)}"{' '}
-            {delegate.name} will see to it.
+            {delegate.name} will see to it.{formatOrderWhy(order.intent)}{' '}
             <button type="button" className="link" onClick={() => setChanging(true)}>
               Change
             </button>
@@ -270,13 +310,17 @@ export function MatterCard({
               </div>
             </>
           )}
+          <IntentChips intent={intent} onChange={setIntent} />
           <button
             type="button"
             className="primary"
             disabled={!optionId || !delegateId}
             onClick={() => {
               if (!optionId || !delegateId) return;
-              dispatch({ type: 'order', order: { instanceId, optionId, delegateId } });
+              dispatch({
+                type: 'order',
+                order: { instanceId, optionId, delegateId, ...(intent ? { intent } : {}) },
+              });
               setChanging(false);
             }}
           >

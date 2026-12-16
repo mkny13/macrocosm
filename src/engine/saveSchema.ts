@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   effectsSchema,
+  intentIdSchema,
   optionSchema,
   placeDefSchema,
   placeKindSchema,
@@ -182,6 +183,7 @@ export const orderSchema = z.object({
   instanceId: z.string(),
   optionId: z.string(),
   delegateId: z.string(),
+  intent: intentIdSchema.optional(),
 });
 
 export const standingOrderSchema = z.object({
@@ -224,6 +226,8 @@ export const resolutionSchema = z.object({
   clanId: z.string().optional(),
   nearestOptionId: z.string().optional(),
   threadOpened: z.boolean().optional(),
+  intent: intentIdSchema.optional(),
+  adaptedToIntent: z.literal(true).optional(),
 });
 
 export const logEntrySchema = z.object({

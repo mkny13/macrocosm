@@ -5,6 +5,7 @@ import {
   getMotivator,
   getQuirkModifiers,
   getStandingDirective,
+  isIntentId,
   type StandingDirectiveDef,
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
@@ -245,6 +246,7 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
   switch (action.type) {
     case 'order': {
       const { order } = action;
+      if (order.intent !== undefined && !isIntentId(order.intent)) return false;
       const p = state.pending.find((x) => x.instanceId === order.instanceId);
       // A thread come back has no options: it is settled only the chief's own way (#178).
       if (!p || p.threadId) return false;
@@ -524,7 +526,12 @@ export function hashState(state: GameState): string {
         ]),
       ),
     },
-    pending: state.pending.map((p) => ({ ...p, opinions: undefined })),
+    pending: state.pending.map((p) => ({
+      ...p,
+      opinions: undefined,
+      // `serves` on copied options is inert without an order intent (#417).
+      options: p.options?.map((o) => ({ ...o, serves: undefined })),
+    })),
   });
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {

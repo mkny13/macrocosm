@@ -1,4 +1,5 @@
 import type {
+  IntentId,
   OptionDef,
   PlaceDef,
   PlaceKind,
@@ -10,6 +11,7 @@ import type {
 } from '../content/index.ts';
 
 export type {
+  IntentId,
   OptionDef,
   PlaceDef,
   PlaceKind,
@@ -401,6 +403,8 @@ export interface Order {
   optionId: string;
   /** Character chosen to carry it out. */
   delegateId: string;
+  /** Optional purpose the chief gave for this order (#417). */
+  intent?: IntentId;
 }
 
 export interface StandingOrder {
@@ -438,6 +442,10 @@ export interface Resolution {
   nearestOptionId?: string;
   /** Set once this settlement has been given a thread by `openClanThreads`. */
   threadOpened?: boolean;
+  /** Purpose the chief gave for this order, if any (#417). */
+  intent?: IntentId;
+  /** True when a competent, loose-reined advisor saved a failure via disciplined initiative (#417). */
+  adaptedToIntent?: true;
 }
 
 /** What a clan was reported to be, and what it truly was. */

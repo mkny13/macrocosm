@@ -741,3 +741,56 @@ describe('the people in the brief (#248)', () => {
     expect(brief).not.toContain('close to open defiance');
   });
 });
+
+describe('orders carry intent in talk (#417)', () => {
+  it('brief shows the chief why on ordered matters and free orders, and give_order validates intent', async () => {
+    const h = harness(7);
+    const s0 = h.get();
+    const p = s0.pending[0]!;
+    const opt = (p.options ?? getBriefing(p.briefingId).options)[0]!;
+    const giveOrder = h.tool('give_order');
+
+    // Unknown intent is refused with a plain error
+    expect(() =>
+      giveOrder.execute(
+        {
+          matter_id: p.instanceId,
+          option_id: opt.id,
+          advisor_id: h.c.id,
+          intent: 'bogus-why',
+        },
+        h.ctx,
+      ),
+    ).toThrow(/intent/i);
+    expect(h.get().orders).toHaveLength(0);
+
+    // Valid intent on option order dispatches order with intent
+    giveOrder.execute(
+      {
+        matter_id: p.instanceId,
+        option_id: opt.id,
+        advisor_id: h.c.id,
+        intent: 'feed-band',
+      },
+      h.ctx,
+    );
+    expect(h.get().orders[0]?.intent).toBe('feed-band');
+
+    // Brief shows "The chief's why: to feed the band."
+    const brief = buildBrief(h.get(), h.c);
+    expect(brief).toContain("The chief's why: to feed the band.");
+
+    // Brief shows "(why: to keep the peace)" on free orders with intent
+    const freeOrders: FreeOrder[] = [
+      {
+        id: 'fo-intent',
+        turn: h.get().turn,
+        advisorId: h.c.id,
+        instructions: 'Watch the river crossing.',
+        intent: 'keep-peace',
+      },
+    ];
+    const briefWithFree = buildBrief(h.get(), h.c, [], freeOrders);
+    expect(briefWithFree).toContain('(why: to keep the peace)');
+  });
+});
