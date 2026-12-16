@@ -160,4 +160,36 @@ describe('composeMatters', () => {
     await composeMatters(s, sample);
     expect(sample).toHaveBeenCalledTimes(1);
   });
+
+  it('(f) parses a valid JSON array even when trailing [brackets] appear in prose', async () => {
+    const s = composedState();
+    const actions = await composeMatters(s, stub(`${reply(s)} [note: short]`));
+    expect(actions).toHaveLength(2);
+    expect(actions.every((a) => a.type === 'setMatterText')).toBe(true);
+    let next = s;
+    for (const a of actions) next = reduce(next, a);
+    for (const p of next.pending.filter((x) => x.composed)) {
+      expect(p.composedText).toEqual({
+        title: `T ${p.instanceId}`,
+        opening: `O ${p.instanceId}`,
+        situation: `S ${p.instanceId}`,
+      });
+    }
+  });
+
+  it('(g) parses a JSON array containing brackets inside string values', async () => {
+    const s = composedState();
+    const ids = s.pending.filter((p) => p.composed).map((p) => p.instanceId);
+    const text = JSON.stringify(
+      ids.map((id) => ({
+        instanceId: id,
+        title: `T [bracket] ${id}`,
+        opening: `O ${id}`,
+        situation: `S ${id}`,
+      })),
+    );
+    const actions = await composeMatters(s, stub(`${text} [note: short]`));
+    expect(actions).toHaveLength(2);
+    expect(actions.every((a) => a.type === 'setMatterText')).toBe(true);
+  });
 });
