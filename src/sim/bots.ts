@@ -1,5 +1,6 @@
 import { BRIEFINGS, getSetPiece, getStandingDirective } from '../content/index.ts';
 import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
+import { canAdoptCustom } from '../engine/customs.ts';
 import { reduce } from '../engine/game.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
@@ -282,6 +283,11 @@ function pickSensibleOption(
       options.find((o) => o.id === (state.believed.food >= 40 ? 'host' : 'demand')) ?? options[0]!
     );
   }
+  if (b?.pitch?.custom) {
+    const want =
+      b.pitch.custom === 'honour-the-dead' && state.believed.cohesion < 50 ? 'back' : 'bury';
+    return options.find((o) => o.id === want) ?? options[0]!;
+  }
   const useful = options.filter((o) => !teachesOnlyKnownTechs(state, o));
   const pool = useful.length > 0 ? useful : options;
   const techChoices = pool.filter((o) => teachesUnknownTech(state, o));
@@ -390,6 +396,9 @@ export const sensibleBot: Bot = (state, rng) => {
       treatment: accused.power > 45 ? 'rebuke' : 'banish',
     });
   actions.push(...standingActions(state, council, assigned));
+  if (state.believed.cohesion < 50 && canAdoptCustom(state, 'honour-the-dead')) {
+    actions.push({ type: 'adoptCustom', id: 'honour-the-dead' });
+  }
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
   if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
   return [...spActions, ...actions];

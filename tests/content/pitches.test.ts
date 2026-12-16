@@ -18,7 +18,7 @@ describe('tribal discovery pitches content', () => {
       const loaded = BRIEFINGS.find((b) => b.id === pitch.id);
       expect(loaded, `${pitch.id} should be in BRIEFINGS`).toBeDefined();
       expect(loaded?.pitch?.tech).toBeDefined();
-      expect(techIds.has(loaded!.pitch!.tech)).toBe(true);
+      expect(techIds.has(loaded!.pitch!.tech!)).toBe(true);
     }
   });
 

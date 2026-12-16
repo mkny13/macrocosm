@@ -172,12 +172,17 @@ export const briefingSchema = z
     crisis: z.boolean().optional(),
     /** A clan asks to join the band (#239). Opened by the engine at season end, never drawn at random. */
     joinRequest: z.boolean().optional(),
-    /** A discovery pitch (#381): offered only while the tech is unknown and its prerequisites are met. */
+    /** A discovery or custom pitch (#381, #432): offered only while the tech/custom is available. */
     pitch: z
       .object({
-        tech: z.string().min(1),
+        tech: z.string().min(1).optional(),
+        custom: z.string().min(1).optional(),
       })
       .strict()
+      .refine(
+        (p) => (p.tech !== undefined) !== (p.custom !== undefined),
+        'pitch must specify exactly one of tech or custom',
+      )
       .optional(),
   })
   .strict();

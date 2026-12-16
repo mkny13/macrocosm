@@ -16,16 +16,20 @@ function findCustom(id: string): CustomDef | undefined {
 }
 
 /** True when `id` is a valid, un-adopted custom whose prerequisites, turn, and season limit are met. */
-export function canAdoptCustom(state: GameState, id: string): boolean {
+export function isCustomAvailable(state: GameState, id: string): boolean {
   const def = findCustom(id);
   if (!def) return false;
-  if (state.attention < 1) return false;
   if (state.lastCustomTurn === state.turn) return false;
   const active = state.customs ?? [];
   if (active.includes(id)) return false;
   if (def.requires && !active.includes(def.requires)) return false;
   if (def.minTurn !== undefined && state.turn < def.minTurn) return false;
   return true;
+}
+
+/** True when `id` can be adopted right now (available and at least 1 attention remains). */
+export function canAdoptCustom(state: GameState, id: string): boolean {
+  return state.attention >= 1 && isCustomAvailable(state, id);
 }
 
 function shiftVoices(
@@ -62,17 +66,23 @@ function reactCouncil(state: GameState, def: CustomDef): void {
   }
 }
 
-/** Adopt a custom: costs 1 attention, shifts voices, rewards/offends council by motivator. */
-export function adoptCustom(state: GameState, id: string): boolean {
-  if (!canAdoptCustom(state, id)) return false;
+/** Apply the effects of adopting a custom (without spending attention). */
+export function applyCustomAdoption(state: GameState, id: string): boolean {
+  if (!isCustomAvailable(state, id)) return false;
   const def = getCustom(id);
-  state.attention--;
   state.customs = [...(state.customs ?? []), id];
   state.lastCustomTurn = state.turn;
   shiftVoices(state, def.voices, 1, false);
   reactCouncil(state, def);
   log(state, 'court', `You proclaim a new custom: ${def.title}.`);
   return true;
+}
+
+/** Adopt a custom: costs 1 attention, shifts voices, rewards/offends council by motivator. */
+export function adoptCustom(state: GameState, id: string): boolean {
+  if (!canAdoptCustom(state, id)) return false;
+  state.attention--;
+  return applyCustomAdoption(state, id);
 }
 
 /** Revoke an adopted custom: costs cohesion and sours voices that liked it. */
