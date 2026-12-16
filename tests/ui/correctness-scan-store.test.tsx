@@ -53,16 +53,38 @@ describe('Correctness scan 2/4: UI store (#428)', () => {
     expect(loadSave()).toBeNull();
   });
 
-  it('two tabs writing SAVE_KEY: an older tab blindly overwrites a newer tab save', () => {
-    const newer = newGame(1);
-    const older = newGame(2);
-    // Tab A writes newer game to localStorage.
-    storage.setItem(SAVE_KEY, JSON.stringify(newer));
+  it.fails('useGame should not let a stale concurrent tab overwrite newer saved progress (#506)', () => {
+    vi.spyOn(sampleMod, 'getSample').mockResolvedValue(null);
 
-    // Tab B has an in-memory game (seed 2) and writes on state change without checking storage.
-    storage.setItem(SAVE_KEY, JSON.stringify(older));
+    const { result: tabA } = renderHook(() => useGame());
+    act(() => {
+      tabA.current.start(1);
+    });
+    expect(tabA.current.state?.turn).toBe(0);
 
-    expect(loadSave()?.seed).toBe(2);
+    // Tab B opens and loads the same turn-0 save from localStorage.
+    const { result: tabB } = renderHook(() => useGame());
+    expect(tabB.current.state?.seed).toBe(1);
+    expect(tabB.current.state?.turn).toBe(0);
+
+    // Tab A advances to turn 2 and persists turn 2 to localStorage.
+    act(() => {
+      tabA.current.dispatch({ type: 'endSeason' });
+    });
+    act(() => {
+      tabA.current.dispatch({ type: 'endSeason' });
+    });
+    expect(tabA.current.state?.turn).toBe(2);
+    expect(loadSave()?.turn).toBe(2);
+
+    // Stale Tab B advances to turn 1 and blindly overwrites localStorage.
+    act(() => {
+      tabB.current.dispatch({ type: 'endSeason' });
+    });
+    expect(tabB.current.state?.turn).toBe(1);
+
+    // Newer progress (turn 2) should not be overwritten by stale Tab B (turn 1).
+    expect(loadSave()?.turn).toBe(2);
   });
 
   it.fails('useGame should summarize turn-0 talks after quitting a turn-1+ game and starting a new game (#503)', async () => {

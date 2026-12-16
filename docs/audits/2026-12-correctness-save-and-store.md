@@ -9,7 +9,7 @@ Part of #405. Audited all files in the save, migration, UI store, runtime, repla
 | `src/engine/save.ts` | `defect #500`, `defect #501` | `migrateRival` and `migrateV3Defaults` throw `TypeError` on malformed `clans` / `characters` instead of returning `null`. |
 | `src/engine/saveSchema.ts` | `defect #502` | `gameStateSchema` accepts empty/truncated `rng` arrays that crash `Rng.fromState` in `reduce()`. |
 | `src/engine/migration.ts` | `defect #499` | `updatePlaceDepletion` raises `traits.game` to `GAME_FLOOR` (35) at places starting below 35 (e.g. `salt-flats` at 10). |
-| `src/ui/store.ts` | `defect #503`, `defect #504` | `rememberedTurn` and `asked` refs are not reset across `quit()`/`start()`; concurrent tabs blindly overwrite `SAVE_KEY`. |
+| `src/ui/store.ts` | `defect #503`, `defect #504`, `defect #506` | `rememberedTurn` and `asked` refs are not reset across `quit()`/`start()`; concurrent tabs blindly overwrite `SAVE_KEY`. |
 | `src/ui/runtime.ts` | `clean` | Memoized capability lookup resolves `null` when unavailable or rejected. |
 | `src/ui/replay.ts` | `clean` | Bounded drawing counts, multiset homecoming diff, and clamped `figuresLost`. |
 | `src/ui/talkLog.ts` | `clean` | Handles malformed JSON / storage errors safely; `clearTranscripts` snapshots keys before deleting. |
@@ -70,7 +70,15 @@ Part of #405. Audited all files in the save, migration, UI store, runtime, repla
 - **Issue:** https://github.com/mkny13/macrocosm/issues/504
 - **Test:** `tests/ui/correctness-scan-store.test.tsx` — `useGame should re-request composed matter text when quitting and starting a new game with the same seed (#504)` (`it.fails`)
 
+### #506 — `useGame`: stale concurrent tab blindly overwrites newer saved progress
+- **Location:** `src/ui/store.ts:42-49, 59`
+- **Repro:** Open Tab A and call `start(1)` (turn 0 saved to `SAVE_KEY`). Open Tab B, which loads turn 0 from `localStorage`. Advance Tab A to turn 2 (`dispatch({ type: 'endSeason' })` twice), then advance stale Tab B to turn 1 (`dispatch({ type: 'endSeason' })` once).
+- **Expected:** Tab B does not overwrite the newer turn-2 save in `localStorage`.
+- **Actual:** `useEffect(() => writeSave(state), [state])` unconditionally overwrites `SAVE_KEY` with turn 1, silently losing Tab A's progress.
+- **Issue:** https://github.com/mkny13/macrocosm/issues/506
+- **Test:** `tests/ui/correctness-scan-store.test.tsx` — `useGame should not let a stale concurrent tab overwrite newer saved progress (#506)` (`it.fails`)
+
 ## Concurrent tabs & error-handling probes
 
-- **Two tabs writing `macrocosm.save.v3` (`src/ui/store.ts:42-49, 59`):** `useGame` persists `state` to `localStorage` on every state change via `writeSave` without checking `storage` events, seed, or turn monotonicity. If two tabs are open, any dispatch in an older or different-seed tab blindly overwrites the newer save in `localStorage` (verified in `tests/ui/correctness-scan-store.test.tsx`).
+- **Two tabs writing `macrocosm.save.v3` (`src/ui/store.ts:42-49, 59`):** `useGame` persists `state` to `localStorage` on every state change via `writeSave` without checking `storage` events, seed, or turn monotonicity. If two tabs are open, any dispatch in an older or different-seed tab blindly overwrites the newer save in `localStorage` (filed as #506 and verified with two live `useGame()` instances in `tests/ui/correctness-scan-store.test.tsx`).
 - **Silent `try/catch` blocks:** `loadSave`, `writeSave`, `talkLog.ts`, `localStore.ts`, `capture.ts`, and `sink.ts` catch storage/parse failures and return `null`/`[]`/`false` or ignore write errors (e.g. private browsing or quota limits) so gameplay continues without crashing.
