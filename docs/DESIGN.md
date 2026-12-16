@@ -611,14 +611,15 @@ refuses. Misunderstanding stays an engine mechanic, so a model's mistakes never 
 outcomes. See docs/DECISIONS.md D-005, D-044 and D-045.
 
 **Orders in the chief's own words.** The chief may also give an order no option covers, or settle
-a matter "their own way". At season's end a separate model call judges the outcome, and the engine
-applies it as a `judged` action inside hard caps (`JUDGED_CAP`, and a matter's own reach for a
-settled matter), at most three a season. Bots never use it. See docs/decisions/2026-11-30-judged-orders.md.
-**[planned, #415]** Mike (2026-12-09): "a mix. Think DM." The judge will rate how plausible the
-order is (seven steps, from impossible to irrefutable), a seeded fortune roll against that rating
-sets the tier (success, partial at a cost, failure), and the judge then tells what that tier means
-in the story; it may still move the tier one step, rarely, saying why
-(docs/decisions/2026-12-09-research-answers.md).
+a matter "their own way". At season's end a separate model call rates how plausible each order is
+(seven steps, from `impossible` to `irrefutable`) and writes three outcome branches (`success`,
+`partial` at a cost, `failure`) as a storyteller. The engine draws a deterministic `judgedRoll`
+from the game's seed, turn and order id (`src/engine/judged.ts`) and maps `tierFor(rating, roll)`
+to the tier; the page applies the matching branch as a `judged` action inside hard caps
+(`JUDGED_CAP`, and a matter's own reach for a settled matter), at most three a season. Rarely,
+the judge may add `fated` (`shift: 1 | -1`) to move the tier by at most one step, saying why
+(logged in `bent`). Bots never use it. See docs/decisions/2026-11-30-judged-orders.md and
+docs/decisions/2026-12-09-research-answers.md.
 
 **Where it runs.** Inside a claude.ai artifact, Claude is reached through the `sample` capability on
 Mike's own plan (no API key). With a model, each matter leads with "Speak to <presenter>", the

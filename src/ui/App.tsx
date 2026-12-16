@@ -199,8 +199,8 @@ export function App() {
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
 
-  // Orders in the chief's own words are judged by Claude before the season turns (D-046). The
-  // engine caps every number the verdict names; the fortune roll comes from here, not the engine.
+  // Orders in the chief's own words are judged by Claude before the season turns (D-046, #415).
+  // The judge rates plausibility and writes three branches; the engine's seeded roll picks the tier.
   const pendingFree = () => [
     ...unjudged(state.seed, state.turn).filter(
       // An own-way order is void if a known way was ordered on that matter since.
@@ -239,22 +239,18 @@ export function App() {
         for (const a of worse) dispatch(a);
         return;
       }
-      const items = orders.map((order) => ({
-        order,
-        fortune: 1 + Math.floor(Math.random() * 100),
-      }));
       // The judge may look things up in talk memory when the tools run here (#205).
       const lim = await Promise.resolve()
         .then(() => sample.limits())
         .catch(() => null);
       const canTool = Boolean(lim?.tools);
-      const raw = await sample.json(buildJudgePrompt(state, items, { recall: canTool }), {
+      const raw = await sample.json(buildJudgePrompt(state, orders, { recall: canTool }), {
         modelTier: 'default',
         cache: false,
         ...(canTool ? { tools: [recallTool(() => state)] } : {}),
       });
       for (const a of parseJudgement(raw, orders, state)) dispatch(a);
-      for (const a of parseRemembered(raw, orders)) dispatch(a);
+      for (const a of parseRemembered(raw, orders, state)) dispatch(a);
       for (const a of parseThreadActions(raw, orders, state)) dispatch(a);
       const worse = await worsening;
       markJudged(

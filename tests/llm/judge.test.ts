@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { type GameState, newGame, reduce } from '../../src/engine/index.ts';
+import {
+  type GameState,
+  judgedRoll,
+  newGame,
+  PLAUSIBILITY,
+  reduce,
+  tierFor,
+} from '../../src/engine/index.ts';
 import { parleyBriefingId } from '../../src/engine/parley.ts';
 import type { FreeOrder } from '../../src/llm/audience.ts';
-import { buildJudgePrompt, parseJudgement, parseThreadActions } from '../../src/llm/judge.ts';
+import {
+  buildJudgePrompt,
+  parseJudgement,
+  parseRemembered,
+  parseThreadActions,
+} from '../../src/llm/judge.ts';
 
 // The judge opens and moves threads (#179); reduce limits and clamps them.
 
@@ -201,5 +213,213 @@ describe('judge prompt with intent (#417)', () => {
     ]);
     expect(withIntent).toContain("The chief's why: to learn more.");
     expect(withIntent).toContain('serve that why');
+  });
+});
+
+describe('two-step rating + branches judgement (#415)', () => {
+  function findOrderIdForTier(s: GameState, rating: (typeof PLAUSIBILITY)[number], want: string) {
+    for (let i = 0; i < 500; i++) {
+      const id = `ord-${i}`;
+      if (tierFor(rating, judgedRoll(s, id)) === want) return id;
+    }
+    throw new Error(`No order id found for ${rating} -> ${want}`);
+  }
+
+  const branches = () => ({
+    success: {
+      true_effects: { food: 6 },
+      reported_effects: { food: 6 },
+      report: 'A: Clean triumph.',
+      remember: 'Found the rich valley.',
+    },
+    partial: {
+      true_effects: { food: 3, cohesion: -1 },
+      reported_effects: { food: 3, cohesion: -1 },
+      report: 'A: It worked, at a cost.',
+      remember: 'Paid dearly for the valley.',
+    },
+    failure: {
+      true_effects: { food: -2 },
+      reported_effects: { food: -2 },
+      report: 'A: We came back empty.',
+      remember: 'Lost a pack on the ridge.',
+    },
+  });
+
+  it('prompt asks for plausibility rating and three branches without a fortune roll', () => {
+    const s = newGame(7);
+    const o = order(s);
+    const prompt = buildJudgePrompt(s, [o]);
+    for (const r of PLAUSIBILITY) expect(prompt).toContain(r);
+    expect(prompt).toContain('"success"');
+    expect(prompt).toContain('"partial"');
+    expect(prompt).toContain('"failure"');
+    expect(prompt).toContain('"fated"');
+    expect(prompt).not.toContain('Fortune roll:');
+  });
+
+  it('picks the branch matching tierFor(rating, judgedRoll(state, order.id))', () => {
+    const s = newGame(7);
+    const failId = findOrderIdForTier(s, 'normal', 'failure');
+    const partId = findOrderIdForTier(s, 'normal', 'partial');
+    const succId = findOrderIdForTier(s, 'normal', 'success');
+    const orders: FreeOrder[] = [
+      { ...order(s), id: failId },
+      { ...order(s), id: partId },
+      { ...order(s), id: succId },
+    ];
+    const raw = orders.map((o) => ({
+      order_id: o.id,
+      rating: 'normal',
+      why: 'fair odds',
+      ...branches(),
+    }));
+    const acts = parseJudgement(raw, orders, s);
+    expect(acts.map((a) => a.outcome)).toEqual(['failure', 'partial', 'success']);
+    expect(acts.map((a) => a.report)).toEqual([
+      'A: We came back empty.',
+      'A: It worked, at a cost.',
+      'A: Clean triumph.',
+    ]);
+    const remembered = parseRemembered(raw, orders, s);
+    expect(remembered.map((a) => (a as { text: string }).text)).toEqual([
+      'Lost a pack on the ridge.',
+      'Paid dearly for the valley.',
+      'Found the rich valley.',
+    ]);
+  });
+
+  it('treats missing or unknown rating as normal', () => {
+    const s = newGame(7);
+    const id = findOrderIdForTier(s, 'normal', 'partial');
+    const o: FreeOrder = { ...order(s), id };
+    const [missing] = parseJudgement([{ order_id: id, ...branches() }], [o], s);
+    const [unknown] = parseJudgement([{ order_id: id, rating: 'bogus', ...branches() }], [o], s);
+    expect(missing!.outcome).toBe('partial');
+    expect(unknown!.outcome).toBe('partial');
+  });
+
+  it('falls back to nearest written branch (failure -> partial -> success) and drops if none parse', () => {
+    const s = newGame(7);
+    const failId = findOrderIdForTier(s, 'normal', 'failure');
+    const partId = findOrderIdForTier(s, 'normal', 'partial');
+    const succId = findOrderIdForTier(s, 'normal', 'success');
+
+    // Missing failure falls back to partial over success.
+    const [f1] = parseJudgement(
+      [
+        {
+          order_id: failId,
+          rating: 'normal',
+          partial: branches().partial,
+          success: branches().success,
+        },
+      ],
+      [{ ...order(s), id: failId }],
+      s,
+    );
+    expect(f1!.report).toBe('A: It worked, at a cost.');
+
+    // Missing partial falls back to failure before success.
+    const [p1] = parseJudgement(
+      [
+        {
+          order_id: partId,
+          rating: 'normal',
+          failure: branches().failure,
+          success: branches().success,
+        },
+      ],
+      [{ ...order(s), id: partId }],
+      s,
+    );
+    expect(p1!.report).toBe('A: We came back empty.');
+
+    // Missing success falls back to partial before failure.
+    const [s1] = parseJudgement(
+      [
+        {
+          order_id: succId,
+          rating: 'normal',
+          partial: branches().partial,
+          failure: branches().failure,
+        },
+      ],
+      [{ ...order(s), id: succId }],
+      s,
+    );
+    expect(s1!.report).toBe('A: It worked, at a cost.');
+
+    // If no branch has a valid report, the order is dropped.
+    expect(
+      parseJudgement(
+        [{ order_id: succId, rating: 'normal', success: { report: '' }, partial: {} }],
+        [{ ...order(s), id: succId }],
+        s,
+      ),
+    ).toEqual([]);
+  });
+
+  it('fated moves the tier by at most one step and logs why in bent', () => {
+    const s = newGame(7);
+    const failId = findOrderIdForTier(s, 'normal', 'failure');
+    const succId = findOrderIdForTier(s, 'normal', 'success');
+
+    const [up] = parseJudgement(
+      [
+        {
+          order_id: failId,
+          rating: 'normal',
+          fated: { shift: 2, why: 'a long-laid plan paid off' },
+          ...branches(),
+        },
+      ],
+      [{ ...order(s), id: failId }],
+      s,
+    );
+    expect(up!.outcome).toBe('partial');
+    expect(up!.bent).toBe('a long-laid plan paid off');
+
+    const [down] = parseJudgement(
+      [
+        {
+          order_id: succId,
+          rating: 'normal',
+          fated: { shift: -3, why: 'an ambush in the pass' },
+          ...branches(),
+        },
+      ],
+      [{ ...order(s), id: succId }],
+      s,
+    );
+    expect(down!.outcome).toBe('partial');
+    expect(down!.bent).toBe('an ambush in the pass');
+  });
+
+  it('parseThreadActions reads open_thread and thread_ticks only from the chosen branch', () => {
+    const s = withThread();
+    const tid = s.threads![0]!.id;
+    const succId = findOrderIdForTier(s, 'normal', 'success');
+    const o: FreeOrder = { ...order(s), id: succId };
+    const acts = parseThreadActions(
+      [
+        {
+          order_id: succId,
+          rating: 'normal',
+          success: {
+            report: 'A: Done.',
+            open_thread: { title: 'Success tail', stakes: 'Good.' },
+          },
+          failure: {
+            report: 'A: Failed.',
+            open_thread: { title: 'Failure tail', stakes: 'Bad.' },
+            thread_ticks: [{ id: tid, by: 2 }],
+          },
+        },
+      ],
+      [o],
+      s,
+    );
+    expect(acts).toEqual([expect.objectContaining({ type: 'openThread', title: 'Success tail' })]);
   });
 });

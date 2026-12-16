@@ -423,15 +423,15 @@ describe('judge', () => {
     expect(bent[0]!.bent).toBe('a bold plan deserved to land');
     expect(plain[0]).not.toHaveProperty('bent');
     expect(junk[0]).not.toHaveProperty('bent');
-    expect(buildJudgePrompt(newGame(7), [])).toContain('"bent"');
+    expect(buildJudgePrompt(newGame(7), [])).toContain('"fated"');
   });
-  it('the prompt carries true traits, the objection and the fortune roll', () => {
+  it('the prompt carries true traits and the objection, without a fortune roll', () => {
     const s = newGame(7);
     const o = { ...order, advisorId: s.characters[0]!.id };
-    const prompt = buildJudgePrompt(s, [{ order: o, fortune: 42 }]);
+    const prompt = buildJudgePrompt(s, [o]);
     expect(prompt).toContain('honesty');
     expect(prompt).toContain('Foolish.');
-    expect(prompt).toContain('Fortune roll: 42');
+    expect(prompt).not.toContain('Fortune roll:');
   });
 });
 
@@ -463,7 +463,7 @@ describe('the chronicle in talk', () => {
     const prompt = buildJudgePrompt(s, [{ order: o, fortune: 10 }]);
     expect(prompt).toContain('A debt is owed to the river people.');
     expect(prompt).toContain('not a dice machine');
-    expect(prompt).toContain('"bent"');
+    expect(prompt).toContain('"fated"');
     const facts = parseRemembered(
       [{ order_id: 'fo2', outcome: 'success', remember: 'They know our name.', bent: 'bold plan' }],
       [o],

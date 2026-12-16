@@ -144,8 +144,12 @@ export {
 export {
   JUDGED_CAP,
   JUDGED_PER_SEASON,
+  judgedRoll,
   matterLimits,
+  PLAUSIBILITY,
+  type Plausibility,
   settledOnlyByOptions,
+  tierFor,
 } from './judged.ts';
 export {
   appointCandidate,
