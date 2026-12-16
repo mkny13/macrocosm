@@ -8,7 +8,7 @@ import { byId } from './characters.ts';
 import { applyClanEffect } from './clans.ts';
 import { PARLEY_CLAN_CAP, settleParley } from './parley.ts';
 import { applyResources, applyTrueEffects } from './resolve.ts';
-import { clamp, type Rng } from './rng.ts';
+import { clamp, Rng } from './rng.ts';
 import { generateScoutOptions, resolveScoutReport } from './scouting.ts';
 import { endThread } from './threads.ts';
 import type {
@@ -26,6 +26,60 @@ import type {
   Venture,
 } from './types.ts';
 import { steppable, stepVenture } from './ventures.ts';
+
+export const PLAUSIBILITY = [
+  'impossible',
+  'very_weak',
+  'weak',
+  'normal',
+  'strong',
+  'very_strong',
+  'irrefutable',
+] as const;
+
+export type Plausibility = (typeof PLAUSIBILITY)[number];
+
+const SUCCESS_AT: Readonly<Record<Plausibility, number>> = {
+  impossible: 101,
+  very_weak: 86,
+  weak: 70,
+  normal: 55,
+  strong: 40,
+  very_strong: 25,
+  irrefutable: 1,
+};
+
+function hashOrderId(orderId: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < orderId.length; i++) {
+    h = Math.imul(h ^ orderId.charCodeAt(i), 0x01000193);
+  }
+  return h | 0;
+}
+
+/**
+ * Deterministic 1-100 fortune roll for one judged order, seeded from the game seed, turn,
+ * and order id so the main `state.rng` stream is untouched and the same save gives the same roll.
+ */
+export function judgedRoll(state: Pick<GameState, 'seed' | 'turn'>, orderId: string): number {
+  const seed =
+    (state.seed ^ Math.imul(state.turn + 1, 0x9e3779b1) ^ hashOrderId(orderId) ^ 0x6a756467) | 0;
+  return Rng.fromSeed(seed).int(1, 100);
+}
+
+/**
+ * Maps a plausibility rating and 1-100 roll to an outcome tier. `impossible` always fails;
+ * `irrefutable` always succeeds; others succeed at or above their threshold, partially succeed
+ * within 20 below it, and fail otherwise.
+ */
+export function tierFor(rating: Plausibility, roll: number): Outcome {
+  if (rating === 'impossible') return 'failure';
+  if (rating === 'irrefutable') return 'success';
+  const successAt = SUCCESS_AT[rating];
+  if (roll >= successAt) return 'success';
+  if (roll >= successAt - 20) return 'partial';
+  return 'failure';
+}
 
 /**
  * A safety ceiling on free-form orders judged per season, against runaway tool loops only (#166).

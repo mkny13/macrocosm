@@ -1,7 +1,6 @@
 // The season's free-form orders, judged by a language model and applied by the engine within
-// hard caps (the `judged` action, D-046). The judge sees the truth: each advisor's real skill,
-// honesty and aims, their objection if they had one, and a roll of fortune from the page so
-// that outcomes do not lean on the model's taste for happy endings.
+// hard caps (the `judged` action, D-046, #415). The judge rates plausibility and writes three
+// outcome branches (`success`, `partial`, `failure`); the engine's seeded roll picks the tier.
 
 import { getBriefing, getIntent } from '../content/index.ts';
 import {
@@ -14,14 +13,18 @@ import {
   JUDGED_CAP,
   type JudgedAction,
   type JudgedEffects,
+  judgedRoll,
   matterLimits,
   OFFICE_TITLE,
   type Outcome,
   officeTitle,
   openThreadLimit,
   PARLEY_CLAN_CAP,
+  PLAUSIBILITY,
+  type Plausibility,
   THREAD_SIZE_MAX,
   THREAD_SIZE_MIN,
+  tierFor,
   VENTURE_STEP,
 } from '../engine/index.ts';
 import type { FreeOrder } from './audience.ts';
@@ -31,10 +34,18 @@ import { threadsText } from './threadMatter.ts';
 
 export interface JudgeInput {
   order: FreeOrder;
-  fortune: number;
+  fortune?: number;
 }
 
 const OUTCOMES: Outcome[] = ['success', 'partial', 'failure'];
+const TIERS: readonly Outcome[] = ['failure', 'partial', 'success'];
+const FALLBACK_ORDER: Record<Outcome, readonly Outcome[]> = {
+  failure: ['failure', 'partial', 'success'],
+  partial: ['partial', 'failure', 'success'],
+  success: ['success', 'partial', 'failure'],
+};
+
+const orderOf = (item: FreeOrder | JudgeInput): FreeOrder => ('order' in item ? item.order : item);
 
 function advisorLine(state: GameState, c: Character): string {
   const t = c.traits;
@@ -87,15 +98,16 @@ function ventureBlock(state: GameState, order: FreeOrder): string {
 
 export function buildJudgePrompt(
   state: GameState,
-  items: JudgeInput[],
+  items: readonly (FreeOrder | JudgeInput)[],
   opts: { recall?: boolean } = {},
 ): string {
   const r = state.resources;
-  const lines = items.map(({ order, fortune }) => {
+  const orders = items.map(orderOf);
+  const lines = orders.map((order) => {
     const c = state.characters.find((x) => x.id === order.advisorId);
     // Time is the real limit (#166): an advisor given several tasks at once is stretched.
-    const others = items.filter(
-      (x) => x.order.advisorId === order.advisorId && x.order.id !== order.id,
+    const others = orders.filter(
+      (x) => x.advisorId === order.advisorId && x.id !== order.id,
     ).length;
     const scout = order.scoutPlaceId
       ? `This is a scouting order toward ${state.world.places[order.scoutPlaceId]?.name ?? 'unexplored ground'}: unless it fails, the place goes on the chief's map as the scout reports it.\n  `
@@ -113,11 +125,11 @@ export function buildJudgePrompt(
     const why = order.intent ? `\n  The chief's why: to ${getIntent(order.intent).label}.` : '';
     return `- order_id "${order.id}"
   Given to: ${c ? advisorLine(state, c) : 'someone now gone'}
-  ${context}${scout}${load}The chief's words: "${order.instructions}"${why}${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
-  Fortune roll: ${fortune} of 100 (low is bad luck, high is good luck).`;
+  ${context}${scout}${load}The chief's words: "${order.instructions}"${why}${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}`;
   });
   const caps = JUDGED_CAP;
-  return `You are the hidden judge of a strategy game set about 12,000 years ago among Levantine foragers (no metal, no farming, no writing, no horses). The chief gave orders in their own words this season. Decide what really happened with each, fairly and without favor, then write what the advisor reports.
+  const ratings = PLAUSIBILITY.map((p) => `"${p}"`).join(' | ');
+  return `You are the hidden judge of a strategy game set about 12,000 years ago among Levantine foragers (no metal, no farming, no writing, no horses). The chief gave orders in their own words this season. For each order, first rate how plausible it is (the game's dice will roll against your rating to pick success, partial or failure), then write all three branches as a storyteller.
 
 WHAT HAS PASSED (keep to these facts)
 ${(state.chronicle ?? []).map((e) => `- ${e.text}`).join('\n') || '- Nothing yet.'}
@@ -132,21 +144,25 @@ ORDERS
 ${lines.join('\n')}
 
 HOW TO JUDGE
-- Ask whether the order is possible at all in this world and season. Impossible or absurd orders fail, and may cost something (food, cohesion, the advisor's goodwill).
-- Skill and the fortune roll decide most of it. A skilled advisor with a fair roll usually succeeds; a clumsy one with a bad roll usually fails. A disloyal or plotting advisor may do the work badly on purpose or bend it to their own ends.
-- You are a good game master, not a dice machine. You may set the fortune roll aside when the story or the fun is better for it: a bold or clever plan that deserves to land, a fine moment, a long setup paying off, or the other way, a dramatic setback that makes a better tale than easy luck. Bend it rarely, in either direction, and never merely to spare the chief a loss. When you do, say why in "bent" (a few words); otherwise leave "bent" out. The limits below always hold.
-- An objection matters. If the advisor's warning was sound, the order is more likely to go wrong, and if it does they feel proven right. If the warning was only self-serving, it may succeed anyway, and they lose face.
+- First, set "rating" (one of ${ratings}) and "why" (a few words). Weigh the advisor's skill, loyalty, and whether they are secretly plotting, along with the world, the season, the band's state, and any objection. A disloyal or plotting advisor may drag their feet or bend the work to their own ends, lowering the rating.
+- An objection matters: if the advisor's warning was sound, lower the rating (and if it fails, they feel proven right). If the warning was only self-serving, keep the rating fair (and on success, they lose face).
+- Impossible or absurd orders in this world and season get "impossible"; ones that can scarcely fail get "very_strong" or "irrefutable".
 - When an order carries a why, weigh whether the way chosen and the advisor's objection serve that why, but an intent never makes the impossible possible and caps still hold.
+- Second, write all three branches ("success", "partial", "failure") as a storyteller:
+  - "success": the order lands cleanly.
+  - "partial": it works, at a cost or with a complication.
+  - "failure": it goes wrong, yet can still move the story (a setback, a cost, a lead opened, or a lesson).
+- Rarely, you are a good game master, not a dice machine: you may add "fated": {"shift": 1 | -1, "why": "a few words"} on an order to move the rolled tier one step up (1) or down (-1) for a bold or clever plan that deserves to land, a long setup paying off, or a dramatic setback that makes a better tale than easy luck. Bend rarely, and never merely to spare the chief a loss. Otherwise leave "fated" out.
 - Nothing comes from nothing. Rationing, waiting or care cannot add food; only hunting, gathering, trade or luck can. Count costs before gains.
 - Effects are small and concrete. Most orders move one or two numbers. Orders that settle a matter their own way have the limits given with them; for all others, never more than: food ${caps.food}, people ${caps.population}, fighters ${caps.warriors}, cohesion ${caps.cohesion}, knowledge ${caps.knowledge}, rival ${caps.rivalStrength}, and the advisor's loyalty, favor and power ${caps.delegate} each, up or down. Costs are real: hunting parties eat, raids bleed, demands sour moods. The game enforces these limits whatever you write.
-${opts.recall ? '- If an order names a person, place, promise or past talk you cannot see here, look it up with the recall tool before judging. "nothing known" means the band knows nothing of it.\n' : ''}- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
-- The report is what the advisor tells the chief, in the advisor's own voice, one to three sentences, starting with their name and a colon. An honest advisor reports the truth. A dishonest one inflates success or hides failure, and then reported_effects differ from true_effects. Truthful reports have reported_effects equal to the resource part of true_effects.
+${opts.recall ? '- If an order names a person, place, promise or past talk you cannot see here, look it up with the recall tool before judging. "nothing known" means the band knows nothing of it.\n' : ''}- remember (optional, inside each branch): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.
+- The report (inside each branch) is what the advisor tells the chief, in the advisor's own voice, one to three sentences, starting with their name and a colon. An honest advisor reports the truth. A dishonest one inflates success or hides failure, and then reported_effects differ from true_effects. Truthful reports have reported_effects equal to the resource part of true_effects.
 
-- open_thread (optional): when an order starts something with a long tail that will come back later (a spy sent, a feast promised, a watch set, a debt taken on), open a thread: {"title": "a few words", "stakes": "one sentence: what happens if it is neglected", "size": ${THREAD_SIZE_MIN}-${THREAD_SIZE_MAX} (seasons-ish until it returns; bigger is later), "about": [advisor_ids it concerns] (optional), "penalty": {"food": 0, "cohesion": 0, "rival": 0, ...} (optional: what neglect costs, sized to the stakes, within the same limits; a small loss if left out)}. Most orders open none. At most ${openThreadLimit(state)} threads can be open; the game refuses more.
-- thread_ticks (optional): [{"id": "<thread_id>", "by": -2 to 2}] only when this verdict truly touches an open thread: negative slows it (the trouble eased), positive hastens it. At most one entry per thread across all your answers.
+- open_thread (optional, inside each branch): when an outcome starts something with a long tail that will come back later (a spy sent, a feast promised, a watch set, a debt taken on), open a thread: {"title": "a few words", "stakes": "one sentence: what happens if it is neglected", "size": ${THREAD_SIZE_MIN}-${THREAD_SIZE_MAX} (seasons-ish until it returns; bigger is later), "about": [advisor_ids it concerns] (optional), "penalty": {"food": 0, "cohesion": 0, "rival": 0, ...} (optional: what neglect costs, sized to the stakes, within the same limits; a small loss if left out)}. Most outcomes open none. At most ${openThreadLimit(state)} threads can be open; the game refuses more.
+- thread_ticks (optional, inside each branch): [{"id": "<thread_id>", "by": -2 to 2}] only when this outcome truly touches an open thread: negative slows it (the trouble eased), positive hastens it. At most one entry per thread across all your answers.
 Reply with only a JSON array, one object per order, in this shape:
-[{"order_id": "...", "outcome": "success" | "partial" | "failure", "true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ...", "remember": "...", "bent": "..."}]
-Leave out any number that does not change. On a matter with a neighbouring clan settled the chief's own way, also give "nearest_option" (a known way's id); leave it out for every other order. A parley (a face-to-face meet with another clan's chief) also takes "clan" and, optionally, "end_thread" and "left", as described with that order; leave them out for every other order. Ventures also take "progress" (a number) and may take "venture_end"; leave both out for every other order.`;
+[{"order_id": "...", "rating": ${ratings}, "why": "...", "fated": {"shift": 1 | -1, "why": "..."}, "success": {"true_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0, "rival": 0, "loyalty": 0, "favor": 0, "power": 0}, "reported_effects": {"food": 0, "population": 0, "warriors": 0, "cohesion": 0, "knowledge": 0}, "report": "Name: ...", "remember": "..."}, "partial": {"true_effects": ..., "reported_effects": ..., "report": "Name: ..."}, "failure": {"true_effects": ..., "reported_effects": ..., "report": "Name: ..."}}]
+Leave out any number that does not change, and leave out "fated" unless you bend the tier. On a matter with a neighbouring clan settled the chief's own way, also give "nearest_option" (a known way's id) in each branch; leave it out for every other order. A parley (a face-to-face meet with another clan's chief) also takes "clan" and, optionally, "end_thread" and "left" in each branch, as described with that order; leave them out for every other order. Ventures also take "progress" (a number) and may take "venture_end" in each branch; leave both out for every other order.`;
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0);
@@ -169,19 +185,83 @@ function effects(raw: unknown, withDelegate: boolean): JudgedEffects {
   return fx;
 }
 
-/** Threads the judge opens or moves, as engine actions. Unknown ids and malformed entries are
- * dropped, and each thread is ticked at most once; `reduce` enforces the limit and clamps. */
-export function parseThreadActions(raw: unknown, orders: FreeOrder[], state: GameState): Action[] {
+function hasBranches(j: Record<string, unknown>): boolean {
+  return OUTCOMES.some((k) => j[k] && typeof j[k] === 'object');
+}
+
+function tierForItem(
+  j: Record<string, unknown>,
+  order: FreeOrder,
+  state?: GameState,
+): { tier: Outcome; bent: string } {
+  const rating: Plausibility = PLAUSIBILITY.includes(j.rating as Plausibility)
+    ? (j.rating as Plausibility)
+    : 'normal';
+  const roll = judgedRoll(state ?? { seed: 0, turn: 0 }, order.id);
+  const base = tierFor(rating, roll);
+  const fated =
+    j.fated && typeof j.fated === 'object' ? (j.fated as Record<string, unknown>) : null;
+  const rawShift = fated ? num(fated.shift) : 0;
+  const shift = rawShift > 0 ? 1 : rawShift < 0 ? -1 : 0;
+  const tier = TIERS[Math.max(0, Math.min(2, TIERS.indexOf(base) + shift))]!;
+  const bent = shift !== 0 && fated && typeof fated.why === 'string' ? fated.why.trim() : '';
+  return { tier, bent };
+}
+
+function pickBranch(j: Record<string, unknown>, tier: Outcome): Record<string, unknown> | null {
+  for (const k of FALLBACK_ORDER[tier]) {
+    const b = j[k];
+    if (b && typeof b === 'object' && typeof (b as Record<string, unknown>).report === 'string') {
+      if (((b as Record<string, unknown>).report as string).trim())
+        return b as Record<string, unknown>;
+    }
+  }
+  return null;
+}
+
+function pickBranchForMeta(
+  j: Record<string, unknown>,
+  order: FreeOrder,
+  state?: GameState,
+): Record<string, unknown> {
+  if (!hasBranches(j)) return j;
+  const { tier } = tierForItem(j, order, state);
+  const exact = pickBranch(j, tier);
+  if (exact) return exact;
+  for (const k of FALLBACK_ORDER[tier]) {
+    if (j[k] && typeof j[k] === 'object') return j[k] as Record<string, unknown>;
+  }
+  return j;
+}
+
+function metaEntries(
+  raw: unknown,
+  orders: FreeOrder[],
+  state?: GameState,
+): Array<{ j: Record<string, unknown>; order: FreeOrder; src: Record<string, unknown> }> {
   if (!Array.isArray(raw)) return [];
-  const out: Action[] = [];
-  const open = new Set((state.threads ?? []).filter((t) => t.status === 'open').map((t) => t.id));
-  const ticked = new Set<string>();
+  const entries: Array<{
+    j: Record<string, unknown>;
+    order: FreeOrder;
+    src: Record<string, unknown>;
+  }> = [];
   for (const item of raw) {
     const j = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
     const order = orders.find((o) => o.id === j.order_id);
-    if (!order) continue;
+    if (order) entries.push({ j, order, src: pickBranchForMeta(j, order, state) });
+  }
+  return entries;
+}
+
+/** Threads the judge opens or moves, as engine actions. Unknown ids and malformed entries are
+ * dropped, and each thread is ticked at most once; `reduce` enforces the limit and clamps. */
+export function parseThreadActions(raw: unknown, orders: FreeOrder[], state: GameState): Action[] {
+  const out: Action[] = [];
+  const open = new Set((state.threads ?? []).filter((t) => t.status === 'open').map((t) => t.id));
+  const ticked = new Set<string>();
+  for (const { order, src } of metaEntries(raw, orders, state)) {
     const ot = (
-      j.open_thread && typeof j.open_thread === 'object' ? j.open_thread : null
+      src.open_thread && typeof src.open_thread === 'object' ? src.open_thread : null
     ) as Record<string, unknown> | null;
     if (ot && typeof ot.title === 'string' && typeof ot.stakes === 'string') {
       // Unknown or dead ids are dropped rather than refusing the whole thread.
@@ -201,7 +281,7 @@ export function parseThreadActions(raw: unknown, orders: FreeOrder[], state: Gam
           : {}),
       });
     }
-    for (const tk of Array.isArray(j.thread_ticks) ? j.thread_ticks : []) {
+    for (const tk of Array.isArray(src.thread_ticks) ? src.thread_ticks : []) {
       const t = (tk && typeof tk === 'object' ? tk : {}) as Record<string, unknown>;
       const id = String(t.id ?? '');
       if (!open.has(id) || ticked.has(id) || !num(t.by)) continue;
@@ -213,14 +293,16 @@ export function parseThreadActions(raw: unknown, orders: FreeOrder[], state: Gam
 }
 
 /** The lasting facts the judge says its verdicts established, as chronicle entries. */
-export function parseRemembered(raw: unknown, orders: FreeOrder[]): Action[] {
-  if (!Array.isArray(raw)) return [];
+export function parseRemembered(raw: unknown, orders: FreeOrder[], state?: GameState): Action[] {
   const out: Action[] = [];
-  for (const item of raw) {
-    const j = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-    const order = orders.find((o) => o.id === j.order_id);
-    const text = typeof j.remember === 'string' ? j.remember.trim() : '';
-    if (order && text) out.push({ type: 'record', text, about: [order.advisorId] });
+  for (const { j, order, src } of metaEntries(raw, orders, state)) {
+    const text =
+      typeof src.remember === 'string'
+        ? src.remember.trim()
+        : typeof j.remember === 'string'
+          ? j.remember.trim()
+          : '';
+    if (text) out.push({ type: 'record', text, about: [order.advisorId] });
   }
   return out;
 }
@@ -277,6 +359,23 @@ function parleyEffects(
   return out;
 }
 
+function resolveBranch(
+  j: Record<string, unknown>,
+  order: FreeOrder,
+  state?: GameState,
+): { outcome: Outcome; branch: Record<string, unknown>; bent: string } | null {
+  if (hasBranches(j)) {
+    const { tier, bent } = tierForItem(j, order, state);
+    const branch = pickBranch(j, tier);
+    return branch ? { outcome: tier, branch, bent } : null;
+  }
+  const outcome = OUTCOMES.includes(j.outcome as Outcome) ? (j.outcome as Outcome) : 'failure';
+  const report = typeof j.report === 'string' ? j.report.trim() : '';
+  if (!report) return null;
+  const bent = typeof j.bent === 'string' ? j.bent.trim() : '';
+  return { outcome, branch: j, bent };
+}
+
 /** Turns the judge's answer into engine actions. Anything malformed is dropped. */
 export function parseJudgement(
   raw: unknown,
@@ -290,18 +389,17 @@ export function parseJudgement(
     if (!item || typeof item !== 'object') continue;
     const j = item as Record<string, unknown>;
     const order = orders.find((o) => o.id === j.order_id);
-    if (!order) continue;
-    if (seen.has(order.id)) continue;
-    const outcome = OUTCOMES.includes(j.outcome as Outcome) ? (j.outcome as Outcome) : 'failure';
-    const report = typeof j.report === 'string' ? j.report.trim() : '';
-    if (!report) continue;
+    if (!order || seen.has(order.id)) continue;
+    const resolved = resolveBranch(j, order, state);
+    if (!resolved) continue;
     seen.add(order.id);
-    const bent = typeof j.bent === 'string' ? j.bent.trim() : '';
+    const { outcome, branch, bent } = resolved;
+    const report = String(branch.report).trim();
     const parley = parleyOf(state, order);
-    const nearest = nearestOption(j, state, order);
+    const nearest = nearestOption(branch, state, order) ?? nearestOption(j, state, order);
     out.push({
       type: 'judged',
-      ...(parley ? parleyEffects(j, parley.clanId, state) : {}),
+      ...(parley ? parleyEffects(branch, parley.clanId, state) : {}),
       ...(nearest ? { nearestOptionId: nearest } : {}),
       characterId: order.advisorId,
       ...(order.ownCourse && order.matterId ? { matterId: order.matterId } : {}),
@@ -309,16 +407,16 @@ export function parseJudgement(
       ...(order.ventureId
         ? {
             ventureId: order.ventureId,
-            progress: num(j.progress),
-            ...(j.venture_end === 'done' || j.venture_end === 'failed'
-              ? { ventureEnd: j.venture_end }
+            progress: num(branch.progress),
+            ...(branch.venture_end === 'done' || branch.venture_end === 'failed'
+              ? { ventureEnd: branch.venture_end }
               : {}),
           }
         : {}),
       order: order.instructions,
       outcome,
-      trueEffects: effects(j.true_effects, true),
-      reportedEffects: effects(j.reported_effects, false),
+      trueEffects: effects(branch.true_effects, true),
+      reportedEffects: effects(branch.reported_effects, false),
       report,
       ...(bent ? { bent } : {}),
     });

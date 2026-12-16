@@ -11,3 +11,5 @@
 **Alternatives:** Letting the model name effects uncapped (rejected: breaks the engine as authority); judging inside the engine (rejected: needs a model, breaks purity).
 
 **By:** Mike (owner answer on #151), Claude. Ventures and the chronicle are out of scope here.
+
+**Amendment (2026-12-09, issue #415):** Superseded in part by `docs/decisions/2026-12-09-research-answers.md` (Q1): instead of the page drawing `Math.random` and letting the judge pick the outcome, the judge rates plausibility (`PLAUSIBILITY`) and writes all three branches (`success`, `partial`, `failure`), and the engine's deterministic `judgedRoll(state, orderId)` + `tierFor(rating, roll)` picks the tier (with at most a ±1 step `fated` bend).
