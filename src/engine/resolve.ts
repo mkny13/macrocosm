@@ -14,6 +14,7 @@ import { presenterOf } from './briefings.ts';
 import { byId, effectiveCompetence, OFFICE_DOMAIN, reinOf } from './characters.ts';
 import { addRivalStrength, gatheringEffects, gatheringSuccessBonus } from './clans.ts';
 import { composedScalePct, scaleEffects } from './compose.ts';
+import { applyCustomAdoption } from './customs.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';
 import type {
@@ -331,6 +332,9 @@ export function resolveOrder(
   };
 
   applyTrueEffects(state, delegate, trueFx);
+  if (briefing.pitch?.custom && executed.id === 'back' && outcome === 'success') {
+    applyCustomAdoption(state, briefing.pitch.custom);
+  }
   applyResources(state.believed, reportedFx.resources);
   applyPresenterMemory(state, briefing, trueFx.presenterMemory);
   applyOrderStrain(state, delegate, executed);

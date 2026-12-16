@@ -61,6 +61,7 @@ import {
   ROAD_BRIEFINGS,
   TRIBAL_ARRIVALS,
   TRIBAL_BRIEFINGS,
+  TRIBAL_CUSTOM_PITCHES,
   TRIBAL_PITCHES,
   TRIBAL_TECHS,
 } from './tribal.ts';
@@ -69,6 +70,7 @@ import {
 export const BRIEFINGS: readonly BriefingDef[] = [
   ...TRIBAL_BRIEFINGS,
   ...TRIBAL_PITCHES,
+  ...TRIBAL_CUSTOM_PITCHES,
   ...ROAD_BRIEFINGS,
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
@@ -129,19 +131,25 @@ export { VOICE_OF_FACTION, VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voi
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));
+const customIndex = new Map(CUSTOMS.map((c) => [c.id, c]));
 for (const b of BRIEFINGS) {
   if (!b.pitch) continue;
-  if (!techIndex.has(b.pitch.tech)) {
-    throw new Error(`Pitch ${b.id} names unknown tech ${b.pitch.tech}`);
-  }
   const backOptions = b.options.filter((o) => o.id === 'back' || o.id.startsWith('back-'));
   if (backOptions.length === 0) {
     throw new Error(`Pitch ${b.id} has no back option`);
   }
-  for (const o of backOptions) {
-    if (!o.success.techs?.includes(b.pitch.tech)) {
-      throw new Error(`Pitch ${b.id} option ${o.id} success must grant ${b.pitch.tech}`);
+  if (b.pitch.tech) {
+    if (!techIndex.has(b.pitch.tech)) {
+      throw new Error(`Pitch ${b.id} names unknown tech ${b.pitch.tech}`);
     }
+    for (const o of backOptions) {
+      if (!o.success.techs?.includes(b.pitch.tech)) {
+        throw new Error(`Pitch ${b.id} option ${o.id} success must grant ${b.pitch.tech}`);
+      }
+    }
+  }
+  if (b.pitch.custom && !customIndex.has(b.pitch.custom)) {
+    throw new Error(`Pitch ${b.id} names unknown custom ${b.pitch.custom}`);
   }
 }
 for (const r of GROWTH_RULES) {
@@ -152,7 +160,6 @@ const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
 const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
 const standingDirectiveIndex = new Map(STANDING_DIRECTIVES.map((s) => [s.id, s]));
 const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
-const customIndex = new Map(CUSTOMS.map((c) => [c.id, c]));
 
 export const HABIT_CLUES: HabitCluesDef = habitCluesSchema.parse(RAW_HABIT_CLUES);
 

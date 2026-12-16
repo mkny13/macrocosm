@@ -8,6 +8,7 @@ import {
 import { living } from './characters.ts';
 import { fittingClans, gatheringGuests, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
+import { isCustomAvailable } from './customs.ts';
 import { temperOf } from './game.ts';
 import { pitchBoosted } from './growth.ts';
 import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
@@ -48,6 +49,15 @@ export function eligibleOptions(state: GameState, b: BriefingDef): OptionDef[] {
   return b.options.filter((o) => (o.when ? matchesCondition(state, o.when) : true));
 }
 
+function pitchEligible(state: GameState, pitch: NonNullable<BriefingDef['pitch']>): boolean {
+  if (pitch.tech) {
+    if (state.techs.includes(pitch.tech)) return false;
+    return !getTech(pitch.tech).requires.some((req) => !state.techs.includes(req));
+  }
+  if (pitch.custom) return isCustomAvailable(state, pitch.custom);
+  return true;
+}
+
 export function eligible(state: GameState, b: BriefingDef): boolean {
   if (b.appointment || b.parley || b.crisis || b.joinRequest) return false;
   if (b.era !== state.era) return false;
@@ -58,11 +68,7 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
   if (state.pending.some((p) => p.briefingId === b.id)) return false;
   if (!living(state).some((c) => c.office === b.presenter)) return false;
   if (b.clanFit && fittingClans(state, b.clanFit).length === 0) return false;
-  if (b.pitch) {
-    if (state.techs.includes(b.pitch.tech)) return false;
-    const tech = getTech(b.pitch.tech);
-    if (tech.requires.some((req) => !state.techs.includes(req))) return false;
-  }
+  if (b.pitch && !pitchEligible(state, b.pitch)) return false;
   if (!matchesCondition(state, b.when)) return false;
   if (!b.routeOptions && !b.scoutOptions && eligibleOptions(state, b).length === 0) return false;
   return true;
@@ -81,7 +87,7 @@ function temperWeight(state: GameState, b: BriefingDef, weight: number): number 
 /** Draw weight after cooldown, pitch boost, and temper phase reweighting (D-020, #423). */
 export function drawWeightOf(state: GameState, b: BriefingDef): number {
   const w = cooledWeight(state, b);
-  const pitched = b.pitch && pitchBoosted(state, b.pitch.tech) ? w * 2 : w;
+  const pitched = b.pitch?.tech && pitchBoosted(state, b.pitch.tech) ? w * 2 : w;
   return temperWeight(state, b, pitched);
 }
 
