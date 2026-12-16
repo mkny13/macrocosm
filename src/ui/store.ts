@@ -142,11 +142,13 @@ export function useGame() {
     // A reused seed must not inherit the last game's talk as memory (#205).
     clearTranscripts(s.seed);
     rememberedTurn.current = null;
+    asked.current.clear();
     writeSave(s, true);
     setState(s);
   }, []);
   const quit = useCallback(() => {
     rememberedTurn.current = null;
+    asked.current.clear();
     writeSave(null, true);
     setState(null);
   }, []);
