@@ -189,3 +189,17 @@ describe('left on a parley own-way order (#262)', () => {
     expect(buildJudgePrompt(s, [{ order: o, fortune: 50 }])).toContain('"left"');
   });
 });
+
+describe('judge prompt with intent (#417)', () => {
+  it('includes the chief why when given and omits it when absent', () => {
+    const s = withThread();
+    const withoutIntent = buildJudgePrompt(s, [{ order: order(s), fortune: 50 }]);
+    expect(withoutIntent).not.toContain("The chief's why:");
+
+    const withIntent = buildJudgePrompt(s, [
+      { order: { ...order(s), intent: 'learn-more' }, fortune: 50 },
+    ]);
+    expect(withIntent).toContain("The chief's why: to learn more.");
+    expect(withIntent).toContain('serve that why');
+  });
+});

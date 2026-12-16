@@ -85,3 +85,23 @@
   border-left: 2px solid currentColor;
   border-left-color: color-mix(in srgb, currentColor 30%, transparent);
 }
+
+.intent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.intent-chip {
+  padding: 0.25rem 0.55rem;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+}
+
+.intent-chip.chosen {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+}

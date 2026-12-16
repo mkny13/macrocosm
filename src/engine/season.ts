@@ -224,7 +224,16 @@ function resolveOrders(state: GameState, rng: Rng): void {
         presenter.id,
       );
     }
-    const r = resolveOrder(state, rng, p, order.optionId, delegate, availableOptions, byRuler);
+    const r = resolveOrder(
+      state,
+      rng,
+      p,
+      order.optionId,
+      delegate,
+      availableOptions,
+      byRuler,
+      order.intent,
+    );
     if (byRuler) recordOrderHabit(state, p, order.optionId);
     state.resolutions.push(r);
     if (!p.parley?.emptyMeet) landClanEffect(state, r, p.clanId ?? b.clanId, availableOptions);

@@ -6,6 +6,7 @@ import {
   type CounselWhenDef,
   ENVIRONMENT_EVENTS,
   getBriefing,
+  getIntent,
   getPlace,
   type OptionDef,
   SET_PIECES,
@@ -86,6 +87,20 @@ export function reportText(
 ): string {
   const b: BriefingDef = getBriefing(r.briefingId);
   const opts = options ?? b.options;
+  const intentLabel = r.intent ? getIntent(r.intent).label : undefined;
+  const confusion = r.misunderstood
+    ? intentLabel
+      ? ` "You wanted to ${intentLabel}; I took this as the way."`
+      : ' "Just as you commanded."'
+    : '';
+  const intentNote =
+    intentLabel && !r.misunderstood
+      ? r.adaptedToIntent
+        ? ` "I changed the plan to ${intentLabel}."`
+        : r.diverted && r.lied
+          ? ` "I did that to ${intentLabel}."`
+          : ''
+      : '';
   const isScout = r.orderedOptionId.startsWith('scout:') || r.executedOptionId.startsWith('scout:');
   if (isScout) {
     const reportOptId = r.orderedOptionId.startsWith('scout:')
@@ -94,23 +109,21 @@ export function reportText(
     const reportOpt = opts.find((o) => o.id === reportOptId);
     const did = fill(reportOpt?.done ?? 'scouted', state, c);
     const how = OUTCOME_WORDS[r.reportedOutcome];
-    const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
     const placeId = reportOptId.slice(6);
     const belief = state.world.believed[placeId];
     const traitInfo = belief
       ? ` (game: ${belief.traits.game}, water: ${belief.traits.water}, shelter: ${belief.traits.shelter}, danger: ${belief.traits.danger})`
       : '';
     const flavor = quirkReportFlavor(c, r.reportedOutcome);
-    return `${c.name}: "We ${did}. ${how}."${confusion}${flavor}${traitInfo}`;
+    return `${c.name}: "We ${did}. ${how}."${confusion}${intentNote}${flavor}${traitInfo}`;
   }
   const executed = opts.find((o) => o.id === r.executedOptionId);
   const did = fill(executed?.done ?? 'did as asked', state, c, r.clanId);
   const how = OUTCOME_WORDS[r.reportedOutcome];
-  const confusion = r.misunderstood ? ' "Just as you commanded."' : '';
   const flavor = quirkReportFlavor(c, r.reportedOutcome);
   const note = executed?.[r.reportedOutcome]?.reportLine;
   const finality = note ? ` ${fill(note, state, c, r.clanId)}` : '';
-  return `${c.name}: "We ${did}. ${how}."${confusion}${flavor}${deltaText(r.reportedEffects.resources)}${finality}`;
+  return `${c.name}: "We ${did}. ${how}."${confusion}${intentNote}${flavor}${deltaText(r.reportedEffects.resources)}${finality}`;
 }
 
 export function whisperText(speaker: Character, target: Character, memory?: Memory): string {

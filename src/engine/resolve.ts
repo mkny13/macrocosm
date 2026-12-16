@@ -11,7 +11,7 @@ import {
 } from '../content/index.ts';
 
 import { presenterOf } from './briefings.ts';
-import { byId, effectiveCompetence, OFFICE_DOMAIN } from './characters.ts';
+import { byId, effectiveCompetence, OFFICE_DOMAIN, reinOf } from './characters.ts';
 import { addRivalStrength, gatheringEffects, gatheringSuccessBonus } from './clans.ts';
 import { composedScalePct, scaleEffects } from './compose.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -20,6 +20,7 @@ import type {
   Character,
   Effects,
   GameState,
+  IntentId,
   Motivator,
   Outcome,
   Pending,
@@ -259,6 +260,7 @@ export function resolveOrder(
   delegate: Character,
   options?: OptionDef[],
   byRuler = true,
+  intent?: IntentId,
 ): Resolution {
   const briefing = getBriefing(pending.briefingId);
   const opts = options ?? pending.options ?? briefing.options;
@@ -277,10 +279,12 @@ export function resolveOrder(
   const scoutOpts = ordered.id.startsWith('scout:')
     ? opts.filter((o) => o.id !== ordered.id && o.id.startsWith('scout:'))
     : [];
+  const otherOpts = opts.filter((o) => o.id !== ordered.id);
+  const intentOpts = intent ? otherOpts.filter((o) => o.serves?.includes(intent)) : [];
   const executed = misunderstood
     ? scoutOpts.length > 0
       ? rng.pick(scoutOpts)!
-      : (rng.pick(opts.filter((o) => o.id !== ordered.id)) ?? ordered)
+      : (rng.pick(intentOpts.length > 0 ? intentOpts : otherOpts) ?? ordered)
     : ordered;
   const isExecPrimaryVacant = !state.characters.some(
     (c) => c.alive && c.office === executed.delegates[0],
@@ -298,6 +302,18 @@ export function resolveOrder(
   let outcome: Outcome =
     roll <= pe.success ? 'success' : roll <= pe.success + pe.partial ? 'partial' : 'failure';
   if (diverted) outcome = downgrade(outcome);
+  let adaptedToIntent = false;
+  if (intent && outcome === 'failure' && !diverted) {
+    const execComp = effectiveCompetence(delegate, executed.delegates, isExecPrimaryVacant);
+    const rein = reinOf(delegate);
+    if (execComp >= 60 && rein >= 60) {
+      const adaptChance = clamp(Math.floor((execComp + rein) / 4) - 20, 0, 30);
+      if (rng.chance(adaptChance)) {
+        outcome = 'partial';
+        adaptedToIntent = true;
+      }
+    }
+  }
   const scale = composedScalePct(pending);
   let trueFx: Effects = scaleEffects(executed[outcome], scale);
   if (briefing.id === 'clan-gathering') trueFx = gatheringEffects(state, trueFx);
@@ -418,5 +434,7 @@ export function resolveOrder(
     trueEffects: trueFx,
     reportedEffects: reportedFx,
     exposed: false,
+    ...(intent ? { intent } : {}),
+    ...(adaptedToIntent ? { adaptedToIntent: true as const } : {}),
   };
 }

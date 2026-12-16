@@ -7,7 +7,14 @@
 // the model may pull. Every lever builds an engine Action and runs it through `reduce`, so an
 // order the engine would refuse is refused. The player never sees the brief, only the performance.
 
-import { getBriefing, INSPECTIONS } from '../content/index.ts';
+import {
+  getBriefing,
+  getIntent,
+  INSPECTIONS,
+  INTENT_IDS,
+  type IntentId,
+  isIntentId,
+} from '../content/index.ts';
 import {
   type Action,
   briefHabitLine,
@@ -184,6 +191,8 @@ export interface FreeOrder {
   ventureId?: string;
   instructions: string;
   objection?: string;
+  /** Optional purpose the chief gave for this order (#417). */
+  intent?: IntentId;
   judged?: boolean;
 }
 
@@ -260,10 +269,13 @@ function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
       const order = state.orders.find((o) => o.instanceId === p.instanceId);
       const presenter = presenterOf(state, brief);
       const own = freeOrders.find((o) => o.matterId === p.instanceId && o.ownCourse && !o.judged);
+      const orderWhy = order?.intent
+        ? ` The chief's why: to ${getIntent(order.intent).label}.`
+        : '';
       const orderText = own
-        ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.`
+        ? ` The chief has settled it their own way: "${own.instructions}", entrusted to ${name(own.advisorId)}.${own.intent ? ` The chief's why: to ${getIntent(own.intent).label}.` : ''}`
         : order
-          ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state, undefined, p.clanId)}", entrusted to ${name(order.delegateId)}.`
+          ? ` Already ordered: "${fill(options.find((o) => o.id === order.optionId)?.label ?? order.optionId, state, undefined, p.clanId)}", entrusted to ${name(order.delegateId)}.${orderWhy}`
           : ' No word from the chief yet.';
       return [
         `- matter_id "${p.instanceId}", raised by ${presenter?.name ?? 'the council'}: ${fill(brief.title, state, undefined, p.clanId)}. ${fill(brief.body, state, presenter, p.clanId)}${orderText}`,
@@ -374,7 +386,7 @@ ${
         .filter((o) => o.turn === state.turn && !o.ownCourse && !o.judged)
         .map(
           (o) =>
-            `- ${state.characters.find((x) => x.id === o.advisorId)?.name ?? 'someone'}: "${o.instructions}"${o.objection ? ` (they objected: ${o.objection})` : ''}`,
+            `- ${state.characters.find((x) => x.id === o.advisorId)?.name ?? 'someone'}: "${o.instructions}"${o.intent ? ` (why: to ${getIntent(o.intent).label})` : ''}${o.objection ? ` (they objected: ${o.objection})` : ''}`,
         )
         .join('\n')}\n`
     : ''
@@ -540,6 +552,12 @@ export function audienceTools(
             description:
               'When the order is to scout one of the places listed under PLACES TO SCOUT, its place_id. One place per advisor.',
           },
+          intent: {
+            type: 'string',
+            enum: [...INTENT_IDS],
+            description:
+              'Optional why behind the order, only when the chief states a purpose: feed-band, keep-peace, show-strength, learn-more, keep-old-ways, or protect-people.',
+          },
         },
         required: ['advisor_id'],
       },
@@ -554,6 +572,14 @@ export function audienceTools(
           .trim()
           .slice(0, 240);
         const optionId = String(input.option_id ?? '');
+        const rawIntent = input.intent;
+        let intent: IntentId | undefined;
+        if (rawIntent !== undefined && rawIntent !== '') {
+          if (!isIntentId(rawIntent)) {
+            throw new Error(`Unknown intent: ${String(rawIntent)}`);
+          }
+          intent = rawIntent;
+        }
         if (instructions && !book) throw new Error('Only the matters at hand can be ordered here.');
         const sameMatter = (o: FreeOrder) =>
           !!instanceId && o.turn === s.turn && o.matterId === instanceId && !o.judged;
@@ -595,6 +621,7 @@ export function audienceTools(
             instructions,
             ...(objection ? { objection } : {}),
             ...(scoutPlaceId ? { scoutPlaceId } : {}),
+            ...(intent ? { intent } : {}),
           });
           onEvent(
             `${title}: settled your way, "${instructions}". ${c.name} will see to it${objection ? ', against their counsel' : ''}. Word of how it went comes at season's end.`,
@@ -623,7 +650,7 @@ export function audienceTools(
         if (p && brief) {
           const res = apply({
             type: 'order',
-            order: { instanceId, optionId, delegateId: c.id },
+            order: { instanceId, optionId, delegateId: c.id, ...(intent ? { intent } : {}) },
           });
           if (!res.ok) throw new Error('That is not one of the ways this matter can be handled.');
           // A known way now stands, so any earlier own-way settling of this matter is dropped.
@@ -648,6 +675,7 @@ export function audienceTools(
             instructions,
             ...(objection ? { objection } : {}),
             ...(scoutPlaceId ? { scoutPlaceId } : {}),
+            ...(intent ? { intent } : {}),
           });
           onEvent(
             `${c.name} takes your order: "${instructions}"${objection ? ' (against their counsel)' : ''}. Word of how it went comes at season's end.`,

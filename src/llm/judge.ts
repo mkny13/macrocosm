@@ -3,7 +3,7 @@
 // honesty and aims, their objection if they had one, and a roll of fortune from the page so
 // that outcomes do not lean on the model's taste for happy endings.
 
-import { getBriefing } from '../content/index.ts';
+import { getBriefing, getIntent } from '../content/index.ts';
 import {
   type Action,
   type Character,
@@ -110,9 +110,10 @@ export function buildJudgePrompt(
         : order.optionLabel
           ? `On a matter, the chief chose the course "${order.optionLabel}". The game resolves that course itself; judge ONLY what the chief's extra words add to it or change about it, not the course's own results.\n  `
           : '';
+    const why = order.intent ? `\n  The chief's why: to ${getIntent(order.intent).label}.` : '';
     return `- order_id "${order.id}"
   Given to: ${c ? advisorLine(state, c) : 'someone now gone'}
-  ${context}${scout}${load}The chief's words: "${order.instructions}"${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
+  ${context}${scout}${load}The chief's words: "${order.instructions}"${why}${order.objection ? `\n  The advisor objected: "${order.objection}". The chief insisted.` : ''}
   Fortune roll: ${fortune} of 100 (low is bad luck, high is good luck).`;
   });
   const caps = JUDGED_CAP;
@@ -135,6 +136,7 @@ HOW TO JUDGE
 - Skill and the fortune roll decide most of it. A skilled advisor with a fair roll usually succeeds; a clumsy one with a bad roll usually fails. A disloyal or plotting advisor may do the work badly on purpose or bend it to their own ends.
 - You are a good game master, not a dice machine. You may set the fortune roll aside when the story or the fun is better for it: a bold or clever plan that deserves to land, a fine moment, a long setup paying off, or the other way, a dramatic setback that makes a better tale than easy luck. Bend it rarely, in either direction, and never merely to spare the chief a loss. When you do, say why in "bent" (a few words); otherwise leave "bent" out. The limits below always hold.
 - An objection matters. If the advisor's warning was sound, the order is more likely to go wrong, and if it does they feel proven right. If the warning was only self-serving, it may succeed anyway, and they lose face.
+- When an order carries a why, weigh whether the way chosen and the advisor's objection serve that why, but an intent never makes the impossible possible and caps still hold.
 - Nothing comes from nothing. Rationing, waiting or care cannot add food; only hunting, gathering, trade or luck can. Count costs before gains.
 - Effects are small and concrete. Most orders move one or two numbers. Orders that settle a matter their own way have the limits given with them; for all others, never more than: food ${caps.food}, people ${caps.population}, fighters ${caps.warriors}, cohesion ${caps.cohesion}, knowledge ${caps.knowledge}, rival ${caps.rivalStrength}, and the advisor's loyalty, favor and power ${caps.delegate} each, up or down. Costs are real: hunting parties eat, raids bleed, demands sour moods. The game enforces these limits whatever you write.
 ${opts.recall ? '- If an order names a person, place, promise or past talk you cannot see here, look it up with the recall tool before judging. "nothing known" means the band knows nothing of it.\n' : ''}- remember (optional): one short sentence of lasting fact this outcome establishes that the game would not otherwise know (a new place found, a debt owed, a feud begun, a custom set). Leave it out when nothing lasting comes of it.

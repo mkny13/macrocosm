@@ -16,6 +16,16 @@ const motivator = z.enum([
   'power',
   'tradition',
 ]);
+export const intentIdSchema = z.enum([
+  'feed-band',
+  'keep-peace',
+  'show-strength',
+  'learn-more',
+  'keep-old-ways',
+  'protect-people',
+]);
+export type IntentId = z.infer<typeof intentIdSchema>;
+
 const resourceKey = z.enum(['food', 'population', 'warriors', 'cohesion', 'knowledge']);
 const pct = z.number().int().min(0).max(100);
 
@@ -106,6 +116,8 @@ export const optionSchema = z
     tempts: z.array(motivator).default([]),
     /** Motivators offended by carrying out this order (#418). */
     offends: z.array(motivator).default([]),
+    /** Purposes this option serves when the chief gives an intent (#417). */
+    serves: z.array(intentIdSchema).optional(),
     /** Optional condition for when this option is offered (#388). */
     when: conditionSchema.optional(),
     success: effectsSchema,

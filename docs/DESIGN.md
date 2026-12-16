@@ -75,7 +75,9 @@ screen, which doubles as the game's teaching moment.
 
 1. **Interpretation.** `understand = 30 + clarity×0.4 + competence×0.4` (5..98). Failing it means
    the delegate executes a _different_ option from the same briefing, and honestly reports it as
-   what you asked ("Just as you commanded."). The player can notice the mismatch.
+   what you asked ("Just as you commanded."). The player can notice the mismatch. When the order
+   carries an `intent` (a "why"), misunderstanding narrows to other options tagged `serves` that
+   intent when any exist, and the report names that why instead.
 2. **Motivator.** Each advisor is driven by a hidden motivator (duty, kin, faith, craft, recognition,
    glory, wealth, power, tradition), most of which are non-threatening. Duty and craft never divert orders
    for self-interest (0% diversion). For other motivators, if the option tempts their motivator, or their
@@ -86,9 +88,12 @@ screen, which doubles as the game's teaching moment.
 3. **Execution.** `success = 50 + competence − difficulty` (5..95), then 25% partial, else failure.
    Acting outside one's office costs competence (−10 if listed as able, −25 if not), but this penalty is
    waived if the advisor has a hidden talent matching the office. Successfully executing a talent task
-   reveals the talent to the player.
+   reveals the talent to the player. When an order carries an `intent`, is not diverted, and fails,
+   a competent (`effectiveCompetence >= 60`), loose-reined (`rein >= 60`) delegate may save it to
+   partial via disciplined initiative (`clamp(floor((effectiveCompetence + rein)/4) - 20, 0, 30)`%).
 4. **Report.** On a bad outcome they may lie and claim success:
    `(100−honesty)×0.6 + fear×0.4 − favor/5`, max 90%. Fear makes people lie; favor makes them honest.
+   Diverted delegates who lie can cite the stated `intent` as cover in their report.
 
 True effects change the world. Reported effects change what the leader believes. Delegation itself
 grants +2 power. Your impression of their skill follows what you were _told_.
@@ -516,10 +521,11 @@ them (a hidden value that moves with these signals and with their quirks: a prou
 more rope than you meant to give). This applies everywhere, including war (7.7): "tight" and
 "loose" describe how a commander has learned to read you, not a switch on the order.
 
-**Orders carry intent [planned, #417].** The chief may give an order a why (feed the band, keep
-the peace, show strength...). A misunderstanding then drifts toward that purpose, and a competent,
-loose-reined advisor may change a failing plan to serve it (mission command's disciplined
-initiative); a dishonest one may hide behind it.
+**Orders carry intent [built].** The chief may give an order a why (`feed-band`, `keep-peace`,
+`show-strength`, `learn-more`, `keep-old-ways`, `protect-people`). A misunderstanding then drifts
+toward options serving that purpose, and a competent, loose-reined advisor may change a failing
+plan to serve it (mission command's disciplined initiative); a dishonest one may hide behind it.
+See `docs/decisions/2026-12-09-order-intent.md`.
 
 **Strain [built].** Orders against an advisor's nature (the pious elder told to fell the
 sacred grove) build a hidden strain beside fatigue, eased by fitting orders and rest. High strain
