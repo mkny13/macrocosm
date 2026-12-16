@@ -17,6 +17,7 @@ import type { IconName } from '../icons.generated.ts';
 import { Agenda } from './Agenda.tsx';
 import { AttentionMeter } from './AttentionMeter.tsx';
 import { ClanList } from './ClanList.tsx';
+import { CustomsSection } from './CouncilPane.tsx';
 import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -99,6 +100,7 @@ export function CouncilChat({
         <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
         <ThreadList state={state} />
         <ClanList state={state} dispatch={dispatch} />
+        <CustomsSection state={state} dispatch={dispatch} />
         {groups.map((g) => {
           const folded = g.turn < state.turn - 1 && !open.has(g.turn);
           if (folded) {
