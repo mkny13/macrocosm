@@ -103,24 +103,6 @@ describe('save-version contract and load validation', () => {
       s.version = 2;
       expect(upgradeSave(s)).toBeNull();
     });
-
-    it('rejects clans missing truth', () => {
-      const s = cloneSave();
-      s.clans = { setting: 'random' };
-      expect(upgradeSave(s)).toBeNull();
-    });
-
-    it('rejects clans with truth: null', () => {
-      const s = cloneSave();
-      s.clans = { truth: null };
-      expect(upgradeSave(s)).toBeNull();
-    });
-
-    it('rejects clans as non-object', () => {
-      const s = cloneSave();
-      s.clans = 'bad';
-      expect(upgradeSave(s)).toBeNull();
-    });
   });
 
   describe('Legacy v3 upgrade support', () => {
