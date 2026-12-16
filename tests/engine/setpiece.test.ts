@@ -500,4 +500,117 @@ describe('engine set-piece triggering and progression', () => {
     }
     expect(sawLie).toBe(true);
   });
+
+  it('chief-led hunt with a dishonest huntmaster does not lie, exaggerate food, or misattribute log', () => {
+    let sawNonSuccess = false;
+    for (let seed = 1; seed <= 100; seed++) {
+      let s = newGame(seed);
+      s.turn = 1;
+      const hunter = s.characters.find((c) => c.office === 'huntmaster');
+      if (hunter) {
+        hunter.traits.honesty = 0;
+        hunter.fear = 80;
+      }
+      triggerSetPiece(s, Rng.fromSeed(seed));
+      s = reduce(s, { type: 'setPieceChoice', stepIndex: 0, optionId: 'gazelle' });
+      s = reduce(s, {
+        type: 'setPieceChoice',
+        stepIndex: 1,
+        optionId: 'ambush',
+        roleCharacterId: 'chief',
+      });
+
+      const res = s.setPiece?.resolution;
+      expect(res).toBeDefined();
+      if (res && res.outcome !== 'success') {
+        sawNonSuccess = true;
+      }
+      expect(res?.lied).toBe(false);
+      expect(res?.reportedEffects).toEqual(res?.trueEffects);
+      expect(
+        s.resolutions.find((r) => r.briefingId === 'the-great-hunt' && r.lied),
+      ).toBeUndefined();
+
+      const reportLog = s.log.find((l) => l.kind === 'report' && l.turn === 1);
+      expect(reportLog).toBeDefined();
+      expect(reportLog!.text).not.toContain('boasts:');
+      expect(reportLog!.characterId).toBeUndefined();
+    }
+    expect(sawNonSuccess).toBe(true);
+  });
+
+  it('non-huntmaster advisor-led hunt attributes any lie to the chosen delegate, never the huntmaster', () => {
+    let testedHonestDelegate = false;
+    let testedDishonestDelegate = false;
+
+    for (let seed = 1; seed <= 100; seed++) {
+      // 1. Honest non-huntmaster delegate must never lie even if huntmaster is dishonest
+      let sHonest = newGame(seed);
+      sHonest.turn = 1;
+      const hunter1 = sHonest.characters.find((c) => c.office === 'huntmaster');
+      const other1 = sHonest.characters.find((c) => c.office !== 'huntmaster' && c.alive);
+      if (hunter1 && other1) {
+        hunter1.traits.honesty = 0;
+        hunter1.fear = 80;
+        other1.traits.honesty = 100;
+        other1.fear = 0;
+        triggerSetPiece(sHonest, Rng.fromSeed(seed));
+        sHonest = reduce(sHonest, { type: 'setPieceChoice', stepIndex: 0, optionId: 'gazelle' });
+        sHonest = reduce(sHonest, {
+          type: 'setPieceChoice',
+          stepIndex: 1,
+          optionId: 'ambush',
+          roleCharacterId: other1.id,
+        });
+        const res1 = sHonest.setPiece?.resolution;
+        if (res1 && res1.outcome !== 'success') {
+          testedHonestDelegate = true;
+          expect(res1.lied).toBe(false);
+        }
+      }
+
+      // 2. Dishonest non-huntmaster delegate attributes lie, resolution, and boast to delegate
+      let sDishonest = newGame(seed);
+      sDishonest.turn = 1;
+      const hunter2 = sDishonest.characters.find((c) => c.office === 'huntmaster');
+      const other2 = sDishonest.characters.find((c) => c.office !== 'huntmaster' && c.alive);
+      if (hunter2 && other2) {
+        hunter2.traits.honesty = 100;
+        hunter2.fear = 0;
+        other2.traits.honesty = 0;
+        other2.fear = 80;
+        triggerSetPiece(sDishonest, Rng.fromSeed(seed));
+        sDishonest = reduce(sDishonest, {
+          type: 'setPieceChoice',
+          stepIndex: 0,
+          optionId: 'gazelle',
+        });
+        sDishonest = reduce(sDishonest, {
+          type: 'setPieceChoice',
+          stepIndex: 1,
+          optionId: 'ambush',
+          roleCharacterId: other2.id,
+        });
+        const res2 = sDishonest.setPiece?.resolution;
+        if (res2?.lied) {
+          testedDishonestDelegate = true;
+          const spRes = sDishonest.resolutions.find((r) => r.briefingId === 'the-great-hunt');
+          expect(spRes).toBeDefined();
+          expect(spRes?.delegateId).toBe(other2.id);
+          expect(spRes?.lied).toBe(true);
+
+          const reportLog = sDishonest.log.find((l) => l.kind === 'report' && l.turn === 1);
+          expect(reportLog).toBeDefined();
+          expect(reportLog!.characterId).toBe(other2.id);
+          expect(reportLog!.text).toContain(`${other2.name} boasts:`);
+          expect(reportLog!.text).not.toContain(`${hunter2.name} boasts:`);
+        }
+      }
+
+      if (testedHonestDelegate && testedDishonestDelegate) break;
+    }
+
+    expect(testedHonestDelegate).toBe(true);
+    expect(testedDishonestDelegate).toBe(true);
+  });
 });

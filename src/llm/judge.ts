@@ -260,7 +260,7 @@ function parleyEffects(
     unknown
   > | null;
   if (c && CLAN_KINDS.includes(c.kind as (typeof CLAN_KINDS)[number])) {
-    const about = c.id === undefined ? clanId : String(c.id);
+    const about = c.id === undefined || c.id === null ? clanId : String(c.id);
     const weight = Math.max(-PARLEY_CLAN_CAP, Math.min(PARLEY_CLAN_CAP, num(c.weight)));
     if (about === clanId && weight)
       out.clan = { kind: c.kind as (typeof CLAN_KINDS)[number], weight };
@@ -283,14 +283,17 @@ export function parseJudgement(
 ): JudgedAction[] {
   if (!Array.isArray(raw)) return [];
   const out: JudgedAction[] = [];
+  const seen = new Set<string>();
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const j = item as Record<string, unknown>;
     const order = orders.find((o) => o.id === j.order_id);
     if (!order) continue;
+    if (seen.has(order.id)) continue;
     const outcome = OUTCOMES.includes(j.outcome as Outcome) ? (j.outcome as Outcome) : 'failure';
     const report = typeof j.report === 'string' ? j.report.trim() : '';
     if (!report) continue;
+    seen.add(order.id);
     const bent = typeof j.bent === 'string' ? j.bent.trim() : '';
     const parley = parleyOf(state, order);
     const nearest = nearestOption(j, state, order);

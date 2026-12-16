@@ -56,6 +56,8 @@ export function meetCandidates(state: GameState, def: SetPieceDef): string[] {
     .filter((id) => {
       const t = state.clans.truth[id]!;
       return (
+        t.status !== 'joined' &&
+        t.status !== 'gone' &&
         state.clans.met.includes(id) &&
         nearBand(state, t.placeId) &&
         t.feeling >= rule.minFeeling &&

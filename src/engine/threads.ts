@@ -127,6 +127,7 @@ export function endThread(state: GameState, id: string, outcome: ThreadEnd): boo
   if (outcome === 'resolved' || outcome === 'faded') {
     if (!live) return false;
     t.status = outcome;
+    t.ended = state.turn;
     // Making it good with the clan is remembered: a gift of goodwill, scaled by the doctrine.
     if (t.clan && outcome === 'resolved')
       applyClanEffect(state, t.clan, { kind: 'gift', weight: 4 });
@@ -300,7 +301,6 @@ export function settleClanThread(state: GameState, id: string): boolean {
   applyResources(state.resources, { food: -CLAN_AMENDS_FOOD });
   applyResources(state.believed, { food: -CLAN_AMENDS_FOOD });
   if (!endThread(state, id, 'resolved')) return false;
-  t.ended = state.turn;
   log(state, 'court', `You sent word and meat to settle it: ${t.title}.`);
   return true;
 }
