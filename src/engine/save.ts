@@ -121,10 +121,22 @@ function migrateClans(raw: unknown): unknown {
 function migrateRival(raw: unknown): unknown {
   const g = raw as GameState | null;
   if (!g?.clans || g.clans.rivalId) return g;
+  // Guard against malformed clans or clans.truth (non-object, null, array)
+  const clans = g.clans;
+  if (
+    typeof clans !== 'object' ||
+    clans === null ||
+    Array.isArray(clans) ||
+    typeof clans.truth !== 'object' ||
+    clans.truth === null ||
+    Array.isArray(clans.truth)
+  ) {
+    return null;
+  }
   // Only saves from before #253 (fixed clans, no drawn identity) lack a rival by accident; a
   // newer save without one is a raider-free game (#273) and stays so.
-  if (Object.values(g.clans.truth).some((t) => t.identity)) return g;
-  const ids = Object.keys(g.clans.truth).sort();
+  if (Object.values(clans.truth).some((t) => t?.identity)) return g;
+  const ids = Object.keys(clans.truth).sort();
   g.clans.rivalId = g.clans.truth[LEGACY_RIVAL_ID] ? LEGACY_RIVAL_ID : (ids[0] ?? '');
   return g;
 }
