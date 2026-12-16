@@ -120,7 +120,7 @@ From `docs/research/2026-12-09-gameplay-design.md`. Independent of each other an
 - [ ] The council reads the chief: habits that make advisors speak up or fall silent (#413)
 
 - [ ] Judged orders: the dice set how well it went, the judge tells what it means (#415)
-- [ ] Customs: a ratchet of rites and taboos for the band (#416)
+- [x] Customs: a ratchet of rites and taboos for the band (#416)
 - [ ] Orders carry intent: a "why" advisors can adapt to (#417)
 - [ ] Strain: orders against an advisor's nature wear on them (#418)
 

@@ -407,6 +407,7 @@ Set piece engine mechanics (D-024, D-040):
   - **Strict information hiding:** The scene UI strictly consumes believed resources and perceived traits, never exposing true harvest numbers or hidden character traits.
 
 - **The trading meet (`trading-meet`, #237, decisions/2026-11-30-trading-meet.md):** a negotiation, not a one-shot briefing. A met clan nearby that feels tolerably toward you (and has not sat down with you in 4 seasons) sends envoys in spring or winter. You offer goods (food), a story or rite, or a promise (a remembered debt); the clan's counter comes from its true needs but reaches you through whoever reads the envoys beside you (an unskilled or dishonest speaker names the wrong needs; the huntmaster judges the price of goods). Then accept, push (up to 2 times, each may sour the clan) or walk away (small feeling cost). The result changes food or knowledge, the clan's feeling and memories, and adds a line to the season summary. Ending the season lapses an unfinished meet. Bots do not haggle.
+- **Customs (`customs`, #416, decisions/2026-12-09-customs.md) [built]:** nine rites and taboos in three paths of three (`ancestors`, `hunt`, `hearth`), each step opening a harsher custom (creeping normality). Adopting a custom costs attention (at most one per season), shifts the voices of the people, and splits the council along motivators (favor for those who approve, grudge memories for those offended). Adopted customs apply seasonal upkeep until revoked, and revoking one costs cohesion and sours the voices that held it dear. The council panel's Customs section shows adopted customs and each path's next step in words, with revoke behind confirmation.
 
 Rules that hold for every domain:
 
@@ -430,7 +431,6 @@ Working proposals for each domain's shape [open, see ROADMAP open questions]:
 | Trade | Offer and counter-offer with another clan's envoy, routes that build an economy over time | Catan, Dominion |
 | Exploration and migration | Supplies, pace and route against hazards; scouts' reports | Oregon Trail |
 | Diplomacy | Promises and reputation; a word given binds future choices | |
-| Faith and culture | Which stories, rites and taboos to uphold; they move the voices of the people. **Planned (#416, Mike 2026-12-09):** customs in short paths, each opening a stronger next one (creeping normality) | Frostpunk's book of laws |
 | Discovery | Back or bury an advisor's pitch; a wager on uncertain payoff | Civ tech, Shadowrun runs |
 
 Borrowing: mechanics and structures from other games and books are welcome (Mike: "this is a
