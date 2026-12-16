@@ -10,7 +10,7 @@ import {
 import { Rng } from '../../src/engine/rng.ts';
 
 describe('Correctness scan 1/4: engine turn loop, dice and seasons (#427)', () => {
-  it.fails('settledOnlyByOptions and applyJudged should refuse settling a clan-join-request matter via own-way judged order (#514)', () => {
+  it('settledOnlyByOptions and applyJudged should refuse settling a clan-join-request matter via own-way judged order (#514)', () => {
     const state = newGame(42, { clanCount: 2 });
     const clanId = Object.keys(state.clans.truth)[0]!;
     state.pending.push({
