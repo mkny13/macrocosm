@@ -685,3 +685,35 @@ export const counselLineSchema = z
 export type CounselWhenDef = z.infer<typeof counselWhenSchema>;
 export type CounselLineDef = z.infer<typeof counselLineSchema>;
 export type CounselLineInput = z.input<typeof counselLineSchema>;
+
+export const customPathSchema = z.enum(['ancestors', 'hunt', 'hearth']);
+export type CustomPath = z.infer<typeof customPathSchema>;
+
+export const customSchema = z
+  .object({
+    id: z.string().min(1),
+    path: customPathSchema,
+    title: z.string().min(1),
+    text: z.string().min(1),
+    requires: z.string().min(1).optional(),
+    minTurn: z.number().int().min(0).optional(),
+    upkeep: z.partialRecord(resourceKey, z.number().int()),
+    voices: z
+      .object({
+        elders: z.number().int().optional(),
+        'young-hunters': z.number().int().optional(),
+        mothers: z.number().int().optional(),
+      })
+      .strict(),
+    approves: z.array(motivator),
+    offends: z.array(motivator),
+    revoke: z
+      .object({
+        cohesion: z.number().int().max(-1),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type CustomDef = z.infer<typeof customSchema>;
+export type CustomInput = z.input<typeof customSchema>;

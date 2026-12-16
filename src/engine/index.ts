@@ -105,6 +105,7 @@ export {
   fightOdds,
   isCoupLoss,
 } from './crisis.ts';
+export { adoptCustom, applyCustomsUpkeep, canAdoptCustom, revokeCustom } from './customs.ts';
 export { describeMemories, describeQuirks, dossierOf } from './dossier.ts';
 export {
   matchesEnvironmentCondition,
@@ -256,4 +257,5 @@ export { clanMeetRng, MAX_PUSHES, meetCandidates } from './trading.ts';
 export { coupPlotterId, hindsightTrail, type TrailClue, type TrailClueKind } from './trail.ts';
 export type * from './types.ts';
 export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';
+export { MOOD_MAX, MOOD_MIN } from './voices.ts';
 export { canWageWar, startWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID, warRng } from './war.ts';
