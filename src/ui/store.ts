@@ -39,10 +39,22 @@ export function loadSave(): GameState | null {
   }
 }
 
-function writeSave(s: GameState | null): void {
+function shouldWriteSave(s: GameState): boolean {
+  const existing = loadSave();
+  if (!existing) return true;
+  if (existing.seed !== s.seed) return false;
+  return s.turn >= existing.turn;
+}
+
+function writeSave(s: GameState | null, force = false): void {
   try {
-    if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s));
-    else localStorage.removeItem(SAVE_KEY);
+    if (force) {
+      if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+      else localStorage.removeItem(SAVE_KEY);
+      return;
+    }
+    if (!s || !shouldWriteSave(s)) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   } catch {
     // Storage can be unavailable (private mode, previews). The game still plays.
   }
@@ -91,6 +103,18 @@ export function useGame() {
   // talk memory (#205). Outside reduce: talkMemory is read only by the talk and the judge. Also
   // catches up on load if the page closed before the summary landed.
   const rememberedTurn = useRef<number | null>(null);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== SAVE_KEY && e.key !== null) return;
+      const next = loadSave();
+      setState((prev) => {
+        if (prev?.seed !== next?.seed) rememberedTurn.current = null;
+        return next;
+      });
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the season changes
   useEffect(() => {
     if (!state || state.turn < 1 || rememberedTurn.current === state.turn) return;
@@ -118,10 +142,12 @@ export function useGame() {
     // A reused seed must not inherit the last game's talk as memory (#205).
     clearTranscripts(s.seed);
     rememberedTurn.current = null;
+    writeSave(s, true);
     setState(s);
   }, []);
   const quit = useCallback(() => {
     rememberedTurn.current = null;
+    writeSave(null, true);
     setState(null);
   }, []);
   return { state, dispatch, start, quit };
