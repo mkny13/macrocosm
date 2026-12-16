@@ -29,4 +29,16 @@ describe('Correctness scan: save loading (#502)', () => {
     expect(s.rng).toHaveLength(4);
     expect(upgradeSave(s)).not.toBeNull();
   });
+
+  it('upgradeSave should return null instead of throwing TypeError when characters contains null', () => {
+    const s = cloneSave();
+    s.characters = [null];
+    expect(upgradeSave(s)).toBeNull();
+  });
+
+  it('upgradeSave should return null instead of throwing TypeError when characters contains undefined', () => {
+    const s = cloneSave();
+    s.characters = [undefined];
+    expect(upgradeSave(s)).toBeNull();
+  });
 });
