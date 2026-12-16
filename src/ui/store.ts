@@ -117,8 +117,12 @@ export function useGame() {
     const s = newGame(seed ?? randomSeed(), Object.keys(opts).length ? opts : undefined);
     // A reused seed must not inherit the last game's talk as memory (#205).
     clearTranscripts(s.seed);
+    rememberedTurn.current = null;
     setState(s);
   }, []);
-  const quit = useCallback(() => setState(null), []);
+  const quit = useCallback(() => {
+    rememberedTurn.current = null;
+    setState(null);
+  }, []);
   return { state, dispatch, start, quit };
 }
