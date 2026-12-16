@@ -13,6 +13,7 @@ import {
   ROAD_FOOD_COST,
   reduce,
   travelSeasons,
+  updatePlaceDepletion,
 } from '../../src/engine/index.ts';
 import type { Action } from '../../src/engine/types.ts';
 
@@ -447,6 +448,26 @@ describe('migration engine', () => {
 
     // Previous place game should recover
     expect(state.world.places[startPlace]!.traits.game).toBe(GAME_FLOOR + 3 * GAME_RECOVERY_RATE);
+  });
+
+  it('updatePlaceDepletion does not raise game above baseGame at places starting below GAME_FLOOR', () => {
+    const state = newGame(509);
+    state.world.here = 'salt-flats';
+    state.world.travel = undefined;
+    const place = state.world.places['salt-flats']!;
+    const baseGame = place.baseGame ?? place.traits.game;
+    expect(baseGame).toBeLessThan(GAME_FLOOR);
+    state.world.believed['salt-flats'] = {
+      id: 'salt-flats',
+      name: place.name,
+      kind: place.kind,
+      traits: { ...place.traits },
+    };
+
+    updatePlaceDepletion(state);
+
+    expect(place.traits.game).toBeLessThanOrEqual(baseGame);
+    expect(state.world.believed['salt-flats']!.traits.game).toBeLessThanOrEqual(baseGame);
   });
 
   it('property: same seed + same actions gives the same hashState', () => {
