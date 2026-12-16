@@ -12,6 +12,7 @@ import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefi
 import { assignRivals, byId, living, makeCharacter, makeName, nudgeRein } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
 import { answerCrisis } from './crisis.ts';
+import { adoptCustom, revokeCustom } from './customs.ts';
 import { recordPraiseHabit, recordRebukeHabit } from './habits.ts';
 import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
@@ -416,6 +417,12 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       state.standing = state.standing.filter((o) => o.id !== action.id);
       break;
     }
+    case 'adoptCustom':
+      if (!adoptCustom(state, action.id)) return false;
+      break;
+    case 'revokeCustom':
+      if (!revokeCustom(state, action.id)) return false;
+      break;
   }
   return true;
 }

@@ -24,9 +24,11 @@ import {
   type ClanDef,
   type ClanPools,
   type CounselLineDef,
+  type CustomDef,
   clanDefSchema,
   clanPoolsSchema,
   counselLineSchema,
+  customSchema,
   type EnvironmentEventDef,
   environmentEventSchema,
   type FactorDef,
@@ -54,6 +56,7 @@ import { RAW_SET_PIECES } from './setpieces.ts';
 import { TRIBAL_STANDING } from './standing.ts';
 import { SUCCESSION_BRIEFING } from './succession.ts';
 import { CLAN_JOIN_REQUEST } from './tribal/briefings-clans.ts';
+import { RAW_CUSTOMS } from './tribal/customs.ts';
 import {
   ROAD_BRIEFINGS,
   TRIBAL_ARRIVALS,
@@ -111,6 +114,7 @@ export const INSPECTION_CONFIG = inspectionRulesSchema.parse(INSPECTION_RULES);
 export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
   setPieceDefSchema.parse(sp),
 );
+export const CUSTOMS: readonly CustomDef[] = RAW_CUSTOMS.map((c) => customSchema.parse(c));
 
 export { CLAN_SLOT_IDS } from './clans.ts';
 export * from './crisis.ts';
@@ -148,6 +152,7 @@ const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
 const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
 const standingDirectiveIndex = new Map(STANDING_DIRECTIVES.map((s) => [s.id, s]));
 const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
+const customIndex = new Map(CUSTOMS.map((c) => [c.id, c]));
 
 export const HABIT_CLUES: HabitCluesDef = habitCluesSchema.parse(RAW_HABIT_CLUES);
 
@@ -226,6 +231,12 @@ export function getSetPiece(id: string): SetPieceDef {
   return s;
 }
 
+export function getCustom(id: string): CustomDef {
+  const c = customIndex.get(id);
+  if (!c) throw new Error(`Unknown custom ${id}`);
+  return c;
+}
+
 export type {
   AdvisorGreetingBeat,
   ArrivalDef,
@@ -238,6 +249,9 @@ export type {
   CounselLineDef,
   CounselLineInput,
   CounselWhenDef,
+  CustomDef,
+  CustomInput,
+  CustomPath,
   EnvironmentConditionDef,
   EnvironmentEffectsDef,
   EnvironmentEventDef,

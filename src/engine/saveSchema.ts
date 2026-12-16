@@ -546,4 +546,6 @@ export const gameStateSchema = z.object({
       executed: z.array(z.enum(['hold', 'feint', 'strike'])).optional(),
     })
     .optional(),
+  customs: z.array(z.string()).optional(),
+  lastCustomTurn: z.number().int().optional(),
 });

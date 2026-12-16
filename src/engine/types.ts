@@ -634,7 +634,7 @@ export interface GameState {
   inspectedAt?: Partial<Record<InspectTarget, number>>;
   /** The hunters the chief saw ride out this season; they come home when it turns (#295). */
   huntParty?: { leaderId: string; turn: number };
-  /** Active or most recent war expedition (#393). */
+  /** Turn of the most recent war expedition (#393). */
   war?: {
     clanId: string;
     objective: WarObjective;
@@ -644,6 +644,10 @@ export interface GameState {
     /** What the war party actually did at each posture call, seen by the chief on its return (#394). */
     executed?: WarPosture[];
   };
+  /** Adopted customs (#416, #431). Absent until the first custom is adopted. */
+  customs?: string[];
+  /** Turn of the most recent custom adoption (at most one per season). Absent until first adoption. */
+  lastCustomTurn?: number;
 }
 
 export type WarObjective = 'raid' | 'grounds' | 'break';
@@ -790,6 +794,8 @@ export type Action =
   | { type: 'appoint'; instanceId: string; candidateId: string }
   | { type: 'issueStanding'; directiveId: string; holderId: string; target?: string }
   | { type: 'revokeStanding'; id: string }
+  | { type: 'adoptCustom'; id: string }
+  | { type: 'revokeCustom'; id: string }
   | { type: 'setPieceChoice'; stepIndex: number; optionId: string; roleCharacterId?: string }
   | JudgedAction;
 

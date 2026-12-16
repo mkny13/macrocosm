@@ -26,6 +26,7 @@ import {
 } from './clans.ts';
 import { court } from './court.ts';
 import { crisisPending } from './crisis.ts';
+import { applyCustomsUpkeep } from './customs.ts';
 import { resolveEnvironment } from './environment.ts';
 import { accruePractice, organicDiscoveries } from './growth.ts';
 import { decayHabits, recordOrderHabit } from './habits.ts';
@@ -80,6 +81,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   accruePractice(state);
   organicDiscoveries(state);
   upkeep(state, rng);
+  applyCustomsUpkeep(state);
 
   updatePlaceDepletion(state);
   processTravel(state, rng);
