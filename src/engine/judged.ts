@@ -65,9 +65,10 @@ export function matterLimits(options: readonly OptionDef[]): JudgedLimits {
   return lim;
 }
 
-/** Matters whose options drive the engine's own machinery (moving camp, scouting, offices). */
+/** Matters whose options drive the engine's own machinery (moving camp, scouting, offices,
+ * and clan join/refuse decisions via `handleJoinRequest`). */
 export function settledOnlyByOptions(b: BriefingDef): boolean {
-  return b.routeOptions || b.scoutOptions || b.appointment;
+  return b.routeOptions || b.scoutOptions || b.appointment || Boolean(b.joinRequest);
 }
 
 export function capJudged(fx: JudgedEffects, lim: JudgedLimits = JUDGED_CAP): Effects {
