@@ -42,7 +42,9 @@ function migrateV3Defaults(raw: unknown): unknown {
   if (!Array.isArray(g.characters)) return null;
 
   const validBase = g.characters.every(
-    (c) =>
+    (c): c is Character =>
+      c !== null &&
+      typeof c === 'object' &&
       Number.isFinite(c.load) &&
       Number.isFinite(c.fatigue) &&
       Number.isFinite(c.capacity) &&
