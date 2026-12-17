@@ -192,4 +192,28 @@ describe('composeMatters', () => {
     expect(actions).toHaveLength(2);
     expect(actions.every((a) => a.type === 'setMatterText')).toBe(true);
   });
+
+  it('formats current turn and lastSettled turn with Sowing/Harvest in chiefdom era', () => {
+    const s = newGame(7, { start: 'settling' });
+    const since = s.settlement!.sinceTurn; // turn 16 -> Sowing of year 5
+    s.turn = since + 1; // turn 17 -> Harvest of year 5
+    const seed = newGame(7).pending[0]!;
+    s.pending = [
+      {
+        ...seed,
+        composed: {
+          seedId: seed.briefingId,
+          factors: [{ id: 'band-hungry' }],
+          lastSettled: {
+            turn: since,
+            how: getBriefing(seed.briefingId).options[0]!.id,
+            by: s.characters[0]!.id,
+          },
+        },
+      },
+    ];
+    const prompt = buildComposePrompt(s);
+    expect(prompt).toContain('It is Harvest of year 5.');
+    expect(prompt).toContain('Sowing of year 5 the chief settled this way');
+  });
 });

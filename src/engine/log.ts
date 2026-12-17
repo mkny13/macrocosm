@@ -45,6 +45,12 @@ export function isHarvestBeat(s: CalendarState): boolean {
   return b === null ? seasonOf(s.turn) === 3 : b % 2 === 1;
 }
 
+/** "Sowing of year 5" (settled) or "Spring of year 1" (tribal), for `turn` (default `s.turn`). */
+export function turnLabel(s: CalendarState, turn = s.turn): string {
+  const at = turn === s.turn ? s : { ...s, turn };
+  return `${beatName(at)} of year ${yearOfState(at)}`;
+}
+
 export function log(
   state: GameState,
   kind: LogKind,

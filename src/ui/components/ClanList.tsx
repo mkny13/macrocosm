@@ -7,9 +7,7 @@ import {
   getNeighbors,
   officeTitle,
   PARLEY_COOLDOWN,
-  SEASONS,
-  seasonOf,
-  yearOf,
+  turnLabel,
 } from '../../engine/index.ts';
 import type { GameState, WarObjective } from '../../engine/types.ts';
 import { clanAge, REMEMBERED_WORDS, sizeWords } from '../clanView.ts';
@@ -18,8 +16,8 @@ import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import './ClanList.css';
 
-function seasonYear(turn: number): string {
-  return `${SEASONS[seasonOf(turn)] ?? 'Spring'} of year ${yearOf(turn)}`;
+function seasonYear(state: Pick<GameState, 'era' | 'settlement'>, turn: number): string {
+  return turnLabel({ ...state, turn });
 }
 
 /** Met clans as the chief has heard of them (#235). Reads `clans.believed` only. */
@@ -73,7 +71,7 @@ export function ClanList({
                     {sizeWords(b.sizeGuess)}, {b.mood ?? 'mood unknown'}
                   </span>
                   <span className="clan-heard muted">
-                    Last heard {seasonYear(b.lastHeard)}, from {by}
+                    Last heard {seasonYear(state, b.lastHeard)}, from {by}
                   </span>
                 </button>
                 {canMeet && dispatch && (
@@ -101,7 +99,7 @@ export function ClanList({
                   {remembered.length ? (
                     remembered.map((r) => (
                       <li key={`${r.kind}-${r.turn}`}>
-                        {REMEMBERED_WORDS[r.kind] ?? r.kind} in {seasonYear(r.turn)}
+                        {REMEMBERED_WORDS[r.kind] ?? r.kind} in {seasonYear(state, r.turn)}
                       </li>
                     ))
                   ) : (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getStandingDirective, STANDING_DIRECTIVES } from '../../content/index.ts';
 import {
   type Action,
+  beatName,
   type Character,
   clanIdentity,
   clanName,
@@ -13,11 +14,13 @@ import {
   MOTIVATOR_HINT,
   OFFICE_TITLE,
   officeTitle,
-  SEASONS,
-  seasonOf,
   type Treatment,
-  yearOf,
+  yearOfState,
 } from '../../engine/index.ts';
+
+const shortDate = (state: GameState, turn: number) =>
+  `${beatName({ ...state, turn })} y${yearOfState({ ...state, turn })}`;
+
 import { hasModel } from '../../llm/sample.ts';
 import { competenceWord } from './CouncilChat.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -296,7 +299,7 @@ export function AdvisorDossier({
                           )}
                         </span>
                         <span className="standing-order-since muted small">
-                          Since {SEASONS[seasonOf(order.since)]} y{yearOf(order.since)}
+                          Since {shortDate(state, order.since)}
                         </span>
                       </div>
                       <button
@@ -438,9 +441,7 @@ export function AdvisorDossier({
             <ul className="memory">
               {c.memories.map((m) => (
                 <li key={m.id}>
-                  <span className="kind">
-                    {SEASONS[seasonOf(m.turn)]} y{yearOf(m.turn)}
-                  </span>
+                  <span className="kind">{shortDate(state, m.turn)}</span>
                   <span className="entry-text">{m.summary}</span>
                 </li>
               ))}
@@ -458,9 +459,7 @@ export function AdvisorDossier({
                 <ul className="memory">
                   {entries.map((entry) => (
                     <li key={`${entry.turn}-${entry.kind ?? ''}-${entry.text}`}>
-                      <span className="kind">
-                        {SEASONS[seasonOf(entry.turn)]} y{yearOf(entry.turn)}
-                      </span>
+                      <span className="kind">{shortDate(state, entry.turn)}</span>
                       <span className="entry-text">{entry.text}</span>
                     </li>
                   ))}

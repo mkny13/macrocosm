@@ -30,13 +30,12 @@ import {
   OFFICE_TITLE,
   officeTitle,
   presenterOf,
-  SEASONS,
-  seasonOf,
   settledOnlyByOptions,
   THREAD_SIZE_MAX,
   THREAD_SIZE_MIN,
+  turnLabel,
   VENTURES_ACTIVE,
-  yearOf,
+  yearOfState,
 } from '../engine/index.ts';
 import { memoryBriefSection } from '../engine/memory.ts';
 import { voiceMarks } from '../engine/voices.ts';
@@ -49,7 +48,7 @@ import { threadsText } from './threadMatter.ts';
 const level = (v: number, words: [string, string, string, string]) =>
   v < 30 ? words[0] : v < 50 ? words[1] : v < 70 ? words[2] : words[3];
 
-const when = (turn: number) => `${SEASONS[seasonOf(turn)]} of year ${yearOf(turn)}`;
+const when = turnLabel;
 
 function candorRule(c: Character): string {
   const h = c.traits.honesty;
@@ -84,7 +83,7 @@ function secrets(state: GameState, c: Character): string[] {
     try {
       title = fill(getBriefing(r.briefingId).title, state);
     } catch {}
-    const at = when(r.turn);
+    const at = when(state, r.turn);
     if (r.diverted)
       out.push(
         `${at}, "${title}": the chief ordered "${optionLabel(state, r.briefingId, r.orderedOptionId)}" but you did "${optionLabel(state, r.briefingId, r.executedOptionId)}" instead.`,
@@ -160,11 +159,11 @@ function characterSheet(state: GameState, c: Character, said: SampleMessage[] = 
   const history = [...d.reports, ...d.treatments, ...d.exposures, ...d.whispers]
     .sort((x, y) => y.turn - x.turn)
     .slice(0, 6)
-    .map((e) => `  - ${when(e.turn)}: ${e.text}`);
+    .map((e) => `  - ${when(state, e.turn)}: ${e.text}`);
   const hidden = secrets(state, c);
   const strainLine = describeStrain(c);
   return `### ${c.name}, the ${officeTitle(c.office)} (advisor_id "${c.id}")
-- On the council since year ${yearOf(c.since)}.
+- On the council since year ${yearOfState({ ...state, turn: c.since })}.
 - VOICE (keep it in every line they speak): ${voiceOf(state, c, { habit })}${avoid.length ? `\n- Avoid these overused phrases and images this turn (you used them in your last lines): ${avoid.map((x) => `"${x}"`).join(', ')}.` : ''}
 - What drives them (hidden; let it show through what they care about, never name it): ${m.name}. ${m.description}. Others see them as someone who ${m.hint}.
 - Skill: ${level(t.competence, ['clumsy at their work', 'ordinary at their work', 'capable', 'gifted'])}. Loyalty to the chief: ${level(t.loyalty, ['none to speak of', 'thin', 'real', 'deep'])}. Ambition: ${level(t.ambition, ['content', 'modest', 'ambitious', 'hungry for more'])}.
@@ -241,7 +240,7 @@ function venturesText(state: GameState): string {
   return list
     .map(
       (v) =>
-        `- venture_id "${v.id}": ${v.title}, held by ${name(v.holderId)} since ${when(v.since)}. Goal: ${v.goal}. ${v.status === 'active' ? `Truly ${progressWords(v.progress)}.` : end[v.status]}`,
+        `- venture_id "${v.id}": ${v.title}, held by ${name(v.holderId)} since ${when(state, v.since)}. Goal: ${v.goal}. ${v.status === 'active' ? `Truly ${progressWords(v.progress)}.` : end[v.status]}`,
     )
     .join('\n');
 }
@@ -316,7 +315,7 @@ function clansText(state: GameState): string {
       ? (state.world.believed[b.placeId]?.name ?? 'somewhere near')
       : 'unknown';
     return [
-      `- ${def.name} (chief ${def.chief.name}): as ${by} told it in ${when(b.lastHeard)}, ${b.mood ?? 'unknown'} toward the band, about ${b.sizeGuess ?? '?'} people, camped at ${where}.`,
+      `- ${def.name} (chief ${def.chief.name}): as ${by} told it in ${when(state, b.lastHeard)}, ${b.mood ?? 'unknown'} toward the band, about ${b.sizeGuess ?? '?'} people, camped at ${where}.`,
     ];
   });
   return lines.length ? lines.join('\n') : '- None met yet.';
@@ -326,7 +325,7 @@ function clansText(state: GameState): string {
 function peopleText(state: GameState): string {
   const lines = voiceMarks(state).map(
     (m) =>
-      `- ${m.name}: the chief believes they are ${m.words}.${m.claim ? ` ${m.claim.advisorName} last spoke for ${m.name} (${when(m.claim.season)}) and called them ${m.claim.words}.` : ''}`,
+      `- ${m.name}: the chief believes they are ${m.words}.${m.claim ? ` ${m.claim.advisorName} last spoke for ${m.name} (${when(state, m.claim.season)}) and called them ${m.claim.words}.` : ''}`,
   );
   return lines.length ? lines.join('\n') : '- Nothing known.';
 }
@@ -334,7 +333,7 @@ function peopleText(state: GameState): string {
 function chronicleText(state: GameState): string {
   const entries = state.chronicle ?? [];
   if (!entries.length) return '- Nothing yet.';
-  return entries.map((e) => `- ${when(e.turn)}: ${e.text}`).join('\n');
+  return entries.map((e) => `- ${when(state, e.turn)}: ${e.text}`).join('\n');
 }
 
 /** At a parley the other chief speaks too, under their own marker, and the speaker translates. */
@@ -373,7 +372,7 @@ export function buildBrief(
   return `You are about to voice ${one ? 'one character' : 'several characters'} in a strategy game, talking with the player, who is the chief. ${one ? 'It is a private audience.' : "It is a gathering of the council at the chief's fire."} Read the whole brief; the player never sees it.
 
 THE WORLD
-About 12,000 years ago, in the Levant. ${state.tribeName} is a band of foragers. No metal, no writing, no farming yet, no horses, no money. It is ${when(state.turn)} of ${state.leaderName}'s rule. ${travel}
+About 12,000 years ago, in the Levant. ${state.tribeName} is a band of foragers. No metal, no writing, no farming yet, no horses, no money. It is ${when(state, state.turn)} of ${state.leaderName}'s rule. ${travel}
 
 WHAT IS REALLY SO (the advisors live in the camp and know roughly)
 Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.cohesion} of 100. The chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion}. Speak of these in rough, human terms ("stores for a moon", "a dozen spears"), never as exact figures.
