@@ -1,16 +1,8 @@
 import type { ReactNode } from 'react';
 import { type GameState, officeTitle } from '../../engine/index.ts';
+import { pendingMattersOf } from '../components/AdvisorChannel.tsx';
 import { Portrait } from '../components/Portrait.tsx';
 import { councilBadgeCount, PhoneStage, type StageTab, useStageTab } from './Shell.tsx';
-
-function pendingCountFor(state: GameState, advisorId: string): number {
-  return state.pending.filter(
-    (p) =>
-      p.presenterId === advisorId &&
-      !p.candidates &&
-      !state.orders.some((o) => o.instanceId === p.instanceId),
-  ).length;
-}
 
 function HallSeats({
   state,
@@ -30,7 +22,7 @@ function HallSeats({
       </div>
       <div className="hall-seats-list">
         {council.map((c) => {
-          const waiting = pendingCountFor(state, c.id);
+          const waiting = pendingMattersOf(state, c.id).length;
           const isSelected = selectedId === c.id;
           return (
             <button
