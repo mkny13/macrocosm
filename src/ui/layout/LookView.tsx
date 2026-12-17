@@ -29,6 +29,7 @@ export function LookView({
   scenes,
   map,
   top,
+  initialWhich = 'scene',
   onClose,
 }: {
   stage: Stage;
@@ -36,9 +37,10 @@ export function LookView({
   map: ReactNode;
   /** Distance in px from the top of the shell to just under the status bar. */
   top: number;
+  initialWhich?: 'scene' | 'map';
   onClose: () => void;
 }) {
-  const [which, setWhich] = useState<'scene' | 'map'>('scene');
+  const [which, setWhich] = useState<'scene' | 'map'>(initialWhich);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const ownsEntry = useRef(false);

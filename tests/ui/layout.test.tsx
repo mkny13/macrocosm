@@ -120,6 +120,16 @@ describe('Look control', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByTestId('advisor')).toBeTruthy();
   });
+
+  it('opens Look to the Map when the phone Map tab is active', () => {
+    setup(true);
+    const nav = screen.getByRole('tablist', { name: /sections/i });
+    fireEvent.click(within(nav).getByRole('tab', { name: /map/i }));
+    fireEvent.click(screen.getByRole('button', { name: /look/i }));
+    const look = screen.getByTestId('look-view');
+    expect(look.querySelector('.map-of-reports')).not.toBeNull();
+    expect(look.querySelector('.scene')).toBeNull();
+  });
 });
 
 describe('phone tabs during a season replay (#295)', () => {

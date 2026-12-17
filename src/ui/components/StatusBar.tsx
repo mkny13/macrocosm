@@ -10,6 +10,10 @@ const SEASON_ICON: IconName[] = ['sprout', 'sun', 'falling-leaf', 'snowflake-1']
 
 const ATTRIBUTION = ' As reported by your council (as you were told), not what you see.';
 
+function shortSeason(name: string): string {
+  return name.charAt(0).toUpperCase() + name.slice(1, 3);
+}
+
 function voiceTip(m: VoiceMark): string {
   const said = m.claim
     ? `${m.claim.advisorName} last spoke for ${m.name}, and called them ${m.claim.words}.`
@@ -46,14 +50,16 @@ export function StatusBar({
         <Tip content={`Current camp: ${hereName}. The band's home fire.${ATTRIBUTION}`}>
           <span className="chip location">
             {!phone && <Icon name="campfire" size={16} />}
-            {hereName}
+            <span className="location-label">{hereName}</span>
           </span>
         </Tip>
       ) : (
         <Tip content={`On the road to ${destName}. Traveling; ${seasonsLabel}.${ATTRIBUTION}`}>
           <span className="chip location on-road">
             {!phone && <Icon name="meeple" size={16} />}
-            {phone ? destName : `On the road: ${destName} (${seasonsLabel})`}
+            <span className="location-label">
+              {phone ? destName : `On the road: ${destName} (${seasonsLabel})`}
+            </span>
           </span>
         </Tip>
       )}
@@ -61,8 +67,10 @@ export function StatusBar({
         content={`${SEASONS[season]}, year ${yearOf(state.turn)}. The season governs what grows and what the band needs.${ATTRIBUTION}`}
       >
         <span className="chip season">
-          <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} /> {SEASONS[season]}, year{' '}
-          {yearOf(state.turn)}
+          <Icon name={SEASON_ICON[season] ?? 'sun'} size={16} />{' '}
+          {phone
+            ? `${shortSeason(SEASONS[season] ?? 'Spring')} Y${yearOf(state.turn)}`
+            : `${SEASONS[season]}, year ${yearOf(state.turn)}`}
         </span>
       </Tip>
       {state.chief && (

@@ -4,8 +4,9 @@ import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
 import type { AwayParty, Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
 import { type ClanMark, clanAge } from '../clanView.ts';
 import type { IconName } from '../icons.generated.ts';
+import { useElementSize } from '../useElementSize.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
-import { computeMapLayout, DEFAULT_MAP_SIZE, type MapSize, PLACE_COORDS } from './mapLayout.ts';
+import { computeMapLayout, DEFAULT_MAP_SIZE, PLACE_COORDS } from './mapLayout.ts';
 import './MapOfReports.css';
 
 export { PLACE_COORDS };
@@ -149,24 +150,12 @@ export function MapOfReports({
 }: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<MapSize>(DEFAULT_MAP_SIZE);
+  const size = useElementSize(wrapRef, DEFAULT_MAP_SIZE);
 
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = () => {
-      const w = Math.round(el.clientWidth);
-      const h = Math.round(el.clientHeight);
-      if (w > 0 && h > 0)
-        setSize((s) => (s.width === w && s.height === h ? s : { width: w, height: h }));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const layout = useMemo(() => computeMapLayout(believed, here, size), [believed, here, size]);
+  const layout = useMemo(
+    () => computeMapLayout(believed, here, size, clans ?? []),
+    [believed, here, size, clans],
+  );
   const { viewBox: vb, k } = layout;
 
   // Compute connecting routes and outgoing stubs
@@ -431,20 +420,11 @@ export function MapOfReports({
                   {n.label !== belief.name && <title>{belief.name}</title>}
                 </text>
 
-                {(clans ?? [])
-                  .filter((c) => c.placeId === id)
-                  .map((c, i) => {
-                    // Opposite the place label, stacked away from the node.
-                    const below = n.labelY <= n.y;
-                    const rowH = 18 * k;
-                    // Clear of the Camp badge when it sits on the same side.
-                    const badgeBelow = cb ? cb.y + cb.h / 2 > n.y : false;
-                    const badgeEdge =
-                      isHere && cb && badgeBelow === below
-                        ? (below ? cb.y + cb.h - n.y : n.y - cb.y) + 4 * k
-                        : 0;
-                    const dy = Math.max(layout.nodeR + 10 * k, badgeEdge) + i * rowH;
-                    const cy = below ? n.y + dy + rowH / 2 : n.y - dy - rowH / 2;
+                {layout.clans
+                  .filter((cl) => cl.placeId === id)
+                  .map((cl) => {
+                    const c = (clans ?? []).find((x) => x.id === cl.id);
+                    if (!c) return null;
                     return (
                       <g
                         key={c.id}
@@ -452,14 +432,13 @@ export function MapOfReports({
                         data-testid={`clan-mark-${c.id}`}
                       >
                         <text
-                          x={n.x}
-                          y={cy}
-                          textAnchor="middle"
-                          dominantBaseline="middle"
+                          x={cl.x}
+                          y={cl.y}
+                          textAnchor={cl.anchor}
                           className="clan-mark-text"
-                          style={{ fontSize: 12 * k }}
+                          style={{ fontSize: layout.clanFontPx * k, strokeWidth: 3 * k }}
                         >
-                          ⚑ {c.name}
+                          {cl.label}
                         </text>
                       </g>
                     );

@@ -40,6 +40,22 @@ export interface MapNodeLayout {
   campBox: Box | null;
 }
 
+export interface MapClanInput {
+  id: string;
+  name: string;
+  placeId: string;
+}
+
+export interface MapClanLayout {
+  id: string;
+  placeId: string;
+  label: string;
+  box: Box;
+  x: number;
+  y: number;
+  anchor: 'start' | 'middle' | 'end';
+}
+
 export interface MapLayout {
   viewBox: { x: number; y: number; w: number; h: number };
   /** SVG units per CSS pixel. */
@@ -47,8 +63,10 @@ export interface MapLayout {
   nodeR: number;
   glyph: number;
   fontPx: number;
+  clanFontPx: number;
   campFontPx: number;
   nodes: MapNodeLayout[];
+  clans: MapClanLayout[];
   /** Whether there is room for the decorative title and compass. */
   decorations: boolean;
 }
@@ -72,12 +90,159 @@ function shorten(name: string, maxChars: number): string {
   return `${bare.slice(0, Math.max(3, maxChars - 1)).trimEnd()}…`;
 }
 
+type LabelCand = { box: Box; x: number; y: number; anchor: 'start' | 'middle' | 'end' };
+
+function sideCandidates(
+  p: { x: number; y: number },
+  w: number,
+  h: number,
+  gapL: number,
+  k: number,
+): LabelCand[] {
+  return [
+    {
+      box: { x: p.x + gapL, y: p.y - h / 2, w, h },
+      x: p.x + gapL + 2 * k,
+      y: p.y + h * 0.3,
+      anchor: 'start',
+    },
+    {
+      box: { x: p.x - gapL - w, y: p.y - h / 2, w, h },
+      x: p.x - gapL - 2 * k,
+      y: p.y + h * 0.3,
+      anchor: 'end',
+    },
+    {
+      box: { x: p.x + gapL, y: p.y + gapL, w, h },
+      x: p.x + gapL + 2 * k,
+      y: p.y + gapL + h * 0.8,
+      anchor: 'start',
+    },
+    {
+      box: { x: p.x - gapL - w, y: p.y + gapL, w, h },
+      x: p.x - gapL - 2 * k,
+      y: p.y + gapL + h * 0.8,
+      anchor: 'end',
+    },
+    {
+      box: { x: p.x + gapL, y: p.y - gapL - h, w, h },
+      x: p.x + gapL + 2 * k,
+      y: p.y - gapL - h * 0.2,
+      anchor: 'start',
+    },
+    {
+      box: { x: p.x - gapL - w, y: p.y - gapL - h, w, h },
+      x: p.x - gapL - 2 * k,
+      y: p.y - gapL - h * 0.2,
+      anchor: 'end',
+    },
+  ];
+}
+
+function labelCandidates(
+  p: { x: number; y: number },
+  w: number,
+  h: number,
+  gapL: number,
+  k: number,
+): LabelCand[] {
+  const step = h * 1.15;
+  return [
+    {
+      box: { x: p.x - w / 2, y: p.y + gapL, w, h },
+      x: p.x,
+      y: p.y + gapL + h * 0.8,
+      anchor: 'middle',
+    },
+    {
+      box: { x: p.x - w / 2, y: p.y - gapL - h, w, h },
+      x: p.x,
+      y: p.y - gapL - h * 0.2,
+      anchor: 'middle',
+    },
+    ...sideCandidates(p, w, h, gapL, k),
+    {
+      box: { x: p.x - w / 2, y: p.y + gapL + step, w, h },
+      x: p.x,
+      y: p.y + gapL + step + h * 0.8,
+      anchor: 'middle',
+    },
+    {
+      box: { x: p.x - w / 2, y: p.y - gapL - h - step, w, h },
+      x: p.x,
+      y: p.y - gapL - step - h * 0.2,
+      anchor: 'middle',
+    },
+  ];
+}
+
+function clanCandidates(
+  p: { x: number; y: number },
+  w: number,
+  h: number,
+  gapL: number,
+  k: number,
+): LabelCand[] {
+  const out: LabelCand[] = [];
+  for (let row = 0; row < 4; row++) {
+    const dy = row * h * 1.05;
+    out.push(
+      {
+        box: { x: p.x - w / 2, y: p.y + gapL + dy, w, h },
+        x: p.x,
+        y: p.y + gapL + dy + h * 0.8,
+        anchor: 'middle',
+      },
+      {
+        box: { x: p.x - w / 2, y: p.y - gapL - h - dy, w, h },
+        x: p.x,
+        y: p.y - gapL - dy - h * 0.2,
+        anchor: 'middle',
+      },
+    );
+  }
+  out.push(...sideCandidates(p, w, h, gapL, k));
+  for (let row = 1; row < 4; row++) {
+    const dy = row * h * 1.05;
+    out.push(
+      {
+        box: { x: p.x, y: p.y + gapL + dy, w, h },
+        x: p.x,
+        y: p.y + gapL + dy + h * 0.8,
+        anchor: 'start',
+      },
+      {
+        box: { x: p.x - w, y: p.y + gapL + dy, w, h },
+        x: p.x,
+        y: p.y + gapL + dy + h * 0.8,
+        anchor: 'end',
+      },
+      {
+        box: { x: p.x, y: p.y - gapL - h - dy, w, h },
+        x: p.x,
+        y: p.y - gapL - dy - h * 0.2,
+        anchor: 'start',
+      },
+      {
+        box: { x: p.x - w, y: p.y - gapL - h - dy, w, h },
+        x: p.x,
+        y: p.y - gapL - dy - h * 0.2,
+        anchor: 'end',
+      },
+    );
+  }
+  return out;
+}
+
 function layoutOnce(
   ids: string[],
   believed: Record<string, PlaceBelief | undefined>,
   here: string,
+  clansInput: MapClanInput[],
   k: number,
   fontPx: number,
+  clanFontPx: number,
+  nodeBaseR: number,
   vb: { x: number; y: number; w: number; h: number },
   topReserve: number,
 ) {
@@ -92,7 +257,7 @@ function layoutOnce(
     b.y >= inner.y &&
     b.x + b.w <= inner.x + inner.w &&
     b.y + b.h <= inner.y + inner.h;
-  const nodeR = 20 * k;
+  const nodeR = nodeBaseR * k;
   const gap = 4 * k;
   const fs = fontPx * k;
   const campW = 58 * k;
@@ -134,66 +299,14 @@ function layoutOnce(
     const names = [
       fullName,
       shorten(fullName, 99),
-      shorten(fullName, 12),
-      shorten(fullName, 8),
+      shorten(fullName, 14),
+      shorten(fullName, 10),
+      shorten(fullName, 7),
       shorten(fullName, 5),
     ];
-    const mk = (label: string) => {
-      const w = label.length * fs * CHAR_W + 4 * k;
-      const gapL = nodeR + gap;
-      const c: { box: Box; x: number; y: number; anchor: 'start' | 'middle' | 'end' }[] = [
-        {
-          box: { x: p.x - w / 2, y: p.y + gapL, w, h },
-          x: p.x,
-          y: p.y + gapL + h * 0.8,
-          anchor: 'middle',
-        },
-        {
-          box: { x: p.x - w / 2, y: p.y - gapL - h, w, h },
-          x: p.x,
-          y: p.y - gapL - h * 0.2,
-          anchor: 'middle',
-        },
-        {
-          box: { x: p.x + gapL, y: p.y - h / 2, w, h },
-          x: p.x + gapL + 2 * k,
-          y: p.y + h * 0.3,
-          anchor: 'start',
-        },
-        {
-          box: { x: p.x - gapL - w, y: p.y - h / 2, w, h },
-          x: p.x - gapL - 2 * k,
-          y: p.y + h * 0.3,
-          anchor: 'end',
-        },
-        {
-          box: { x: p.x + gapL, y: p.y + gapL, w, h },
-          x: p.x + gapL + 2 * k,
-          y: p.y + gapL + h * 0.8,
-          anchor: 'start',
-        },
-        {
-          box: { x: p.x - gapL - w, y: p.y + gapL, w, h },
-          x: p.x - gapL - 2 * k,
-          y: p.y + gapL + h * 0.8,
-          anchor: 'end',
-        },
-        {
-          box: { x: p.x + gapL, y: p.y - gapL - h, w, h },
-          x: p.x + gapL + 2 * k,
-          y: p.y - gapL - h * 0.2,
-          anchor: 'start',
-        },
-        {
-          box: { x: p.x - gapL - w, y: p.y - gapL - h, w, h },
-          x: p.x - gapL - 2 * k,
-          y: p.y - gapL - h * 0.2,
-          anchor: 'end',
-        },
-      ];
-      return c;
-    };
-    let chosen: { label: string; c: ReturnType<typeof mk>[number] } | null = null;
+    const mk = (label: string) =>
+      labelCandidates(p, label.length * fs * CHAR_W + 6 * k, h, nodeR + gap, k);
+    let chosen: { label: string; c: LabelCand } | null = null;
     for (const label of names) {
       const c = mk(label).find((cand) => free(cand.box, i));
       if (c) {
@@ -203,7 +316,6 @@ function layoutOnce(
     }
     if (!chosen) {
       conflicts = true;
-      // Nothing fits: take the shortest name in the first spot.
       const label = names[names.length - 1]!;
       chosen = { label, c: mk(label)[0]! };
     }
@@ -223,18 +335,63 @@ function layoutOnce(
     };
   });
 
-  return { nodes, nodeR, conflicts };
+  // Clan labels share the same collision box pool so they never cover place labels or each other.
+  const fsClan = clanFontPx * k;
+  const clanH = fsClan * 1.25;
+  const sortedClans = [...clansInput].sort(
+    (a, b) => a.placeId.localeCompare(b.placeId) || a.id.localeCompare(b.id),
+  );
+  const clans: MapClanLayout[] = [];
+  for (const c of sortedClans) {
+    const idx = pts.findIndex((p) => p.id === c.placeId);
+    if (idx < 0) continue;
+    const p = pts[idx]!;
+    const labels = [
+      `⚑ ${c.name}`,
+      `⚑ ${shorten(c.name, 99)}`,
+      `⚑ ${shorten(c.name, 10)}`,
+      `⚑ ${shorten(c.name, 6)}`,
+    ];
+    let chosen: { label: string; cand: LabelCand } | null = null;
+    for (const label of labels) {
+      const w = label.length * fsClan * 0.62 + 6 * k;
+      const cand = clanCandidates(p, w, clanH, nodeR + gap, k).find((x) => free(x.box, idx));
+      if (cand) {
+        chosen = { label, cand };
+        break;
+      }
+    }
+    if (!chosen) {
+      conflicts = true;
+      const label = labels[labels.length - 1]!;
+      const w = label.length * fsClan * 0.62 + 6 * k;
+      chosen = { label, cand: clanCandidates(p, w, clanH, nodeR + gap, k)[0]! };
+    }
+    placed.push(chosen.cand.box);
+    clans.push({
+      id: c.id,
+      placeId: c.placeId,
+      label: chosen.label,
+      box: chosen.cand.box,
+      x: chosen.cand.x,
+      y: chosen.cand.y,
+      anchor: chosen.cand.anchor,
+    });
+  }
+
+  return { nodes, clans, nodeR, conflicts };
 }
 
 /**
  * Pure layout for the Map of reports: fits the viewBox to the known places, sizes
- * nodes/labels in CSS pixels (converted to SVG units), and places labels so none
- * overlap each other, other nodes, or the Camp tag.
+ * nodes/labels in CSS pixels (converted to SVG units), and places labels and clan
+ * marks so none overlap each other, other nodes, or the Camp tag.
  */
 export function computeMapLayout(
   believed: Record<string, PlaceBelief | undefined>,
   here: string,
   size: MapSize = DEFAULT_MAP_SIZE,
+  clansInput: MapClanInput[] = [],
 ): MapLayout {
   const ids = Object.keys(believed)
     .filter((id) => believed[id] !== undefined)
@@ -242,9 +399,11 @@ export function computeMapLayout(
   const W = Math.max(120, size.width);
   const H = Math.max(120, size.height);
   const decorations = W >= 600;
-  const fontTiers = W >= 600 ? [16, 14, 13] : [14, 13, 12];
+  const densePhone = W < 600 && ids.length > 6;
+  const fontTiers = W >= 600 ? [16, 14, 13] : densePhone ? [13, 12, 11] : [14, 13, 12];
+  const nodeBaseR = densePhone ? 15 : 20;
   const minUnits = 300; // never zoom in tighter than this many units across
-  const margin = 56 * 1; // CSS px left around the outermost nodes for labels
+  const margin = W < 600 ? 40 : 56; // CSS px left around the outermost nodes for labels
   const top = decorations ? 34 : 0;
 
   const pts = ids.map((id) => PLACE_COORDS[id] ?? { x: 500, y: 310 });
@@ -269,20 +428,46 @@ export function computeMapLayout(
   };
   // Dense maps: step the label size down a notch if no clean spot exists.
   let fontPx = fontTiers[0]!;
-  let result = layoutOnce(ids, believed, here, k, fontPx, viewBox, top * k);
+  let clanFontPx = Math.min(densePhone ? 11 : 12, fontPx);
+  let result = layoutOnce(
+    ids,
+    believed,
+    here,
+    clansInput,
+    k,
+    fontPx,
+    clanFontPx,
+    nodeBaseR,
+    viewBox,
+    top * k,
+  );
   for (const tier of fontTiers.slice(1)) {
     if (!result.conflicts) break;
     fontPx = tier;
-    result = layoutOnce(ids, believed, here, k, fontPx, viewBox, top * k);
+    clanFontPx = Math.min(densePhone ? 10 : 12, fontPx);
+    result = layoutOnce(
+      ids,
+      believed,
+      here,
+      clansInput,
+      k,
+      fontPx,
+      clanFontPx,
+      nodeBaseR,
+      viewBox,
+      top * k,
+    );
   }
   return {
     viewBox,
     k,
     nodeR: result.nodeR,
-    glyph: 22 * k,
+    glyph: (densePhone ? 18 : 22) * k,
     fontPx,
+    clanFontPx,
     campFontPx: 12,
     nodes: result.nodes,
+    clans: result.clans,
     decorations,
   };
 }
