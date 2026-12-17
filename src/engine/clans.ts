@@ -806,7 +806,7 @@ export function joinRequestReady(state: GameState, rng: Rng): { clanId: string }
 /** #239: Refuse a clan's request to join. Record the refusal, drop feeling, no voice is added. */
 export function refuseJoin(state: GameState, clanId: string): void {
   const t = state.clans.truth[clanId];
-  if (t?.status !== 'free') return;
+  if (!t || (t.status ?? 'free') !== 'free') return;
   recordClanMemory(
     state,
     clanId,
@@ -821,7 +821,7 @@ export function refuseJoin(state: GameState, clanId: string): void {
 export function refusedClansDrift(state: GameState, rng: Rng): void {
   for (const id of Object.keys(state.clans.truth).sort()) {
     const t = state.clans.truth[id];
-    if (t?.status !== 'free') continue;
+    if (!t || (t.status ?? 'free') !== 'free') continue;
     const refusedRecently = t.memories.some(
       (m) => m.kind === 'refusal' && state.turn - m.turn <= REFUSAL_AGE_SEASONS,
     );
@@ -851,7 +851,7 @@ export function refusedClansDrift(state: GameState, rng: Rng): void {
  * the clan becomes `joined`, its people form a new voice, and its chief takes a council seat. */
 export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
   const t = state.clans.truth[clanId];
-  if (t?.status !== 'free') return;
+  if (!t || (t.status ?? 'free') !== 'free') return;
   const def = clanIdentity(state, clanId);
   if (!def) return;
 
