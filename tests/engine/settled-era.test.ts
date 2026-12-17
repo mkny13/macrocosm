@@ -8,6 +8,8 @@ import {
   newGame,
   OFFICES,
   reduce,
+  SEASONS,
+  seasonOf,
   yearOf,
   yearOfState,
 } from '../../src/engine/index.ts';
@@ -82,6 +84,23 @@ describe('the settled era (#399)', () => {
       expect(beatName(at)).toBe(['Spring', 'Summer', 'Autumn', 'Winter'][t % 4]);
       expect(isHarvestBeat(at)).toBe(t % 4 === 3);
     }
+  });
+
+  it('pre-settlement turns on a chiefdom use the tribal calendar', () => {
+    const s = settling(7);
+    const since = s.settlement!.sinceTurn;
+    expect(since).toBeGreaterThan(0);
+    for (let t = 0; t < since; t++) {
+      const at = { ...s, turn: t };
+      expect(beatName(at)).toBe(SEASONS[seasonOf(t)]!);
+      expect(yearOfState(at)).toBe(yearOf(t));
+      expect(isHarvestBeat(at)).toBe(t % 4 === 3);
+    }
+    // At and after settling, settled beats and years apply.
+    const settled = { ...s, turn: since };
+    expect(beatName(settled)).toBe(BEATS[0]);
+    expect(isHarvestBeat(settled)).toBe(false);
+    expect(yearOfState(settled)).toBeGreaterThan(0);
   });
 
   it('bots play the settled era without crashing', () => {
