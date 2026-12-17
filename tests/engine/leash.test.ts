@@ -6,6 +6,7 @@ import {
   reduce,
   reinOf,
   upgradeSave,
+  WAR_MIN_WARRIORS,
 } from '../../src/engine/index.ts';
 import type { Character, Quirk } from '../../src/engine/types.ts';
 
@@ -69,14 +70,63 @@ describe('the leash (hidden rein)', () => {
     expect(reinOf(c2)).toBeLessThan(reinOf(c1));
   });
 
-  it('does not move the replay hash and old saves still load', () => {
+  it('moves the replay hash on non-default rein while old saves still load', () => {
     const { c, state } = fresh();
     const before = hashState(state);
-    c.rein = 80;
+    c.rein = 50;
     expect(hashState(state)).toBe(before);
+    c.rein = 80;
+    expect(hashState(state)).not.toBe(before);
+    c.rein = 0;
+    const tightHash = hashState(state);
+    c.rein = 95;
+    expect(hashState(state)).not.toBe(tightHash);
     delete c.rein;
     expect(upgradeSave(JSON.parse(JSON.stringify(state)))).not.toBeNull();
     c.rein = 80;
     expect(upgradeSave(JSON.parse(JSON.stringify(state)))).not.toBeNull();
+  });
+
+  it('distinguishes states differing only in commander rein when war outcomes diverge (seed 18)', () => {
+    const makeWarReady = (rein: number) => {
+      const s = structuredClone(newGame(18));
+      const clanId = Object.keys(s.clans.truth).sort()[0]!;
+      if (!s.clans.met.includes(clanId)) s.clans.met.push(clanId);
+      s.resources.warriors = Math.max(s.resources.warriors, WAR_MIN_WARRIORS + 5);
+      s.believed.warriors = s.resources.warriors;
+      const cmd = s.characters.find((x) => x.alive)!;
+      cmd.rein = rein;
+      return { s, clanId, commanderId: cmd.id };
+    };
+
+    const tight = makeWarReady(0);
+    const loose = makeWarReady(95);
+    expect(hashState(tight.s)).not.toBe(hashState(loose.s));
+
+    const runWar = (base: ReturnType<typeof makeWarReady>) => {
+      let s = reduce(base.s, {
+        type: 'wageWar',
+        clanId: base.clanId,
+        objective: 'raid',
+        commanderId: base.commanderId,
+      });
+      s = reduce(s, {
+        type: 'setPieceChoice',
+        stepIndex: 0,
+        optionId: 'strike',
+        roleCharacterId: base.commanderId,
+      });
+      s = reduce(s, {
+        type: 'setPieceChoice',
+        stepIndex: 1,
+        optionId: 'strike',
+        roleCharacterId: base.commanderId,
+      });
+      return reduce(s, { type: 'setPieceChoice', stepIndex: 2, optionId: 'conclude' });
+    };
+
+    const afterTight = runWar(tight);
+    const afterLoose = runWar(loose);
+    expect(hashState(afterTight)).not.toBe(hashState(afterLoose));
   });
 });

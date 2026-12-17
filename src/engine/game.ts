@@ -9,7 +9,15 @@ import {
   type StandingDirectiveDef,
 } from '../content/index.ts';
 import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
-import { assignRivals, byId, living, makeCharacter, makeName, nudgeRein } from './characters.ts';
+import {
+  assignRivals,
+  byId,
+  living,
+  makeCharacter,
+  makeName,
+  nudgeRein,
+  reinOf,
+} from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
 import { answerCrisis } from './crisis.ts';
 import { adoptCustom, revokeCustom } from './customs.ts';
@@ -509,8 +517,11 @@ export function hashState(state: GameState): string {
     temper: undefined,
     // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
     huntParty: undefined,
-    // `rein` is the hidden leash (#392): nothing reads it yet, so it adds nothing to a replay hash.
-    characters: state.characters.map((c) => ({ ...c, rein: undefined })),
+    // Normalize omitted `rein` (`undefined`) and default `50` identically; non-default `rein` affects war outcomes (#393).
+    characters: state.characters.map((c) => {
+      const r = reinOf(c);
+      return { ...c, rein: r === 50 ? undefined : r };
+    }),
     // `seenTurn` and `trail` are belief-side map metadata (#296): display only, so they add
     // nothing to a replay hash and must not move the golden fixture.
     world: {
