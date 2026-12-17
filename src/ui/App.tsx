@@ -18,11 +18,13 @@ import { Intro } from './components/Intro.tsx';
 import { type BandMove, MapOfReports } from './components/MapOfReports.tsx';
 import { LeaderPortrait } from './components/Portrait.tsx';
 import { Scene } from './components/Scene.tsx';
-import { GameOver, Title, Triumph } from './components/Screens.tsx';
+import { EraNarration, GameOver, Title, Triumph } from './components/Screens.tsx';
 import { SeasonSummary } from './components/SeasonSummary.tsx';
 import { StatusBar } from './components/StatusBar.tsx';
 import { markJudged, unjudged } from './freeOrders.ts';
 import { FireLayout, type FireTab } from './layout/FireLayout.tsx';
+import { HallLayout } from './layout/HallLayout.tsx';
+import { HallTour, isHallTourSeen } from './layout/HallTour.tsx';
 import { EyeIcon, LookView } from './layout/LookView.tsx';
 import { Shell } from './layout/Shell.tsx';
 import { stageOf } from './layout/stage.ts';
@@ -82,6 +84,8 @@ export function App() {
   const [view, setView] = useState<'camp' | 'map'>('camp');
   const [phoneTab, setPhoneTab] = useState<FireTab>('council');
   const [looking, setLooking] = useState(false);
+  const [eraNarration, setEraNarration] = useState(false);
+  const [hallTourSeen, setHallTourSeen] = useState<boolean>(() => isHallTourSeen());
   const [dismissedTurn, setDismissedTurn] = useState<number>(() =>
     // On resume mid-game, the previous season's summary has not been seen yet.
     state && state.turn > 0 ? state.turn - 1 : (state?.turn ?? 0),
@@ -121,9 +125,15 @@ export function App() {
   useLayoutEffect(() => {
     if (!state) {
       prevRef.current = null;
+      setEraNarration(false);
       return;
     }
     const p = prevRef.current;
+    if (p && p.seed === state.seed && p.state.era === 'tribal' && state.era === 'chiefdom') {
+      setEraNarration(true);
+    } else if (state.era !== 'chiefdom') {
+      setEraNarration(false);
+    }
     if (p && p.seed === state.seed && state.turn === p.turn + 1) {
       const before = p.seen;
       const sl = (s: GameState) => s.world.travel?.seasonsLeft;
@@ -168,6 +178,8 @@ export function App() {
           // The settling start skips the telling: its intro is about the road (#399).
           setIntroPhase(shouldSkip || from === 'settling' ? 'done' : 'slides');
           setCoachedStep(0);
+          setEraNarration(false);
+          setHallTourSeen(isHallTourSeen());
           start(s, clanCount, temperament, from);
         }}
         skipIntro={skipIntro}
@@ -193,6 +205,8 @@ export function App() {
           })();
           setIntroPhase(shouldSkip ? 'done' : 'slides');
           setCoachedStep(0);
+          setEraNarration(false);
+          setHallTourSeen(isHallTourSeen());
           start();
         }}
         onQuit={quit}
@@ -200,6 +214,8 @@ export function App() {
     );
   if (state.activeTriumph)
     return <Triumph state={state} onContinue={() => dispatch({ type: 'acknowledgeTriumph' })} />;
+  if (eraNarration && state.era === 'chiefdom')
+    return <EraNarration state={state} onContinue={() => setEraNarration(false)} />;
 
   // Orders in the chief's own words are judged by Claude before the season turns (D-046, #415).
   // The judge rates plausibility and writes three branches; the engine's seeded roll picks the tier.
@@ -286,6 +302,213 @@ export function App() {
 
   const stage = stageOf(state.era);
   const topBar = (
+    <TopBar
+      state={state}
+      stage={stage}
+      isPhone={isPhone}
+      view={view}
+      setView={setView}
+      showSummary={showSummary}
+      setLooking={setLooking}
+      menuRef={menuRef}
+      menuOpen={menuOpen}
+      setMenuOpen={setMenuOpen}
+      setConfirmAbandon={setConfirmAbandon}
+    />
+  );
+
+  const mapPanel = (
+    <MapOfReports
+      believed={state.world.believed}
+      here={state.world.here}
+      characters={state.characters}
+      turn={state.turn}
+      era={state.era}
+      settlement={state.settlement}
+      trail={state.world.trail ?? []}
+      clans={metClanMarks(state)}
+      band={replay?.band ?? null}
+      away={observe(state).away}
+    />
+  );
+
+  const scenePanel = (
+    <Scene
+      state={state}
+      before={replay?.before}
+      onReplayDone={() => setReplay(null)}
+      selectedId={selected}
+      onSelect={openAdvisor}
+      onLook={(target) => safeDispatch({ type: 'inspect', target })}
+    />
+  );
+
+  const lookScene = (
+    <Scene
+      state={state}
+      selectedId={null}
+      onLook={(target) => safeDispatch({ type: 'inspect', target })}
+      onSelect={(id) => {
+        setLooking(false);
+        openAdvisor(id);
+      }}
+    />
+  );
+
+  const councilPanel = (
+    <CouncilPane
+      state={state}
+      dispatch={safeDispatch}
+      tabs={tabs}
+      active={activeTab}
+      onActivate={setActiveTab}
+      onCloseTab={closeTab}
+      onOpen={openAdvisor}
+      onTalk={openTalk}
+    />
+  );
+
+  const Layout = stage === 'hall' ? HallLayout : FireLayout;
+
+  return (
+    <Shell
+      className={`stage-${stage} ${
+        introPhase !== 'done' ? `intro-active coach-active coach-step-${coachedStep + 1}` : ''
+      }`}
+      topBar={topBar}
+      look={
+        looking
+          ? (top: number) => (
+              <LookView
+                stage={stage}
+                top={top}
+                initialWhich={(isPhone ? phoneTab === 'map' : view === 'map') ? 'map' : 'scene'}
+                onClose={() => setLooking(false)}
+                scenes={{
+                  fire: lookScene,
+                  hall: lookScene,
+                }}
+                map={mapPanel}
+              />
+            )
+          : undefined
+      }
+      statusBar={<StatusBar state={state} phone={isPhone} className="status-bar" />}
+    >
+      {introPhase !== 'done' && (
+        <Intro
+          state={state}
+          initialPhase={introPhase}
+          coachedStep={coachedStep}
+          onCoachedStepChange={setCoachedStep}
+          onPhaseChange={setIntroPhase}
+          onComplete={() => setIntroPhase('done')}
+          onSkip={() => {
+            try {
+              localStorage.setItem('macrocosm.skipIntro', 'true');
+              setSkipIntro(true);
+            } catch {}
+            setIntroPhase('done');
+          }}
+          dispatch={safeDispatch}
+        />
+      )}
+      <Layout
+        state={state}
+        phone={isPhone}
+        view={view}
+        inert={showSummary}
+        replaying={replay !== null}
+        onTabChange={setPhoneTab}
+        selectedId={selected}
+        onSelectAdvisor={openAdvisor}
+        camp={scenePanel}
+        map={mapPanel}
+        councilRequest={councilRequest}
+        council={councilPanel}
+      />
+      {stage === 'hall' && !hallTourSeen && !showSummary && (
+        <HallTour onDismiss={() => setHallTourSeen(true)} />
+      )}
+      {confirmAbandon && (
+        <ConfirmDialog
+          title="Abandon the campaign?"
+          body="Your people, your council and this save will be lost. This cannot be undone."
+          confirmLabel="Abandon"
+          cancelLabel="Keep ruling"
+          onConfirm={quit}
+          onCancel={() => setConfirmAbandon(false)}
+        />
+      )}
+      {judging && (
+        <div className="sheet-backdrop">
+          <div className="sheet judging" role="dialog" aria-modal="true" aria-label="Season's end">
+            {judging.note ? (
+              <>
+                <p className="warn">{judging.note}</p>
+                <div className="audience-actions">
+                  <button type="button" className="secondary" onClick={() => void judgeThenEnd()}>
+                    Try again
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => {
+                      markJudged(
+                        state.seed,
+                        unjudged(state.seed, state.turn).map((o) => o.id),
+                      );
+                      setJudging(null);
+                      endSeasonNow();
+                    }}
+                  >
+                    End the {state.era === 'chiefdom' ? 'beat' : 'season'} without word
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="muted">The council goes about your orders. Word comes back at dusk…</p>
+            )}
+          </div>
+        </div>
+      )}
+      {showSummary && (
+        <SeasonSummary
+          state={state}
+          waiting={replay !== null}
+          onDismiss={() => setDismissedTurn(state.turn)}
+        />
+      )}
+    </Shell>
+  );
+}
+
+function TopBar({
+  state,
+  stage,
+  isPhone,
+  view,
+  setView,
+  showSummary,
+  setLooking,
+  menuRef,
+  menuOpen,
+  setMenuOpen,
+  setConfirmAbandon,
+}: {
+  state: GameState;
+  stage: ReturnType<typeof stageOf>;
+  isPhone: boolean;
+  view: 'camp' | 'map';
+  setView: (v: 'camp' | 'map') => void;
+  showSummary: boolean;
+  setLooking: (v: boolean) => void;
+  menuRef: React.RefObject<HTMLDivElement | null>;
+  menuOpen: boolean;
+  setMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setConfirmAbandon: (v: boolean) => void;
+}) {
+  return (
     <header className="topbar" inert={showSummary || undefined}>
       <LeaderPortrait seed={state.leaderName} size={32} />
       <div className="who">
@@ -301,7 +524,7 @@ export function App() {
             className={view === 'camp' ? 'active' : ''}
             onClick={() => setView('camp')}
           >
-            Camp
+            {stage === 'hall' ? 'Hall' : 'Camp'}
           </button>
           <button
             type="button"
@@ -320,7 +543,11 @@ export function App() {
       <button
         type="button"
         className="ghost small look-button"
-        title="Look: see the camp or map full screen"
+        title={
+          stage === 'hall'
+            ? 'Look: see the settlement or map full screen'
+            : 'Look: see the camp or map full screen'
+        }
         onClick={() => setLooking(true)}
       >
         <EyeIcon />
@@ -354,156 +581,5 @@ export function App() {
         )}
       </div>
     </header>
-  );
-
-  const mapPanel = (
-    <MapOfReports
-      believed={state.world.believed}
-      here={state.world.here}
-      characters={state.characters}
-      turn={state.turn}
-      era={state.era}
-      settlement={state.settlement}
-      trail={state.world.trail ?? []}
-      clans={metClanMarks(state)}
-      band={replay?.band ?? null}
-      away={observe(state).away}
-    />
-  );
-
-  return (
-    <Shell
-      className={`stage-${stage} ${
-        introPhase !== 'done' ? `intro-active coach-active coach-step-${coachedStep + 1}` : ''
-      }`}
-      topBar={topBar}
-      look={
-        looking
-          ? (top: number) => (
-              <LookView
-                stage={stage}
-                top={top}
-                initialWhich={(isPhone ? phoneTab === 'map' : view === 'map') ? 'map' : 'scene'}
-                onClose={() => setLooking(false)}
-                scenes={{
-                  fire: (
-                    <Scene
-                      state={state}
-                      selectedId={null}
-                      onLook={(target) => safeDispatch({ type: 'inspect', target })}
-                      onSelect={(id) => {
-                        setLooking(false);
-                        openAdvisor(id);
-                      }}
-                    />
-                  ),
-                }}
-                map={mapPanel}
-              />
-            )
-          : undefined
-      }
-      statusBar={<StatusBar state={state} phone={isPhone} className="status-bar" />}
-    >
-      {introPhase !== 'done' && (
-        <Intro
-          state={state}
-          initialPhase={introPhase}
-          coachedStep={coachedStep}
-          onCoachedStepChange={setCoachedStep}
-          onPhaseChange={setIntroPhase}
-          onComplete={() => setIntroPhase('done')}
-          onSkip={() => {
-            try {
-              localStorage.setItem('macrocosm.skipIntro', 'true');
-              setSkipIntro(true);
-            } catch {}
-            setIntroPhase('done');
-          }}
-          dispatch={safeDispatch}
-        />
-      )}
-      <FireLayout
-        state={state}
-        phone={isPhone}
-        view={view}
-        inert={showSummary}
-        replaying={replay !== null}
-        onTabChange={setPhoneTab}
-        camp={
-          <Scene
-            state={state}
-            before={replay?.before}
-            onReplayDone={() => setReplay(null)}
-            selectedId={selected}
-            onSelect={openAdvisor}
-            onLook={(target) => safeDispatch({ type: 'inspect', target })}
-          />
-        }
-        map={mapPanel}
-        councilRequest={councilRequest}
-        council={
-          <CouncilPane
-            state={state}
-            dispatch={safeDispatch}
-            tabs={tabs}
-            active={activeTab}
-            onActivate={setActiveTab}
-            onCloseTab={closeTab}
-            onOpen={openAdvisor}
-            onTalk={openTalk}
-          />
-        }
-      />
-      {confirmAbandon && (
-        <ConfirmDialog
-          title="Abandon the campaign?"
-          body="Your people, your council and this save will be lost. This cannot be undone."
-          confirmLabel="Abandon"
-          cancelLabel="Keep ruling"
-          onConfirm={quit}
-          onCancel={() => setConfirmAbandon(false)}
-        />
-      )}
-      {judging && (
-        <div className="sheet-backdrop">
-          <div className="sheet judging" role="dialog" aria-modal="true" aria-label="Season's end">
-            {judging.note ? (
-              <>
-                <p className="warn">{judging.note}</p>
-                <div className="audience-actions">
-                  <button type="button" className="secondary" onClick={() => void judgeThenEnd()}>
-                    Try again
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost"
-                    onClick={() => {
-                      markJudged(
-                        state.seed,
-                        unjudged(state.seed, state.turn).map((o) => o.id),
-                      );
-                      setJudging(null);
-                      endSeasonNow();
-                    }}
-                  >
-                    End the season without word
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p className="muted">The council goes about your orders. Word comes back at dusk…</p>
-            )}
-          </div>
-        </div>
-      )}
-      {showSummary && (
-        <SeasonSummary
-          state={state}
-          waiting={replay !== null}
-          onDismiss={() => setDismissedTurn(state.turn)}
-        />
-      )}
-    </Shell>
   );
 }

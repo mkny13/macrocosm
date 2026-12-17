@@ -80,7 +80,7 @@ export function LookView({
             className={which === 'scene' ? 'active' : ''}
             onClick={() => setWhich('scene')}
           >
-            Camp
+            {stage === 'hall' ? 'Hall' : 'Camp'}
           </button>
           <button
             type="button"

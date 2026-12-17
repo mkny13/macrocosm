@@ -1179,11 +1179,13 @@ test('begin at the settling: the HUD shows the sowing, and one beat ends on the 
   await page.goto('/');
   await page.getByRole('button', { name: 'Begin at the settling' }).click();
   await expect(page.getByTestId('intro-container')).toBeHidden();
+  await page.getByRole('button', { name: /Skip tour/i }).click();
+  await expect(page.getByTestId('hall-layout')).toBeVisible();
   await expect(page.locator('.chip.season').first()).toHaveText(
     isMobile ? /Sow Y5/ : /Sowing, year 5/,
   );
   await showCouncil(page);
-  await page.getByRole('button', { name: /End the season/ }).click();
+  await page.getByRole('button', { name: /End the beat/i }).click();
   const summary = page.getByTestId('season-summary');
   if (!(await summary.isVisible())) {
     const confirm = page.getByTestId('end-season');
@@ -1195,4 +1197,33 @@ test('begin at the settling: the HUD shows the sowing, and one beat ends on the 
   await expect(page.locator('.chip.season').first()).toHaveText(
     isMobile ? /Har Y5/ : /Harvest, year 5/,
   );
+});
+
+test('hall layout, tour, and phone width have no horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin at the settling' }).click();
+
+  const tour = page.getByTestId('hall-tour');
+  await expect(tour).toBeVisible();
+  await tour.getByRole('button', { name: /Skip tour/i }).click();
+  await expect(tour).toBeHidden();
+
+  await expect(page.getByTestId('hall-layout')).toBeVisible();
+
+  const councilOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(councilOverflow).toBe(false);
+
+  const hallTab = page
+    .getByRole('tablist', { name: 'Sections' })
+    .getByRole('tab', { name: 'Hall' });
+  await hallTab.click();
+  await expect(page.getByTestId('hall-seats')).toBeVisible();
+
+  const hallOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(hallOverflow).toBe(false);
 });

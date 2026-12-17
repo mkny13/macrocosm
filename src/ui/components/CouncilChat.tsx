@@ -400,6 +400,7 @@ function EndSeason({
     }
   }
 
+  const turnWord = state.era === 'chiefdom' ? 'beat' : 'season';
   return (
     <footer className="chat-foot">
       {(locked || (needsConfirm && confirm)) && (
@@ -429,9 +430,9 @@ function EndSeason({
         disabled={locked}
         title={
           coup
-            ? 'The coup must be answered before ending the season.'
+            ? `The coup must be answered before ending the ${turnWord}.`
             : isSetPieceActive
-              ? 'Resolve the active set piece before ending the season.'
+              ? `Resolve the active set piece before ending the ${turnWord}.`
               : undefined
         }
         onClick={() => {
@@ -443,9 +444,9 @@ function EndSeason({
       >
         {!locked && needsConfirm && confirm
           ? unansweredMatters.length > 0
-            ? 'Let them decide. End the season.'
-            : 'Leave vacant. End the season.'
-          : 'End the season'}
+            ? `Let them decide. End the ${turnWord}.`
+            : `Leave vacant. End the ${turnWord}.`
+          : `End the ${turnWord}`}
       </button>
     </footer>
   );
