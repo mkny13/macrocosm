@@ -43,7 +43,7 @@ describe('Correctness scan: save loading (#502)', () => {
     expect(upgradeSave(s)).toBeNull();
   });
 
-  it.fails('upgradeSave populates schema defaults for pre-#403 settled saves (#541)', () => {
+  it('upgradeSave populates schema defaults for pre-#403 settled saves (#541)', () => {
     const base = newGame(1, { start: 'settling' });
     const raw = JSON.parse(JSON.stringify(base));
     raw.settlement = { sinceTurn: base.settlement!.sinceTurn, placeId: base.settlement!.placeId };

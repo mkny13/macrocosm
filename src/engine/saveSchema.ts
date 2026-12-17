@@ -38,6 +38,7 @@ const motivatorSchema = z.enum([
   'power',
   'tradition',
 ]);
+const quirkSchema = z.enum(['proud', 'cautious', 'pious', 'greedy', 'vengeful', 'soft-hearted']);
 const outcomeSchema = z.enum(['success', 'partial', 'failure']);
 const logKindSchema = z.enum([
   'report',
@@ -65,32 +66,7 @@ export const perceivedTraitsSchema = z.object({
   ambition: z.number().int(),
   honesty: z.number().int(),
   talents: z.array(officeSchema),
-});
-
-export const characterSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  office: officeSchema.optional(),
-  traits: traitsSchema,
-  motivator: motivatorSchema,
-  talents: z.array(officeSchema),
-  perceived: perceivedTraitsSchema,
-  rein: z.number().int().optional(),
-  favor: z.number().int(),
-  fear: z.number().int(),
-  power: z.number().int(),
-  rivalId: z.string().nullable(),
-  plotting: z.number().int(),
-  alive: z.boolean(),
-  since: z.number().int(),
-  clanId: z.string().optional(),
-  load: z.number().int(),
-  fatigue: z.number().int(),
-  strain: z.number().int().min(0).max(100).optional(),
-  capacity: z.number().int(),
-  burnout: z.boolean(),
-  idleSeasons: z.number().int(),
-  experience: z.number().int(),
+  quirks: z.array(quirkSchema),
 });
 
 const memorySchema = z.object({
@@ -110,6 +86,34 @@ const memorySchema = z.object({
   weight: z.number().int(),
 });
 
+export const characterSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  office: officeSchema.optional(),
+  traits: traitsSchema,
+  motivator: motivatorSchema,
+  talents: z.array(officeSchema),
+  quirks: z.array(quirkSchema),
+  memories: z.array(memorySchema),
+  perceived: perceivedTraitsSchema,
+  rein: z.number().int().optional(),
+  favor: z.number().int(),
+  fear: z.number().int(),
+  power: z.number().int(),
+  rivalId: z.string().nullable(),
+  plotting: z.number().int(),
+  alive: z.boolean(),
+  since: z.number().int(),
+  clanId: z.string().optional(),
+  load: z.number().int(),
+  fatigue: z.number().int(),
+  strain: z.number().int().min(0).max(100).optional(),
+  capacity: z.number().int(),
+  burnout: z.boolean(),
+  idleSeasons: z.number().int(),
+  experience: z.number().int(),
+});
+
 export const candidateBackerSchema = z.object({
   kind: z.enum(['advisor', 'faction', 'voice']),
   id: z.string(),
@@ -123,6 +127,7 @@ export const candidateSchema = z.object({
   traits: traitsSchema,
   motivator: motivatorSchema,
   talents: z.array(officeSchema),
+  quirks: z.array(quirkSchema).optional(),
   backer: candidateBackerSchema,
   impressions: z.array(z.string()),
   clanId: z.string().optional(),
@@ -135,6 +140,13 @@ export const resourcesSchema = z.object({
   warriors: z.number().int(),
   cohesion: z.number().int(),
   knowledge: z.number().int(),
+});
+
+export const opinionSchema = z.object({
+  advisorId: z.string(),
+  optionId: z.string(),
+  kind: z.enum(['honest', 'agenda', 'undercut']).optional(),
+  text: z.string(),
 });
 
 export const pendingSchema = z.object({
@@ -161,6 +173,7 @@ export const pendingSchema = z.object({
   composedText: z
     .object({ title: z.string(), opening: z.string(), situation: z.string() })
     .optional(),
+  opinions: z.array(opinionSchema).optional(),
   clanId: z.string().optional(),
   threadId: z.string().optional(),
   threadText: z
@@ -191,6 +204,7 @@ export const pendingSchema = z.object({
       clanId: z.string(),
       cause: z.enum(['thread', 'asked', 'ordered']),
       threadId: z.string().optional(),
+      emptyMeet: z.boolean().optional(),
     })
     .optional(),
   joinRequest: z.object({ clanId: z.string() }).optional(),
