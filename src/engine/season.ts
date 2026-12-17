@@ -280,10 +280,13 @@ function upkeep(state: GameState, rng: Rng): void {
     produce += Math.floor(r.population / 5);
   if (season !== 3 && state.techs.includes('agriculture')) produce += Math.floor(r.population / 4);
   const eat = Math.floor((r.population * 5) / 10 + (r.warriors * 3) / 10);
-  // Food rots: a little always (more without pottery), and a surplus rots faster.
-  const surplus = Math.max(0, r.food - r.population * 2);
+  // Food rots above carrying capacity (pottery adds storage); winter without pottery hits all stores.
+  const capacity = state.techs.includes('pottery')
+    ? Math.floor((r.population * 3) / 2)
+    : r.population;
+  const surplus = Math.max(0, r.food - capacity);
   const spoil =
-    Math.floor(surplus / 5) +
+    Math.floor(surplus / 2) +
     (season === 3 && !state.techs.includes('pottery') ? Math.floor(r.food / 8) : 0);
   const delta = produce - eat - spoil;
   const food = r.food + delta;

@@ -25,8 +25,8 @@ function setupFullCouncil(seed: number): GameState {
 }
 
 describe('Standing orders: engine and content', () => {
-  it('loads all 7 starting directives from content', () => {
-    expect(STANDING_DIRECTIVES.length).toBe(7);
+  it('loads all 8 starting directives from content', () => {
+    expect(STANDING_DIRECTIVES.length).toBe(8);
     const ids = STANDING_DIRECTIVES.map((d) => d.id);
     expect(ids).toContain('ration-stores');
     expect(ids).toContain('hunt-near-camp');
@@ -34,6 +34,7 @@ describe('Standing orders: engine and content', () => {
     expect(ids).toContain('guard-camp');
     expect(ids).toContain('watch-advisor');
     expect(ids).toContain('train-young-hunters');
+    expect(ids).toContain('recruit-warriors');
     expect(ids).toContain('keep-peace-strangers');
 
     for (const d of STANDING_DIRECTIVES) {

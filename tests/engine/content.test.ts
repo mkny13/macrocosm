@@ -258,8 +258,8 @@ describe('environment content', () => {
   });
 
   describe('standing directives content', () => {
-    it('has 7 valid starting directives', () => {
-      expect(STANDING_DIRECTIVES.length).toBe(7);
+    it('has 8 valid starting directives', () => {
+      expect(STANDING_DIRECTIVES.length).toBe(8);
     });
 
     it('has unique standing directive ids', () => {
