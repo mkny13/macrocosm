@@ -488,6 +488,7 @@ export const clanStateSchema = z.object({
 export const gameStateSchema = z.object({
   version: z.literal(3),
   seed: z.number().int(),
+  gameId: z.number().int().default(0),
   rng: z.array(z.number().int()).min(4).max(4),
   turn: z.number().int(),
   era: eraSchema,

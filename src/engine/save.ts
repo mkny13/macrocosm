@@ -179,7 +179,17 @@ export const MIGRATIONS: readonly SaveMigration[] = [
   migrateVoices,
   migrateClaims,
   migrateChief,
+  migrateGameId,
 ];
+
+function migrateGameId(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g) return g;
+  if (typeof g.gameId !== 'number') {
+    g.gameId = 0;
+  }
+  return g;
+}
 
 function preserveKeyOrder<T>(raw: unknown, parsed: T): T {
   if (Array.isArray(parsed) && Array.isArray(raw)) {

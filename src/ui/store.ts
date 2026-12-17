@@ -70,6 +70,7 @@ export function randomSeed(): number {
 export function useGame() {
   const [state, setState] = useState<GameState | null>(() => loadSave());
   useEffect(() => writeSave(state), [state]);
+  const gameIdRef = useRef(0);
   // Once per season, with a model present, it writes the scene of each composed matter. The council
   // is never blocked: matters show the card's plain text until the words arrive (issue #183).
   // Each matter is asked for once, so a matter that breaks in mid-season (#172) gets its own words
@@ -89,6 +90,7 @@ export function useGame() {
     if (!needsText(only).length && !needsThreadText(only).length) return;
     for (const id of ids) asked.current.add(tag(id));
     const seed = state.seed;
+    const gameId = state.gameId;
     void getSample().then(async (sample) => {
       if (!sample) return;
       // Composed scenes and come-back threads (#179) are written side by side.
@@ -97,7 +99,7 @@ export function useGame() {
         writeThreadMatters(only, sample),
       ]);
       for (const a of [...scenes, ...threads])
-        setState((s) => (s && s.seed === seed ? reduce(s, a) : s));
+        setState((s) => (s && s.seed === seed && s.gameId === gameId ? reduce(s, a) : s));
     });
   }, [waiting]);
   // At each new season, the talk of the one just ended is summarized per advisor and stored as
@@ -124,6 +126,7 @@ export function useGame() {
     const transcripts = loadTranscripts(state.seed);
     if (!seasonTalks(transcripts, ended).size) return;
     const seed = state.seed;
+    const gameId = state.gameId;
     void getSample().then(async (sample) => {
       const entries = await summarizeTalks(
         state,
@@ -131,7 +134,7 @@ export function useGame() {
         transcripts,
         sample ? modelSummarizer(sample) : undefined,
       );
-      if (entries.length) setState((s) => (s && s.seed === seed ? rememberTalks(s, entries) : s));
+      if (entries.length) setState((s) => (s && s.seed === seed && s.gameId === gameId ? rememberTalks(s, entries) : s));
     });
   }, [turn]);
   const dispatch = useCallback((a: Action) => setState((s) => (s ? reduce(s, a) : s)), []);
@@ -142,6 +145,8 @@ export function useGame() {
       if (temperament) opts.temperament = temperament;
       if (from) opts.start = from;
       const s = newGame(seed ?? randomSeed(), Object.keys(opts).length ? opts : undefined);
+      gameIdRef.current += 1;
+      s.gameId = gameIdRef.current;
       // A reused seed must not inherit the last game's talk as memory (#205).
       clearTranscripts(s.seed);
       rememberedTurn.current = null;
