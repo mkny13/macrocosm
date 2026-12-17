@@ -50,6 +50,7 @@ import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
+import { settlingRng, settlingStep } from './settling.ts';
 import { resolveStanding } from './standing.ts';
 import { ageChief, deathRoll, recoverChief } from './succession.ts';
 import { captureTemperBefore, updateTemper } from './temper.ts';
@@ -116,6 +117,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   askToMeetStep(state, parleyRng(state.seed, state.turn));
   checkSetPieces(state, rng);
   drawBriefings(state, rng);
+  settlingStep(state, settlingRng(state.seed, state.turn));
   if (state.threads?.length) {
     fireThreads(state);
     planInterruption(state, rng);
@@ -202,7 +204,7 @@ function resolveOrders(state: GameState, rng: Rng): void {
       // Pending appointment remains vacant until an appointment order/action is made
       continue;
     }
-    if (p.threadId) continue;
+    if (p.threadId || p.settling) continue;
     const b = getBriefing(p.briefingId);
     const availableOptions = p.options ?? b.options;
     let order = state.orders.find((o) => o.instanceId === p.instanceId);

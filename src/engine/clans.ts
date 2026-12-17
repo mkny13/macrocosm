@@ -977,3 +977,59 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
     chief.id,
   );
 }
+
+/**
+ * Forms a new met neighbouring clan from families or a faction that split off at settling (#401),
+ * carrying a grudge memory (`refusal`) and negative feeling.
+ */
+export function addSplinterClan(
+  state: GameState,
+  rng: Rng,
+  opts: {
+    size: number;
+    chiefName?: string;
+    chiefMotivator?: Motivator;
+    temperament: ClanTemperament;
+    feeling: number;
+    weight: number;
+    summary: string;
+  },
+): string {
+  const id = `splinter-${state.nextId++}`;
+  const usedNames = new Set(
+    Object.values(state.clans.truth)
+      .map((t) => t.identity?.name)
+      .filter((n): n is string => Boolean(n)),
+  );
+  const availableNames = CLAN_POOLS.names.filter((n) => !usedNames.has(n));
+  const chiefName = opts.chiefName ?? rng.pick(CLAN_POOLS.chiefs);
+  const chiefMotivator = opts.chiefMotivator ?? rng.pick(CLAN_POOLS.motivators);
+  const name = availableNames.length > 0 ? rng.pick(availableNames) : `${chiefName}'s Folk`;
+  const neighbors = getNeighbors(state.world.here);
+  const placeId = neighbors.length > 0 ? rng.pick(neighbors) : state.world.here;
+  const identity: ClanIdentity = {
+    name,
+    chief: { name: chiefName, motivator: chiefMotivator },
+    temperament: opts.temperament,
+    needs: ['game', 'water'],
+    range: neighbors.length > 0 ? [placeId, ...neighbors.slice(0, 2)] : [placeId],
+  };
+  state.clans.truth[id] = {
+    identity,
+    placeId,
+    size: clamp(opts.size, CLAN_SIZE_MIN, CLAN_SIZE_MAX),
+    feeling: clamp(opts.feeling, CLAN_FEELING_MIN, CLAN_FEELING_MAX),
+    memories: [],
+  };
+  if (!state.clans.met.includes(id)) state.clans.met = [...state.clans.met, id];
+  state.clans.believed[id] = {
+    placeId,
+    sizeGuess: state.clans.truth[id]!.size,
+    mood: clanFeelingWords(state.clans.truth[id]!.feeling),
+    lastHeard: state.turn,
+    remembered: [],
+  };
+  recordClanMemory(state, id, 'refusal', opts.summary, opts.weight, 100);
+  state.clans.believed[id]!.mood = clanFeelingWords(state.clans.truth[id]!.feeling);
+  return id;
+}

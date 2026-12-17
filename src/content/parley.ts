@@ -89,11 +89,17 @@ function parley(c: { id: string; name: string; chief: { name: string } }): Brief
   };
 }
 
+export function makeParleyBriefing(clanId: string): BriefingInput {
+  return parley({
+    id: clanId,
+    name: `{clan:${clanId}}`,
+    chief: { name: `{chief:${clanId}}` },
+  });
+}
+
 // A new game's clans are slots (`clan-1`..`clan-4`), named from state; saves from before #253 keep
 // their fixed clans' briefings.
 export const PARLEY_BRIEFINGS: BriefingInput[] = [
-  ...CLAN_SLOT_IDS.map((id) =>
-    parley({ id, name: `{clan:${id}}`, chief: { name: `{chief:${id}}` } }),
-  ),
+  ...CLAN_SLOT_IDS.map((id) => makeParleyBriefing(id)),
   ...LEGACY_CLANS.map(parley),
 ];

@@ -12,7 +12,7 @@ import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { INSPECTION_RULES, RAW_INSPECTIONS } from './inspections.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
 import { LEGACY_CLANS as RAW_LEGACY_CLANS } from './legacy-clans.ts';
-import { PARLEY_BRIEFINGS } from './parley.ts';
+import { makeParleyBriefing, PARLEY_BRIEFINGS } from './parley.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
 import {
   type ArcDef,
@@ -46,13 +46,18 @@ import {
   type RouteDef,
   routeDefSchema,
   type SetPieceDef,
+  type SettlingConfig,
+  type SettlingContent,
   type StandingDirectiveDef,
   setPieceDefSchema,
+  settlingConfigSchema,
+  settlingContentSchema,
   standingDirectiveSchema,
   type TechDef,
   techSchema,
 } from './schema.ts';
 import { RAW_SET_PIECES } from './setpieces.ts';
+import { RAW_SETTLING_CONFIG, RAW_SETTLING_CONTENT } from './settling.ts';
 import { TRIBAL_STANDING } from './standing.ts';
 import { SUCCESSION_BRIEFING } from './succession.ts';
 import { CLAN_JOIN_REQUEST } from './tribal/briefings-clans.ts';
@@ -117,6 +122,8 @@ export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
   setPieceDefSchema.parse(sp),
 );
 export const CUSTOMS: readonly CustomDef[] = RAW_CUSTOMS.map((c) => customSchema.parse(c));
+export const SETTLING_CONFIG: SettlingConfig = settlingConfigSchema.parse(RAW_SETTLING_CONFIG);
+export const SETTLING_CONTENT: SettlingContent = settlingContentSchema.parse(RAW_SETTLING_CONTENT);
 
 export { CLAN_SLOT_IDS } from './clans.ts';
 export * from './crisis.ts';
@@ -180,8 +187,17 @@ for (const kind of ['honest', 'agenda', 'undercut'] as const) {
   }
 }
 
+export function findBriefing(id: string): BriefingDef | undefined {
+  let b = briefingIndex.get(id);
+  if (!b && id.startsWith('parley-splinter-')) {
+    b = briefingSchema.parse(makeParleyBriefing(id.slice('parley-'.length)));
+    briefingIndex.set(id, b);
+  }
+  return b;
+}
+
 export function getBriefing(id: string): BriefingDef {
-  const b = briefingIndex.get(id);
+  const b = findBriefing(id);
   if (!b) throw new Error(`Unknown briefing ${id}`);
   return b;
 }
@@ -285,6 +301,8 @@ export type {
   SetPieceOptionInput,
   SetPieceStepDef,
   SetPieceStepInput,
+  SettlingConfig,
+  SettlingContent,
   StandingDirectiveDef,
   StandingDirectiveInput,
   TechDef,

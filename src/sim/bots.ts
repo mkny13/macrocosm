@@ -1,4 +1,4 @@
-import { BRIEFINGS, getSetPiece, getStandingDirective } from '../content/index.ts';
+import { BRIEFINGS, findBriefing, getSetPiece, getStandingDirective } from '../content/index.ts';
 import { fittingClans } from '../engine/clans.ts';
 import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { canAdoptCustom } from '../engine/customs.ts';
@@ -94,6 +94,22 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
 }
 
 /** Gives random orders to random council members; never treats anyone. */
+function settlingAnswerAction(
+  p: GameState['pending'][number],
+  forceAllowed = false,
+  rng?: Rng,
+): Action {
+  const passed = p.settling!.passed;
+  const choice = passed
+    ? forceAllowed && rng && !rng.chance(75)
+      ? 'drop'
+      : 'settle'
+    : forceAllowed && rng && rng.chance(50)
+      ? 'force'
+      : 'drop';
+  return { type: 'answerSettling', instanceId: p.instanceId, choice };
+}
+
 /** The sensible bot speaks for the candidate whose backer it perceives as most loyal. Believed values only. */
 function sensibleSuccessionAnswer(state: GameState): Action {
   const p = successionPending(state)!;
@@ -290,19 +306,14 @@ export const randomBot: Bot = (state, rng) => {
     }
   }
   const pendingActions: Action[] = state.pending.flatMap((p): Action[] => {
+    if (p.settling) return [settlingAnswerAction(p, true, rng)];
     if (p.candidates && p.candidates.length > 0) {
-      const cand = rng.pick(p.candidates);
       return [
-        {
-          type: 'appoint',
-          instanceId: p.instanceId,
-          candidateId: cand.id,
-        },
+        { type: 'appoint', instanceId: p.instanceId, candidateId: rng.pick(p.candidates).id },
       ];
     }
     if (council.length === 0) return [];
-    const b = BRIEFINGS.find((x) => x.id === p.briefingId);
-    const options = p.options ?? b?.options ?? [];
+    const options = p.options ?? findBriefing(p.briefingId)?.options ?? [];
     if (options.length === 0) return [];
     const opt = rng.pick(options);
     const delegate = rng.pick(council);
@@ -478,6 +489,7 @@ export const sensibleBot: Bot = (state, rng) => {
   let attentionLeft = state.attention;
 
   const actions: Action[] = state.pending.flatMap((p): Action[] => {
+    if (p.settling) return [settlingAnswerAction(p)];
     if (p.candidates && p.candidates.length > 0) {
       const sortedCandidates = [...p.candidates].sort((a, b) => {
         const scoreA =
@@ -505,7 +517,7 @@ export const sensibleBot: Bot = (state, rng) => {
       ];
     }
     if (council.length === 0) return [];
-    const b = BRIEFINGS.find((x) => x.id === p.briefingId);
+    const b = findBriefing(p.briefingId);
     const options = p.options ?? b?.options ?? [];
     if (options.length === 0) return [];
     const opt = pickSensibleOption(state, rng, b, options);
@@ -582,6 +594,7 @@ export const favouriteBot: Bot = (state, rng) => {
   )[0];
 
   const actions: Action[] = state.pending.flatMap((p): Action[] => {
+    if (p.settling) return [settlingAnswerAction(p)];
     if (p.candidates && p.candidates.length > 0) {
       const cand = p.candidates[0]!;
       return [
@@ -593,7 +606,7 @@ export const favouriteBot: Bot = (state, rng) => {
       ];
     }
     if (council.length === 0 || !favourite) return [];
-    const b = BRIEFINGS.find((x) => x.id === p.briefingId);
+    const b = findBriefing(p.briefingId);
     const options = p.options ?? b?.options ?? [];
     if (options.length === 0) return [];
     const opt = rng.pick(options);
