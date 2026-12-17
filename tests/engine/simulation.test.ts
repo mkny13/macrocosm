@@ -106,6 +106,16 @@ describe('balance bands (bots, 80-season horizon)', () => {
     expect(revoked).toBeGreaterThan(0);
   });
 
+  it('the sensible bot wages war in at least one in ten games', () => {
+    const games = 150;
+    let warGames = 0;
+    for (let seed = 1; seed <= games; seed++) {
+      const { actions } = playGame(newGame(seed), sensibleBot, seed * 31, 80);
+      if (actions.some((a) => a.type === 'wageWar')) warGames++;
+    }
+    expect(warGames / games).toBeGreaterThanOrEqual(0.1);
+  });
+
   it('correctly classifies fatal unrepelled raids as raid losses even when dishonestly reported', () => {
     const state = newGame(1);
     state.status = { kind: 'lost', reason: 'Too few of your people remain. The tribe is no more.' };

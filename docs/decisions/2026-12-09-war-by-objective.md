@@ -14,6 +14,16 @@ Date: 2026-12-09. Implements the M3 roadmap line "War by objective, commander an
 - **Outcomes** land only in shared currencies: clan feeling, size and memory; `rivalStrength`; warriors; food; cohesion; commander power and favor. A victorious commander gains power.
 - **Children.** 1 this file plus `rein`; 2 the war set piece; 3 UI; 4 bots and balance.
 
+## Balance and bots (#396)
+
+`sensibleBot` wages war (`break`) against a raider when its believed warriors are within 4 of `rivalStrength` (with the War Leader commanding, or the chief when no healthy War Leader exists), occasionally raids (`raid`) a hostile met clan when believed food is under 40, answers the `war-party` set piece, and praises victorious or rebukes defeated commanders who deviated last season. `randomBot` tries legal `wageWar` actions at 15% per season.
+
+Measured over 500-game 80-season simulations (`npm run simulate`):
+- **Sensible (`npm run simulate -- 500 sensible`):** gathering 55.2%, coups 4.4%, collapses 3.4%, wars 31.2%, avgTurns 77.7; loss hazards (39 losses): raids 28.2%, starvation/drought 12.8%, scattering 2.6%, coups 56.4%.
+- **Random (`npm run simulate -- 500 random`):** gathering 19.0%, coups 17.2%, collapses 17.6%, wars 87.2%, avgTurns 68.4; loss hazards (174 losses): raids 21.3%, starvation/drought 9.2%, scattering 20.1%, coups 49.4%.
+
+All existing balance bands in `tests/engine/simulation.test.ts` (sensible gathering 20–70%, random gathering < sensible − 10%, coups 2–40%) held unchanged, and a 10% minimum war-share assertion was added for `sensibleBot`. `tests/engine/__fixtures__/golden-hashes.json` was regenerated because `sensibleBot` and `randomBot` now dispatch `wageWar` and react to war deviations.
+
 ## Why
 
 The player rules through advisors who may misread them. How tightly the chief holds a commander should be felt in outcomes, not set in a menu.

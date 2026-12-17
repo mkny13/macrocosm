@@ -510,8 +510,10 @@ export function hashState(state: GameState): string {
   // on Pending and excluded from replay hashes.
   // `habits` is hidden council climate (#413); excluded here so golden replays are untouched.
   // `temper` is hidden pacing state (#412); excluded here while phase reweighting is not yet wired.
+  const { setPiece, ...rest } = state;
   const s = JSON.stringify({
-    ...state,
+    ...rest,
+    ...(setPiece !== undefined ? { setPiece } : {}),
     talkMemory: undefined,
     habits: undefined,
     temper: undefined,

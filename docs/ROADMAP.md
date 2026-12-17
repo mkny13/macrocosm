@@ -78,7 +78,7 @@ Goal #289.
 
 - [x] Coups become a crisis you play out, with the hindsight trail on the reveal screen (D-017) (#254). Crisis engine, scene, UI card and bots (#259) and the hindsight trail on the game-over screen (#258) landed.
 - [x] The chief ages and dies; the band acclaims a successor who must win the council again (D-013, D-021) (#395 #397 #398). Engine, council re-won, then age and health word in the status bar, the acclamation card and the line of rulers on the game-over screen.
-- [ ] War by objective, commander and leash; in this era the chief can lead in person (D-018)
+- [x] War by objective, commander and leash; in this era the chief can lead in person (D-018) (#377)
 
 ## M4 · Settling down: the first transition
 
