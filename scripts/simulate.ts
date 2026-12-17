@@ -15,13 +15,15 @@ let collapses = 0;
 let raidLosses = 0;
 let starvationLosses = 0;
 let cohesionLosses = 0;
+let warGames = 0;
 let turns = 0;
 let lies = 0;
 let misunderstandings = 0;
 let diversions = 0;
 let orders = 0;
 for (let seed = 1; seed <= games; seed++) {
-  const { state } = playGame(newGame(seed), bot, seed * 7919, 80);
+  const { state, actions } = playGame(newGame(seed), bot, seed * 7919, 80);
+  if (actions.some((a) => a.type === 'wageWar')) warGames++;
   const hasGathering = state.triumphs.some((t) => t.id === TRIUMPH_GATHERING);
   if (hasGathering) gathered++;
   if (state.status.kind === 'lost') {
@@ -58,7 +60,7 @@ for (let seed = 1; seed <= games; seed++) {
 }
 const pct = (n: number, d: number) => `${((100 * n) / Math.max(1, d)).toFixed(1)}%`;
 console.log(
-  `games=${games} gathering=${pct(gathered, games)} coups=${pct(coups, games)} collapses=${pct(collapses, games)} avgTurns=${(turns / games).toFixed(1)}`,
+  `games=${games} gathering=${pct(gathered, games)} coups=${pct(coups, games)} collapses=${pct(collapses, games)} wars=${pct(warGames, games)} avgTurns=${(turns / games).toFixed(1)}`,
 );
 console.log(
   `per order: lied=${pct(lies, orders)} misunderstood=${pct(misunderstandings, orders)} diverted=${pct(diversions, orders)}`,

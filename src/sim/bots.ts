@@ -1,11 +1,14 @@
 import { BRIEFINGS, getSetPiece, getStandingDirective } from '../content/index.ts';
+import { fittingClans } from '../engine/clans.ts';
 import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { canAdoptCustom } from '../engine/customs.ts';
 import { reduce } from '../engine/game.ts';
+import { yearOf } from '../engine/log.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
 import { successionPending } from '../engine/succession.ts';
-import type { Action, GameState } from '../engine/types.ts';
+import type { Action, Character, GameState } from '../engine/types.ts';
+import { canWageWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID } from '../engine/war.ts';
 
 // Simple automated players, used by tests and the balance simulator.
 // They see the same information as a human: never `traits`, only `perceived`.
@@ -53,7 +56,10 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
       ? (step1.options.find((o) => o.id === 'ambush') ?? step1.options[0]!)
       : rng.pick(step1.options);
     let roleCharacterId: string | undefined;
-    if (isSensible) {
+    if (def.id === 'war-party') {
+      // The war's commander holds the front at the clash (the chief when leading in person).
+      roleCharacterId = state.war?.commanderId ?? 'chief';
+    } else if (isSensible) {
       if (state.believed.cohesion < 50 && !state.flags.includes('chief-injured')) {
         roleCharacterId = 'chief';
       } else {
@@ -122,6 +128,133 @@ function sensibleCrisisAnswer(state: GameState): Action {
   };
 }
 
+const WAR_STRENGTH_MARGIN = 4; // warriors >= rivalStrength - margin: comfortably overmatched
+/** Believed food below which the larders count as short. */
+const WAR_SHORT_FOOD = 40;
+/** Odds per season the sensible bot raids a hostile met clan when food is short. */
+const WAR_RAID_ODDS = 25;
+/** Odds per season the random bot tries any legal war action. */
+const WAR_RANDOM_ODDS = 15;
+
+/**
+ * Every `wageWar` action the engine would accept right now. Legality itself
+ * (met clan, warriors, no active war this year, no travel, no set piece) is
+ * enforced by `canWageWar`.
+ */
+function legalWageWarActions(state: GameState): Action[] {
+  const out: Action[] = [];
+  const council = state.characters.filter((c) => c.alive);
+  const commanders: (string | 'chief')[] = ['chief', ...council.map((c) => c.id)];
+  for (const clanId of state.clans.met) {
+    const t = state.clans.truth[clanId];
+    if (!t || t.status === 'joined' || t.status === 'gone') continue;
+    for (const objective of ['raid', 'grounds', 'break'] as const) {
+      for (const commanderId of commanders) {
+        const action: Action = { type: 'wageWar', clanId, objective, commanderId };
+        if (canWageWar(state, clanId, commanderId)) out.push(action);
+      }
+    }
+  }
+  return out;
+}
+
+/** Break the raider when the band's warriors comfortably match its strength. */
+function sensibleBreakAction(state: GameState, council: Character[]): Action | undefined {
+  const raiderId = state.clans.rivalId;
+  if (!raiderId) return undefined;
+  const clan = state.clans.truth[raiderId];
+  if (!clan || clan.status === 'joined' || clan.status === 'gone') return undefined;
+  if (state.believed.warriors < state.rivalStrength - WAR_STRENGTH_MARGIN) return undefined;
+  // The War Leader commands, or the chief leads in person when there is none.
+  const warLeader = council.find((c) => c.office === 'warleader' && c.alive && !c.burnout);
+  const commanderId = warLeader ? warLeader.id : 'chief';
+  return canWageWar(state, raiderId, commanderId)
+    ? { type: 'wageWar', clanId: raiderId, objective: 'break', commanderId }
+    : undefined;
+}
+
+/**
+ * Occasionally raid a hostile met clan when food is short. `raid` brings spoils
+ * but risks warriors; the sensible bot only tries it when the larders are thin.
+ */
+function sensibleRaidAction(state: GameState, council: Character[], rng: Rng): Action | undefined {
+  if (state.believed.warriors < WAR_MIN_WARRIORS) return undefined;
+  if (state.believed.food >= WAR_SHORT_FOOD) return undefined;
+  if (!rng.chance(WAR_RAID_ODDS)) return undefined;
+  if (state.war && yearOf(state.war.turn) === yearOf(state.turn)) return undefined;
+  if (state.world?.travel) return undefined;
+  const targets = fittingClans(state, 'angry');
+  if (targets.length === 0) return undefined;
+  const clanId = rng.pick(targets);
+  const warLeader = council.find((c) => c.office === 'warleader' && c.alive && !c.burnout);
+  const commanderId = warLeader ? warLeader.id : 'chief';
+  return canWageWar(state, clanId, commanderId)
+    ? { type: 'wageWar', clanId, objective: 'raid', commanderId }
+    : undefined;
+}
+
+function warSetPieceActions(
+  state: GameState,
+  war: Extract<Action, { type: 'wageWar' }>,
+  rng: Rng,
+  isSensible: boolean,
+): Action[] {
+  const warState: GameState = {
+    ...state,
+    war: {
+      clanId: war.clanId,
+      objective: war.objective,
+      commanderId: war.commanderId,
+      turn: state.turn,
+      deviations: 0,
+    },
+    setPiece: {
+      defId: WAR_SETPIECE_ID,
+      stepIndex: 0,
+      choices: {},
+      clanId: war.clanId,
+    },
+  };
+  return botSetPieceActions(warState, rng, isSensible);
+}
+
+/**
+ * After a commander deviated in last season's war, praise a victor and rebuke
+ * a loser, so the hidden rein moves with how the chief held the leash.
+ */
+function sensibleWarReaction(state: GameState): Action | undefined {
+  for (let i = state.resolutions.length - 1; i >= 0; i--) {
+    const r = state.resolutions[i]!;
+    if (r.turn < state.turn - 1) break;
+    if (
+      r.briefingId === 'war-party' &&
+      r.diverted &&
+      r.turn === state.turn - 1 &&
+      state.characters.some((c) => c.id === r.delegateId && c.alive)
+    ) {
+      return {
+        type: 'treat',
+        characterId: r.delegateId,
+        treatment: r.outcome === 'success' ? 'praise' : 'rebuke',
+      };
+    }
+  }
+  return undefined;
+}
+
+function sensibleWhisperAccused(state: GameState, council: Character[]): Character | undefined {
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const l = state.log[i]!;
+    if (l.turn < state.turn - 1) break;
+    if (l.turn !== state.turn - 1 || l.kind !== 'whisper' || !l.characterId) continue;
+    const informant = council.find((c) => c.id === l.characterId);
+    if (!informant || informant.perceived.honesty < 50) continue;
+    const target = council.find((c) => c.id !== l.characterId && l.text.includes(`${c.name} `));
+    if (target) return target;
+  }
+  return undefined;
+}
+
 export const randomBot: Bot = (state, rng) => {
   const succession = successionPending(state);
   if (succession) {
@@ -147,6 +280,14 @@ export const randomBot: Bot = (state, rng) => {
   }
   const council = state.characters.filter((c) => c.alive);
   const spActions = botSetPieceActions(state, rng, false);
+  const warActions: Action[] = [];
+  if (rng.chance(WAR_RANDOM_ODDS)) {
+    const legal = legalWageWarActions(state);
+    const war = legal.length > 0 ? rng.pick(legal) : undefined;
+    if (war && war.type === 'wageWar') {
+      warActions.push(war, ...warSetPieceActions(state, war, rng, false));
+    }
+  }
   const pendingActions: Action[] = state.pending.flatMap((p): Action[] => {
     if (p.candidates && p.candidates.length > 0) {
       const cand = rng.pick(p.candidates);
@@ -171,7 +312,7 @@ export const randomBot: Bot = (state, rng) => {
       },
     ];
   });
-  return [...spActions, ...pendingActions];
+  return [...spActions, ...warActions, ...pendingActions];
 };
 
 const STANDING_PLAN = [
@@ -187,7 +328,12 @@ function standingWanted(state: GameState, directiveId: string): boolean {
     return state.believed.warriors < Math.max(8, Math.floor(state.believed.population / 15));
   }
   // The rival's strength is hidden; a recently reported threat stands in for "strong".
-  return state.log.some((l) => l.kind === 'threat' && l.turn >= state.turn - 2);
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const l = state.log[i]!;
+    if (l.turn < state.turn - 2) break;
+    if (l.kind === 'threat') return true;
+  }
+  return false;
 }
 
 function directiveLoadCost(directiveId: string): number {
@@ -328,6 +474,7 @@ export const sensibleBot: Bot = (state, rng) => {
   const council = state.characters.filter((c) => c.alive);
   const assigned = new Map<string, number>(council.map((c) => [c.id, c.load]));
   const spActions = botSetPieceActions(state, rng, true);
+  let attentionLeft = state.attention;
 
   const actions: Action[] = state.pending.flatMap((p): Action[] => {
     if (p.candidates && p.candidates.length > 0) {
@@ -384,27 +531,42 @@ export const sensibleBot: Bot = (state, rng) => {
       },
     ];
   });
+
+  // War: break a raider the warriors comfortably match, else occasionally
+  // raid a hostile met clan when food is short, then answer the war party's
+  // posture steps this same season through the shared set-piece path.
+  const war = sensibleBreakAction(state, council) ?? sensibleRaidAction(state, council, rng);
+  if (war && war.type === 'wageWar') {
+    actions.push(war, ...warSetPieceActions(state, war, rng, true));
+  }
+
+  // After a commander deviated in last season's war, praise a victor and
+  // rebuke a loser, so the hidden rein moves with how the chief held the leash.
+  const reaction = sensibleWarReaction(state);
+  if (reaction && attentionLeft > 0) {
+    actions.push(reaction);
+    attentionLeft--;
+  }
+
   // React to whispers from this season: rebuke the accused if the informant seems honest.
-  const accused = state.log
-    .filter((l) => l.turn === state.turn - 1 && l.kind === 'whisper' && l.characterId)
-    .map((l) => {
-      const informant = council.find((c) => c.id === l.characterId);
-      const target = council.find((c) => c.id !== l.characterId && l.text.includes(`${c.name} `));
-      return informant && informant.perceived.honesty >= 50 ? target : undefined;
-    })
-    .find((c) => c !== undefined);
-  if (accused)
+  const accused = attentionLeft > 0 ? sensibleWhisperAccused(state, council) : undefined;
+  if (accused && attentionLeft > 0) {
     actions.push({
       type: 'treat',
       characterId: accused.id,
       treatment: accused.power > 45 ? 'rebuke' : 'banish',
     });
+    attentionLeft--;
+  }
   actions.push(...standingActions(state, council, assigned));
   if (state.believed.cohesion < 50 && canAdoptCustom(state, 'honour-the-dead')) {
     actions.push({ type: 'adoptCustom', id: 'honour-the-dead' });
   }
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
-  if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
+  if (coldest && attentionLeft > 0) {
+    actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
+    attentionLeft--;
+  }
   return [...spActions, ...actions];
 };
 

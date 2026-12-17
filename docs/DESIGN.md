@@ -306,6 +306,11 @@ choices disappear (7.2) and war becomes strategic: aims, commanders, supply, and
 come back during a campaign; the front on the map is the front *as reported*. Victorious generals
 grow popular, and popular generals grow dangerous.
 
+*As built (tribal era):* War by objective (`raid`, `grounds`, `break`), commander or chief-led,
+and the hidden `rein` leash are implemented via the `war-party` set piece; see
+[2026-12-09-war-by-objective.md](decisions/2026-12-09-war-by-objective.md). Settled-era war
+(supply, fronts) remains for later eras.
+
 ### 7.8 Strategies: every strategy breeds its own traitors
 
 Many strategies must be playable, as in Civ: bloodthirsty conqueror, peaceful traders, religious
