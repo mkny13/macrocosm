@@ -33,7 +33,10 @@ import {
 } from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
+  BEATS,
   BRIEFINGS_PER_SEASON,
+  beatName,
+  isHarvestBeat,
   log,
   MAX_TURNS,
   SEASONS,
@@ -41,6 +44,7 @@ import {
   TRIUMPH_GATHERING,
   WIN_POPULATION,
   yearOf,
+  yearOfState,
 } from './log.ts';
 import { openParley } from './parley.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
@@ -75,10 +79,13 @@ import { startWar } from './war.ts';
 export {
   ATTENTION_PER_SEASON,
   appointCandidate,
+  BEATS,
   BRIEFINGS_PER_SEASON,
+  beatName,
   createAppointmentPending,
   drawBriefings,
   eligible,
+  isHarvestBeat,
   log,
   MAX_TURNS,
   matchesCondition,
@@ -90,6 +97,7 @@ export {
   TRIUMPH_GATHERING,
   WIN_POPULATION,
   yearOf,
+  yearOfState,
 };
 
 export const STARTING_OFFICES: Office[] = ['elder', 'huntmaster'];
@@ -122,7 +130,60 @@ function temperStreamSeed(seed: number): number {
 
 const START: Resources = { food: 120, population: 60, warriors: 10, cohesion: 55, knowledge: 10 };
 
+/** Where a new game begins: on the road (the tribal game) or just settled (#399). */
+export type StartPoint = 'road' | 'settling';
+
+/** The settling start: four years on the clock, so a settled game begins on a Sowing. */
+export const SETTLING_TURN = 16;
+const SETTLED_START: Resources = {
+  food: 160,
+  population: 75,
+  warriors: 12,
+  cohesion: 55,
+  knowledge: 20,
+};
+
 export function newGame(
+  seed: number,
+  opts?: { clanCount?: ClanSetting; temperament?: Temperament; start?: StartPoint },
+): GameState {
+  const state = newRoadGame(seed, opts);
+  if (opts?.start === 'settling') settleAtStart(state);
+  return state;
+}
+
+/**
+ * Turn a fresh road game into one that has just settled: deterministic from the seed alone,
+ * with the four tribal offices filled and nothing on the road (docs/decisions/2026-12-09-settled-era-state.md).
+ */
+function settleAtStart(state: GameState): void {
+  const rng = Rng.fromState(state.rng);
+  state.pending = [];
+  state.orders = [];
+  state.log = [];
+  for (const office of OFFICES) {
+    if (state.characters.some((c) => c.office === office)) continue;
+    state.characters.push(makeCharacter(rng, state, office));
+    state.nextId++;
+  }
+  assignRivals(rng, state.characters);
+  state.turn = SETTLING_TURN;
+  state.era = 'chiefdom';
+  state.settlement = { sinceTurn: SETTLING_TURN, placeId: state.world.here };
+  state.resources = { ...SETTLED_START };
+  state.believed = { ...SETTLED_START };
+  if (state.chief) state.chief.age += yearOf(SETTLING_TURN) - 1;
+  log(
+    state,
+    'era',
+    `${state.tribeName} have stopped wandering. The fires are banked for good, and the first huts stand. You are ${state.leaderName}, and your council is whole.`,
+  );
+  log(state, 'season', `${beatName(state)} of year ${yearOfState(state)} begins.`);
+  drawBriefings(state, rng);
+  state.rng = rng.state();
+}
+
+function newRoadGame(
   seed: number,
   opts?: { clanCount?: ClanSetting; temperament?: Temperament },
 ): GameState {

@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { getSetPiece, getTech } from '../../content/index.ts';
 import {
   type Action,
+  beatName,
   type Character,
   clanName,
   type GameState,
   type LogEntry,
   OFFICE_TITLE,
   officeTitle,
-  SEASONS,
-  seasonOf,
-  yearOf,
+  yearOfState,
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
 import type { IconName } from '../icons.generated.ts';
@@ -113,6 +112,7 @@ export function CouncilChat({
                 onClick={() => setOpen(new Set(open).add(g.turn))}
               >
                 {foldLine(
+                  state,
                   g.turn,
                   g.items.map((h) => h.e),
                 )}
@@ -125,7 +125,7 @@ export function CouncilChat({
         })}
         <div className="divider now">
           <span>
-            Now: {SEASONS[seasonOf(state.turn)]}, year {yearOf(state.turn)}
+            Now: {beatName(state)}, year {yearOfState(state)}
           </span>
         </div>
         {state.setPiece && (
@@ -167,7 +167,7 @@ const FOLD_WORDS: Partial<Record<LogEntry['kind'], [string, string]>> = {
   coup: ['coup', 'coups'],
 };
 
-function foldLine(turn: number, entries: LogEntry[]) {
+function foldLine(state: GameState, turn: number, entries: LogEntry[]) {
   const counts = new Map<string, number>();
   for (const e of entries) {
     const w = FOLD_WORDS[e.kind];
@@ -177,7 +177,7 @@ function foldLine(turn: number, entries: LogEntry[]) {
     const w = FOLD_WORDS[k as LogEntry['kind']] as [string, string];
     return `${n} ${n === 1 ? w[0] : w[1]}`;
   });
-  return `${SEASONS[seasonOf(turn)]}, year ${yearOf(turn)}: ${parts.join(', ') || 'quiet'}`;
+  return `${beatName({ ...state, turn })}, year ${yearOfState({ ...state, turn })}: ${parts.join(', ') || 'quiet'}`;
 }
 
 function LogMessage({
