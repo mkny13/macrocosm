@@ -276,4 +276,18 @@ describe('review fixes', () => {
     expect(y < top - 2 || y > bottom + 2).toBe(true);
     void bx;
   });
+
+  it('formats clan last-heard turn with Sowing/Harvest in chiefdom era', () => {
+    const state = newGame(7, { start: 'settling' });
+    const id = Object.keys(state.clans.truth)[0]!;
+    state.clans.met = [id];
+    state.clans.believed[id] = {
+      ...state.clans.believed[id]!,
+      lastHeard: state.settlement!.sinceTurn + 1, // turn 17 -> Harvest of year 5
+      sizeGuess: 40,
+      mood: 'friendly',
+    };
+    render(<ClanList state={state} />);
+    expect(screen.getByText(/Last heard Harvest of year 5/)).toBeDefined();
+  });
 });

@@ -163,6 +163,7 @@ export {
   reassignDeadBackers,
   removeCharacter,
 } from './lifecycle.ts';
+export { turnLabel } from './log.ts';
 export {
   BREAK_CAMP_BRIEFING_ID,
   buildMigrationOptions,

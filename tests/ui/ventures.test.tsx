@@ -43,4 +43,35 @@ describe('Ventures in the council panel', () => {
     render(<CouncilChat state={newGame(7)} dispatch={() => {}} onSelect={() => {}} />);
     expect(screen.queryByTestId('ventures')).toBeNull();
   });
+
+  it('formats venture start turn with Sowing/Harvest in chiefdom era', () => {
+    let s = newGame(7, { start: 'settling' });
+    const since = s.settlement!.sinceTurn; // turn 16 -> Sowing of year 5
+    s = reduce(s, {
+      type: 'startVenture',
+      title: 'Clear the river terraces',
+      goal: 'Prepare fields before the rains.',
+      holderId: s.characters[0]!.id,
+    });
+    s = {
+      ...s,
+      ventures: [
+        ...s.ventures!,
+        {
+          id: 'v-pre',
+          title: 'Old road oath',
+          goal: 'Remember the crossing.',
+          holderId: s.characters[0]!.id,
+          since: 5,
+          progress: 20,
+          status: 'active',
+        },
+      ],
+    };
+    render(<CouncilChat state={s} dispatch={() => {}} onSelect={() => {}} />);
+    const box = screen.getByTestId('ventures');
+    expect(box.textContent).toContain(`since Sowing of year 5`);
+    expect(box.textContent).toContain(`since Summer of year 2`);
+    expect(since).toBe(16);
+  });
 });

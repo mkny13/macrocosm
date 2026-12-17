@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Action, type GameState, SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
+import { type Action, type GameState, turnLabel } from '../../engine/index.ts';
 import { Portrait } from './Portrait.tsx';
 import './Ventures.css';
 
@@ -47,7 +47,7 @@ export function Ventures({
               <span className="muted small">
                 {' · '}
                 {v.status === 'active'
-                  ? `${holder?.name ?? 'Someone'}, since ${SEASONS[seasonOf(v.since)]} of year ${yearOf(v.since)}`
+                  ? `${holder?.name ?? 'Someone'}, since ${turnLabel(state, v.since)}`
                   : ended[v.status]}
               </span>
               {word && <p className="small muted">{word}</p>}

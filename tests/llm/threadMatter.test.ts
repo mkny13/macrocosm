@@ -105,3 +105,34 @@ describe('ignored threads', () => {
     expect(await judgeIgnored(s, ignored, null)).toEqual([]);
   });
 });
+
+describe('chiefdom-era calendar formatting in threadMatter (#531)', () => {
+  it('formats current turn, opened turn, and chronicle with Sowing/Harvest in chiefdom era', () => {
+    let s = newGame(7, { start: 'settling' });
+    const since = s.settlement!.sinceTurn; // turn 16 -> Sowing of year 5
+    s = reduce(s, {
+      type: 'openThread',
+      title: 'The irrigation ditch',
+      stakes: 'Water for the terraces.',
+      size: 2,
+      about: [s.characters[0]!.id],
+    });
+    s = {
+      ...s,
+      turn: since + 1, // turn 17 -> Harvest of year 5
+      chronicle: [{ turn: since, text: 'Stakes driven at the spring.' }],
+      pending: [
+        {
+          instanceId: 'th-1',
+          briefingId: 'thread',
+          turn: since + 1,
+          threadId: s.threads![0]!.id,
+        },
+      ],
+    };
+    const prompt = buildThreadMatterPrompt(s);
+    expect(prompt).toContain('It is Harvest of year 5.');
+    expect(prompt).toContain('Opened Sowing of year 5.');
+    expect(prompt).toContain('- Sowing of year 5: Stakes driven at the spring.');
+  });
+});

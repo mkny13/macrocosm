@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES } from '../../content/index.ts';
-import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
-import type { AwayParty, Character, PlaceBelief, PlaceKind } from '../../engine/types.ts';
+import { turnLabel } from '../../engine/index.ts';
+import type {
+  AwayParty,
+  Character,
+  GameState,
+  PlaceBelief,
+  PlaceKind,
+} from '../../engine/types.ts';
 import { type ClanMark, clanAge } from '../clanView.ts';
 import type { IconName } from '../icons.generated.ts';
 import { useElementSize } from '../useElementSize.ts';
@@ -64,22 +70,22 @@ export function describeDanger(score: number): string {
   return 'quiet lands';
 }
 
-export function formatAttribution(belief: PlaceBelief, characters: Character[]): string {
+export function formatAttribution(
+  belief: PlaceBelief,
+  characters: Character[],
+  era: GameState['era'] = 'tribal',
+  settlement?: GameState['settlement'],
+): string {
   const turn = belief.reportedTurn ?? belief.turn ?? 0;
+  const date = turnLabel({ era, turn, settlement });
   if (!belief.reportedBy) {
     if (turn === 0) {
       return 'Known from ancestral memory';
     }
-    const season = SEASONS[seasonOf(turn)] ?? 'spring';
-    const seasonCap = season.charAt(0).toUpperCase() + season.slice(1);
-    const year = yearOf(turn);
-    return `Observed upon arrival, ${seasonCap} of year ${year}`;
+    return `Observed upon arrival, ${date}`;
   }
   const reporter = characters.find((c) => c.id === belief.reportedBy)?.name ?? belief.reportedBy;
-  const season = SEASONS[seasonOf(turn)] ?? 'spring';
-  const seasonCap = season.charAt(0).toUpperCase() + season.slice(1);
-  const year = yearOf(turn);
-  return `Reported by ${reporter}, ${seasonCap} of year ${year}`;
+  return `Reported by ${reporter}, ${date}`;
 }
 
 export interface MapOfReportsProps {
@@ -87,6 +93,8 @@ export interface MapOfReportsProps {
   here: string;
   characters: Character[];
   turn: number;
+  era?: GameState['era'];
+  settlement?: GameState['settlement'];
   /** Met clans with a believed place (see `metClanMarks`). */
   clans?: ClanMark[];
   /** Place ids the band has visited, in visit order; drawn as the band's trail. */
@@ -143,6 +151,8 @@ export function MapOfReports({
   here,
   characters,
   turn,
+  era,
+  settlement,
   clans,
   trail = [],
   band = null,
@@ -534,7 +544,7 @@ export function MapOfReports({
             {selectedIsSeen ? 'Seen with your own eyes' : 'Reported, not seen'}
           </div>
           <div className="report-attribution muted small">
-            {formatAttribution(selectedBelief, characters)}
+            {formatAttribution(selectedBelief, characters, era, settlement)}
           </div>
         </aside>
       )}

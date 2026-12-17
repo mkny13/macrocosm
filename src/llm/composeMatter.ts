@@ -15,14 +15,12 @@ import {
   officeTitle,
   type Pending,
   presenterOf,
-  SEASONS,
-  seasonOf,
-  yearOf,
+  turnLabel,
 } from '../engine/index.ts';
 import { mannerOf } from './persona.ts';
 import type { Sample } from './sample.ts';
 
-const when = (turn: number) => `${SEASONS[seasonOf(turn)]} of year ${yearOf(turn)}`;
+const when = turnLabel;
 
 /** Matters the model should write: composed, and not yet written. */
 export function needsText(state: GameState): Pending[] {
@@ -38,7 +36,7 @@ function settledWords(state: GameState, p: Pending): string | null {
     ? `"${fill(opt.label, state, undefined, p.clanId)}"`
     : "in the chief's own way, outside the usual ways";
   const by = state.characters.find((c) => c.id === last.by)?.name ?? 'someone of the band';
-  return `${when(last.turn)} the chief settled this way: ${how}. ${by} carried it out.`;
+  return `${when(state, last.turn)} the chief settled this way: ${how}. ${by} carried it out.`;
 }
 
 function matterBlock(state: GameState, p: Pending): string {
@@ -89,7 +87,7 @@ export function buildComposePrompt(state: GameState): string {
   }
   const place = state.world.believed[state.world.here]?.name ?? 'the camp';
   const b = state.believed;
-  return `You write the scenes of a strategy game set about 12,000 years ago in the Levant. ${state.tribeName} is a band of foragers: no metal, no writing, no farming, no horses, no money. The player is the chief, ${state.leaderName}. It is ${when(state.turn)}. The band is at ${place}. As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms, never as exact figures.
+  return `You write the scenes of a strategy game set about 12,000 years ago in the Levant. ${state.tribeName} is a band of foragers: no metal, no writing, no farming, no horses, no money. The player is the chief, ${state.leaderName}. It is ${when(state, state.turn)}. The band is at ${place}. As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms, never as exact figures.
 
 Below are the matters raised before the chief this season. For each, write the scene as the presenter would tell it, in the presenter's voice.
 

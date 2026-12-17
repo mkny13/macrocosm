@@ -260,4 +260,38 @@ describe('AdvisorSheet standing orders', () => {
 
     expect(screen.getByText(/maximum 2 standing orders|at capacity/i)).toBeDefined();
   });
+
+  it('formats standing orders, memories, and dossier entries with Sowing/Harvest in chiefdom era', () => {
+    const state = newGame(1, { start: 'settling' });
+    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const since = state.settlement!.sinceTurn; // turn 16 -> Sowing y5
+    state.standing = [
+      { id: 'so-settled', directiveId: 'ration-stores', holderId: elder.id, since },
+      { id: 'so-pre', directiveId: 'watch-advisor', holderId: elder.id, since: 5 },
+    ];
+    elder.memories = [
+      {
+        id: 'm-settled',
+        turn: since + 1,
+        kind: 'praised',
+        summary: 'Honored after settling',
+        weight: 2,
+      },
+      { id: 'm-pre', turn: 0, kind: 'rebuked', summary: 'Rebuked on the road', weight: -2 },
+    ];
+    state.log.push({
+      turn: since + 2,
+      kind: 'report',
+      text: 'Led the terrace survey',
+      characterId: elder.id,
+    });
+
+    render(<AdvisorSheet state={state} c={elder} onClose={() => {}} onTreat={() => {}} />);
+
+    expect(screen.getByText('Since Sowing y5')).toBeDefined();
+    expect(screen.getByText('Since Summer y2')).toBeDefined();
+    expect(screen.getByText('Harvest y5')).toBeDefined();
+    expect(screen.getByText('Spring y1')).toBeDefined();
+    expect(screen.getByText('Sowing y6')).toBeDefined();
+  });
 });

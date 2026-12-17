@@ -12,18 +12,16 @@ import {
   OFFICE_TITLE,
   officeTitle,
   type Pending,
-  SEASONS,
-  seasonOf,
   THREAD_SIZE_MAX,
   THREAD_SIZE_MIN,
   type Thread,
   threadCloseness,
-  yearOf,
+  turnLabel,
 } from '../engine/index.ts';
 import { mannerOf } from './persona.ts';
 import type { Sample } from './sample.ts';
 
-const when = (turn: number) => `${SEASONS[seasonOf(turn)]} of year ${yearOf(turn)}`;
+const when = turnLabel;
 
 /** Thread matters still without written text. */
 export function needsThreadText(state: GameState): Pending[] {
@@ -60,19 +58,19 @@ export function buildThreadMatterPrompt(state: GameState): string {
   const matters = todo.map((p) => {
     const t = threadOf(state, p.threadId);
     const lead = t ? defaultPresenter(state, t) : undefined;
-    return `- matter_id "${p.instanceId}": ${t?.title ?? 'an old matter'}. Opened ${t ? when(t.opened) : 'some time ago'}. At stake: ${t?.stakes ?? 'unknown'}.${t?.escalations ? ` It has grown worse ${t.escalations} time(s) already.` : ''} Concerns: ${
+    return `- matter_id "${p.instanceId}": ${t?.title ?? 'an old matter'}. Opened ${t ? when(state, t.opened) : 'some time ago'}. At stake: ${t?.stakes ?? 'unknown'}.${t?.escalations ? ` It has grown worse ${t.escalations} time(s) already.` : ''} Concerns: ${
       (t?.about ?? [])
         .map((id) => council.find((c) => c.id === id)?.name)
         .filter(Boolean)
         .join(', ') || 'the band'
     }. Suggested presenter: ${lead ? `advisor_id "${lead.id}"` : 'any'}.`;
   });
-  return `You write scenes for a strategy game set about 12,000 years ago in the Levant. ${state.tribeName} is a band of foragers: no metal, no writing, no farming, no horses, no money. The player is the chief, ${state.leaderName}. It is ${when(state.turn)}. As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms.
+  return `You write scenes for a strategy game set about 12,000 years ago in the Levant. ${state.tribeName} is a band of foragers: no metal, no writing, no farming, no horses, no money. The player is the chief, ${state.leaderName}. It is ${when(state, state.turn)}. As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms.
 
 Below are leads the chief opened in earlier seasons. Their time has come: each is back before the council, and the chief must answer it in their own words this season or it will cost the band.
 
 WHAT HAS PASSED (facts already established. Some may be unknown to the chief: never reveal a secret the presenter would not tell, such as their own lie or failure)
-${(state.chronicle ?? []).map((e) => `- ${when(e.turn)}: ${e.text}`).join('\n') || '- Nothing yet.'}
+${(state.chronicle ?? []).map((e) => `- ${when(state, e.turn)}: ${e.text}`).join('\n') || '- Nothing yet.'}
 
 THE COUNCIL
 ${council.map((c) => `- advisor_id "${c.id}": ${c.name}, ${officeTitle(c.office)}. Manner: ${mannerOf(state, c).text}`).join('\n')}

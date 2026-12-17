@@ -529,4 +529,27 @@ describe('MapOfReports away parties (#295)', () => {
     );
     expect(container.querySelectorAll('.away-marker').length).toBe(1);
   });
+
+  it('formats attribution with Sowing/Harvest in chiefdom era and tribal seasons before settling', () => {
+    const state = newGame(42, { start: 'settling' });
+    const since = state.settlement!.sinceTurn; // turn 16 -> Sowing of year 5
+    const settledBelief: PlaceBelief = {
+      ...state.world.believed[state.world.here]!,
+      reportedBy: state.characters[0]!.id,
+      reportedTurn: since + 1, // turn 17 -> Harvest of year 5
+    };
+    const preBelief: PlaceBelief = {
+      ...state.world.believed[state.world.here]!,
+      reportedBy: undefined,
+      reportedTurn: 5, // pre-settling -> Summer of year 2
+    };
+    expect(
+      formatAttribution(settledBelief, state.characters, state.era, state.settlement),
+    ).toContain('Harvest of year 5');
+    expect(formatAttribution(preBelief, state.characters, state.era, state.settlement)).toContain(
+      'Summer of year 2',
+    );
+    // Default (tribal) remains backward-compatible when era is omitted
+    expect(formatAttribution(settledBelief, state.characters)).toContain('Summer of year 5');
+  });
 });

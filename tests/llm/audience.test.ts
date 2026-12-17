@@ -794,3 +794,36 @@ describe('orders carry intent in talk (#417)', () => {
     expect(briefWithFree).toContain('(why: to keep the peace)');
   });
 });
+
+describe('chiefdom-era calendar formatting (#531)', () => {
+  it('formats current turn, council since, ventures, and chronicle with Sowing/Harvest and 2-beat years', () => {
+    const s = newGame(7, { start: 'settling' });
+    const since = s.settlement!.sinceTurn; // turn 16 -> Sowing of year 5
+    s.turn = since + 1; // turn 17 -> Harvest of year 5
+    const c = s.characters[0]!;
+    c.since = 0; // pre-settling -> year 1
+    const c2 = s.characters[1]!;
+    c2.since = since + 2; // turn 18 -> year 6 (whereas yearOf(18) === 5)
+    s.ventures = [
+      {
+        id: 'v1',
+        title: 'Terrace the slope',
+        goal: 'Grow barley.',
+        holderId: c.id,
+        since,
+        progress: 10,
+        status: 'active',
+      },
+    ];
+    s.chronicle = [{ turn: since, text: 'The band settled here.' }];
+
+    const brief1 = buildBrief(s, c);
+    expect(brief1).toContain('It is Harvest of year 5');
+    expect(brief1).toContain('On the council since year 1.');
+    expect(brief1).toContain('since Sowing of year 5');
+    expect(brief1).toContain('- Sowing of year 5: The band settled here.');
+
+    const brief2 = buildBrief(s, c2);
+    expect(brief2).toContain('On the council since year 6.');
+  });
+});

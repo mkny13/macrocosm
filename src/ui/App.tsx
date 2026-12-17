@@ -362,6 +362,8 @@ export function App() {
       here={state.world.here}
       characters={state.characters}
       turn={state.turn}
+      era={state.era}
+      settlement={state.settlement}
       trail={state.world.trail ?? []}
       clans={metClanMarks(state)}
       band={replay?.band ?? null}

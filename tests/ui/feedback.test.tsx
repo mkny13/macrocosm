@@ -110,6 +110,20 @@ describe('feedback record', () => {
     expect(recordId(r)).toBe('2026-11-30T12:00:00.000Z-4242');
   });
 
+  it('formats season with Sowing/Harvest in chiefdom saves', () => {
+    const game = newGame(4242, { start: 'settling' });
+    game.turn = game.settlement!.sinceTurn + 1; // turn 17 -> Harvest of year 5
+    const r = buildRecord({
+      text: 'settled season check',
+      env,
+      rawSave: JSON.stringify(game),
+      errors: [],
+      talks: {},
+      images: [],
+    });
+    expect(r.season).toBe('Harvest of year 5');
+  });
+
   it('works with no game in progress', () => {
     const r = buildRecord({
       text: 'title looks off',

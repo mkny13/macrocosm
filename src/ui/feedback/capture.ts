@@ -2,7 +2,7 @@
 // and replay the moment without asking. Everything here is read from the page (the autosave in
 // localStorage, the DOM, the error buffer); nothing touches GameState.
 
-import { SEASONS, seasonOf, yearOf } from '../../engine/index.ts';
+import { type GameState, turnLabel } from '../../engine/index.ts';
 import { SAVE_KEY } from '../store.ts';
 import type { ErrorEntry } from './errors.ts';
 
@@ -64,6 +64,8 @@ export interface Inputs {
 interface SaveSummary {
   seed?: unknown;
   turn?: unknown;
+  era?: unknown;
+  settlement?: unknown;
   status?: { kind?: unknown; reason?: unknown };
   log?: unknown;
 }
@@ -78,7 +80,19 @@ function parseSave(raw: string | null): SaveSummary | null {
   }
 }
 
-/** Device-local time with its UTC offset, e.g. "2026-11-30 07:12:05 GMT-05:00". */
+function formatSaveSeason(save: SaveSummary | null, turn: number | null): string | null {
+  if (turn === null) return null;
+  const era: GameState['era'] = save?.era === 'chiefdom' ? 'chiefdom' : 'tribal';
+  const rawSettle = save?.settlement as { sinceTurn?: unknown; placeId?: unknown } | undefined;
+  const settlement =
+    rawSettle && typeof rawSettle === 'object' && typeof rawSettle.sinceTurn === 'number'
+      ? {
+          sinceTurn: rawSettle.sinceTurn,
+          placeId: typeof rawSettle.placeId === 'string' ? rawSettle.placeId : '',
+        }
+      : undefined;
+  return turnLabel({ era, turn, settlement });
+}
 export function localTimeString(d: Date): string {
   const pad = (n: number) => String(Math.abs(n)).padStart(2, '0');
   const off = -d.getTimezoneOffset();
@@ -108,7 +122,7 @@ export function buildRecord(input: Inputs): FeedbackRecord {
     screen: env.screen,
     seed: typeof save?.seed === 'number' ? save.seed : null,
     turn,
-    season: turn === null ? null : `${SEASONS[seasonOf(turn)] ?? ''} of year ${yearOf(turn)}`,
+    season: formatSaveSeason(save, turn),
     status,
     recentLog: log,
     errors: input.errors,
