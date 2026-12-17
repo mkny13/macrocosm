@@ -5,7 +5,7 @@ export type Stage = 'fire' | 'hall' | 'court' | 'desk';
 
 const STAGE_OF_ERA: Record<Era, Stage> = {
   tribal: 'fire',
-  chiefdom: 'fire',
+  chiefdom: 'hall',
 };
 
 /** Pure UI function of `state.era`; the stage is never stored in GameState. */

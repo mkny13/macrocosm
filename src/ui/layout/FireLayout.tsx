@@ -1,21 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { GameState } from '../../engine/index.ts';
+import { councilBadgeCount, PhoneStage, type StageTab, useStageTab } from './Shell.tsx';
 
-export type FireTab = 'camp' | 'council' | 'map';
-
-/** Matters and set pieces still waiting for the leader's order. */
-export function councilBadgeCount(state: GameState): number {
-  const unordered = state.pending.filter(
-    (p) => !p.candidates && !state.orders.some((o) => o.instanceId === p.instanceId),
-  ).length;
-  return unordered + (state.setPiece ? 1 : 0);
-}
-
-const TABS: { id: FireTab; label: string; aria?: string }[] = [
-  { id: 'camp', label: 'Camp' },
-  { id: 'council', label: 'Council' },
-  { id: 'map', label: 'Map', aria: 'Map of reports' },
-];
+export type FireTab = StageTab;
+export { councilBadgeCount };
 
 /**
  * The fire: the first era preset. Desktop is camp-or-map left, council right. Phones show one
@@ -47,27 +35,7 @@ export function FireLayout({
   onTabChange?: (tab: FireTab) => void;
 }) {
   const badge = councilBadgeCount(state);
-  const [tab, setTab] = useState<FireTab>(badge > 0 ? 'council' : 'camp');
-  useEffect(() => {
-    onTabChange?.(tab);
-  }, [tab, onTabChange]);
-  const prevBadge = useRef(badge);
-  useEffect(() => {
-    // New work arriving (e.g. a new season) brings the leader back to the council.
-    if (prevBadge.current === 0 && badge > 0) setTab('council');
-    prevBadge.current = badge;
-  }, [badge]);
-
-  useEffect(() => {
-    if (councilRequest > 0) setTab('council');
-  }, [councilRequest]);
-
-  const wasReplaying = useRef(false);
-  useEffect(() => {
-    if (replaying) setTab('camp');
-    else if (wasReplaying.current && badge > 0) setTab('council');
-    wasReplaying.current = replaying;
-  }, [replaying, badge]);
+  const [tab, setTab] = useStageTab({ badge, councilRequest, replaying, onTabChange });
 
   if (!phone) {
     return (
@@ -78,47 +46,16 @@ export function FireLayout({
     );
   }
 
-  const paneClass = (id: FireTab) => (tab === id ? 'pane active' : 'pane');
   return (
-    <>
-      <main className="stage phone-stage" inert={inert || undefined}>
-        <div className={paneClass('camp')} data-pane="camp" inert={tab !== 'camp' || undefined}>
-          {camp}
-        </div>
-        <div
-          className={paneClass('council')}
-          data-pane="council"
-          inert={tab !== 'council' || undefined}
-        >
-          {council}
-        </div>
-        <div className={paneClass('map')} data-pane="map" inert={tab !== 'map' || undefined}>
-          {map}
-        </div>
-      </main>
-      <nav className="bottom-tabs" inert={inert || undefined}>
-        <div role="tablist" aria-label="Sections" className="bottom-tablist">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              data-tab={t.id}
-              aria-selected={tab === t.id}
-              aria-label={t.aria}
-              className={tab === t.id ? 'active' : ''}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-              {t.id === 'council' && badge > 0 && (
-                <span className="tab-badge" data-testid="council-badge">
-                  {badge}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </nav>
-    </>
+    <PhoneStage
+      tab={tab}
+      setTab={setTab}
+      badge={badge}
+      firstLabel="Camp"
+      camp={camp}
+      council={council}
+      map={map}
+      inert={inert}
+    />
   );
 }

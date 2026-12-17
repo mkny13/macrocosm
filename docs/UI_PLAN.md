@@ -1,7 +1,7 @@
 # UI/UX plan
 
-Status: **decided 2026-11-28: the layout grows with the polity (D-046).** Stage 1 (the fire) is being
-built; see Sequencing. This file is the source of
+Status: **decided 2026-11-28: the layout grows with the polity (D-046).** Stages 1 (the fire) and 2
+(the hall) are built; see Sequencing. This file is the source of
 truth for the UI pass; builders read it before touching `src/ui`. When Mike picks a direction, record it
 here and as a dated file in `docs/decisions/`, then file the structural issues.
 
@@ -240,7 +240,11 @@ they have eyes, and later rulers have maps, statistics and news. Decision:
 2. Stage 1, the fire (filed 2026-11-28: #161 shell, #162 look, #163 agenda, #164 advisor tabs): app shell with stage presets and phone
    bottom tabs; the "look" control; agenda and folded history; advisor conversations as tabs beside the camp
    (replacing the dossier and audience modals). The council and conversation pieces wait for #152.
-3. Stage 2, the hall: with M4 (ROADMAP), including the era-change narration and one-time tour.
+3. Stage 2, the hall (#400): `HallLayout` (`stageOf('chiefdom') === 'hall'`) places council seats on the
+   left, the council/agenda central, and the settlement scene/map on the right; phones keep the
+   `Hall` / `Council` / `Map` bottom-tab slots; `End the beat` replaces `End the season`; era-change
+   narration (`EraNarration`) and a one-time skippable `HallTour` (persisted in `localStorage`)
+   announce the shift.
 4. Stages 3 and 4: with M6+.
 
 ## Sources

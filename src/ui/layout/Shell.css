@@ -163,3 +163,130 @@
   gap: 6px;
   min-height: 36px;
 }
+
+/* ---------- Hall layout (chiefdom era, D-046) ---------- */
+
+.stage-hall .hall-stage:not(.phone-stage) {
+  grid-template-columns: minmax(190px, 230px) minmax(360px, 1fr) minmax(260px, 360px);
+}
+
+.stage-hall .hall-stage:not(.phone-stage) > .council-pane {
+  border-left: none;
+}
+
+.hall-visual {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--paper-edge);
+}
+
+.hall-visual > .scene,
+.hall-visual > .map-of-reports {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.hall-seats {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--paper);
+  border-right: 1px solid var(--paper-edge);
+  overflow-y: auto;
+}
+
+.hall-seats-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--paper-edge);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.hall-seats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.hall-seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.hall-seat:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.hall-seat.selected {
+  border-color: var(--accent);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.hall-seat-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.hall-seat-meta strong,
+.hall-seat-meta .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hall-phone-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.hall-phone-visual {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hall-phone-visual > .scene {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.hall-phone-pane .hall-seats {
+  flex: none;
+  border-right: none;
+  border-top: 1px solid var(--paper-edge);
+  max-height: 36%;
+}
+
+.hall-phone-pane .hall-seats-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}

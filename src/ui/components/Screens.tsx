@@ -221,6 +221,37 @@ export function Triumph({ state, onContinue }: { state: GameState; onContinue: (
   );
 }
 
+export function EraNarration({ state, onContinue }: { state: GameState; onContinue: () => void }) {
+  const placeId = state.settlement?.placeId ?? state.world.here;
+  const placeName = state.world.believed[placeId]?.name ?? 'the settlement';
+  return (
+    <div className="title" data-testid="era-narration">
+      <h1>The Hall Is Raised</h1>
+      <p className="tagline">The wandering years are behind you.</p>
+      <div className="paper">
+        <p className="big">
+          The council outgrows the fire. Timber and mud-brick now stand at {placeName} where tents
+          once flapped in the wind, and {capitalize(state.tribeName)} gather beneath a single roof.
+          They meet now in the hall, where every office has its seat and every word carries farther.
+        </p>
+        <p className="muted">
+          Year {yearOfState(state)} · {beatName(state)} · {state.believed.population} people
+        </p>
+        <p>
+          A chiefdom is not ruled from a saddle. Your advisors take their places around the hall,
+          the settlement's fields and stores demand your word, and the seasons have yielded to the
+          long beat of sowing and harvest under {state.leaderName}.
+        </p>
+        <div className="actions">
+          <button type="button" className="primary" onClick={onContinue}>
+            Enter the hall
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const CAUSE_TEXT = { age: 'died of age', illness: 'died of illness', wounds: 'died of wounds' };
 
 export function GameOver({

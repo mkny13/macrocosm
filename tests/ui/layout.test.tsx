@@ -29,9 +29,9 @@ afterEach(() => {
 });
 
 describe('stageOf', () => {
-  it('every era is the fire for now', () => {
+  it('maps tribal to fire and chiefdom to hall', () => {
     expect(stageOf('tribal')).toBe('fire');
-    expect(stageOf('chiefdom')).toBe('fire');
+    expect(stageOf('chiefdom')).toBe('hall');
   });
 });
 
