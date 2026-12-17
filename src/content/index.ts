@@ -20,7 +20,9 @@ import {
   arcSchema,
   arrivalSchema,
   type BriefingDef,
+  type BuildDef,
   briefingSchema,
+  buildDefSchema,
   type ClanDef,
   type ClanPools,
   type CounselLineDef,
@@ -46,10 +48,14 @@ import {
   type RouteDef,
   routeDefSchema,
   type SetPieceDef,
+  type SettlementDangerDef,
+  type SettlementEconomyConfig,
   type SettlingConfig,
   type SettlingContent,
   type StandingDirectiveDef,
   setPieceDefSchema,
+  settlementDangerSchema,
+  settlementEconomyConfigSchema,
   settlingConfigSchema,
   settlingContentSchema,
   standingDirectiveSchema,
@@ -57,6 +63,11 @@ import {
   techSchema,
 } from './schema.ts';
 import { RAW_SET_PIECES } from './setpieces.ts';
+import {
+  RAW_SETTLEMENT_BUILDS,
+  RAW_SETTLEMENT_DANGERS,
+  RAW_SETTLEMENT_ECONOMY_CONFIG,
+} from './settlement.ts';
 import { RAW_SETTLING_CONFIG, RAW_SETTLING_CONTENT } from './settling.ts';
 import { TRIBAL_STANDING } from './standing.ts';
 import { SUCCESSION_BRIEFING } from './succession.ts';
@@ -260,11 +271,27 @@ export function getCustom(id: string): CustomDef {
   return c;
 }
 
+export const SETTLEMENT_ECONOMY_CONFIG: SettlementEconomyConfig =
+  settlementEconomyConfigSchema.parse(RAW_SETTLEMENT_ECONOMY_CONFIG);
+export const SETTLEMENT_BUILDS: readonly BuildDef[] = RAW_SETTLEMENT_BUILDS.map((b) =>
+  buildDefSchema.parse(b),
+);
+export const SETTLEMENT_DANGERS: readonly SettlementDangerDef[] = RAW_SETTLEMENT_DANGERS.map((d) =>
+  settlementDangerSchema.parse(d),
+);
+const buildIndex = new Map(SETTLEMENT_BUILDS.map((b) => [b.kind, b]));
+export function getBuildDef(kind: BuildDef['kind']): BuildDef {
+  const b = buildIndex.get(kind);
+  if (!b) throw new Error(`Unknown build kind ${kind}`);
+  return b;
+}
+
 export type {
   AdvisorGreetingBeat,
   ArrivalDef,
   ArrivalInput,
   BriefingDef,
+  BuildDef,
   ClanDef,
   CoachedStepBeat,
   ConditionDef,
@@ -301,6 +328,8 @@ export type {
   SetPieceOptionInput,
   SetPieceStepDef,
   SetPieceStepInput,
+  SettlementDangerDef,
+  SettlementEconomyConfig,
   SettlingConfig,
   SettlingContent,
   StandingDirectiveDef,

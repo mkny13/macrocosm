@@ -112,7 +112,7 @@ describe('settling decision', () => {
     }
     expect(settledState).not.toBeNull();
     expect(settledState!.era).toBe('chiefdom');
-    expect(settledState!.settlement).toEqual({ sinceTurn: 16, placeId: 'cane-spring' });
+    expect(settledState!.settlement).toMatchObject({ sinceTurn: 16, placeId: 'cane-spring' });
     expect(settlingPending(settledState!)).toBeUndefined();
   });
 

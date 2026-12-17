@@ -226,6 +226,21 @@ export {
   triggerSetPiece,
 } from './setpiece.ts';
 export {
+  abandonSettlement,
+  activeBuildLabour,
+  advanceSettlement,
+  createSettlement,
+  hasBuild,
+  orderBuild,
+  resolveSettlementDangers,
+  settledProduction,
+  settlementDefenseBonus,
+  settlementRaidChanceBonus,
+  settlementRaidLossDivisor,
+  sowFields,
+  storageCapacity,
+} from './settlement.ts';
+export {
   answerSettling,
   openSettlingMatter,
   SETTLING_BRIEFING_ID,

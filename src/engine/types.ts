@@ -27,12 +27,42 @@ export type {
 
 export type Era = 'tribal' | 'chiefdom';
 
-/** Where and when the band settled. Present only in the settled era (#399). */
+export type BuildKind = 'granary' | 'shrine' | 'wall';
+
+export interface SettlementBuild {
+  kind: BuildKind;
+  beatsLeft: number;
+  delegateId?: string;
+}
+
+export interface SettlementBelieved {
+  fields: number;
+  herds: number;
+  stores: number;
+}
+
+/** Where and when the band settled. Present only in the settled era (#399, #403). */
 export interface Settlement {
   /** The turn the band settled; settled beats count from here. */
   sinceTurn: number;
   /** The place the band settled at. */
   placeId: string;
+  /** Workable plots cleared around the settlement. */
+  fields: number;
+  /** Livestock head kept by the settlement. */
+  herds: number;
+  /** Surplus grain and provisions held in storage. */
+  stores: number;
+  /** Plots sown in the Sowing beat, awaiting Harvest. */
+  sown?: number;
+  /** Lasting builds currently under construction. */
+  builds: SettlementBuild[];
+  /** Completed lasting builds. */
+  completed: BuildKind[];
+  /** Steward-reported counts; synced to truth at the Harvest census. */
+  believed?: SettlementBelieved;
+  /** True when a bad-harvest event has blighted the coming harvest. */
+  badHarvest?: boolean;
 }
 
 /** Offices a character can hold in the tribal era. Later eras add more. */
@@ -268,6 +298,13 @@ export interface ObservedSight {
   draw: number;
 }
 
+/** Rough sight of the settlement's land, herds, and stores (#403). */
+export interface ObservedSettlement {
+  fields: ObservedSight;
+  herds: ObservedSight;
+  stores: ObservedSight;
+}
+
 /** The chief's own sight of the camp (or the band on the road). Knowledge is not visible. */
 export interface Observed {
   population: ObservedSight;
@@ -276,6 +313,8 @@ export interface Observed {
   cohesion: ObservedSight;
   /** Parties the chief saw leave and has not seen return (#295). Never where they truly are. */
   away: AwayParty[];
+  /** Present only when settled in the chiefdom era (#403). */
+  settlement?: ObservedSettlement;
 }
 
 /** A party the chief watched leave: figures led by an advisor. No count; no truth about outcome. */
@@ -822,6 +861,9 @@ export type Action =
   /** The old chief's household speaks for candidate `speakFor`, or stands aside (null). */
   | { type: 'answerSuccession'; instanceId: string; speakFor: number | null }
   | { type: 'answerSettling'; instanceId: string; choice: SettlingChoice }
+  | { type: 'sowFields'; amount: number; delegateId?: string }
+  | { type: 'orderBuild'; kind: BuildKind; delegateId: string }
+  | { type: 'abandonSettlement' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }

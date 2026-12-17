@@ -14,6 +14,7 @@ import { departCharacter } from './lifecycle.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
+import { createSettlement } from './settlement.ts';
 import type {
   Character,
   GameState,
@@ -213,23 +214,26 @@ function applyForcedConsequences(state: GameState, rng: Rng, matter: SettlingMat
   }
 }
 
-/** Rolls the split outcome from whether settling was forced, the vote, voices, and cohesion. */
-export function rollSettlingSplit(
+export interface SplitRollOpts {
+  forced: boolean;
+  voteShift?: number;
+  summary: string;
+  opposedIds?: string[];
+}
+
+/** Rolls a split outcome from whether it was forced, vote shift, voices, and cohesion. */
+export function rollSplitOutcome(
   state: GameState,
   rng: Rng,
-  matter: SettlingMatter,
-  forced: boolean,
+  opts: { forced: boolean; voteShift?: number },
 ): SettlingSplitOutcome {
   let voiceSum = 0;
   for (const v of Object.values(state.voices)) voiceSum += v.trueMood;
-  const voteShift =
-    matter.againstWeight > matter.forWeight
-      ? 15
-      : matter.forWeight > matter.againstWeight * 2
-        ? -10
-        : 0;
   const raw =
-    (forced ? 45 : 15) + voteShift - voiceSum * 2 + Math.floor((55 - state.resources.cohesion) / 2);
+    (opts.forced ? 45 : 15) +
+    (opts.voteShift ?? 0) -
+    voiceSum * 2 +
+    Math.floor((55 - state.resources.cohesion) / 2);
   const splitScore = clamp(raw, 0, 100);
   const wNone = Math.max(10, 90 - splitScore);
   const wFew = 15 + Math.floor(splitScore / 2);
@@ -245,6 +249,22 @@ export function rollSettlingSplit(
   );
 }
 
+/** Rolls the split outcome from whether settling was forced, the vote, voices, and cohesion. */
+export function rollSettlingSplit(
+  state: GameState,
+  rng: Rng,
+  matter: SettlingMatter,
+  forced: boolean,
+): SettlingSplitOutcome {
+  const voteShift =
+    matter.againstWeight > matter.forWeight
+      ? 15
+      : matter.forWeight > matter.againstWeight * 2
+        ? -10
+        : 0;
+  return rollSplitOutcome(state, rng, { forced, voteShift });
+}
+
 function splitPopLost(pop: number, outcome: SettlingSplitOutcome): number {
   if (outcome === 'few') return clamp(Math.round(pop * 0.08), 3, 10);
   if (outcome === 'faction') return clamp(Math.round(pop * 0.2), 8, 20);
@@ -255,15 +275,14 @@ function splitPopLost(pop: number, outcome: SettlingSplitOutcome): number {
 function pickLeavingAdvisor(
   state: GameState,
   rng: Rng,
-  matter: SettlingMatter,
+  opposedIds: string[],
   outcome: SettlingSplitOutcome,
 ): Character | undefined {
   if (outcome !== 'faction' && outcome !== 'bitter') return undefined;
   if (outcome === 'faction' && !rng.chance(50)) return undefined;
   const crisis = crisisPending(state)?.crisis;
-  const opposed = matter.stances
-    .filter((s) => s.vote === 'against')
-    .map((s) => byId(state, s.characterId))
+  const opposed = opposedIds
+    .map((id) => byId(state, id))
     .filter((c): c is Character =>
       Boolean(c?.alive && c.id !== crisis?.plotterId && !crisis?.plotIds.includes(c.id)),
     )
@@ -271,11 +290,11 @@ function pickLeavingAdvisor(
   return opposed[0];
 }
 
-function applySplitOutcome(
+export function applySplit(
   state: GameState,
   rng: Rng,
-  matter: SettlingMatter,
   outcome: SettlingSplitOutcome,
+  opts: { opposedIds?: string[]; summary: string },
 ): string | undefined {
   if (outcome === 'none') return undefined;
   const popLost = Math.min(
@@ -297,7 +316,7 @@ function applySplitOutcome(
     applyResources(state.believed, { warriors: -warLost, cohesion: -12 });
   }
 
-  const leaver = pickLeavingAdvisor(state, rng, matter, outcome);
+  const leaver = pickLeavingAdvisor(state, rng, opts.opposedIds ?? [], outcome);
   if (leaver) {
     departCharacter(state, rng, leaver);
   }
@@ -309,9 +328,22 @@ function applySplitOutcome(
     temperament: outcome === 'bitter' ? 'hot-headed' : 'proud',
     feeling: outcome === 'bitter' ? -55 : outcome === 'faction' ? -35 : -20,
     weight: outcome === 'bitter' ? 10 : 6,
-    summary: 'Split from the band when they chose to settle.',
+    summary: opts.summary,
   });
   return clanName(state, clanId);
+}
+
+function applySplitOutcome(
+  state: GameState,
+  rng: Rng,
+  matter: SettlingMatter,
+  outcome: SettlingSplitOutcome,
+): string | undefined {
+  const opposedIds = matter.stances.filter((s) => s.vote === 'against').map((s) => s.characterId);
+  return applySplit(state, rng, outcome, {
+    opposedIds,
+    summary: 'Split from the band when they chose to settle.',
+  });
 }
 
 /** Resolves the chief's answer to the settling matter (`settle`, `force`, or `drop`). */
@@ -337,7 +369,7 @@ export function answerSettling(
 
   const forced = choice === 'force';
   state.era = 'chiefdom';
-  state.settlement = { sinceTurn: state.turn, placeId: state.world.here };
+  state.settlement = createSettlement(state.world.here, state.turn);
   if (forced) applyForcedConsequences(state, rng, matter);
 
   const split = rollSettlingSplit(state, rng, matter, forced);
