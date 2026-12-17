@@ -179,8 +179,12 @@ export function readTalks(storage: Storage, seed: number | null): Record<string,
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (!key?.startsWith(prefix)) continue;
-      const lines = JSON.parse(storage.getItem(key) ?? '[]') as unknown;
-      if (Array.isArray(lines)) out[key.slice(prefix.length)] = lines.slice(-TALK_LINES);
+      try {
+        const lines = JSON.parse(storage.getItem(key) ?? '[]') as unknown;
+        if (Array.isArray(lines)) out[key.slice(prefix.length)] = lines.slice(-TALK_LINES);
+      } catch {
+        // One corrupt transcript must not drop the remaining keys.
+      }
     }
   } catch {
     // Storage may be unavailable; talks are a nice-to-have.

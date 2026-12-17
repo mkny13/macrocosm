@@ -32,6 +32,27 @@ const sample: Sample = Object.assign(
   { json: vi.fn(), limits: vi.fn() },
 );
 
+describe('readTalks', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('readTalks skips a corrupt talk key instead of aborting and dropping remaining valid keys', () => {
+    localStorage.setItem('macrocosm.talk.42.c1', '{not-json');
+    localStorage.setItem(
+      'macrocosm.talk.42.c2',
+      JSON.stringify([{ kind: 'them', id: 'c2', turn: 0, text: 'We hold.' }]),
+    );
+    const talks = readTalks(localStorage, 42);
+    expect(talks.c2).toEqual([{ kind: 'them', id: 'c2', turn: 0, text: 'We hold.' }]);
+    expect(talks.c1).toBeUndefined();
+  });
+});
+
 describe('useGame', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -115,15 +136,5 @@ describe('useGame', () => {
     });
 
     expect(result.current.state?.talkMemory).toBeUndefined();
-  });
-
-  it.fails('readTalks skips a corrupt talk key instead of aborting and dropping remaining valid keys (#543)', () => {
-    localStorage.setItem('macrocosm.talk.42.c1', '{not-json');
-    localStorage.setItem(
-      'macrocosm.talk.42.c2',
-      JSON.stringify([{ kind: 'them', id: 'c2', turn: 0, text: 'We hold.' }]),
-    );
-    const talks = readTalks(localStorage, 42);
-    expect(talks.c2).toEqual([{ kind: 'them', id: 'c2', turn: 0, text: 'We hold.' }]);
   });
 });
