@@ -30,9 +30,10 @@ function checkInvariants(s: GameState) {
       .filter((p) => p.candidates && p.office)
       .map((p) => p.office!);
     const minAlive = 2 - pendingVacancies.filter((o) => o === 'elder' || o === 'huntmaster').length;
+    const joinedClans = Object.values(s.clans.truth).filter((t) => t.status === 'joined').length;
     expect(alive.length).toBeGreaterThanOrEqual(minAlive);
-    expect(alive.length).toBeLessThanOrEqual(4);
-    const offices = alive.map((c) => c.office);
+    expect(alive.length).toBeLessThanOrEqual(4 + joinedClans);
+    const offices = alive.filter((c) => c.office !== undefined).map((c) => c.office);
     expect(new Set(offices).size).toBe(offices.length);
     if (!pendingVacancies.includes('elder')) {
       expect(offices).toContain('elder');
