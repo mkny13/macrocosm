@@ -224,6 +224,13 @@ export {
   resolveSetPiece,
   triggerSetPiece,
 } from './setpiece.ts';
+export {
+  answerSettling,
+  openSettlingMatter,
+  SETTLING_BRIEFING_ID,
+  settlingConditions,
+  settlingPending,
+} from './settling.ts';
 export { resolveStanding } from './standing.ts';
 export {
   ageChief,
@@ -274,5 +281,5 @@ export { clanMeetRng, MAX_PUSHES, meetCandidates } from './trading.ts';
 export { coupPlotterId, hindsightTrail, type TrailClue, type TrailClueKind } from './trail.ts';
 export type * from './types.ts';
 export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';
-export { MOOD_MAX, MOOD_MIN } from './voices.ts';
+export { MOOD_MAX, MOOD_MIN, moodWords } from './voices.ts';
 export { canWageWar, startWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID, warRng } from './war.ts';

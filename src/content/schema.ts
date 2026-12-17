@@ -722,3 +722,45 @@ export const customSchema = z
 
 export type CustomDef = z.infer<typeof customSchema>;
 export type CustomInput = z.input<typeof customSchema>;
+
+export const settlingConfigSchema = z
+  .object({
+    minPopulation: z.number().int().min(1),
+    minTurn: z.number().int().min(0),
+    minWater: z.number().int().min(0).max(100),
+    minGame: z.number().int().min(0).max(100),
+    minShelter: z.number().int().min(0).max(100),
+    maxDanger: z.number().int().min(0).max(100),
+    dropCooldown: z.number().int().min(1),
+  })
+  .strict();
+
+export const settlingContentSchema = z
+  .object({
+    title: z.string().min(1),
+    pitch: z.string().min(1),
+    votePassed: z.string().min(1),
+    voteFailed: z.string().min(1),
+    forcedPrefix: z.string().min(1),
+    dropped: z.string().min(1),
+    stances: z
+      .object({
+        forByMotivator: z.record(motivator, z.string().min(1)),
+        againstByMotivator: z.record(motivator, z.string().min(1)),
+        loyaltyFor: z.string().min(1),
+        grudgeAgainst: z.string().min(1),
+      })
+      .strict(),
+    outcomes: z
+      .object({
+        none: z.string().min(1),
+        few: z.string().min(1),
+        faction: z.string().min(1),
+        bitter: z.string().min(1),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type SettlingConfig = z.infer<typeof settlingConfigSchema>;
+export type SettlingContent = z.infer<typeof settlingContentSchema>;

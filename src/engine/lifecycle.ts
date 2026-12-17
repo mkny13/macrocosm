@@ -176,6 +176,15 @@ export function appointCandidate(state: GameState, rng: Rng, p: Pending, cand: C
   state.orders = state.orders.filter((o) => o.instanceId !== p.instanceId);
 }
 
+/** Removes an advisor who walked away in a split, freeing their office for a new appointment. */
+export function departCharacter(state: GameState, rng: Rng, c: Character): void {
+  c.alive = false;
+  c.plotting = 0;
+  reassignDeadBackers(state, rng, c.id);
+  state.orders = state.orders.filter((o) => o.delegateId !== c.id);
+  if (c.office) createAppointmentPending(state, rng, c.office);
+}
+
 export function removeCharacter(
   state: GameState,
   rng: Rng,

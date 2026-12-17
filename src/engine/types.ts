@@ -348,6 +348,26 @@ export interface Pending {
   parley?: { clanId: string; cause: ParleyCause; threadId?: string; emptyMeet?: boolean };
   /** A clan asking to join the band (#239). Briefing id is `clan-join-request`. */
   joinRequest?: { clanId: string };
+  /** The council's debate and vote on settling down (#401). Briefing id is `settling-decision`. */
+  settling?: SettlingMatter;
+}
+
+export type SettlingChoice = 'settle' | 'force' | 'drop';
+export type SettlingSplitOutcome = 'none' | 'few' | 'faction' | 'bitter';
+
+export interface SettlingStance {
+  characterId: string;
+  vote: 'for' | 'against';
+  weight: number;
+  reason: string;
+}
+
+export interface SettlingMatter {
+  presenterId: string;
+  stances: SettlingStance[];
+  forWeight: number;
+  againstWeight: number;
+  passed: boolean;
 }
 
 export interface CoupCrisis {
@@ -658,6 +678,8 @@ export interface GameState {
   customs?: string[];
   /** Turn of the most recent custom adoption (at most one per season). Absent until first adoption. */
   lastCustomTurn?: number;
+  /** Earliest turn the settling decision can be raised again after being dropped (#401). */
+  settlingCooldownUntil?: number;
 }
 
 export type WarObjective = 'raid' | 'grounds' | 'break';
@@ -799,6 +821,7 @@ export type Action =
   | { type: 'answerCrisis'; instanceId: string; choice: CrisisChoice }
   /** The old chief's household speaks for candidate `speakFor`, or stands aside (null). */
   | { type: 'answerSuccession'; instanceId: string; speakFor: number | null }
+  | { type: 'answerSettling'; instanceId: string; choice: SettlingChoice }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }

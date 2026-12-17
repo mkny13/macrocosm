@@ -50,6 +50,18 @@ function applyStrainBreakingPoint(state: GameState, c: Character): void {
   );
 }
 
+/** Fixed court defence against a plotter's coup attempt. */
+export function courtDefense(state: GameState, council: Character[], plotterId: string): number {
+  const loyal = council.filter(
+    (c) => c.id !== plotterId && c.alive && c.plotting === 0 && c.traits.loyalty >= 50,
+  );
+  return (
+    30 +
+    Math.floor(state.resources.cohesion / 4) +
+    loyal.reduce((s, c) => s + Math.floor(c.power / 2), 0)
+  );
+}
+
 export function court(state: GameState, rng: Rng): void {
   const council = living(state);
 
@@ -201,13 +213,7 @@ export function court(state: GameState, rng: Rng): void {
 
   // Coups.
   for (const plotter of council.filter((c) => c.plotting >= 4 && c.alive)) {
-    const loyal = council.filter(
-      (c) => c.id !== plotter.id && c.alive && c.plotting === 0 && c.traits.loyalty >= 50,
-    );
-    const defense =
-      30 +
-      Math.floor(state.resources.cohesion / 4) +
-      loyal.reduce((s, c) => s + Math.floor(c.power / 2), 0);
+    const defense = courtDefense(state, council, plotter.id);
     const attack = plotter.power + rng.int(0, 30) + (plotter.office === 'warleader' ? 10 : 0);
     if (attack > defense) {
       // The coup breaks, but the reign does not end: the chief answers it (#259).

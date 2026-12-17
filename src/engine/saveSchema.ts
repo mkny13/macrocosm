@@ -177,6 +177,22 @@ export const pendingSchema = z.object({
     })
     .optional(),
   joinRequest: z.object({ clanId: z.string() }).optional(),
+  settling: z
+    .object({
+      presenterId: z.string(),
+      stances: z.array(
+        z.object({
+          characterId: z.string(),
+          vote: z.enum(['for', 'against']),
+          weight: z.number().int(),
+          reason: z.string(),
+        }),
+      ),
+      forWeight: z.number().int(),
+      againstWeight: z.number().int(),
+      passed: z.boolean(),
+    })
+    .optional(),
 });
 
 export const orderSchema = z.object({
@@ -549,4 +565,5 @@ export const gameStateSchema = z.object({
     .optional(),
   customs: z.array(z.string()).optional(),
   lastCustomTurn: z.number().int().optional(),
+  settlingCooldownUntil: z.number().int().optional(),
 });

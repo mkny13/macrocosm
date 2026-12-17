@@ -1,4 +1,4 @@
-import { getBriefing } from '../content/index.ts';
+import { getBriefing, SETTLING_CONTENT } from '../content/index.ts';
 import {
   type Character,
   fill,
@@ -15,6 +15,12 @@ export const threadOf = (state: GameState, p: Pending): Thread | undefined =>
   p.threadId ? state.threads?.find((t) => t.id === p.threadId) : undefined;
 
 export function matterPresenter(state: GameState, p: Pending): Character | undefined {
+  if (p.settling) {
+    return (
+      state.characters.find((c) => c.id === p.settling?.presenterId && c.alive) ??
+      state.characters.find((c) => c.alive)
+    );
+  }
   if (!p.threadId) return presenterOf(state, getBriefing(p.briefingId));
   const alive = (id?: string) => state.characters.find((c) => c.id === id && c.alive);
   return (
@@ -25,6 +31,7 @@ export function matterPresenter(state: GameState, p: Pending): Character | undef
 }
 
 export function matterTitle(state: GameState, p: Pending): string {
+  if (p.settling) return SETTLING_CONTENT.title;
   if (!p.threadId) return fill(getBriefing(p.briefingId).title, state, undefined, p.clanId);
   return threadOf(state, p)?.title ?? 'An old matter returns';
 }

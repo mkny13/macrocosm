@@ -52,6 +52,7 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
+import { answerSettling } from './settling.ts';
 import { answerSuccession, chiefRng } from './succession.ts';
 import {
   endThread,
@@ -319,7 +320,7 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       if (order.intent !== undefined && !isIntentId(order.intent)) return false;
       const p = state.pending.find((x) => x.instanceId === order.instanceId);
       // A thread come back has no options: it is settled only the chief's own way (#178).
-      if (!p || p.threadId) return false;
+      if (!p || p.threadId || p.settling) return false;
       if (p.candidates && p.office) {
         const cand = p.candidates.find((c) => c.id === order.optionId);
         if (cand) {
@@ -435,6 +436,9 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'answerSuccession':
       if (!answerSuccession(state, action.instanceId, action.speakFor)) return false;
+      break;
+    case 'answerSettling':
+      if (!answerSettling(state, rng, action.instanceId, action.choice)) return false;
       break;
     case 'endSeason':
       endSeason(state, rng);
