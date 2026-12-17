@@ -220,7 +220,8 @@ export function SeasonSummary({
             Season Summary: {prevSeasonName}, Year {prevYear}
           </h2>
           <p className="muted small">
-            What you commanded vs. what your council reported before the {nextSeasonName} begins.
+            What you commanded vs. what your council reported before the{' '}
+            {nextSeasonName?.toLowerCase()} begins.
           </p>
           {fireLine && (
             <p className="muted small" data-testid="season-fire-clue">

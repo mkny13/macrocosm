@@ -10,6 +10,7 @@ import { clanIdentity, clanStreamSeed, nearBand, recordClanMemory } from './clan
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
 import { Rng } from './rng.ts';
+import { capitalize } from './text.ts';
 import type {
   ActiveSetPiece,
   Character,
@@ -230,7 +231,7 @@ function walk(state: GameState, active: ActiveSetPiece, how: 'walked' | 'lapsed'
     state,
     id,
     'insult',
-    `${state.tribeName} left the trading ground with no deal.`,
+    `${capitalize(state.tribeName)} left the trading ground with no deal.`,
     2,
   );
   finish(
@@ -239,7 +240,7 @@ function walk(state: GameState, active: ActiveSetPiece, how: 'walked' | 'lapsed'
     how,
     {},
     how === 'walked'
-      ? `You walked away from the trading meet. ${name} took it as a slight.`
+      ? `You walked away from the trading meet. ${capitalize(name)} took it as a slight.`
       : `The trading meet with ${name} came to nothing, and they took it as a slight.`,
   );
 }
@@ -257,11 +258,29 @@ function accept(state: GameState, active: ActiveSetPiece, neg: Negotiation): voi
   };
   const fit = offer ? trueValue(state, id, offer) > (trade?.value ?? 0) : false;
   if (trade?.kind === 'promise') {
-    recordClanMemory(state, id, 'debt', `${state.tribeName} promised them aid, and owes it.`, 5);
+    recordClanMemory(
+      state,
+      id,
+      'debt',
+      `${capitalize(state.tribeName)} promised them aid, and owes it.`,
+      5,
+    );
   } else if (fit) {
-    recordClanMemory(state, id, 'gift', `${state.tribeName} gave them what they needed.`, 3);
+    recordClanMemory(
+      state,
+      id,
+      'gift',
+      `${capitalize(state.tribeName)} gave them what they needed.`,
+      3,
+    );
   } else {
-    recordClanMemory(state, id, 'gift', `${state.tribeName} struck a fair trade with them.`, 1);
+    recordClanMemory(
+      state,
+      id,
+      'gift',
+      `${capitalize(state.tribeName)} struck a fair trade with them.`,
+      1,
+    );
   }
   const speaker = neg.speakerId ? byId(state, neg.speakerId) : undefined;
   const gave =
@@ -323,7 +342,13 @@ function pushCounter(state: GameState, def: SetPieceDef, clanId: string, neg: Ne
   neg.pushes += 1;
   neg.stiffened = sours;
   if (sours) {
-    recordClanMemory(state, clanId, 'insult', `${state.tribeName} haggled too hard.`, 3);
+    recordClanMemory(
+      state,
+      clanId,
+      'insult',
+      `${capitalize(state.tribeName)} haggled too hard.`,
+      3,
+    );
     return;
   }
   neg.raised += 1;

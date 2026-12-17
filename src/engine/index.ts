@@ -242,7 +242,14 @@ export {
   type TemperUpdateResult,
   updateTemper,
 } from './temper.ts';
-export { deltaText, fill, introSlideText, reportText, scoutExposureText } from './text.ts';
+export {
+  capitalize,
+  deltaText,
+  fill,
+  introSlideText,
+  reportText,
+  scoutExposureText,
+} from './text.ts';
 export {
   CLAN_AMENDS_FOOD,
   type Closeness,

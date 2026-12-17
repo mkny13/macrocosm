@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type AwayParty,
   type Character,
+  capitalize,
   type GameState,
   hasRaider,
   type InspectTarget,
@@ -66,8 +67,6 @@ const ring = (i: number, n: number, r: number, offset = 0, cy = CY, yMul = 1) =>
   const a = offset + (i / Math.max(1, n)) * Math.PI * 2;
   return { x: CX + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.62 * yMul };
 };
-
-const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 function rivalRumor(state: GameState): { label: string; size: number; recent: boolean } {
   const s = state.rivalStrength;

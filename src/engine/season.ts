@@ -51,7 +51,7 @@ import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece
 import { resolveStanding } from './standing.ts';
 import { ageChief, deathRoll, recoverChief } from './succession.ts';
 import { captureTemperBefore, updateTemper } from './temper.ts';
-import { exposureText, fill, reportText } from './text.ts';
+import { capitalize, exposureText, fill, reportText } from './text.ts';
 import { fireThreads, ignoreFiredThreads, tickThreads } from './threads.ts';
 import { clanMeetRng } from './trading.ts';
 import type { GameState, Office, Pending, Resolution, Resources } from './types.ts';
@@ -136,7 +136,7 @@ function joinRequestStep(state: GameState, rng: Rng): void {
   log(
     state,
     'season',
-    `${clanName(state, clanId)} have sent their chief to ask if they may join our fires.`,
+    `${capitalize(clanName(state, clanId))} have sent their chief to ask if they may join our fires.`,
   );
 }
 
@@ -342,12 +342,14 @@ function threats(state: GameState, rng: Rng): void {
     : losses;
   applyResources(state.believed, told);
   const teller = wl ? `${wl.name} reports` : 'Survivors report';
+  const rival = rivalName(state);
+  const raidLine = rival === 'raiders' ? 'Raiders struck at dawn.' : `The ${rival} raided at dawn.`;
   log(
     state,
     'threat',
     repelled
-      ? `The ${rivalName(state)} raided at dawn. ${teller}: "We drove them off."`
-      : `The ${rivalName(state)} raided at dawn. ${teller}: "${lie ? 'They took little. We held.' : 'They took much. We could not hold them.'}"`,
+      ? `${raidLine} ${teller}: "We drove them off."`
+      : `${raidLine} ${teller}: "${lie ? 'They took little. We held.' : 'They took much. We could not hold them.'}"`,
     wl?.id,
   );
   if (lie && wl) {

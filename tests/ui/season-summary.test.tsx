@@ -452,4 +452,13 @@ describe('SeasonSummary component', () => {
     expect(standingSection.textContent).not.toContain('failed');
     expect(standingSection.textContent).not.toContain('diverted');
   });
+
+  it('keeps the next season lowercase mid-sentence in the subtitle (#439 #6)', () => {
+    const { state } = createTestState();
+    state.turn = 2; // prevTurn = 1 (Summer), nextSeasonName = Autumn
+    render(<SeasonSummary state={state} onDismiss={() => {}} />);
+
+    expect(screen.getByText(/before the autumn begins\./)).toBeDefined();
+    expect(screen.queryByText(/before the Autumn begins\./)).toBeNull();
+  });
 });

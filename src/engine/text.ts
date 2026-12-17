@@ -25,6 +25,10 @@ import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta }
 // Deterministic text templates. A future LLM layer may rephrase these, but it
 // receives the same facts and must never change them (see docs/ARCHITECTURE.md).
 
+export function capitalize(s: string): string {
+  return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}` : s;
+}
+
 export function fill(
   template: string,
   state: GameState,

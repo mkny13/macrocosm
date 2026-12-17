@@ -291,7 +291,8 @@ describe('environment resolution in engine', () => {
     expect(logEntry).toBeDefined();
     expect(logEntry?.kind).toBe('report');
     expect(logEntry?.characterId).toBe(livingCouncil[0]!.id);
-    expect(logEntry?.text).toContain(`${livingCouncil[0]!.name}: "`);
+    expect(logEntry?.text.startsWith(`${livingCouncil[0]!.name} `)).toBe(true);
+    expect(logEntry?.text).not.toContain(`${livingCouncil[0]!.name}: "`);
     expect(logEntry?.text).not.toContain('Your advisor');
   });
 
@@ -352,6 +353,7 @@ describe('environment resolution in engine', () => {
     expect(livingCouncil.some((c) => c.id === meltLog?.characterId)).toBe(true);
     expect(meltLog?.text).not.toContain('Your advisor');
     const matchedAdvisor = livingCouncil.find((c) => c.id === meltLog?.characterId);
-    expect(meltLog?.text).toMatch(new RegExp(`^${matchedAdvisor?.name}: "`));
+    expect(meltLog?.text).toMatch(new RegExp(`^${matchedAdvisor?.name} smiles `));
+    expect(meltLog?.text).not.toMatch(new RegExp(`^${matchedAdvisor?.name}: "`));
   });
 });
