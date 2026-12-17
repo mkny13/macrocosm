@@ -34,7 +34,6 @@ import { planInterruption } from './interruption.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
-  type BEATS,
   beatName,
   isHarvestBeat,
   log,
@@ -50,6 +49,17 @@ import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';
 import { canTriggerSetPiece, resolveSetPiece, triggerSetPiece } from './setpiece.ts';
+import {
+  advanceSettlement,
+  resolveSettlementDangers,
+  settledProduction,
+  settlementDefenseBonus,
+  settlementRaidChanceBonus,
+  settlementRaidLossDivisor,
+  settleStores,
+  storageCapacity,
+  syncSettlementCensus,
+} from './settlement.ts';
 import { settlingRng, settlingStep } from './settling.ts';
 import { resolveStanding } from './standing.ts';
 import { ageChief, deathRoll, recoverChief } from './succession.ts';
@@ -83,6 +93,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   resolveStanding(state, rng);
   accruePractice(state);
   organicDiscoveries(state);
+  advanceSettlement(state, rng);
   upkeep(state, rng);
   applyCustomsUpkeep(state);
 
@@ -92,6 +103,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   raiderStep(state, raiderRng(state.seed, state.turn));
   refusedClansDrift(state, refusedClanRng(state.seed, state.turn));
   resolveEnvironment(state, rng);
+  resolveSettlementDangers(state, rng);
   arrivals(state, rng);
   if (isHarvestBeat(state)) {
     census(state, rng);
@@ -255,11 +267,6 @@ function resolveOrders(state: GameState, rng: Rng): void {
 }
 
 const PRODUCE = [6, 7, 8, 2];
-/**
- * Settled-era food per half-year beat, per ten people: a lean sowing and a full harvest.
- * Placeholder until fields and herds land (#403).
- */
-const PRODUCE_BEAT: Record<(typeof BEATS)[number], number> = { Sowing: 5, Harvest: 9 };
 
 function huntingGroundsBonus(state: GameState): number {
   let bonus = 0;
@@ -298,29 +305,25 @@ function tribalHarvest(state: GameState): Harvest {
   return { produce, rots: season === 3, grows: season < 3 };
 }
 
-/** A settled half-year beat: placeholder numbers until fields and herds land (#403). */
-function settledHarvest(state: GameState): Harvest {
-  const r = state.resources;
-  const harvest = isHarvestBeat(state);
-  let produce = Math.floor((r.population * PRODUCE_BEAT[harvest ? 'Harvest' : 'Sowing']) / 10);
-  if (harvest && state.techs.includes('agriculture')) produce += Math.floor(r.population / 4);
-  return { produce, rots: harvest, grows: true };
-}
-
 function upkeep(state: GameState, rng: Rng): void {
   const r = state.resources;
-  const settled = state.era === 'chiefdom';
-  const { produce, rots, grows } = settled ? settledHarvest(state) : tribalHarvest(state);
+  const settled = state.era === 'chiefdom' && state.settlement !== undefined;
+  const settledProd = settled ? settledProduction(state, rng) : undefined;
+  const { produce, rots, grows } = settledProd ?? tribalHarvest(state);
+  const spoilDivisor = settledProd?.spoilDivisor ?? 2;
   const eat = Math.floor((r.population * 5) / 10 + (r.warriors * 3) / 10);
-  // Food rots above carrying capacity (pottery adds storage); winter without pottery hits all stores.
-  const capacity = state.techs.includes('pottery')
-    ? Math.floor((r.population * 3) / 2)
-    : r.population;
+  // Food rots above carrying capacity (pottery and granary add storage); winter without pottery hits all stores.
+  const capacity = settled
+    ? storageCapacity(state)
+    : state.techs.includes('pottery')
+      ? Math.floor((r.population * 3) / 2)
+      : r.population;
+  const storeAdjust = settled ? settleStores(state, produce, eat) : 0;
   const surplus = Math.max(0, r.food - capacity);
   const spoil =
-    Math.floor(surplus / 2) +
+    Math.floor(surplus / spoilDivisor) +
     (rots && !state.techs.includes('pottery') ? Math.floor(r.food / 8) : 0);
-  const delta = produce - eat - spoil;
+  const delta = produce + storeAdjust - eat - spoil;
   const food = r.food + delta;
   const change: Partial<Resources> = { food: delta };
   if (food < 0) {
@@ -358,18 +361,24 @@ function threats(state: GameState, rng: Rng): void {
   const r = state.resources;
   const defense =
     Math.floor(r.warriors * (state.techs.includes('bronze') ? 1.5 : 1)) +
-    (state.flags.includes('palisade') ? 10 : 0);
-  if (!rng.chance(Math.max(0, Math.floor((state.rivalStrength - defense) * 0.8) + 1))) return;
+    (state.flags.includes('palisade') ? 10 : 0) +
+    settlementDefenseBonus(state);
+  const raidChance = Math.max(
+    0,
+    Math.floor((state.rivalStrength - defense) * 0.8) + 1 + settlementRaidChanceBonus(state),
+  );
+  if (!rng.chance(raidChance)) return;
   if (!state.flags.includes('rival-threat')) state.flags.push('rival-threat');
   const wl = living(state).find((c) => c.office === 'warleader');
   const repelled = defense * 10 >= state.rivalStrength * 8;
+  const lossDiv = settlementRaidLossDivisor(state);
   const losses: Partial<Resources> = repelled
     ? { warriors: -rng.int(0, 2) }
     : {
-        food: -Math.min(r.food, Math.floor(state.rivalStrength * 0.5)),
-        population: -Math.floor(state.rivalStrength / 8),
+        food: -Math.min(r.food, Math.floor((state.rivalStrength * 0.5) / lossDiv)),
+        population: -Math.floor(state.rivalStrength / (8 * lossDiv)),
         warriors: -rng.int(1, 2),
-        cohesion: -3,
+        cohesion: -Math.max(1, Math.floor(3 / lossDiv)),
       };
   applyResources(state.resources, losses);
   state.rivalStrength = clamp(state.rivalStrength - 4, 0, 999);
@@ -426,6 +435,7 @@ function census(state: GameState, rng: Rng): void {
     log(state, 'census', 'The winter count matches what you were told.');
   }
   state.believed = { ...state.resources };
+  syncSettlementCensus(state);
   syncBelievedMoods(state);
   applyArcs(state);
   decayHabits(state);

@@ -21,6 +21,7 @@ import { Icon } from './Icon.tsx';
 import { MatterCard } from './MatterCard.tsx';
 import { Portrait } from './Portrait.tsx';
 import { SetPiece } from './SetPiece.tsx';
+import { SettlementPanel } from './SettlementPanel.tsx';
 import { ThreadList } from './ThreadList.tsx';
 import { Ventures } from './Ventures.tsx';
 import './CouncilChat.css';
@@ -96,6 +97,7 @@ export function CouncilChat({
       </header>
       <Agenda state={state} onJump={jump} />
       <div className="feed" ref={feedRef}>
+        <SettlementPanel state={state} dispatch={dispatch} />
         <Ventures state={state} dispatch={dispatch} onSelect={onSelect} />
         <ThreadList state={state} />
         <ClanList state={state} dispatch={dispatch} />

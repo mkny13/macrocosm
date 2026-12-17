@@ -29,7 +29,7 @@ describe('the settled era (#399)', () => {
     for (const seed of [1, 2, 3, 42]) {
       const s = settling(seed);
       expect(s.era).toBe('chiefdom');
-      expect(s.settlement).toEqual({ sinceTurn: s.turn, placeId: s.world.here });
+      expect(s.settlement).toMatchObject({ sinceTurn: s.turn, placeId: s.world.here });
       expect(s.turn % 2).toBe(0);
       expect(s.turn).toBeGreaterThan(0);
       const offices = s.characters.filter((c) => c.alive).map((c) => c.office);

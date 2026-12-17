@@ -52,6 +52,7 @@ import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
 import { reduceSetPieceChoice } from './setpiece.ts';
+import { abandonSettlement, createSettlement, orderBuild, sowFields } from './settlement.ts';
 import { answerSettling } from './settling.ts';
 import { answerSuccession, chiefRng } from './succession.ts';
 import {
@@ -170,7 +171,7 @@ function settleAtStart(state: GameState): void {
   assignRivals(rng, state.characters);
   state.turn = SETTLING_TURN;
   state.era = 'chiefdom';
-  state.settlement = { sinceTurn: SETTLING_TURN, placeId: state.world.here };
+  state.settlement = createSettlement(state.world.here, SETTLING_TURN);
   state.resources = { ...SETTLED_START };
   state.believed = { ...SETTLED_START };
   if (state.chief) state.chief.age += yearOf(SETTLING_TURN) - 1;
@@ -439,6 +440,15 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'answerSettling':
       if (!answerSettling(state, rng, action.instanceId, action.choice)) return false;
+      break;
+    case 'sowFields':
+      if (!sowFields(state, rng, action.amount, action.delegateId)) return false;
+      break;
+    case 'orderBuild':
+      if (!orderBuild(state, action.kind, action.delegateId)) return false;
+      break;
+    case 'abandonSettlement':
+      if (!abandonSettlement(state, rng)) return false;
       break;
     case 'endSeason':
       endSeason(state, rng);

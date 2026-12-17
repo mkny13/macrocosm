@@ -764,3 +764,64 @@ export const settlingContentSchema = z
 
 export type SettlingConfig = z.infer<typeof settlingConfigSchema>;
 export type SettlingContent = z.infer<typeof settlingContentSchema>;
+
+export const buildKindSchema = z.enum(['granary', 'shrine', 'wall']);
+
+export const buildDefSchema = z
+  .object({
+    kind: buildKindSchema,
+    name: z.string().min(1),
+    description: z.string().min(1),
+    beats: z.number().int().min(1),
+    labourRequired: z.number().int().min(1),
+    foodCost: z.number().int().min(0),
+    upkeepFood: z.number().int().min(0),
+    storageBonus: z.number().int().min(0).default(0),
+    defenseBonus: z.number().int().min(0).default(0),
+    cohesionPerBeat: z.number().int().default(0),
+    knowledgePerBeat: z.number().int().default(0),
+    raidChanceBonus: z.number().int().min(0).default(0),
+  })
+  .strict();
+
+export type BuildDef = z.infer<typeof buildDefSchema>;
+
+export const settlementDangerSchema = z
+  .object({
+    id: z.enum(['crowding-sickness', 'land-water-quarrels', 'bad-harvest', 'raiders-know-home']),
+    title: z.string().min(1),
+    narrative: z.string().min(1),
+    weight: z.number().int().min(1),
+    minPopulation: z.number().int().min(0).optional(),
+    harvestOnly: z.boolean().optional(),
+    requiresRaider: z.boolean().optional(),
+    effects: z
+      .object({
+        population: z.number().int().optional(),
+        cohesion: z.number().int().optional(),
+        food: z.number().int().optional(),
+        fields: z.number().int().optional(),
+        herds: z.number().int().optional(),
+        stores: z.number().int().optional(),
+        rivalStrength: z.number().int().optional(),
+        badHarvest: z.boolean().optional(),
+        voiceMood: z.number().int().optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type SettlementDangerDef = z.infer<typeof settlementDangerSchema>;
+
+export const settlementEconomyConfigSchema = z
+  .object({
+    initialFields: z.number().int().min(1),
+    initialHerds: z.number().int().min(0),
+    initialStores: z.number().int().min(0),
+    settledRaidChanceBonus: z.number().int().min(0),
+    dangerChancePerBeat: z.number().int().min(0).max(100),
+    abandonCohesionLoss: z.number().int().min(1),
+  })
+  .strict();
+
+export type SettlementEconomyConfig = z.infer<typeof settlementEconomyConfigSchema>;

@@ -1,0 +1,73 @@
+/* Settlement panel in the council feed (#403). */
+.settlement-panel {
+  margin: 4px 0 10px;
+}
+
+.settlement-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  text-align: left;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.settlement-body {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+}
+
+.settlement-sights {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.settlement-sights li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settlement-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.settlement-row button {
+  min-height: 44px;
+}
+
+.settlement-builds-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.settlement-abandon-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.settlement-abandon-row button {
+  min-height: 44px;
+}

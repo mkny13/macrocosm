@@ -14,7 +14,9 @@ export const yearOf = (turn: number) => Math.floor(turn / 4) + 1;
 export const BEATS = ['Sowing', 'Harvest'] as const;
 
 /** What the calendar reads: a turn means a season in the tribal era and a half-year once settled. */
-export type CalendarState = Pick<GameState, 'era' | 'turn'> & { settlement?: Settlement };
+export type CalendarState = Pick<GameState, 'era' | 'turn'> & {
+  settlement?: Pick<Settlement, 'sinceTurn' | 'placeId'>;
+};
 
 /** Beats since settling, or null in the tribal era and before settling in a chiefdom. */
 function beatsSettled(s: CalendarState): number | null {

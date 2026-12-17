@@ -5,6 +5,8 @@
 import type { AwayParty, GameState, Observed, ObservedSight, Resources } from './types.ts';
 
 export type VisibleKey = 'population' | 'warriors' | 'food' | 'cohesion';
+export type SettlementVisibleKey = 'fields' | 'herds' | 'stores';
+export type BandKey = VisibleKey | SettlementVisibleKey;
 
 const KEYS: VisibleKey[] = ['population', 'warriors', 'food', 'cohesion'];
 
@@ -39,7 +41,7 @@ const NOMINAL = edges(5);
 const edgeCache = new Map<string, number[]>();
 
 /** The band edges for this game and quantity; offset per game so the player cannot learn them. */
-function edgesFor(seed: number, key: VisibleKey): number[] {
+function edgesFor(seed: number, key: BandKey): number[] {
   const id = `${seed}:${key}`;
   let e = edgeCache.get(id);
   if (!e) {
@@ -51,7 +53,7 @@ function edgesFor(seed: number, key: VisibleKey): number[] {
 }
 
 /** The ordinal band a value falls in for this game. Monotonic in `value`. */
-export function bandOf(seed: number, key: VisibleKey, value: number): number {
+export function bandOf(seed: number, key: BandKey, value: number): number {
   const e = edgesFor(seed, key);
   let band = 0;
   while (band < e.length && value >= e[band]!) band++;
@@ -80,7 +82,7 @@ interface SightKind {
   top: string;
 }
 
-const KINDS: Record<VisibleKey, SightKind> = {
+const KINDS: Record<BandKey, SightKind> = {
   population: {
     per: 5,
     zero: 'an empty camp',
@@ -121,9 +123,39 @@ const KINDS: Record<VisibleKey, SightKind> = {
     ],
     top: 'the fires are quiet and close',
   },
+  fields: {
+    per: 3,
+    zero: 'no broken earth',
+    ladder: [
+      [8, 'a few scratched plots'],
+      [18, 'a fair stretch of furrows'],
+      [35, 'broad tilled fields'],
+    ],
+    top: 'wide fields to the ridge',
+  },
+  herds: {
+    per: 5,
+    zero: 'empty pens',
+    ladder: [
+      [12, 'a small flock in the pens'],
+      [28, 'a steady herd'],
+      [55, 'crowded pens and pasture'],
+    ],
+    top: 'great herds on the grass',
+  },
+  stores: {
+    per: 10,
+    zero: 'the storehouse is bare',
+    ladder: [
+      [25, 'a shallow grain-heap'],
+      [70, 'half-filled bins'],
+      [150, 'full grain bins'],
+    ],
+    top: 'the bins stand brimming',
+  },
 };
 
-function sight(key: VisibleKey, band: number): ObservedSight {
+function sight(key: BandKey, band: number): ObservedSight {
   const rep = representative(band);
   const kind = KINDS[key];
   const rung = kind.ladder.find(([below]) => rep < below);
@@ -176,5 +208,13 @@ export function observe(state: GameState): Observed {
   const r: Resources = state.resources;
   const out = { away: awayParties(state) } as Observed;
   for (const key of KEYS) out[key] = sight(key, bandOf(state.seed, key, r[key]));
+  if (state.era === 'chiefdom' && state.settlement) {
+    const s = state.settlement;
+    out.settlement = {
+      fields: sight('fields', bandOf(state.seed, 'fields', s.fields)),
+      herds: sight('herds', bandOf(state.seed, 'herds', s.herds)),
+      stores: sight('stores', bandOf(state.seed, 'stores', s.stores)),
+    };
+  }
   return out;
 }

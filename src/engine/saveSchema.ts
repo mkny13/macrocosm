@@ -460,7 +460,34 @@ export const gameStateSchema = z.object({
   rng: z.array(z.number().int()).min(4).max(4),
   turn: z.number().int(),
   era: eraSchema,
-  settlement: z.object({ sinceTurn: z.number().int(), placeId: z.string() }).optional(),
+  settlement: z
+    .object({
+      sinceTurn: z.number().int(),
+      placeId: z.string(),
+      fields: z.number().int().min(0).default(12),
+      herds: z.number().int().min(0).default(20),
+      stores: z.number().int().min(0).default(0),
+      sown: z.number().int().min(0).optional(),
+      builds: z
+        .array(
+          z.object({
+            kind: z.enum(['granary', 'shrine', 'wall']),
+            beatsLeft: z.number().int().min(0),
+            delegateId: z.string().optional(),
+          }),
+        )
+        .default([]),
+      completed: z.array(z.enum(['granary', 'shrine', 'wall'])).default([]),
+      believed: z
+        .object({
+          fields: z.number().int().min(0),
+          herds: z.number().int().min(0),
+          stores: z.number().int().min(0),
+        })
+        .optional(),
+      badHarvest: z.boolean().optional(),
+    })
+    .optional(),
   tribeName: z.string(),
   leaderName: z.string(),
   chief: z

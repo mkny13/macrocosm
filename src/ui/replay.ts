@@ -31,7 +31,7 @@ export function diffSeen(before: Observed, after: Observed): ReplayDiff {
   return out;
 }
 
-type VisibleKey = Exclude<keyof Observed, 'away'>;
+type VisibleKey = Exclude<keyof Observed, 'away' | 'settlement'>;
 
 const CAPTIONS: Record<VisibleKey, [up: string, down: string]> = {
   population: ['More fires than last season', 'Fewer fires than last season'],

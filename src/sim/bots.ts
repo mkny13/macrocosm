@@ -1,13 +1,19 @@
-import { BRIEFINGS, findBriefing, getSetPiece, getStandingDirective } from '../content/index.ts';
+import {
+  type BRIEFINGS,
+  findBriefing,
+  getBuildDef,
+  getSetPiece,
+  getStandingDirective,
+} from '../content/index.ts';
 import { fittingClans } from '../engine/clans.ts';
 import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { canAdoptCustom } from '../engine/customs.ts';
 import { reduce } from '../engine/game.ts';
-import { yearOfState } from '../engine/log.ts';
+import { isHarvestBeat, yearOfState } from '../engine/log.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
 import { successionPending } from '../engine/succession.ts';
-import type { Action, Character, GameState } from '../engine/types.ts';
+import type { Action, BuildKind, Character, GameState } from '../engine/types.ts';
 import { canWageWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID } from '../engine/war.ts';
 
 // Simple automated players, used by tests and the balance simulator.
@@ -479,6 +485,28 @@ function compareDelegateCandidates(
   return compDiff !== 0 ? compDiff : a.id.localeCompare(b.id);
 }
 
+function sensibleSettlementActions(state: GameState, council: Character[]): Action[] {
+  const s = state.settlement;
+  if (state.era !== 'chiefdom' || !s || council.length === 0) return [];
+  const out: Action[] = [];
+  const steward = council.find((c) => c.office === 'elder') ?? council[0]!;
+  if (!isHarvestBeat(state) && s.sown === undefined) {
+    const knownFields = s.believed?.fields ?? s.fields;
+    const amount = Math.min(knownFields, Math.max(1, Math.floor(state.believed.population / 5)));
+    out.push({ type: 'sowFields', amount, delegateId: steward.id });
+  }
+  if (s.builds.length === 0 && state.believed.food >= 80) {
+    const order: BuildKind[] = ['granary', 'wall', 'shrine'];
+    const next = order.find(
+      (k) => !s.completed.includes(k) && state.believed.food >= getBuildDef(k).foodCost + 40,
+    );
+    if (next) {
+      out.push({ type: 'orderBuild', kind: next, delegateId: steward.id });
+    }
+  }
+  return out;
+}
+
 /** Distributes tasks across eligible council members to avoid overloading any single advisor. */
 export const sensibleBot: Bot = (state, rng) => {
   if (successionPending(state)) return [sensibleSuccessionAnswer(state)];
@@ -580,7 +608,8 @@ export const sensibleBot: Bot = (state, rng) => {
     actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
     attentionLeft--;
   }
-  return [...spActions, ...actions];
+  const settleActions = sensibleSettlementActions(state, council);
+  return [...spActions, ...settleActions, ...actions];
 };
 
 /** Always delegates to the highest-perceived-competence advisor, testing that over-reliance triggers burnout. */
@@ -622,7 +651,8 @@ export const favouriteBot: Bot = (state, rng) => {
 
   const coldest = [...council].sort((a, b) => a.favor - b.favor || a.id.localeCompare(b.id))[0];
   if (coldest) actions.push({ type: 'treat', characterId: coldest.id, treatment: 'praise' });
-  return [...spActions, ...actions];
+  const settleActions = sensibleSettlementActions(state, council);
+  return [...spActions, ...settleActions, ...actions];
 };
 
 /** Play a whole game. Returns the final state and every action taken (for replays). */
