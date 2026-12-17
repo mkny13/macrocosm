@@ -181,6 +181,36 @@ export const MIGRATIONS: readonly SaveMigration[] = [
   migrateChief,
 ];
 
+function preserveKeyOrder<T>(raw: unknown, parsed: T): T {
+  if (Array.isArray(parsed) && Array.isArray(raw)) {
+    return parsed.map((item, i) => preserveKeyOrder(raw[i], item)) as unknown as T;
+  }
+  if (
+    parsed &&
+    raw &&
+    typeof parsed === 'object' &&
+    typeof raw === 'object' &&
+    !Array.isArray(parsed) &&
+    !Array.isArray(raw)
+  ) {
+    const rawObj = raw as Record<string, unknown>;
+    const parsedObj = parsed as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(rawObj)) {
+      if (Object.hasOwn(parsedObj, key)) {
+        out[key] = preserveKeyOrder(rawObj[key], parsedObj[key]);
+      }
+    }
+    for (const key of Object.keys(parsedObj)) {
+      if (!Object.hasOwn(out, key)) {
+        out[key] = parsedObj[key];
+      }
+    }
+    return out as T;
+  }
+  return parsed;
+}
+
 /**
  * Upgrades and validates a saved game state against the SAVE_VERSION contract and full schema.
  * Returns the validated state, or null if the save is not a valid version-3 game.
@@ -199,7 +229,7 @@ export function upgradeSave(s: unknown): GameState | null {
   const parsed = gameStateSchema.safeParse(current);
   if (!parsed.success) return null;
 
-  return current as GameState;
+  return preserveKeyOrder(current, parsed.data) as GameState;
 }
 
 /** True when a parsed save is a valid current-version game state. */
