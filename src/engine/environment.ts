@@ -177,7 +177,7 @@ export function resolveEnvironment(
     state.log.push({
       turn: state.turn,
       kind: 'report',
-      text: `${reporter.name}: "${narrative}"`,
+      text: narrative,
       characterId: reporter.id,
     });
   } else {

@@ -21,6 +21,7 @@ import { log } from './log.ts';
 import { getNeighbors } from './places.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
+import { capitalize } from './text.ts';
 import type {
   Candidate,
   Character,
@@ -829,11 +830,19 @@ export function refusedClansDrift(state: GameState, rng: Rng): void {
     if (state.clans.rivalId) {
       addRivalStrength(state, t.size);
       t.status = 'gone';
-      log(state, 'season', `${clanName(state, id)}, spurned by us, have gone over to the rival.`);
+      log(
+        state,
+        'season',
+        `${capitalize(clanName(state, id))}, spurned by us, have gone over to the rival.`,
+      );
     } else {
       state.clans.rivalId = id;
       state.rivalStrength = clamp(t.size, CLAN_SIZE_MIN, CLAN_SIZE_MAX);
-      log(state, 'season', `${clanName(state, id)}, spurned by us, have turned rival against us.`);
+      log(
+        state,
+        'season',
+        `${capitalize(clanName(state, id))}, spurned by us, have turned rival against us.`,
+      );
     }
   }
 }

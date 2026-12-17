@@ -3,10 +3,13 @@ import { BRIEFINGS } from '../../content/index.ts';
 import {
   type Character,
   type ClanSetting,
+  capitalize,
   clanIdentity,
   coupPlotterId,
   fill,
+  formatClanList,
   type GameState,
+  gatheringGuests,
   getMotivator,
   hindsightTrail,
   isCoupLoss,
@@ -155,16 +158,33 @@ export function Title({
   );
 }
 
+function formatNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+}
+
 export function Triumph({ state, onContinue }: { state: GameState; onContinue: () => void }) {
+  const guests = gatheringGuests(state);
+  const guestText = capitalize(formatClanList(state, guests));
+  const gatheringRes = state.resolutions.filter((r) => r.briefingId === 'clan-gathering');
+  const preferredRes = gatheringRes.filter((r) => r.outcome === 'success');
+  const chosenRes = preferredRes.length > 0 ? preferredRes : gatheringRes;
+  const advisorNames = [...new Set(chosenRes.map((r) => r.delegateId))]
+    .map((id) => state.characters.find((c) => c.id === id)?.name)
+    .filter((n): n is string => Boolean(n));
+  const advisorClause =
+    advisorNames.length > 0 ? ` ${formatNames(advisorNames)} carried the Gathering.` : '';
+
   return (
     <div className="title">
       <h1>A Triumph: The Gathering of Clans</h1>
       <p className="tagline">The first great turning point of your people.</p>
       <div className="paper">
         <p className="big">
-          The fires of a dozen clans burn together under the night sky. For the first time in
-          memory, the valleys answer to a single voice: {state.leaderName}'s. The people of{' '}
-          {state.tribeName} are no longer a scattered band; a chiefdom is born.
+          {guestText} share one fire under the night sky.{advisorClause} For the first time in
+          memory, the valleys answer to a single voice: {state.leaderName}'s.{' '}
+          {capitalize(state.tribeName)} are no longer a scattered band; a chiefdom is born.
         </p>
         <p className="muted">
           Year {yearOf(state.turn)} · seed {state.seed} · {state.resources.population} people
