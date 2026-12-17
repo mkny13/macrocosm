@@ -16,10 +16,12 @@ export const BEATS = ['Sowing', 'Harvest'] as const;
 /** What the calendar reads: a turn means a season in the tribal era and a half-year once settled. */
 export type CalendarState = Pick<GameState, 'era' | 'turn'> & { settlement?: Settlement };
 
-/** Beats since settling, or null in the tribal era. */
+/** Beats since settling, or null in the tribal era and before settling in a chiefdom. */
 function beatsSettled(s: CalendarState): number | null {
   if (s.era !== 'chiefdom') return null;
-  return Math.max(0, s.turn - (s.settlement?.sinceTurn ?? 0));
+  const since = s.settlement?.sinceTurn ?? 0;
+  if (s.turn < since) return null;
+  return s.turn - since;
 }
 
 /** The season (tribal) or beat (settled) this turn is, by name. */
