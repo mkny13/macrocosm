@@ -959,8 +959,11 @@ test('late-game council feed stays above height threshold with 4 met clans, 2 th
   ];
 
   await page.addInitScript((saveJson: string) => {
+    if (sessionStorage.getItem('test.fresh') === '1') return;
     localStorage.setItem('macrocosm.skipIntro', 'true');
-    localStorage.setItem('macrocosm.save.v3', saveJson);
+    if (!localStorage.getItem('macrocosm.save.v3')) {
+      localStorage.setItem('macrocosm.save.v3', saveJson);
+    }
   }, JSON.stringify(s));
 
   await page.goto('/');
@@ -1001,5 +1004,170 @@ test('late-game council feed stays above height threshold with 4 met clans, 2 th
     expect(metrics!.feedHeight).toBeGreaterThanOrEqual(metrics!.innerHeight * 0.5);
   } else {
     expect(metrics!.feedHeight).toBeGreaterThanOrEqual(metrics!.paneHeight * 0.6);
+  }
+});
+
+test('Pixel 7 late-game layout: compact status bar, full-pane camp and map, non-colliding map labels, clear quill, and Look from Map', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  const s = newGame(44, { clanCount: 4 });
+  s.turn = 80; // Spring, year 21
+  s.world.here = 'fertile-terrace';
+  for (const [id, place] of Object.entries(s.world.places)) {
+    if (!place) continue;
+    s.world.believed[id] = {
+      id,
+      name: place.name,
+      kind: place.kind,
+      traits: { ...place.traits },
+      reportedTurn: 70,
+      seenTurn: id === 'fertile-terrace' ? 80 : undefined,
+    };
+  }
+  const clanIds = Object.keys(s.clans.truth).sort();
+  s.clans.met = clanIds;
+  const clanPlaces = ['cedar-pass', 'freshwater-sea', 'oak-ridge', 'cane-spring'];
+  for (let i = 0; i < clanIds.length; i++) {
+    const id = clanIds[i]!;
+    s.clans.believed[id] = {
+      placeId: clanPlaces[i % clanPlaces.length]!,
+      sizeGuess: 25,
+      mood: 'warm',
+      lastHeard: 79,
+      reporterId: s.characters[0]?.id,
+    };
+  }
+
+  await page.addInitScript((saveJson: string) => {
+    if (sessionStorage.getItem('test.fresh') === '1') return;
+    localStorage.setItem('macrocosm.skipIntro', 'true');
+    if (!localStorage.getItem('macrocosm.save.v3')) {
+      localStorage.setItem('macrocosm.save.v3', saveJson);
+    }
+  }, JSON.stringify(s));
+
+  await page.goto('/');
+  const summary = page.getByTestId('season-summary');
+  if (await summary.isVisible()) {
+    await summary.getByRole('button', { name: /Continue to/i }).click();
+    await expect(summary).toBeHidden();
+  }
+
+  // 1. Status bar height < 90px, compact season, truncated place, no horizontal clipping
+  const statusBar = page.locator('.status-bar');
+  await expect(statusBar).toBeVisible();
+  const sbBox = await statusBar.boundingBox();
+  expect(sbBox).not.toBeNull();
+  expect(sbBox!.height).toBeLessThan(90);
+  await expect(statusBar.locator('.chip.season')).toContainText('Spr Y21');
+
+  const chips = statusBar.locator('.chip');
+  const chipCount = await chips.count();
+  expect(chipCount).toBeGreaterThanOrEqual(7);
+  for (let i = 0; i < chipCount; i++) {
+    const box = await chips.nth(i).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(412.5);
+  }
+
+  // 2. Camp tab: scene fills pane vertically without ~45% empty sky band
+  await showCamp(page);
+  const campPane = page.locator('.phone-stage .pane[data-pane="camp"]');
+  const campPaneBox = await campPane.boundingBox();
+  const clearingBox = await campPane.locator('.clearing').boundingBox();
+  expect(campPaneBox).not.toBeNull();
+  expect(clearingBox).not.toBeNull();
+  expect(clearingBox!.y - campPaneBox!.y).toBeLessThan(campPaneBox!.height * 0.35);
+  expect(clearingBox!.height).toBeGreaterThan(campPaneBox!.height * 0.35);
+
+  // 3. Map tab: fills pane height and zero label/node/camp/clan bounding-box intersections
+  await page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name: /map/i }).click();
+  const mapEl = page.locator('.phone-stage .pane[data-pane="map"] .map-of-reports');
+  await expect(mapEl).toBeVisible();
+  const mapBox = await mapEl.boundingBox();
+  expect(mapBox).not.toBeNull();
+  expect(mapBox!.height).toBeGreaterThanOrEqual(campPaneBox!.height * 0.9);
+
+  const mapBoxes = await mapEl.evaluate((root) => {
+    const collect = (sel: string, kind: string) =>
+      Array.from(root.querySelectorAll(sel)).map((el, idx) => {
+        const r = el.getBoundingClientRect();
+        return {
+          kind,
+          name: `${kind}:${idx}:${(el.textContent ?? '').trim()}`,
+          x: r.left,
+          y: r.top,
+          w: r.width,
+          h: r.height,
+        };
+      });
+    return [
+      ...collect('.place-label', 'label'),
+      ...collect('.clan-mark-text', 'clan'),
+      ...collect('.node-circle', 'node'),
+      ...collect('.camp-marker', 'camp'),
+    ];
+  });
+  for (let i = 0; i < mapBoxes.length; i++) {
+    for (let j = i + 1; j < mapBoxes.length; j++) {
+      const a = mapBoxes[i]!;
+      const b = mapBoxes[j]!;
+      // A node circle and its own camp marker don't overlap, and labels/clans never overlap anything
+      const hit = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      expect(hit, `${a.name} overlaps ${b.name}`).toBe(false);
+    }
+  }
+
+  // 5. Clicking Look from Map tab opens look-view showing the map
+  await page.getByRole('button', { name: /look/i }).click();
+  const lookView = page.getByTestId('look-view');
+  await expect(lookView).toBeVisible();
+  await expect(lookView.locator('.map-of-reports')).toBeVisible();
+  await lookView.getByRole('button', { name: /close/i }).click();
+  await expect(lookView).toBeHidden();
+
+  // 4a. Feedback quill on Triumph does not overlap .title .paper
+  await page.evaluate(() => {
+    const key = 'macrocosm.save.v3';
+    const cur = JSON.parse(localStorage.getItem(key) ?? '{}');
+    cur.activeTriumph = 'chiefdom';
+    localStorage.setItem(key, JSON.stringify(cur));
+  });
+  await page.reload();
+  const triumphPaper = page.locator('.title .paper');
+  await expect(triumphPaper).toBeVisible();
+  const fbBtn = page.locator('.fb-button');
+  await expect(fbBtn).toBeVisible();
+  const fbBox = await fbBtn.boundingBox();
+  const paperBox = await triumphPaper.boundingBox();
+  expect(fbBox).not.toBeNull();
+  expect(paperBox).not.toBeNull();
+  const paperOverlap =
+    fbBox!.x < paperBox!.x + paperBox!.width &&
+    paperBox!.x < fbBox!.x + fbBox!.width &&
+    fbBox!.y < paperBox!.y + paperBox!.height &&
+    paperBox!.y < fbBox!.y + fbBox!.height;
+  expect(paperOverlap, 'fb-button overlaps Triumph paper').toBe(false);
+
+  // 4b. Feedback quill when visible with bottom-tabs (during intro) does not overlap bottom-tabs
+  await page.evaluate(() => {
+    sessionStorage.setItem('test.fresh', '1');
+    localStorage.removeItem('macrocosm.save.v3');
+    localStorage.setItem('macrocosm.skipIntro', 'false');
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  while (await page.getByRole('button', { name: 'Continue' }).isVisible()) {
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+  await page.getByRole('button', { name: 'Proceed to council' }).click();
+  if (await fbBtn.isVisible()) {
+    const fbIntroBox = await fbBtn.boundingBox();
+    const tabsBox = await page.locator('.bottom-tabs').boundingBox();
+    expect(fbIntroBox).not.toBeNull();
+    expect(tabsBox).not.toBeNull();
+    expect(fbIntroBox!.y + fbIntroBox!.height).toBeLessThanOrEqual(tabsBox!.y);
   }
 });

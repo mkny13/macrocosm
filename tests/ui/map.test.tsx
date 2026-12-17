@@ -474,6 +474,39 @@ describe('computeMapLayout (phone map)', () => {
       check(allBeliefs(ids), here);
     }
   });
+
+  it('places 12 places and 4 met clans on Pixel 7 without any label/clan/node/camp collisions', () => {
+    const ids = Object.keys(PLACE_COORDS);
+    const clans = [
+      { id: 'c1', name: 'the Heron Folk', placeId: 'cedar-pass' },
+      { id: 'c2', name: 'the Tamarisk Clan', placeId: 'freshwater-sea' },
+      { id: 'c3', name: 'the Red Stone Kin', placeId: 'oak-ridge' },
+      { id: 'c4', name: 'the Salt Walkers', placeId: 'cane-spring' },
+    ];
+    const layout = computeMapLayout(
+      allBeliefs(ids),
+      'fertile-terrace',
+      { width: 412, height: 746 },
+      clans,
+    );
+    expect(layout.clans.length).toBe(4);
+    const items = [
+      ...layout.nodes.map((n) => ({ name: `label:${n.id}`, box: n.labelBox })),
+      ...layout.nodes.flatMap((n) => (n.campBox ? [{ name: `camp:${n.id}`, box: n.campBox }] : [])),
+      ...layout.clans.map((c) => ({ name: `clan:${c.id}`, box: c.box })),
+    ];
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        expect(
+          intersects(items[i]!.box, items[j]!.box),
+          `${items[i]!.name} x ${items[j]!.name}`,
+        ).toBe(false);
+      }
+      for (const n of layout.nodes) {
+        expect(intersects(items[i]!.box, n.box), `${items[i]!.name} x node:${n.id}`).toBe(false);
+      }
+    }
+  });
 });
 
 describe('MapOfReports away parties (#295)', () => {

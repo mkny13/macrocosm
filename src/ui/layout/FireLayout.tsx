@@ -31,6 +31,7 @@ export function FireLayout({
   inert,
   councilRequest = 0,
   replaying = false,
+  onTabChange,
 }: {
   state: GameState;
   phone: boolean;
@@ -43,9 +44,13 @@ export function FireLayout({
   councilRequest?: number;
   /** A season replay is playing: phones bring the camp forward to watch it, then the council back. */
   replaying?: boolean;
+  onTabChange?: (tab: FireTab) => void;
 }) {
   const badge = councilBadgeCount(state);
   const [tab, setTab] = useState<FireTab>(badge > 0 ? 'council' : 'camp');
+  useEffect(() => {
+    onTabChange?.(tab);
+  }, [tab, onTabChange]);
   const prevBadge = useRef(badge);
   useEffect(() => {
     // New work arriving (e.g. a new season) brings the leader back to the council.

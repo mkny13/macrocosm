@@ -261,14 +261,6 @@
 }
 
 @media (max-width: 900px), (max-height: 500px) {
-  .map-of-reports {
-    height: 44vh;
-    min-height: 260px;
-    flex: none;
-  }
-  .map-of-reports svg {
-    height: 100%;
-  }
   .report-card {
     bottom: 8px;
     left: 8px;

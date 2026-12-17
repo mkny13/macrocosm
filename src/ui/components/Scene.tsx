@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type AwayParty,
   type Character,
@@ -20,6 +20,7 @@ import {
   prefersReducedMotion,
   REPLAY_MS,
 } from '../replay.ts';
+import { useElementSize } from '../useElementSize.ts';
 import { SceneIcon } from './Icon.tsx';
 import { portraitUri } from './Portrait.tsx';
 import { Tip } from './Tip.tsx';
@@ -33,6 +34,19 @@ const W = 1000;
 const H = 620;
 const CX = 500;
 const CY = 370;
+
+function sceneGeometry(width: number, height: number) {
+  if (width <= 0 || height <= 0 || width / height >= W / H) {
+    return { vbX: 0, vbY: 0, vbW: W, vbH: H, cy: CY, yMul: 1 };
+  }
+  const vbW = 820;
+  const vbH = Math.max(H, Math.round(vbW * (height / width)));
+  const vbX = (W - vbW) / 2;
+  const yScale = vbH / H;
+  const yMul = 1 + (yScale - 1) * 0.7;
+  const cy = 120 + (CY - 120) * yScale;
+  return { vbX, vbY: 0, vbW, vbH, cy, yMul };
+}
 
 const SEASON_CLASS = ['spring', 'summer', 'autumn', 'winter'] as const;
 
@@ -48,9 +62,9 @@ function scatter(seed: number, n: number): number[] {
   return out;
 }
 
-const ring = (i: number, n: number, r: number, offset = 0) => {
+const ring = (i: number, n: number, r: number, offset = 0, cy = CY, yMul = 1) => {
   const a = offset + (i / Math.max(1, n)) * Math.PI * 2;
-  return { x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r * 0.62 };
+  return { x: CX + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.62 * yMul };
 };
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -95,6 +109,9 @@ export function Scene({
   onLook?: (target: InspectTarget) => void;
 }) {
   const [looking, setLooking] = useState<InspectTarget | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const size = useElementSize(wrapRef, { width: W, height: H });
+  const geo = useMemo(() => sceneGeometry(size.width, size.height), [size.width, size.height]);
   const pick = onLook ? setLooking : undefined;
   const b = state.believed;
   const season = seasonOf(state.turn);
@@ -153,12 +170,15 @@ export function Scene({
   const seasonsLeft = travel?.seasonsLeft ?? 0;
   const seasonsLabel = seasonsLeft === 1 ? '1 season left' : `${seasonsLeft} seasons left`;
 
+  const roadY = (y: number) => 120 + (y - 120) * geo.yMul;
+
   return (
     <div
+      ref={wrapRef}
       className={`scene season-${SEASON_CLASS[season]}${isTravelling ? ' on-road' : ' in-camp'}`}
     >
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`${geo.vbX} ${geo.vbY} ${geo.vbW} ${geo.vbH}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label={isTravelling ? `On the road to ${destName}, ${seasonsLabel}` : 'Your camp'}
@@ -180,7 +200,7 @@ export function Scene({
         </defs>
 
         {/* Oversized so the land and sky continue past the frame on any screen shape */}
-        <rect x={-W} y={-H} width={W * 3} height={H * 3} className="ground" />
+        <rect x={-W} y={-H} width={W * 3} height={geo.vbH + H * 2} className="ground" />
         <rect x={-W} y={-H} width={W * 3} height={H + 120} className="sky-fill" />
         <rect x={-W} y="0" width={W * 3} height="120" fill="url(#sky)" />
         {/* The northern ridge */}
@@ -194,14 +214,14 @@ export function Scene({
         />
         {/* The river */}
         <path
-          d={`M ${W + 20} 160 C 760 ${200 + (rnd[10] ?? 0) * 60}, 820 420, 560 ${560 + (rnd[11] ?? 0) * 30} S 180 520, -20 ${600}`}
+          d={`M ${W + 20} ${roadY(160)} C 760 ${roadY(200 + (rnd[10] ?? 0) * 60)}, 820 ${roadY(420)}, 560 ${roadY(560 + (rnd[11] ?? 0) * 30)} S 180 ${roadY(520)}, -20 ${roadY(600)}`}
           className="river"
         />
         {/* Forests */}
         {Array.from({ length: 26 }, (_, i) => {
           const x = (rnd[20 + i] ?? 0) * W;
-          const y = 160 + (rnd[50 - i] ?? 0) * 420;
-          const near = Math.hypot(x - CX, (y - CY) / 0.62) < 260;
+          const y = 160 + (rnd[50 - i] ?? 0) * (geo.vbH - 200);
+          const near = Math.hypot(x - CX, (y - geo.cy) / (0.62 * geo.yMul)) < 260;
           return near ? null : (
             <SceneIcon
               key={`t${i}`}
@@ -217,7 +237,7 @@ export function Scene({
           <SceneIcon
             name="deer"
             x={150 + (rnd[30] ?? 0) * 120}
-            y={250}
+            y={roadY(250)}
             size={36}
             className="animal"
           />
@@ -229,11 +249,20 @@ export function Scene({
         {!isTravelling ? (
           /* Camp look */
           <g className={`camp-view ${mood}`}>
-            <ellipse cx={CX} cy={CY} rx="285" ry="178" className="clearing" />
-            {palisade && <ellipse cx={CX} cy={CY} rx="270" ry="168" className="palisade" />}
-            <circle cx={CX} cy={CY} r="120" fill="url(#glow)" className="fireglow" />
+            <ellipse cx={CX} cy={geo.cy} rx="285" ry={178 * geo.yMul} className="clearing" />
+            {palisade && (
+              <ellipse cx={CX} cy={geo.cy} rx="270" ry={168 * geo.yMul} className="palisade" />
+            )}
+            <circle cx={CX} cy={geo.cy} r="120" fill="url(#glow)" className="fireglow" />
             {Array.from({ length: tents + leaving('tents', tents) }, (_, i) => {
-              const p = ring(i, Math.max(tents, diff?.tents.from ?? 0), i % 2 ? 228 : 200, 0.3);
+              const p = ring(
+                i,
+                Math.max(tents, diff?.tents.from ?? 0),
+                i % 2 ? 228 : 200,
+                0.3,
+                geo.cy,
+                geo.yMul,
+              );
               return (
                 <SceneIcon
                   key={`tent${i}`}
@@ -254,7 +283,7 @@ export function Scene({
                   key={`p${i}`}
                   name="meeple"
                   x={CX + Math.cos(a) * r}
-                  y={CY + Math.sin(a) * r * 0.62}
+                  y={geo.cy + Math.sin(a) * r * 0.62 * geo.yMul}
                   size={20}
                   className={`person${i >= people ? ' leaving' : arrive('people', i)}`}
                 />
@@ -265,7 +294,7 @@ export function Scene({
                 key={`f${i}`}
                 name={i % 3 === 2 ? 'meat' : 'grain-bundle'}
                 x={300 + (i % 4) * 26}
-                y={300 + Math.floor(i / 4) * 28}
+                y={geo.cy - 70 + Math.floor(i / 4) * 28}
                 size={26}
                 className={`store${i >= stores ? ' leaving' : arrive('stores', i)}`}
               />
@@ -275,7 +304,7 @@ export function Scene({
                 key={`l${i}`}
                 name={i === 0 ? 'totem-head' : 'tied-scroll'}
                 x={680 + (i % 3) * 28}
-                y={300 + Math.floor(i / 3) * 30}
+                y={geo.cy - 70 + Math.floor(i / 3) * 30}
                 size={i === 0 ? 40 : 24}
                 className="lore"
               />
@@ -285,18 +314,18 @@ export function Scene({
                 key={`w${i}`}
                 name="stone-spear"
                 x={CX - Math.min(spears, 9) * 11 + (i % 9) * 22 + 11}
-                y={CY + 215 + Math.floor(i / 9) * 24}
+                y={geo.cy + 215 * geo.yMul + Math.floor(i / 9) * 24}
                 size={30}
                 className={`warrior${i >= spears ? ' leaving' : arrive('spears', i)}`}
               />
             ))}
-            <SceneIcon name="campfire" x={CX} y={CY} size={58} className="fire" />
+            <SceneIcon name="campfire" x={CX} y={geo.cy} size={58} className="fire" />
 
             {/* The council around the fire */}
             {council.map((c, i) => {
               const offset =
                 council.length === 2 ? -Math.PI / 4 : -Math.PI / 2 + Math.PI / council.length;
-              const p = ring(i, council.length, 112, offset);
+              const p = ring(i, council.length, 112, offset, geo.cy, geo.yMul);
               return (
                 <AdvisorMedallion
                   key={c.id}
@@ -312,9 +341,15 @@ export function Scene({
             {/* What you see, hover or tap for the words; with onLook they also open "go and look" */}
             <g className="lookables">
               <Lookable target="people" label="the people" onPick={pick}>
-                <ellipse cx={CX} cy={CY} rx="214" ry="133" className="look-spot look-ring" />
+                <ellipse
+                  cx={CX}
+                  cy={geo.cy}
+                  rx="214"
+                  ry={133 * geo.yMul}
+                  className="look-spot look-ring"
+                />
                 {Array.from({ length: tents }, (_, i) => {
-                  const p = ring(i, tents, i % 2 ? 228 : 200, 0.3);
+                  const p = ring(i, tents, i % 2 ? 228 : 200, 0.3, geo.cy, geo.yMul);
                   return (
                     <SightTip
                       key={`tt${i}`}
@@ -329,13 +364,27 @@ export function Scene({
                 })}
               </Lookable>
               <Lookable target="stores" label="the baskets" onPick={pick}>
-                <rect x="288" y="284" width="126" height="92" rx="10" className="look-spot" />
-                <SightTip kind="food" words={seen.food.words} x={288} y={284} w={126} h={92} />
+                <rect
+                  x="288"
+                  y={geo.cy - 86}
+                  width="126"
+                  height="92"
+                  rx="10"
+                  className="look-spot"
+                />
+                <SightTip
+                  kind="food"
+                  words={seen.food.words}
+                  x={288}
+                  y={geo.cy - 86}
+                  w={126}
+                  h={92}
+                />
               </Lookable>
               <Lookable target="warriors" label="the spears" onPick={pick}>
                 <rect
                   x={CX - 120}
-                  y={CY + 196}
+                  y={geo.cy + 196 * geo.yMul}
                   width="240"
                   height="64"
                   rx="10"
@@ -345,18 +394,18 @@ export function Scene({
                   kind="spears"
                   words={seen.warriors.words}
                   x={CX - 120}
-                  y={CY + 196}
+                  y={geo.cy + 196 * geo.yMul}
                   w={240}
                   h={64}
                 />
               </Lookable>
               <Lookable target="sick" label="the fire and the sick" onPick={pick}>
-                <circle cx={CX} cy={CY} r="36" className="look-spot" />
+                <circle cx={CX} cy={geo.cy} r="36" className="look-spot" />
                 <SightTip
                   kind="fire"
                   words={seen.cohesion.words}
                   x={CX - 36}
-                  y={CY - 36}
+                  y={geo.cy - 36}
                   w={72}
                   h={72}
                 />
@@ -364,7 +413,12 @@ export function Scene({
             </g>
 
             {/* Believed current camp place name */}
-            <text x={CX} y={CY + 185} className="scene-label camp-name" textAnchor="middle">
+            <text
+              x={CX}
+              y={geo.cy + 185 * geo.yMul}
+              className="scene-label camp-name"
+              textAnchor="middle"
+            >
               {hereName}
             </text>
           </g>
@@ -372,9 +426,12 @@ export function Scene({
           /* On the road look */
           <g className="road-view">
             {/* The winding trail */}
-            <path d="M -60 520 C 220 480, 360 410, 520 370 S 800 290, 1060 230" className="trail" />
             <path
-              d="M -60 520 C 220 480, 360 410, 520 370 S 800 290, 1060 230"
+              d={`M -60 ${roadY(520)} C 220 ${roadY(480)}, 360 ${roadY(410)}, 520 ${roadY(370)} S 800 ${roadY(290)}, 1060 ${roadY(230)}`}
+              className="trail"
+            />
+            <path
+              d={`M -60 ${roadY(520)} C 220 ${roadY(480)}, 360 ${roadY(410)}, 520 ${roadY(370)} S 800 ${roadY(290)}, 1060 ${roadY(230)}`}
               className="trail-inner"
             />
 
@@ -382,23 +439,28 @@ export function Scene({
             <SceneIcon
               name="mountains"
               x={920}
-              y={190}
+              y={roadY(190)}
               size={64}
               className="destination-mountains"
             />
-            <text x={920} y={245} className="scene-label destination-label" textAnchor="middle">
+            <text
+              x={920}
+              y={roadY(190) + 55}
+              className="scene-label destination-label"
+              textAnchor="middle"
+            >
               {destName}
             </text>
 
             {/* Scouts ahead */}
-            <SceneIcon name="stone-spear" x={750} y={285} size={32} className="warrior" />
-            <SceneIcon name="meeple" x={710} y={300} size={30} className="walking-band" />
+            <SceneIcon name="stone-spear" x={750} y={roadY(285)} size={32} className="warrior" />
+            <SceneIcon name="meeple" x={710} y={roadY(300)} size={30} className="walking-band" />
 
             {/* Pack bearers behind */}
-            <SceneIcon name="stone-spear" x={250} y={465} size={30} className="warrior" />
-            <SceneIcon name="meeple" x={290} y={445} size={28} className="walking-band" />
-            <SceneIcon name="grain-bundle" x={330} y={425} size={26} className="store" />
-            <SceneIcon name="meat" x={355} y={415} size={26} className="store" />
+            <SceneIcon name="stone-spear" x={250} y={roadY(465)} size={30} className="warrior" />
+            <SceneIcon name="meeple" x={290} y={roadY(445)} size={28} className="walking-band" />
+            <SceneIcon name="grain-bundle" x={330} y={roadY(425)} size={26} className="store" />
+            <SceneIcon name="meat" x={355} y={roadY(415)} size={26} className="store" />
 
             {/* The council walking in line along the road */}
             {council.map((c, i) => {
@@ -406,7 +468,7 @@ export function Scene({
               const startX = CX - ((n - 1) * 90) / 2;
               const x = startX + i * 90;
               const t = (x + 60) / 1120;
-              const y = 520 - t * 290 + Math.sin(t * Math.PI) * -20;
+              const y = roadY(520 - t * 290 + Math.sin(t * Math.PI) * -20);
               return (
                 <AdvisorMedallion
                   key={c.id}
@@ -420,7 +482,12 @@ export function Scene({
             })}
 
             {/* Road destination and seasons left */}
-            <text x={CX} y={CY + 185} className="scene-label road-label" textAnchor="middle">
+            <text
+              x={CX}
+              y={geo.cy + 185 * geo.yMul}
+              className="scene-label road-label"
+              textAnchor="middle"
+            >
               On the road to {destName} · {seasonsLabel}
             </text>
           </g>
@@ -433,6 +500,7 @@ export function Scene({
             slot={slot}
             mode="away"
             lost={0}
+            y={geo.vbH - 45}
           />
         ))}
         {comingHome.map((p, k) => (
@@ -443,6 +511,7 @@ export function Scene({
             slot={seen.away.length + k}
             mode="returning"
             lost={before ? figuresLost(p, before, seen) : 0}
+            y={geo.vbH - 45}
           />
         ))}
       </svg>
@@ -492,6 +561,7 @@ function PartyFigures({
   slot,
   mode,
   lost,
+  y = 575,
 }: {
   party: AwayParty;
   leader: Character | undefined;
@@ -499,9 +569,9 @@ function PartyFigures({
   mode: 'away' | 'returning';
   /** Empty places among those coming home. */
   lost: number;
+  y?: number;
 }) {
   const x = 90 + slot * 150;
-  const y = 575;
   const home = PARTY_FIGURES - lost;
   const name = leader?.name ?? 'An advisor';
   const label =

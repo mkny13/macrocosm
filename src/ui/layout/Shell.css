@@ -52,7 +52,8 @@
   visibility: visible;
 }
 
-.phone-stage .pane > .scene {
+.phone-stage .pane > .scene,
+.phone-stage .pane > .map-of-reports {
   flex: 1;
   height: auto;
   min-height: 0;

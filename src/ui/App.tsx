@@ -22,7 +22,7 @@ import { GameOver, Title, Triumph } from './components/Screens.tsx';
 import { SeasonSummary } from './components/SeasonSummary.tsx';
 import { StatusBar } from './components/StatusBar.tsx';
 import { markJudged, unjudged } from './freeOrders.ts';
-import { FireLayout } from './layout/FireLayout.tsx';
+import { FireLayout, type FireTab } from './layout/FireLayout.tsx';
 import { EyeIcon, LookView } from './layout/LookView.tsx';
 import { Shell } from './layout/Shell.tsx';
 import { stageOf } from './layout/stage.ts';
@@ -80,6 +80,7 @@ export function App() {
     };
   }, [menuOpen]);
   const [view, setView] = useState<'camp' | 'map'>('camp');
+  const [phoneTab, setPhoneTab] = useState<FireTab>('council');
   const [looking, setLooking] = useState(false);
   const [dismissedTurn, setDismissedTurn] = useState<number>(() =>
     // On resume mid-game, the previous season's summary has not been seen yet.
@@ -379,6 +380,7 @@ export function App() {
               <LookView
                 stage={stage}
                 top={top}
+                initialWhich={(isPhone ? phoneTab === 'map' : view === 'map') ? 'map' : 'scene'}
                 onClose={() => setLooking(false)}
                 scenes={{
                   fire: (
@@ -424,6 +426,7 @@ export function App() {
         view={view}
         inert={showSummary}
         replaying={replay !== null}
+        onTabChange={setPhoneTab}
         camp={
           <Scene
             state={state}

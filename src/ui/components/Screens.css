@@ -3,7 +3,7 @@
 .title {
   max-width: 720px;
   margin: 0 auto;
-  padding: 2rem 16px 4rem;
+  padding: 2rem 16px calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .title h1 {

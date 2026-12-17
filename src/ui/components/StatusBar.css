@@ -10,6 +10,8 @@
   font-family: var(--sans);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: var(--shadow);
   pointer-events: auto;
 }
@@ -62,4 +64,48 @@
 
 .voice-pip {
   color: var(--muted);
+}
+
+@media (max-width: 900px), (max-height: 500px) {
+  .status-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 3px 4px;
+    padding: 3px 8px;
+  }
+
+  .status-bar .tip-trigger {
+    min-height: 20px;
+  }
+
+  .status-bar .chip {
+    padding: 1px 6px;
+    font-size: 0.74rem;
+    gap: 2px;
+  }
+
+  .status-bar .chip svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .status-bar .chip.location {
+    max-width: 96px;
+    min-width: 0;
+  }
+
+  .status-bar .location-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .status-bar .voice-mark {
+    font-size: 0.72rem;
+  }
+
+  .status-bar .attention {
+    font-size: 0.72rem;
+  }
 }
