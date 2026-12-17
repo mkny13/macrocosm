@@ -134,7 +134,10 @@ export function useGame() {
         transcripts,
         sample ? modelSummarizer(sample) : undefined,
       );
-      if (entries.length) setState((s) => (s && s.seed === seed && s.gameId === gameId ? rememberTalks(s, entries) : s));
+      if (entries.length)
+        setState((s) =>
+          s && s.seed === seed && s.gameId === gameId ? rememberTalks(s, entries) : s,
+        );
     });
   }, [turn]);
   const dispatch = useCallback((a: Action) => setState((s) => (s ? reduce(s, a) : s)), []);
