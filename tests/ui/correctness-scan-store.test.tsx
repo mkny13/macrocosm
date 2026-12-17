@@ -92,7 +92,7 @@ describe('useGame', () => {
     await waitFor(() => expect(writeThreadMattersMock).toHaveBeenCalledTimes(2));
   });
 
-  it.fails('in-flight summarizeTalks from a quit game does not leak talkMemory into a new game with the same seed (#542)', async () => {
+  it('in-flight summarizeTalks from a quit game does not leak talkMemory into a new game with the same seed (#542)', async () => {
     const resolvers: ((v: Sample | null) => void)[] = [];
     vi.mocked(getSample).mockImplementation(
       () =>

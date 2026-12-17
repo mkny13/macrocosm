@@ -199,6 +199,7 @@ function newRoadGame(
   const state: GameState = {
     version: 3,
     seed,
+    gameId: 0,
     rng: [],
     turn: 0,
     era: 'tribal',
@@ -588,6 +589,7 @@ export function hashState(state: GameState): string {
   // on Pending and excluded from replay hashes.
   // `habits` is hidden council climate (#413); excluded here so golden replays are untouched.
   // `temper` is hidden pacing state (#412); excluded here while phase reweighting is not yet wired.
+  // `gameId` is a UI-side session identifier (#542); excluded so it doesn't affect replay hashes.
   const { setPiece, ...rest } = state;
   const s = JSON.stringify({
     ...rest,
@@ -595,6 +597,7 @@ export function hashState(state: GameState): string {
     talkMemory: undefined,
     habits: undefined,
     temper: undefined,
+    gameId: undefined,
     // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
     huntParty: undefined,
     // Normalize omitted `rein` (`undefined`) and default `50` identically; non-default `rein` affects war outcomes (#393).

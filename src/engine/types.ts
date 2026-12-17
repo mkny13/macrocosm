@@ -642,6 +642,7 @@ export interface TemperState {
 export interface GameState {
   version: 3;
   seed: number;
+  gameId: number;
   /** Serialized pure-rand xoroshiro128plus state. */
   rng: number[];
   turn: number;
