@@ -19,6 +19,8 @@ export {
   presenterOf,
 } from './briefings.ts';
 export {
+  CHIEFDOM_OFFICES,
+  CHIEFDOM_TO_TRIBAL,
   CLAN_FACTIONS,
   createCharacter,
   describeFatigue,
@@ -26,6 +28,7 @@ export {
   describeStrain,
   effectiveCompetence,
   generateCandidates,
+  hasOffice,
   MOTIVATOR_HINT,
   makeCharacter,
   nudgeRein,
@@ -36,6 +39,8 @@ export {
   reinOf,
   rollImpressions,
   rollQuirks,
+  TRIBAL_TO_CHIEFDOM,
+  tribalOfficeOf,
 } from './characters.ts';
 export {
   acceptJoin,
@@ -201,6 +206,18 @@ export {
   revealPlace,
   STARTING_PLACE_ID,
 } from './places.ts';
+export {
+  defaultPolityForSeed,
+  demoteTribalOffices,
+  eldersVetoRoll,
+  initPolity,
+  POLITIES,
+  type PolityAdvisorStance,
+  polityAdvisorStances,
+  polityVoteWeight,
+  promoteChiefdomOffices,
+  stepPolity,
+} from './polity.ts';
 export { type Odds, odds, resolveOrder } from './resolve.ts';
 export {
   isCurrentSave,

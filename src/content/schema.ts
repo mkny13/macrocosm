@@ -3,7 +3,16 @@ import { z } from 'zod';
 // Content is data, validated with zod. Designers (and agents) add briefings
 // by editing src/content/*.ts; `tests/content.test.ts` validates everything.
 
-const office = z.enum(['elder', 'warleader', 'huntmaster', 'speaker']);
+const office = z.enum([
+  'elder',
+  'warleader',
+  'huntmaster',
+  'speaker',
+  'steward',
+  'priest',
+  'envoy',
+  'champion',
+]);
 const quirk = z.enum(['proud', 'cautious', 'pious', 'greedy', 'vengeful', 'soft-hearted']);
 const motivator = z.enum([
   'duty',
@@ -825,3 +834,45 @@ export const settlementEconomyConfigSchema = z
   .strict();
 
 export type SettlementEconomyConfig = z.infer<typeof settlementEconomyConfigSchema>;
+
+export const politySchema = z.enum(['elders', 'hereditary', 'shrine']);
+
+export const polityDefSchema = z
+  .object({
+    id: politySchema,
+    name: z.string().min(1),
+    summary: z.string().min(1),
+    threatNote: z.string().min(1),
+    favouredBy: z.array(motivator).min(1),
+  })
+  .strict();
+
+export type PolityDef = z.infer<typeof polityDefSchema>;
+
+export const polityConfigSchema = z
+  .object({
+    elders: z
+      .object({
+        buildVetoBasePct: z.number().int().min(0).max(100),
+        abandonVetoPct: z.number().int().min(0).max(100),
+        forceVetoPct: z.number().int().min(0).max(100),
+        successionTraditionBonus: z.number().int().min(0),
+      })
+      .strict(),
+    hereditary: z
+      .object({
+        claimantSupportPerBeat: z.number().int().min(1),
+        claimantMaxSupport: z.number().int().min(1),
+        heirSuccessionBonus: z.number().int().min(0),
+      })
+      .strict(),
+    shrine: z
+      .object({
+        priestVoteWeight: z.number().int().min(1),
+        priestDiscontentBonus: z.number().int().min(0),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type PolityConfig = z.infer<typeof polityConfigSchema>;

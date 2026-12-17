@@ -26,6 +26,10 @@ const FALLBACK_TALENTS: Record<Office, Office> = {
   warleader: 'huntmaster',
   huntmaster: 'speaker',
   speaker: 'elder',
+  priest: 'champion',
+  champion: 'steward',
+  steward: 'envoy',
+  envoy: 'priest',
 };
 
 interface RawCharacter extends Partial<Character> {

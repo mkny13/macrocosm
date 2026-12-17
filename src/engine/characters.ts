@@ -8,12 +8,14 @@ import type {
   Candidate,
   CandidateBacker,
   Character,
+  ChiefdomOffice,
   GameState,
   Memory,
   Motivator,
   Office,
   Quirk,
   Traits,
+  TribalOffice,
 } from './types.ts';
 
 const ONSETS = [
@@ -53,6 +55,10 @@ export const OFFICE_TITLE: Record<Office, string> = {
   warleader: 'War Leader',
   huntmaster: 'Hunt Master',
   speaker: 'Speaker to Strangers',
+  priest: 'Priest',
+  champion: 'Champion',
+  steward: 'Steward',
+  envoy: 'Envoy',
 };
 
 export const OFFICE_DOMAIN: Record<Office, string> = {
@@ -60,7 +66,38 @@ export const OFFICE_DOMAIN: Record<Office, string> = {
   warleader: 'lead in war',
   huntmaster: 'lead the hunt',
   speaker: 'treat with strangers',
+  priest: 'keep the shrine and omens',
+  champion: 'lead in war',
+  steward: 'tend stores and fields',
+  envoy: 'treat with neighbours',
 };
+
+export const CHIEFDOM_OFFICES: ChiefdomOffice[] = ['priest', 'champion', 'steward', 'envoy'];
+
+export const TRIBAL_TO_CHIEFDOM: Record<TribalOffice, ChiefdomOffice> = {
+  elder: 'priest',
+  warleader: 'champion',
+  huntmaster: 'steward',
+  speaker: 'envoy',
+};
+
+export const CHIEFDOM_TO_TRIBAL: Record<ChiefdomOffice, TribalOffice> = {
+  priest: 'elder',
+  champion: 'warleader',
+  steward: 'huntmaster',
+  envoy: 'speaker',
+};
+
+export function tribalOfficeOf(office: Office): TribalOffice {
+  return office in CHIEFDOM_TO_TRIBAL
+    ? CHIEFDOM_TO_TRIBAL[office as ChiefdomOffice]
+    : (office as TribalOffice);
+}
+
+export function hasOffice(c: Character | undefined, tribal: TribalOffice): boolean {
+  if (!c?.office) return false;
+  return c.office === tribal || c.office === TRIBAL_TO_CHIEFDOM[tribal];
+}
 
 export const MOTIVATOR_HINT: Record<Motivator, string> = {
   duty: 'speaks often of duty and the common good',

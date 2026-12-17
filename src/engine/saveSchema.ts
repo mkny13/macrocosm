@@ -9,7 +9,24 @@ import {
 } from '../content/schema.ts';
 
 const eraSchema = z.enum(['tribal', 'chiefdom']);
-const officeSchema = z.enum(['elder', 'warleader', 'huntmaster', 'speaker']);
+const officeSchema = z.enum([
+  'elder',
+  'warleader',
+  'huntmaster',
+  'speaker',
+  'steward',
+  'priest',
+  'envoy',
+  'champion',
+]);
+const politySchema = z.enum(['elders', 'hereditary', 'shrine']);
+const hereditarySchema = z
+  .object({
+    heirId: z.string(),
+    claimantId: z.string(),
+    claimantSupport: z.number().int(),
+  })
+  .strict();
 const motivatorSchema = z.enum([
   'duty',
   'kin',
@@ -460,6 +477,8 @@ export const gameStateSchema = z.object({
   rng: z.array(z.number().int()).min(4).max(4),
   turn: z.number().int(),
   era: eraSchema,
+  polity: politySchema.optional(),
+  hereditary: hereditarySchema.optional(),
   settlement: z
     .object({
       sinceTurn: z.number().int(),

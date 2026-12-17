@@ -263,7 +263,7 @@ describe('AdvisorSheet standing orders', () => {
 
   it('formats standing orders, memories, and dossier entries with Sowing/Harvest in chiefdom era', () => {
     const state = newGame(1, { start: 'settling' });
-    const elder = state.characters.find((c) => c.office === 'elder')!;
+    const elder = state.characters.find((c) => c.office === 'priest')!;
     const since = state.settlement!.sinceTurn; // turn 16 -> Sowing y5
     state.standing = [
       { id: 'so-settled', directiveId: 'ration-stores', holderId: elder.id, since },

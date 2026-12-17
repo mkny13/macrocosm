@@ -14,6 +14,10 @@ export const OFFICE_ICON: Record<Office, IconName> = {
   warleader: 'stone-spear',
   huntmaster: 'bow-arrow',
   speaker: 'conversation',
+  priest: 'sun',
+  champion: 'crossed-swords',
+  steward: 'grain-bundle',
+  envoy: 'conversation',
 };
 
 const cache = new Map<string, string>();

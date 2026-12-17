@@ -15,6 +15,7 @@ import {
   OFFICE_TITLE,
   officeTitle,
   type Treatment,
+  tribalOfficeOf,
   yearOfState,
 } from '../../engine/index.ts';
 
@@ -160,7 +161,7 @@ export function AdvisorDossier({
   const isDuplicate = (directiveId: string) =>
     holderOrders.some((o) => o.directiveId === directiveId);
   const officeDirectives = STANDING_DIRECTIVES.filter(
-    (d) => c.office !== undefined && d.offices.includes(c.office),
+    (d) => c.office !== undefined && d.offices.includes(tribalOfficeOf(c.office)),
   );
   const otherLiving = state.characters.filter((ch) => ch.alive && ch.id !== c.id);
   const pendingDirective = pendingDirectiveId
