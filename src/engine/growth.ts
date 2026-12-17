@@ -10,6 +10,10 @@ const OFFICE_TRACK: Record<Office, PracticeKey> = {
   warleader: 'war',
   elder: 'lore',
   speaker: 'talk',
+  steward: 'hunting',
+  champion: 'war',
+  priest: 'lore',
+  envoy: 'talk',
 };
 
 /** Camping by water at or above this adds river practice. */

@@ -65,8 +65,20 @@ export interface Settlement {
   badHarvest?: boolean;
 }
 
-/** Offices a character can hold in the tribal era. Later eras add more. */
-export type Office = 'elder' | 'warleader' | 'huntmaster' | 'speaker';
+/** Political system chosen at settling (#402). Absent in tribal and old saves. */
+export type Polity = 'elders' | 'hereditary' | 'shrine';
+
+export interface HereditaryState {
+  heirId: string;
+  claimantId: string;
+  claimantSupport: number;
+}
+
+export type TribalOffice = 'elder' | 'warleader' | 'huntmaster' | 'speaker';
+export type ChiefdomOffice = 'steward' | 'priest' | 'envoy' | 'champion';
+
+/** Offices a character can hold in the tribal or chiefdom era. */
+export type Office = TribalOffice | ChiefdomOffice;
 
 /** Hidden motivator driving how an advisor acts, what tempts them, and their loyalties. */
 export type Motivator =
@@ -636,6 +648,10 @@ export interface GameState {
   era: Era;
   /** Where and when the band settled; absent in the tribal era (#399). */
   settlement?: Settlement;
+  /** First political system chosen on settling; absent in tribal and old saves (#402). */
+  polity?: Polity;
+  /** Heir and rival claimant tracking under hereditary chiefdom (#402). */
+  hereditary?: HereditaryState;
   tribeName: string;
   leaderName: string;
   /** The chief's age and hidden health. Absent only in saves older than #395 before migration. */
@@ -860,7 +876,7 @@ export type Action =
   | { type: 'answerCrisis'; instanceId: string; choice: CrisisChoice }
   /** The old chief's household speaks for candidate `speakFor`, or stands aside (null). */
   | { type: 'answerSuccession'; instanceId: string; speakFor: number | null }
-  | { type: 'answerSettling'; instanceId: string; choice: SettlingChoice }
+  | { type: 'answerSettling'; instanceId: string; choice: SettlingChoice; polity?: Polity }
   | { type: 'sowFields'; amount: number; delegateId?: string }
   | { type: 'orderBuild'; kind: BuildKind; delegateId: string }
   | { type: 'abandonSettlement' }

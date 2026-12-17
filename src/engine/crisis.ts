@@ -1,5 +1,5 @@
 import { addMemory, CRISIS_LINES, createMemory, getMotivator } from '../content/index.ts';
-import { byId, living } from './characters.ts';
+import { byId, hasOffice, living } from './characters.ts';
 import { removeCharacter } from './lifecycle.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
@@ -82,7 +82,9 @@ export function fightOdds(state: GameState, crisis: CoupCrisis, worse = 0): Cris
   const theirs =
     plotter.power +
     backers.reduce((s, c) => s + Math.floor(c.power / 2), 0) +
-    (plotter.office === 'warleader' ? 10 : 0) +
+    (hasOffice(plotter, 'warleader') || (state.polity === 'shrine' && plotter.office === 'priest')
+      ? 10
+      : 0) +
     worse;
   return { ours, theirs };
 }

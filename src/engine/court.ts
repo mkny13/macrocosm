@@ -5,8 +5,9 @@ import {
   getMotivator,
   getQuirkModifiers,
   MEMORY_KINDS,
+  POLITY_CONFIG,
 } from '../content/index.ts';
-import { byId, living } from './characters.ts';
+import { byId, hasOffice, living } from './characters.ts';
 import { startCrisis } from './crisis.ts';
 import { removeCharacter } from './lifecycle.ts';
 import { isHarvestBeat, log } from './log.ts';
@@ -149,7 +150,8 @@ export function court(state: GameState, rng: Rng): void {
     if (c.power > 50 && rng.chance(30)) c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
 
     const mDef = getMotivator(c.motivator);
-    if (!mDef.canPlot) {
+    const priestSchemes = state.polity === 'shrine' && c.office === 'priest';
+    if (!mDef.canPlot && !priestSchemes) {
       c.plotting = 0;
     } else {
       const discontent =
@@ -159,7 +161,8 @@ export function court(state: GameState, rng: Rng): void {
         c.fear / 2 -
         c.favor / 4 +
         (rulerGrudge - rulerDebt) * 2 +
-        (qMods.plotDiscontentModifier ?? 0);
+        (qMods.plotDiscontentModifier ?? 0) +
+        (priestSchemes ? POLITY_CONFIG.shrine.priestDiscontentBonus : 0);
       if (c.plotting === 0) {
         if (discontent > 30 && rng.chance(Math.min(25, (discontent - 30) / 2))) c.plotting = 1;
       } else if (discontent < 15 && rng.chance(50)) {
@@ -214,7 +217,9 @@ export function court(state: GameState, rng: Rng): void {
   // Coups.
   for (const plotter of council.filter((c) => c.plotting >= 4 && c.alive)) {
     const defense = courtDefense(state, council, plotter.id);
-    const attack = plotter.power + rng.int(0, 30) + (plotter.office === 'warleader' ? 10 : 0);
+    const shrineThreat = state.polity === 'shrine' && plotter.office === 'priest';
+    const attack =
+      plotter.power + rng.int(0, 30) + (hasOffice(plotter, 'warleader') || shrineThreat ? 10 : 0);
     if (attack > defense) {
       // The coup breaks, but the reign does not end: the chief answers it (#259).
       startCrisis(state, rng, plotter, council);

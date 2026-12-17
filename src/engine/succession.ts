@@ -1,9 +1,10 @@
-import { addMemory, createMemory, SUCCESSION_LINES } from '../content/index.ts';
+import { addMemory, createMemory, POLITY_CONFIG, SUCCESSION_LINES } from '../content/index.ts';
 import { byId, living, makeName } from './characters.ts';
 import { crisisPending } from './crisis.ts';
 import { log } from './log.ts';
+import { polityVoteWeight } from './polity.ts';
 import { Rng } from './rng.ts';
-import type { Character, DeathCause, GameState, Pending } from './types.ts';
+import type { DeathCause, GameState, Pending } from './types.ts';
 
 export const SUCCESSION_BRIEFING_ID = 'succession';
 
@@ -99,11 +100,25 @@ export function deathRoll(state: GameState): void {
     reign.to = state.turn;
     reign.cause = cause;
   }
-  const backers = [...living(state)]
-    .sort((a, b) => b.power - a.power || a.id.localeCompare(b.id))
-    .slice(0, 3);
   const names: string[] = [deadName];
   const candidates: { name: string; backerId?: string }[] = [];
+  if (state.polity === 'hereditary' && state.hereditary) {
+    const heir = byId(state, state.hereditary.heirId);
+    if (heir?.alive) {
+      names.push(heir.name);
+      candidates.push({ name: heir.name, backerId: heir.id });
+    }
+    const claimant = byId(state, state.hereditary.claimantId);
+    if (claimant?.alive && claimant.id !== heir?.id) {
+      const cName = freshName(rng, names);
+      names.push(cName);
+      candidates.push({ name: cName, backerId: claimant.id });
+    }
+  }
+  const backers = [...living(state)]
+    .filter((b) => !candidates.some((c) => c.backerId === b.id))
+    .sort((a, b) => b.power - a.power || a.id.localeCompare(b.id))
+    .slice(0, Math.max(0, 3 - candidates.length));
   for (const b of backers) {
     const name = freshName(rng, names);
     names.push(name);
@@ -144,14 +159,27 @@ export function answerSuccession(
   } else {
     log(state, 'court', SUCCESSION_LINES.aside);
   }
-  const power = (id?: string): number => {
-    const c: Character | undefined = id ? byId(state, id) : undefined;
-    return c?.alive ? c.power : 0;
+  const candidateWeight = (c: { backerId?: string }, i: number): number => {
+    const b = c.backerId ? byId(state, c.backerId) : undefined;
+    const basePower = b?.alive ? b.power * polityVoteWeight(state, b) : 0;
+    let bonus = speakFor === i ? 25 : 0;
+    if (state.polity === 'hereditary' && state.hereditary) {
+      if (c.backerId === state.hereditary.heirId) {
+        bonus += POLITY_CONFIG.hereditary.heirSuccessionBonus;
+      } else if (c.backerId === state.hereditary.claimantId) {
+        bonus += state.hereditary.claimantSupport;
+      }
+    } else if (state.polity === 'elders' && b?.alive) {
+      if (b.motivator === 'tradition' || b.motivator === 'duty') {
+        bonus += POLITY_CONFIG.elders.successionTraditionBonus;
+      }
+    }
+    return 10 + basePower + bonus;
   };
   const picked = rng.weighted(
     candidates.map((c, i) => ({
       item: i,
-      weight: 10 + power(c.backerId) + (speakFor === i ? 25 : 0),
+      weight: candidateWeight(c, i),
     })),
   );
   const winner = candidates[picked ?? 0]!;

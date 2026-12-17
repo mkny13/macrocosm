@@ -48,6 +48,7 @@ import {
 } from './log.ts';
 import { openParley } from './parley.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
+import { defaultPolityForSeed, initPolity } from './polity.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { endSeason } from './season.ts';
@@ -172,6 +173,7 @@ function settleAtStart(state: GameState): void {
   state.turn = SETTLING_TURN;
   state.era = 'chiefdom';
   state.settlement = createSettlement(state.world.here, SETTLING_TURN);
+  initPolity(state, rng, defaultPolityForSeed(state.seed));
   state.resources = { ...SETTLED_START };
   state.believed = { ...SETTLED_START };
   if (state.chief) state.chief.age += yearOf(SETTLING_TURN) - 1;
@@ -439,13 +441,14 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       if (!answerSuccession(state, action.instanceId, action.speakFor)) return false;
       break;
     case 'answerSettling':
-      if (!answerSettling(state, rng, action.instanceId, action.choice)) return false;
+      if (!answerSettling(state, rng, action.instanceId, action.choice, action.polity))
+        return false;
       break;
     case 'sowFields':
       if (!sowFields(state, rng, action.amount, action.delegateId)) return false;
       break;
     case 'orderBuild':
-      if (!orderBuild(state, action.kind, action.delegateId)) return false;
+      if (!orderBuild(state, action.kind, action.delegateId, rng)) return false;
       break;
     case 'abandonSettlement':
       if (!abandonSettlement(state, rng)) return false;

@@ -10,10 +10,11 @@ import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { canAdoptCustom } from '../engine/customs.ts';
 import { reduce } from '../engine/game.ts';
 import { isHarvestBeat, yearOfState } from '../engine/log.ts';
+import { POLITIES, polityAdvisorStances } from '../engine/polity.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
 import { successionPending } from '../engine/succession.ts';
-import type { Action, BuildKind, Character, GameState } from '../engine/types.ts';
+import type { Action, BuildKind, Character, GameState, Polity } from '../engine/types.ts';
 import { canWageWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID } from '../engine/war.ts';
 
 // Simple automated players, used by tests and the balance simulator.
@@ -99,11 +100,20 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
   return actions;
 }
 
+function pickPolity(state?: GameState, rng?: Rng): Polity | undefined {
+  if (rng) return rng.pick([...POLITIES]);
+  if (!state) return undefined;
+  const counts: Record<Polity, number> = { elders: 0, hereditary: 0, shrine: 0 };
+  for (const st of polityAdvisorStances(state)) counts[st.favours]++;
+  return POLITIES.slice().sort((a, b) => counts[b] - counts[a])[0];
+}
+
 /** Gives random orders to random council members; never treats anyone. */
 function settlingAnswerAction(
   p: GameState['pending'][number],
   forceAllowed = false,
   rng?: Rng,
+  state?: GameState,
 ): Action {
   const passed = p.settling!.passed;
   const choice = passed
@@ -113,7 +123,13 @@ function settlingAnswerAction(
     : forceAllowed && rng && rng.chance(50)
       ? 'force'
       : 'drop';
-  return { type: 'answerSettling', instanceId: p.instanceId, choice };
+  const polity = choice === 'drop' ? undefined : pickPolity(state, rng);
+  return {
+    type: 'answerSettling',
+    instanceId: p.instanceId,
+    choice,
+    ...(polity ? { polity } : {}),
+  };
 }
 
 /** The sensible bot speaks for the candidate whose backer it perceives as most loyal. Believed values only. */
@@ -517,7 +533,7 @@ export const sensibleBot: Bot = (state, rng) => {
   let attentionLeft = state.attention;
 
   const actions: Action[] = state.pending.flatMap((p): Action[] => {
-    if (p.settling) return [settlingAnswerAction(p)];
+    if (p.settling) return [settlingAnswerAction(p, false, undefined, state)];
     if (p.candidates && p.candidates.length > 0) {
       const sortedCandidates = [...p.candidates].sort((a, b) => {
         const scoreA =
@@ -623,7 +639,7 @@ export const favouriteBot: Bot = (state, rng) => {
   )[0];
 
   const actions: Action[] = state.pending.flatMap((p): Action[] => {
-    if (p.settling) return [settlingAnswerAction(p)];
+    if (p.settling) return [settlingAnswerAction(p, false, undefined, state)];
     if (p.candidates && p.candidates.length > 0) {
       const cand = p.candidates[0]!;
       return [

@@ -6,12 +6,13 @@ import {
   SETTLING_CONFIG,
   SETTLING_CONTENT,
 } from '../content/index.ts';
-import { byId, living } from './characters.ts';
+import { byId, hasOffice, living } from './characters.ts';
 import { addSplinterClan, clanName } from './clans.ts';
 import { courtDefense } from './court.ts';
 import { crisisPending, startCrisis } from './crisis.ts';
 import { departCharacter } from './lifecycle.ts';
 import { log } from './log.ts';
+import { defaultPolityForSeed, eldersVetoRoll, initPolity } from './polity.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
 import { createSettlement } from './settlement.ts';
@@ -20,6 +21,7 @@ import type {
   GameState,
   Motivator,
   Pending,
+  Polity,
   SettlingChoice,
   SettlingMatter,
   SettlingSplitOutcome,
@@ -206,7 +208,7 @@ function applyForcedConsequences(state: GameState, rng: Rng, matter: SettlingMat
   const plotter = plotters[0];
   if (!plotter) return;
   const defense = courtDefense(state, council, plotter.id);
-  const attack = plotter.power + (plotter.office === 'warleader' ? 10 : 0);
+  const attack = plotter.power + (hasOffice(plotter, 'warleader') ? 10 : 0);
   // Capped at 65% so a coup is always a risk, never a certainty on settling.
   const riskPct = clamp(25 + Math.floor((attack - defense) / 2), 10, 65);
   if (rng.chance(riskPct)) {
@@ -352,6 +354,7 @@ export function answerSettling(
   rng: Rng,
   instanceId: string,
   choice: SettlingChoice,
+  polity?: Polity,
 ): boolean {
   const idx = state.pending.findIndex((p) => p.instanceId === instanceId && p.settling);
   if (idx === -1) return false;
@@ -367,9 +370,21 @@ export function answerSettling(
     return true;
   }
 
+  const chosenPolity = polity ?? defaultPolityForSeed(state.seed);
+  if (choice === 'force' && eldersVetoRoll(state, rng, 'force', chosenPolity)) {
+    state.settlingCooldownUntil = state.turn + SETTLING_CONFIG.dropCooldown;
+    log(
+      state,
+      'court',
+      'The elders veto your attempt to force a settlement. The band keeps to the road.',
+    );
+    return true;
+  }
+
   const forced = choice === 'force';
   state.era = 'chiefdom';
   state.settlement = createSettlement(state.world.here, state.turn);
+  initPolity(state, rng, chosenPolity);
   if (forced) applyForcedConsequences(state, rng, matter);
 
   const split = rollSettlingSplit(state, rng, matter, forced);

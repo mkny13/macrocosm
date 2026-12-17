@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   BEATS,
   beatName,
+  CHIEFDOM_OFFICES,
   type GameState,
   hashState,
   isHarvestBeat,
   newGame,
-  OFFICES,
   reduce,
   SEASONS,
   seasonOf,
@@ -33,7 +33,7 @@ describe('the settled era (#399)', () => {
       expect(s.turn % 2).toBe(0);
       expect(s.turn).toBeGreaterThan(0);
       const offices = s.characters.filter((c) => c.alive).map((c) => c.office);
-      for (const o of OFFICES) expect(offices).toContain(o);
+      for (const o of CHIEFDOM_OFFICES) expect(offices).toContain(o);
       expect(s.world.travel).toBeUndefined();
       expect(s.pending.some((p) => p.briefingId === 'migration')).toBe(false);
       expect(s.pending.some((p) => p.office)).toBe(false);

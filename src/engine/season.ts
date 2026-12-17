@@ -2,7 +2,7 @@ import { ARRIVALS, getBriefing, getSetPiece, SET_PIECES } from '../content/index
 import type { OptionDef } from '../content/schema.ts';
 import { applyArcs } from './arcs.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
-import { byId, living } from './characters.ts';
+import { byId, hasOffice, living } from './characters.ts';
 import {
   acceptJoin,
   applyClanEffect,
@@ -45,6 +45,7 @@ import {
 import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './migration.ts';
 import { attachOpinions } from './opinions.ts';
 import { askToMeetStep, parleyRng, settleParley } from './parley.ts';
+import { stepPolity } from './polity.ts';
 import { applyResources, resolveOrder } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
 import { handleScoutOrder } from './scouting.ts';
@@ -111,6 +112,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   }
   recoverChief(state);
   court(state, rng);
+  stepPolity(state, rng);
   deathRoll(state);
   // After every rival change this season (raiderStep included), so the rival clan's size mirrors rivalStrength.
   voicesStep(state, voiceSeasonRng(state.seed, state.turn));
@@ -335,7 +337,7 @@ function upkeep(state: GameState, rng: Rng): void {
   }
   change.cohesion = (change.cohesion ?? 0) + (r.cohesion < 50 ? 1 : r.cohesion > 60 ? -1 : 0);
   const knowledge =
-    1 + Math.floor((living(state).find((c) => c.office === 'elder')?.traits.competence ?? 0) / 30);
+    1 + Math.floor((living(state).find((c) => hasOffice(c, 'elder'))?.traits.competence ?? 0) / 30);
   change.knowledge = knowledge;
   applyResources(state.resources, change);
   // The leader sees the same seasonal change applied to what they believe.
@@ -369,7 +371,7 @@ function threats(state: GameState, rng: Rng): void {
   );
   if (!rng.chance(raidChance)) return;
   if (!state.flags.includes('rival-threat')) state.flags.push('rival-threat');
-  const wl = living(state).find((c) => c.office === 'warleader');
+  const wl = living(state).find((c) => hasOffice(c, 'warleader'));
   const repelled = defense * 10 >= state.rivalStrength * 8;
   const lossDiv = settlementRaidLossDivisor(state);
   const losses: Partial<Resources> = repelled

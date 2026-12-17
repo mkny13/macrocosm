@@ -5,13 +5,15 @@ import {
   SETTLING_CONFIG,
   type SettlementDangerDef,
 } from '../content/index.ts';
-import { byId, living } from './characters.ts';
+import { byId, hasOffice, living } from './characters.ts';
 import { hasRaider } from './clans.ts';
 import { isHarvestBeat, log } from './log.ts';
+import { demoteTribalOffices, eldersVetoRoll } from './polity.ts';
 import { applyResources } from './resolve.ts';
-import { clamp, type Rng } from './rng.ts';
+import { clamp, Rng } from './rng.ts';
 import { applySplit, rollSplitOutcome } from './settling.ts';
 import type { BuildKind, GameState, Resources, Settlement } from './types.ts';
+import { MOOD_MAX, MOOD_MIN } from './voices.ts';
 
 /** Creates initial settlement state when a band settles down (#403). */
 export function createSettlement(placeId: string, sinceTurn: number): Settlement {
@@ -72,7 +74,7 @@ function stewardOf(state: GameState, delegateId?: string) {
     if (d?.alive) return d;
   }
   const c = living(state);
-  return c.find((x) => x.office === 'elder') ?? c[0];
+  return c.find((x) => hasOffice(x, 'huntmaster')) ?? c.find((x) => hasOffice(x, 'elder')) ?? c[0];
 }
 
 function ensureBelieved(s: Settlement): { fields: number; herds: number; stores: number } {
@@ -115,7 +117,12 @@ export function sowFields(
 }
 
 /** Orders a lasting build (granary, shrine, wall) overseen by an advisor. */
-export function orderBuild(state: GameState, kind: BuildKind, delegateId: string): boolean {
+export function orderBuild(
+  state: GameState,
+  kind: BuildKind,
+  delegateId: string,
+  rng?: Rng,
+): boolean {
   if (state.era !== 'chiefdom' || !state.settlement) return false;
   const s = state.settlement;
   if (s.completed.includes(kind) || s.builds.some((b) => b.kind === kind)) return false;
@@ -123,6 +130,12 @@ export function orderBuild(state: GameState, kind: BuildKind, delegateId: string
   if (!delegate?.alive) return false;
   const def = getBuildDef(kind);
   if (state.believed.food < def.foodCost) return false;
+
+  const rollRng = rng ?? Rng.fromSeed((state.seed ^ state.turn ^ 0x6275696c) | 0);
+  if (eldersVetoRoll(state, rollRng, 'build')) {
+    log(state, 'court', `The Council of Elders vetoes raising the ${def.name}.`, delegate.id);
+    return true;
+  }
 
   applyResources(state.resources, { food: -def.foodCost });
   applyResources(state.believed, { food: -def.foodCost });
@@ -186,8 +199,8 @@ function applyCompletedBuildEffects(
     for (const vid of ['elders', 'mothers'] as const) {
       const v = state.voices[vid];
       if (v) {
-        v.trueMood = clamp(v.trueMood + 1, -10, 10);
-        v.believedMood = clamp(v.believedMood + 1, -10, 10);
+        v.trueMood = clamp(v.trueMood + 1, MOOD_MIN, MOOD_MAX);
+        v.believedMood = clamp(v.believedMood + 1, MOOD_MIN, MOOD_MAX);
       }
     }
   }
@@ -409,8 +422,8 @@ function applyDangerEffects(state: GameState, rng: Rng, d: SettlementDangerDef):
   }
   if (e.voiceMood) {
     for (const v of Object.values(state.voices)) {
-      v.trueMood = clamp(v.trueMood + e.voiceMood, -10, 10);
-      v.believedMood = clamp(v.believedMood + e.voiceMood, -10, 10);
+      v.trueMood = clamp(v.trueMood + e.voiceMood, MOOD_MIN, MOOD_MAX);
+      v.believedMood = clamp(v.believedMood + e.voiceMood, MOOD_MIN, MOOD_MAX);
     }
   }
 }
@@ -418,6 +431,10 @@ function applyDangerEffects(state: GameState, rng: Rng, d: SettlementDangerDef):
 /** Abandons the settlement at a steep price: cohesion blow, builds lost, split roll, return to tribal. */
 export function abandonSettlement(state: GameState, rng: Rng): boolean {
   if (state.era !== 'chiefdom' || !state.settlement) return false;
+  if (eldersVetoRoll(state, rng, 'abandon')) {
+    log(state, 'court', 'The Council of Elders vetoes abandoning the settlement.');
+    return true;
+  }
   const blow = -SETTLEMENT_ECONOMY_CONFIG.abandonCohesionLoss;
   applyResources(state.resources, { cohesion: blow });
   applyResources(state.believed, { cohesion: blow });
@@ -429,6 +446,9 @@ export function abandonSettlement(state: GameState, rng: Rng): boolean {
 
   state.settlement = undefined;
   state.era = 'tribal';
+  state.polity = undefined;
+  state.hereditary = undefined;
+  demoteTribalOffices(state);
   state.settlingCooldownUntil = state.turn + SETTLING_CONFIG.dropCooldown;
 
   const splinterNote = splinter ? ` ${splinter} refused the road and stayed behind.` : '';

@@ -14,6 +14,7 @@ import { RAW_INTERRUPTIONS } from './interruptions.ts';
 import { LEGACY_CLANS as RAW_LEGACY_CLANS } from './legacy-clans.ts';
 import { makeParleyBriefing, PARLEY_BRIEFINGS } from './parley.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
+import { RAW_POLITY_CONFIG, RAW_POLITY_DEFS } from './polity.ts';
 import {
   type ArcDef,
   type ArrivalDef,
@@ -44,7 +45,11 @@ import {
   inspectionSchema,
   interruptionLineSchema,
   type PlaceDef,
+  type PolityConfig,
+  type PolityDef,
   placeDefSchema,
+  polityConfigSchema,
+  polityDefSchema,
   type RouteDef,
   routeDefSchema,
   type SetPieceDef,
@@ -135,6 +140,16 @@ export const SET_PIECES: readonly SetPieceDef[] = RAW_SET_PIECES.map((sp) =>
 export const CUSTOMS: readonly CustomDef[] = RAW_CUSTOMS.map((c) => customSchema.parse(c));
 export const SETTLING_CONFIG: SettlingConfig = settlingConfigSchema.parse(RAW_SETTLING_CONFIG);
 export const SETTLING_CONTENT: SettlingContent = settlingContentSchema.parse(RAW_SETTLING_CONTENT);
+export const POLITY_DEFS: readonly PolityDef[] = RAW_POLITY_DEFS.map((p) =>
+  polityDefSchema.parse(p),
+);
+export const POLITY_CONFIG: PolityConfig = polityConfigSchema.parse(RAW_POLITY_CONFIG);
+
+export function getPolityDef(id: PolityDef['id']): PolityDef {
+  const def = POLITY_DEFS.find((p) => p.id === id);
+  if (!def) throw new Error(`Unknown polity: ${id}`);
+  return def;
+}
 
 export { CLAN_SLOT_IDS } from './clans.ts';
 export * from './crisis.ts';
@@ -319,6 +334,8 @@ export type {
   PlaceKind,
   PlaceTraitKey,
   PlaceTraits,
+  PolityConfig,
+  PolityDef,
   PracticeKey,
   RouteDef,
   SeasonalModifiers,

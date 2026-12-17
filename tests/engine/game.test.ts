@@ -31,15 +31,18 @@ function checkInvariants(s: GameState) {
       .map((p) => p.office!);
     const minAlive = 2 - pendingVacancies.filter((o) => o === 'elder' || o === 'huntmaster').length;
     const joinedClans = Object.values(s.clans.truth).filter((t) => t.status === 'joined').length;
+    const heirSlot = s.polity === 'hereditary' && s.hereditary ? 1 : 0;
     expect(alive.length).toBeGreaterThanOrEqual(minAlive);
-    expect(alive.length).toBeLessThanOrEqual(4 + joinedClans);
+    expect(alive.length).toBeLessThanOrEqual(4 + joinedClans + heirSlot);
     const offices = alive.filter((c) => c.office !== undefined).map((c) => c.office);
     expect(new Set(offices).size).toBe(offices.length);
-    if (!pendingVacancies.includes('elder')) {
-      expect(offices).toContain('elder');
+    const loreOffice = s.era === 'chiefdom' ? 'priest' : 'elder';
+    const foodOffice = s.era === 'chiefdom' ? 'steward' : 'huntmaster';
+    if (!pendingVacancies.includes('elder') && !pendingVacancies.includes('priest')) {
+      expect(offices).toContain(loreOffice);
     }
-    if (!pendingVacancies.includes('huntmaster')) {
-      expect(offices).toContain('huntmaster');
+    if (!pendingVacancies.includes('huntmaster') && !pendingVacancies.includes('steward')) {
+      expect(offices).toContain(foodOffice);
     }
   }
   for (const c of s.characters) {
