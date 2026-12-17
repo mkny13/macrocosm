@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, upgradeSave } from '../../src/engine/index.ts';
+import { playGame, sensibleBot } from '../../src/sim/bots.ts';
 
 describe('Correctness scan: save loading (#502)', () => {
   const cloneSave = () => JSON.parse(JSON.stringify(newGame(1)));
@@ -40,5 +41,29 @@ describe('Correctness scan: save loading (#502)', () => {
     const s = cloneSave();
     s.characters = [undefined];
     expect(upgradeSave(s)).toBeNull();
+  });
+
+  it.fails('upgradeSave populates schema defaults for pre-#403 settled saves (#541)', () => {
+    const base = newGame(1, { start: 'settling' });
+    const raw = JSON.parse(JSON.stringify(base));
+    raw.settlement = { sinceTurn: base.settlement!.sinceTurn, placeId: base.settlement!.placeId };
+    const upgraded = upgradeSave(raw);
+    expect(upgraded).not.toBeNull();
+    expect(upgraded?.settlement?.fields).toBe(12);
+    expect(upgraded?.settlement?.herds).toBe(20);
+    expect(upgraded?.settlement?.stores).toBe(0);
+    expect(upgraded?.settlement?.builds).toEqual([]);
+    expect(upgraded?.settlement?.completed).toEqual([]);
+  });
+
+  it('round-trip save->load across simulated games never returns null', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const initial = newGame(seed, seed % 2 === 0 ? { start: 'settling' } : undefined);
+      const { state } = playGame(initial, sensibleBot, seed + 100, 40);
+      const raw = JSON.parse(JSON.stringify(state));
+      const loaded = upgradeSave(raw);
+      expect(loaded, `seed ${seed} failed upgradeSave`).not.toBeNull();
+      expect(loaded).toEqual(raw);
+    }
   });
 });
