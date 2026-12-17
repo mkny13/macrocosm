@@ -101,9 +101,9 @@ export const TRIBAL_STANDING: StandingDirectiveInput[] = [
     label: 'Train young hunters',
     description: 'Drill the youths in spearcraft, tracking, and reading signs in the brush.',
     offices: ['huntmaster'],
-    difficulty: 45,
+    difficulty: 40,
     loadCost: 1,
-    success: { resources: { warriors: 1, food: 1 } },
+    success: { resources: { warriors: 2, food: 1 } },
     partial: { resources: { food: 1 } },
     failure: { resources: { food: -1 } },
     boostsBriefings: { ids: ['great-hunt', 'elk-hunt', 'hunt-plains'], bonus: 10 },
@@ -112,6 +112,23 @@ export const TRIBAL_STANDING: StandingDirectiveInput[] = [
       partial: '{holder}: "The training was rough and bruised many, but some learn the craft."',
       failure:
         '{holder}: "The youths grew impatient and broke several spears. Little was learned."',
+    },
+  },
+  {
+    id: 'recruit-warriors',
+    label: 'Muster young warriors',
+    description:
+      'Drill promising youths with spear and shield so the warband grows with the tribe.',
+    offices: ['warleader'],
+    difficulty: 40,
+    loadCost: 1,
+    success: { resources: { warriors: 2 } },
+    partial: { resources: { warriors: 1 } },
+    failure: { resources: { cohesion: -1 } },
+    reportText: {
+      success: '{holder}: "The young bloods took to the spear. New warriors stand the watch."',
+      partial: '{holder}: "A few youths proved steady enough to join the warband."',
+      failure: '{holder}: "Tempers flared in the sparring circle. Bruised ribs, no new spears."',
     },
   },
   {

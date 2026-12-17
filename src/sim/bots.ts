@@ -176,12 +176,16 @@ export const randomBot: Bot = (state, rng) => {
 
 const STANDING_PLAN = [
   { directiveId: 'ration-stores', office: 'elder' },
+  { directiveId: 'recruit-warriors', office: 'warleader' },
   { directiveId: 'guard-camp', office: 'warleader' },
 ] as const;
 
 /** Believed-only trigger for each standing order the sensible bot uses. */
 function standingWanted(state: GameState, directiveId: string): boolean {
   if (directiveId === 'ration-stores') return state.believed.food < 100;
+  if (directiveId === 'recruit-warriors') {
+    return state.believed.warriors < Math.max(8, Math.floor(state.believed.population / 15));
+  }
   // The rival's strength is hidden; a recently reported threat stands in for "strong".
   return state.log.some((l) => l.kind === 'threat' && l.turn >= state.turn - 2);
 }
