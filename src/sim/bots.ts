@@ -3,7 +3,7 @@ import { fittingClans } from '../engine/clans.ts';
 import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { canAdoptCustom } from '../engine/customs.ts';
 import { reduce } from '../engine/game.ts';
-import { yearOf } from '../engine/log.ts';
+import { yearOfState } from '../engine/log.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
 import { successionPending } from '../engine/succession.ts';
@@ -181,7 +181,8 @@ function sensibleRaidAction(state: GameState, council: Character[], rng: Rng): A
   if (state.believed.warriors < WAR_MIN_WARRIORS) return undefined;
   if (state.believed.food >= WAR_SHORT_FOOD) return undefined;
   if (!rng.chance(WAR_RAID_ODDS)) return undefined;
-  if (state.war && yearOf(state.war.turn) === yearOf(state.turn)) return undefined;
+  if (state.war && yearOfState({ ...state, turn: state.war.turn }) === yearOfState(state))
+    return undefined;
   if (state.world?.travel) return undefined;
   const targets = fittingClans(state, 'angry');
   if (targets.length === 0) return undefined;

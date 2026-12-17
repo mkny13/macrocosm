@@ -157,7 +157,7 @@ export function App() {
   if (!state)
     return (
       <Title
-        onStart={(s, clanCount, temperament) => {
+        onStart={(s, clanCount, temperament, from) => {
           const shouldSkip = (() => {
             try {
               return localStorage.getItem('macrocosm.skipIntro') === 'true';
@@ -165,9 +165,10 @@ export function App() {
               return false;
             }
           })();
-          setIntroPhase(shouldSkip ? 'done' : 'slides');
+          // The settling start skips the telling: its intro is about the road (#399).
+          setIntroPhase(shouldSkip || from === 'settling' ? 'done' : 'slides');
           setCoachedStep(0);
-          start(s, clanCount, temperament);
+          start(s, clanCount, temperament, from);
         }}
         skipIntro={skipIntro}
         onToggleSkipIntro={(checked) => {

@@ -17,7 +17,7 @@ async function beginGame(page: import('@playwright/test').Page, skipIntro = true
       await skipCheckbox.check();
     }
   }
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
 }
 
 /** Phones open on the Council tab while matters wait; go to the Camp pane when a test needs it. */
@@ -34,7 +34,7 @@ async function showCouncil(page: import('@playwright/test').Page) {
 
 test('start a game with guided intro, give an order, end a season', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
 
   // Intro narration slides are visible
   const introContainer = page.getByTestId('intro-container');
@@ -123,7 +123,7 @@ test('skip the telling on Title skips intro directly and persists across reloads
   await expect(skipCheckbox).toBeVisible();
   await skipCheckbox.check();
 
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
   await expect(page.getByTestId('intro-container')).toBeHidden();
   await showCamp(page);
   await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
@@ -845,7 +845,7 @@ test('on the PWA a note is kept on the device and handed over from the title', a
 
 test('a note can be left during the telling and leaves it where it was', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
   await expect(page.getByTestId('intro-slide')).toBeVisible();
   await page.getByRole('button', { name: 'Note' }).click();
   const sheet = page.getByRole('dialog', { name: 'Leave a note' });
@@ -1158,7 +1158,7 @@ test('Pixel 7 late-game layout: compact status bar, full-pane camp and map, non-
     localStorage.setItem('macrocosm.skipIntro', 'false');
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
   while (await page.getByRole('button', { name: 'Continue' }).isVisible()) {
     await page.getByRole('button', { name: 'Continue' }).click();
   }
@@ -1170,4 +1170,29 @@ test('Pixel 7 late-game layout: compact status bar, full-pane camp and map, non-
     expect(tabsBox).not.toBeNull();
     expect(fbIntroBox!.y + fbIntroBox!.height).toBeLessThanOrEqual(tabsBox!.y);
   }
+});
+
+test('begin at the settling: the HUD shows the sowing, and one beat ends on the harvest', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Begin at the settling' }).click();
+  await expect(page.getByTestId('intro-container')).toBeHidden();
+  await expect(page.locator('.chip.season').first()).toHaveText(
+    isMobile ? /Sow Y5/ : /Sowing, year 5/,
+  );
+  await showCouncil(page);
+  await page.getByRole('button', { name: /End the season/ }).click();
+  const summary = page.getByTestId('season-summary');
+  if (!(await summary.isVisible())) {
+    const confirm = page.getByTestId('end-season');
+    if (await confirm.isVisible()) await confirm.click();
+  }
+  await expect(summary).toBeVisible();
+  await summary.getByRole('button', { name: /Continue to Harvest/i }).click();
+  await expect(summary).toBeHidden();
+  await expect(page.locator('.chip.season').first()).toHaveText(
+    isMobile ? /Har Y5/ : /Harvest, year 5/,
+  );
 });

@@ -5,6 +5,7 @@ import {
   type GameState,
   newGame,
   reduce,
+  type StartPoint,
   type Temperament,
   upgradeSave,
 } from '../engine/index.ts';
@@ -134,18 +135,22 @@ export function useGame() {
     });
   }, [turn]);
   const dispatch = useCallback((a: Action) => setState((s) => (s ? reduce(s, a) : s)), []);
-  const start = useCallback((seed?: number, clanCount?: ClanSetting, temperament?: Temperament) => {
-    const opts: { clanCount?: ClanSetting; temperament?: Temperament } = {};
-    if (clanCount) opts.clanCount = clanCount;
-    if (temperament) opts.temperament = temperament;
-    const s = newGame(seed ?? randomSeed(), Object.keys(opts).length ? opts : undefined);
-    // A reused seed must not inherit the last game's talk as memory (#205).
-    clearTranscripts(s.seed);
-    rememberedTurn.current = null;
-    asked.current.clear();
-    writeSave(s, true);
-    setState(s);
-  }, []);
+  const start = useCallback(
+    (seed?: number, clanCount?: ClanSetting, temperament?: Temperament, from?: StartPoint) => {
+      const opts: { clanCount?: ClanSetting; temperament?: Temperament; start?: StartPoint } = {};
+      if (clanCount) opts.clanCount = clanCount;
+      if (temperament) opts.temperament = temperament;
+      if (from) opts.start = from;
+      const s = newGame(seed ?? randomSeed(), Object.keys(opts).length ? opts : undefined);
+      // A reused seed must not inherit the last game's talk as memory (#205).
+      clearTranscripts(s.seed);
+      rememberedTurn.current = null;
+      asked.current.clear();
+      writeSave(s, true);
+      setState(s);
+    },
+    [],
+  );
   const quit = useCallback(() => {
     rememberedTurn.current = null;
     asked.current.clear();

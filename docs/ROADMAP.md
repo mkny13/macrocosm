@@ -88,6 +88,7 @@ settling is one-way, but a settlement can be abandoned at a steep price; a turn 
 lets Mike test the era without replaying the road. A coup is never a necessary part of settling,
 only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
 
+- [x] The settled era exists as a game state, with half-year beats (Sowing, Harvest) and a **"Begin at the settling"** start on the new-game screen (#399, docs/decisions/2026-12-09-settled-era-state.md). Food per beat is a placeholder until fields and herds.
 - [ ] Settling is your decision once conditions allow; the council fights over it (D-020)
 - [ ] The hall layout preset, with era-change narration and a one-time tour of what moved (D-046)
 - [ ] Choose the first political system: council of elders, hereditary chief, or rule by the shrine (D-026)

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { BRIEFINGS } from '../../content/index.ts';
 import {
+  beatName,
   type Character,
   type ClanSetting,
   capitalize,
@@ -16,12 +17,11 @@ import {
   OFFICE_TITLE,
   officeTitle,
   type Resolution,
-  SEASONS,
-  seasonOf,
+  type StartPoint,
   type Temperament,
   temperOf,
   WIN_POPULATION,
-  yearOf,
+  yearOfState,
 } from '../../engine/index.ts';
 import { LocalNotes } from './LocalNotes.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -47,7 +47,12 @@ export function Title({
   skipIntro: propSkipIntro,
   onToggleSkipIntro,
 }: {
-  onStart: (seed?: number, clanCount?: ClanSetting, temperament?: Temperament) => void;
+  onStart: (
+    seed?: number,
+    clanCount?: ClanSetting,
+    temperament?: Temperament,
+    start?: StartPoint,
+  ) => void;
   skipIntro?: boolean;
   onToggleSkipIntro?: (skip: boolean) => void;
 }) {
@@ -97,7 +102,19 @@ export function Title({
           onClick={() => onStart(seed ? Number(seed) : undefined, clanCount, selectedTemper.value)}
         >
           Begin
+        </button>{' '}
+        <button
+          type="button"
+          onClick={() =>
+            onStart(seed ? Number(seed) : undefined, clanCount, selectedTemper.value, 'settling')
+          }
+        >
+          Begin at the settling
         </button>
+        <p className="muted small">
+          Begin at the settling skips the wandering years: your people have just built their first
+          huts, and the whole council is in place.
+        </p>
         <fieldset className="clan-count">
           <legend>Neighbouring clans</legend>
           {(['random', 1, 2, 3, 4] as const).map((c) => (
@@ -187,7 +204,7 @@ export function Triumph({ state, onContinue }: { state: GameState; onContinue: (
           {capitalize(state.tribeName)} are no longer a scattered band; a chiefdom is born.
         </p>
         <p className="muted">
-          Year {yearOf(state.turn)} · seed {state.seed} · {state.resources.population} people
+          Year {yearOfState(state)} · seed {state.seed} · {state.resources.population} people
           gathered
         </p>
         <p>
@@ -233,7 +250,8 @@ export function GameOver({
       <div className="paper">
         <p className="big">{reason}</p>
         <p className="muted">
-          Year {yearOf(state.turn)} · seed {state.seed} · {state.resources.population} people
+          {beatName(state)} of year {yearOfState(state)} · seed {state.seed} ·{' '}
+          {state.resources.population} people
         </p>
         <p className="muted" data-testid="temperament">
           Temper of fortune: {TEMPER_LABEL[fortune.temperament]} (
@@ -249,7 +267,8 @@ export function GameOver({
                 {orderedTrail.map((c) => (
                   <li key={`${c.turn}-${c.kind}-${c.text}`}>
                     <strong>
-                      {SEASONS[seasonOf(c.turn)]} y{yearOf(c.turn)}:
+                      {beatName({ ...state, turn: c.turn })} y
+                      {yearOfState({ ...state, turn: c.turn })}:
                     </strong>{' '}
                     {c.unattributed && <em>(unexplained gap) </em>}
                     {c.text}
@@ -279,7 +298,8 @@ export function GameOver({
                   return (
                     <li key={r.instanceId}>
                       <strong>
-                        {SEASONS[seasonOf(r.turn)]} y{yearOf(r.turn)}, {name(r.delegateId)}:
+                        {beatName({ ...state, turn: r.turn })} y
+                        {yearOfState({ ...state, turn: r.turn })}, {name(r.delegateId)}:
                       </strong>{' '}
                       told you of {clan?.name ?? 'a neighbouring clan'} that {said.join('; ')}.{' '}
                       {r.exposed ? <em>(you found out)</em> : <em>(you never knew)</em>}
@@ -289,7 +309,8 @@ export function GameOver({
                 return (
                   <li key={r.instanceId}>
                     <strong>
-                      {SEASONS[seasonOf(r.turn)]} y{yearOf(r.turn)}, {name(r.delegateId)}:
+                      {beatName({ ...state, turn: r.turn })} y
+                      {yearOfState({ ...state, turn: r.turn })}, {name(r.delegateId)}:
                     </strong>{' '}
                     {notableLine(state, r)}{' '}
                     {r.exposed ? <em>(you found out)</em> : <em>(you never knew)</em>}
@@ -318,8 +339,10 @@ export function GameOver({
             <ul>
               {state.reigns.map((r) => (
                 <li key={`${r.name}-${r.from}`}>
-                  <strong>{r.name}</strong>, year {yearOf(r.from)}
-                  {r.to !== undefined ? ` to ${yearOf(r.to)}` : ` to ${yearOf(state.turn)}`}
+                  <strong>{r.name}</strong>, year {yearOfState({ ...state, turn: r.from })}
+                  {r.to !== undefined
+                    ? ` to ${yearOfState({ ...state, turn: r.to })}`
+                    : ` to ${yearOfState(state)}`}
                   {r.cause
                     ? ` (${CAUSE_TEXT[r.cause]})`
                     : r.to === undefined
