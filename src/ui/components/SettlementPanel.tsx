@@ -53,7 +53,48 @@ export function settlementView(state: GameState): SettlementView | null {
   const obs = observe(state).settlement;
   if (!obs) return null;
 
+  const j = state.journey;
+  const journey = j
+    ? {
+        regentName: state.characters.find((c) => c.id === j.regentId)?.name ?? 'Regent',
+        targetName:
+          j.target.kind === 'place'
+            ? (state.world.believed[j.target.placeId]?.name ?? j.target.placeId)
+            : (j.revealedClan?.name ?? j.target.clanId),
+        beatsLeft: j.beatsLeft,
+        scribeSummary: j.scribeReport.summary,
+        scribeDate: turnLabel({ era: state.era, turn: j.scribeReport.asOfTurn, settlement: s }),
+        scribeBias: j.scribeReport.bias,
+        regentActions: j.regentActions,
+        revealedClan: j.revealedClan
+          ? { name: j.revealedClan.name, size: j.revealedClan.size, mood: j.revealedClan.mood }
+          : undefined,
+      }
+    : null;
+
   const placeName = state.world.believed[s.placeId]?.name ?? s.placeId;
+
+  // While the chief is away on a journey, only the scribe's delayed, biased home
+  // bands are reportable. Withhold exact live home build and sowing state; do not
+  // read s.builds, s.completed, s.sown, or s.believed?.fields here.
+  if (j) {
+    return {
+      placeName,
+      fieldsWords: obs.fields.words,
+      herdsWords: obs.herds.words,
+      storesWords: obs.stores.words,
+      sowingBeat: false,
+      sownLabel: 'Away',
+      sowPresets: [],
+      builds: [],
+      completed: [],
+      availableBuilds: [],
+      journey,
+      journeyTargets: [],
+      canEmbark: false,
+    };
+  }
+
   const knownFields = s.believed?.fields ?? obs.fields.draw * 3;
   const sowPresets = [
     { label: 'Light sow', amount: Math.max(1, Math.floor(knownFields / 3)) },
@@ -83,25 +124,6 @@ export function settlementView(state: GameState): SettlementView | null {
     foodCost: def.foodCost,
     affordable: state.believed.food >= def.foodCost,
   }));
-
-  const j = state.journey;
-  const journey = j
-    ? {
-        regentName: state.characters.find((c) => c.id === j.regentId)?.name ?? 'Regent',
-        targetName:
-          j.target.kind === 'place'
-            ? (state.world.believed[j.target.placeId]?.name ?? j.target.placeId)
-            : (j.revealedClan?.name ?? j.target.clanId),
-        beatsLeft: j.beatsLeft,
-        scribeSummary: j.scribeReport.summary,
-        scribeDate: turnLabel({ era: state.era, turn: j.scribeReport.asOfTurn, settlement: s }),
-        scribeBias: j.scribeReport.bias,
-        regentActions: j.regentActions,
-        revealedClan: j.revealedClan
-          ? { name: j.revealedClan.name, size: j.revealedClan.size, mood: j.revealedClan.mood }
-          : undefined,
-      }
-    : null;
 
   const journeyTargets: SettlementView['journeyTargets'] = [];
   for (const [id, b] of Object.entries(state.world.believed)) {
@@ -267,6 +289,9 @@ export function SettlementPanel({
               </div>
               <p className="muted small">
                 Scribe report ({view.journey.scribeDate}): {view.journey.scribeSummary}
+              </p>
+              <p className="muted small">
+                Home works and sowing are out of sight while you are away.
               </p>
               {view.journey.revealedClan && (
                 <p className="small">

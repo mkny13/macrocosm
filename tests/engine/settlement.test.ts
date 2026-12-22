@@ -5,6 +5,7 @@ import {
   SETTLEMENT_ECONOMY_CONFIG,
 } from '../../src/content/index.ts';
 import { newGame, reduce } from '../../src/engine/game.ts';
+import { getNeighbors } from '../../src/engine/index.ts';
 import { beatName, isHarvestBeat } from '../../src/engine/log.ts';
 import { observe } from '../../src/engine/observation.ts';
 import { Rng } from '../../src/engine/rng.ts';
@@ -196,5 +197,79 @@ describe('settled economy (#403)', () => {
     expect(view!.storesWords).not.toContain('43');
     expect(view!.builds).toHaveLength(1);
     expect(view!.builds[0]).toMatchObject({ kind: 'granary', beatsLeft: 2 });
+  });
+
+  it('withholds exact home build and sowing state during an active journey and restores them on returnHome', () => {
+    let s = settledState(21);
+    const elder = s.characters.find((c) => c.alive && c.office === 'elder') ?? s.characters[0]!;
+
+    // Complete a granary, leave a shrine under construction, and sow some fields.
+    s = reduce(s, { type: 'orderBuild', kind: 'granary', delegateId: elder.id });
+    s = reduce(s, { type: 'endSeason' }); // granary 1 beat left
+    s = reduce(s, { type: 'endSeason' }); // granary completes
+    expect(s.settlement?.completed).toContain('granary');
+    s = reduce(s, { type: 'orderBuild', kind: 'shrine', delegateId: elder.id }); // active build
+    expect(s.settlement?.builds.some((b) => b.kind === 'shrine')).toBe(true);
+    s = reduce(s, { type: 'sowFields', amount: 4 });
+    expect(s.settlement?.sown).toBe(4);
+
+    // Before the journey, settlementView exposes exact build and sowing state.
+    const before = settlementView(s)!;
+    expect(before.builds).toHaveLength(1);
+    expect(before.builds[0]).toMatchObject({ kind: 'shrine' });
+    expect(before.completed).toContainEqual(expect.objectContaining({ kind: 'granary' }));
+    expect(before.sownLabel).toBe('Sown');
+    expect(before.sowingBeat).toBe(true);
+
+    // Embark on a 2-beat journey (a place that is not a neighbour of home) so the
+    // journey stays active after one endSeason.
+    const homeId = s.settlement!.placeId;
+    const farPlaceId = Object.keys(s.world.places).find(
+      (id) => id !== homeId && !getNeighbors(homeId).includes(id),
+    );
+    expect(farPlaceId).toBeDefined();
+    s = reduce(s, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: farPlaceId! },
+      regentId: elder.id,
+    });
+    expect(s.journey).toBeDefined();
+    expect(s.journey!.beatsLeft).toBe(2);
+
+    // Advance one beat while away; the journey remains active (beatsLeft does not
+    // decrement on the departure beat).
+    s = reduce(s, { type: 'endSeason' });
+    expect(s.journey).toBeDefined();
+    expect(s.journey!.beatsLeft).toBe(2);
+
+    const away = settlementView(s)!;
+    const obs = observe(s).settlement!;
+    // Scribe bands from the delayed, biased report are preserved.
+    expect(away.fieldsWords).toBe(obs.fields.words);
+    expect(away.herdsWords).toBe(obs.herds.words);
+    expect(away.storesWords).toBe(obs.stores.words);
+    expect(away.journey).not.toBeNull();
+    expect(away.journey!.beatsLeft).toBe(2);
+    // Exact home build and sowing state is withheld while away.
+    expect(away.builds).toEqual([]);
+    expect(away.completed).toEqual([]);
+    expect(away.availableBuilds).toEqual([]);
+    expect(away.sowingBeat).toBe(false);
+    expect(away.sowPresets).toEqual([]);
+    expect(away.sownLabel).toBe('Away');
+
+    // Returning home restores exact build and sowing state.
+    const returned = reduce(s, { type: 'returnHome' });
+    expect(returned.journey).toBeUndefined();
+    const back = settlementView(returned)!;
+    expect(back.builds).toHaveLength(1);
+    expect(back.builds[0]).toMatchObject({ kind: 'shrine' });
+    expect(back.completed).toContainEqual(expect.objectContaining({ kind: 'granary' }));
+    expect(back.availableBuilds.length).toBeGreaterThan(0);
+    // sowingBeat is computed from the real beat after returning home, not withheld.
+    expect(back.sowingBeat).toBe(!isHarvestBeat(returned));
+    expect(back.sownLabel).toBe('Sown');
+    expect(back.sowPresets.length).toBeGreaterThan(0);
+    expect(back.fieldsWords).toBe(observe(returned).settlement!.fields.words);
   });
 });
