@@ -276,8 +276,8 @@ export function SettlementPanel({
               )}
               {view.journey.regentActions.length > 0 && (
                 <ul className="settlement-builds-list">
-                  {view.journey.regentActions.map((act) => (
-                    <li key={act} className="muted">
+                  {Array.from(view.journey.regentActions.entries(), ([i, act]) => (
+                    <li key={`${i}-${act}`} className="muted">
                       {act}
                     </li>
                   ))}
