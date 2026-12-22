@@ -7,6 +7,7 @@ import {
   reduce,
   upgradeSave,
 } from '../../src/engine/index.ts';
+import { getNeighbors } from '../../src/engine/places.ts';
 import { Rng } from '../../src/engine/rng.ts';
 
 function settledState(seed = 7) {
@@ -89,6 +90,64 @@ describe('personal journeys with a regent and scribe channel (#551)', () => {
     expect(b.sizeGuess).toBe(truth.size);
     expect(b.reporterId).toBeUndefined();
     expect(s1.world.believed[truth.placeId]?.seenTurn).toBe(s0.turn);
+  });
+
+  it('sets beatsLeft to 2 when the target clan camp is not adjacent to home', () => {
+    const s0 = settledState(13);
+    const regent = s0.characters.find((c) => c.alive)!;
+    const clanId = Object.keys(s0.clans.truth)[0]!;
+    const truth = s0.clans.truth[clanId]!;
+    const homeId = s0.settlement!.placeId;
+    expect(truth.placeId).not.toBe(homeId);
+    expect(getNeighbors(homeId)).not.toContain(truth.placeId);
+
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'clan', clanId },
+      regentId: regent.id,
+    });
+
+    expect(s1.journey).toBeDefined();
+    expect(s1.journey!.target).toEqual({ kind: 'clan', clanId });
+    expect(s1.journey!.beatsLeft).toBe(2);
+  });
+
+  it('sets beatsLeft to 1 when the target clan camp is adjacent to home', () => {
+    const s0 = settledState(14);
+    const regent = s0.characters.find((c) => c.alive)!;
+    const clanId = Object.keys(s0.clans.truth)[0]!;
+    const truth = s0.clans.truth[clanId]!;
+    const homeId = s0.settlement!.placeId;
+    expect(truth.placeId).not.toBe(homeId);
+    expect(getNeighbors(homeId)).toContain(truth.placeId);
+
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'clan', clanId },
+      regentId: regent.id,
+    });
+
+    expect(s1.journey).toBeDefined();
+    expect(s1.journey!.target).toEqual({ kind: 'clan', clanId });
+    expect(s1.journey!.beatsLeft).toBe(1);
+  });
+
+  it('sets beatsLeft to 1 when the target clan camp is the home place', () => {
+    const s0 = settledState(15);
+    const regent = s0.characters.find((c) => c.alive)!;
+    const clanId = Object.keys(s0.clans.truth)[0]!;
+    const truth = s0.clans.truth[clanId]!;
+    expect(truth.placeId).toBe(s0.settlement!.placeId);
+
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'clan', clanId },
+      regentId: regent.id,
+    });
+
+    expect(s1.journey).toBeDefined();
+    expect(s1.journey!.target).toEqual({ kind: 'clan', clanId });
+    expect(s1.journey!.beatsLeft).toBe(1);
   });
 
   it('delivers delayed and scribe-biased home reports while away instead of direct observe() sight', () => {

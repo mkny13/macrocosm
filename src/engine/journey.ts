@@ -130,9 +130,11 @@ function revealJourneyTarget(
   };
   revealPlace(state, truth.placeId, undefined, rng, true);
   const name = clanName(state, target.clanId);
+  const beatsLeft =
+    truth.placeId === homeId || getNeighbors(homeId).includes(truth.placeId) ? 1 : 2;
   return {
     targetName: name,
-    beatsLeft: 1,
+    beatsLeft,
     revealedClan: { clanId: target.clanId, name, size: truth.size, mood, placeId: truth.placeId },
   };
 }
