@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bandOf,
+  endSeason,
+  newGame,
+  observe,
+  reduce,
+  upgradeSave,
+} from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
+
+function settledState(seed = 7) {
+  return newGame(seed, { start: 'settling' });
+}
+
+describe('personal journeys with a regent and scribe channel (#551)', () => {
+  it('refuses journeys in the tribal era', () => {
+    const tribal = newGame(1);
+    const advisor = tribal.characters.find((c) => c.alive)!;
+    const neighbor = Object.keys(tribal.world.places).find((id) => id !== tribal.world.here)!;
+    const next = reduce(tribal, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: neighbor },
+      regentId: advisor.id,
+    });
+    expect(next).toBe(tribal);
+    expect(next.journey).toBeUndefined();
+  });
+
+  it('embarks in chiefdom era with a chosen regent and reveals destination place truth', () => {
+    const s0 = settledState(11);
+    const regent = s0.characters.find((c) => c.alive)!;
+    const targetPlaceId = Object.keys(s0.world.places).find(
+      (id) => id !== s0.settlement!.placeId && !s0.world.believed[id]?.seenTurn,
+    )!;
+    // Plant a false belief at targetPlaceId to verify firsthand sight overrides it.
+    s0.world.believed[targetPlaceId] = {
+      id: targetPlaceId,
+      name: s0.world.places[targetPlaceId]!.name,
+      kind: s0.world.places[targetPlaceId]!.kind,
+      traits: { game: 99, water: 99, shelter: 99, danger: 1 },
+      reportedBy: regent.id,
+      reportedTurn: s0.turn - 1,
+      lied: true,
+    };
+
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+
+    expect(s1).not.toBe(s0);
+    expect(s1.journey).toBeDefined();
+    expect(s1.journey!.regentId).toBe(regent.id);
+    expect(s1.journey!.target).toEqual({ kind: 'place', placeId: targetPlaceId });
+    expect(s1.believed.food).toBeLessThan(s0.believed.food);
+
+    const belief = s1.world.believed[targetPlaceId]!;
+    expect(belief.seenTurn).toBe(s0.turn);
+    expect(belief.reportedBy).toBeUndefined();
+    expect(belief.traits).toEqual(s0.world.places[targetPlaceId]!.traits);
+  });
+
+  it('reveals exact clan truth when visiting a neighbouring clan', () => {
+    const s0 = settledState(12);
+    const regent = s0.characters.find((c) => c.alive)!;
+    const clanId = Object.keys(s0.clans.truth)[0]!;
+    const truth = s0.clans.truth[clanId]!;
+    // Corrupt believed clan info
+    s0.clans.believed[clanId] = {
+      placeId: s0.settlement!.placeId,
+      sizeGuess: 999,
+      mood: 'furious',
+      lastHeard: s0.turn - 2,
+      reporterId: regent.id,
+    };
+
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'clan', clanId },
+      regentId: regent.id,
+    });
+
+    expect(s1.journey).toBeDefined();
+    expect(s1.clans.met).toContain(clanId);
+    const b = s1.clans.believed[clanId]!;
+    expect(b.placeId).toBe(truth.placeId);
+    expect(b.sizeGuess).toBe(truth.size);
+    expect(b.reporterId).toBeUndefined();
+    expect(s1.world.believed[truth.placeId]?.seenTurn).toBe(s0.turn);
+  });
+
+  it('delivers delayed and scribe-biased home reports while away instead of direct observe() sight', () => {
+    const s0 = settledState(13);
+    const regent = s0.characters.find((c) => c.alive)!;
+    // Make regent dishonest so scribe writes flattering reports.
+    regent.traits.honesty = 15;
+    regent.traits.ambition = 70;
+    const targetPlaceId = Object.keys(s0.world.places).find((id) => id !== s0.settlement!.placeId)!;
+
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+
+    // Advance one beat while away
+    const s2 = reduce(s1, { type: 'endSeason' });
+    expect(s2.journey).toBeDefined();
+    expect(s2.journey!.scribeReport.bias).toBe('flattering');
+    expect(s2.journey!.scribeReport.asOfTurn).toBe(s1.turn);
+
+    // Drop ground-truth food sharply at home while chief is away
+    s2.resources.food = 0;
+    const awaySight = observe(s2);
+    const trueFoodBand = bandOf(s2.seed, 'food', 0);
+    // Scribe report is delayed (from s1.turn) AND flattering, so it does not match current ground truth 0
+    expect(awaySight.food.band).toBeGreaterThan(trueFoodBand);
+  });
+
+  it('lets the regent act in the chief absence and escalates ambition/coup risk', () => {
+    const s0 = settledState(14);
+    const regent = s0.characters.find((c) => c.alive)!;
+    regent.traits.ambition = 85;
+    regent.traits.loyalty = 20;
+    regent.traits.honesty = 20;
+    regent.power = 40;
+    regent.plotting = 1;
+    const initialPower = regent.power;
+
+    const targetPlaceId = Object.keys(s0.world.places).find((id) => id !== s0.settlement!.placeId)!;
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+
+    const s2 = reduce(s1, { type: 'endSeason' });
+    const regentAfter = s2.characters.find((c) => c.id === regent.id)!;
+    expect(regentAfter.power).toBeGreaterThan(initialPower);
+
+    // Either regent actions were recorded while away or a coup crisis already broke out
+    const actedOrCouped =
+      (s2.journey?.regentActions.length ?? 0) > 0 || s2.pending.some((p) => p.crisis !== undefined);
+    expect(actedOrCouped).toBe(true);
+
+    // Run until coup triggers or journey ends
+    let cur = s2;
+    let sawCrisis = cur.pending.some((p) => p.crisis !== undefined);
+    for (let i = 0; i < 3 && cur.journey && !sawCrisis; i++) {
+      cur = reduce(cur, { type: 'endSeason' });
+      sawCrisis = cur.pending.some((p) => p.crisis !== undefined);
+    }
+    expect(sawCrisis).toBe(true);
+  });
+
+  it('returns home automatically after journey beats or via returnHome, restoring direct observe()', () => {
+    const s0 = settledState(15);
+    const regent = s0.characters.find((c) => c.alive)!;
+    regent.traits.honesty = 85;
+    regent.traits.loyalty = 90;
+    regent.traits.ambition = 15;
+    const targetPlaceId = Object.keys(s0.world.places).find((id) => id !== s0.settlement!.placeId)!;
+
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+    expect(s1.journey).toBeDefined();
+
+    // Explicit returnHome restores direct observation
+    const returned = reduce(s1, { type: 'returnHome' });
+    expect(returned.journey).toBeUndefined();
+    expect(observe(returned).food.band).toBe(
+      bandOf(returned.seed, 'food', returned.resources.food),
+    );
+
+    // Automatic return after beats elapse
+    const cur = s1;
+    for (let i = 0; i < 4 && cur.journey; i++) {
+      endSeason(cur, Rng.fromState(cur.rng));
+    }
+    expect(cur.journey).toBeUndefined();
+  });
+
+  it('preserves active journey state across save/load round-trip', () => {
+    const s0 = settledState(16);
+    const regent = s0.characters.find((c) => c.alive)!;
+    const targetPlaceId = Object.keys(s0.world.places).find((id) => id !== s0.settlement!.placeId)!;
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+
+    const raw = JSON.parse(JSON.stringify(s1));
+    const loaded = upgradeSave(raw);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.journey).toBeDefined();
+    expect(loaded!.journey).toEqual(s1.journey);
+  });
+});

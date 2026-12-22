@@ -103,6 +103,8 @@ export interface MapOfReportsProps {
   band?: BandMove | null;
   /** Parties the chief saw leave (observe().away); those with a target are drawn on the route. */
   away?: AwayParty[];
+  /** Active personal journey, if the chief is away from home (#551). */
+  journey?: GameState['journey'];
 }
 
 /** The band's move over a season turn: `from` to `to`, `f0` to `f1` of the way along. */
@@ -157,6 +159,7 @@ export function MapOfReports({
   trail = [],
   band = null,
   away = [],
+  journey,
 }: MapOfReportsProps) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -304,6 +307,18 @@ export function MapOfReports({
               >
                 ● Seen with your own eyes &#160;&#160; ◌ Reported
               </text>
+              {journey && (
+                <text
+                  x={vb.x + 20 * k}
+                  y={vb.y + 74 * k}
+                  className="map-subtitle"
+                  style={{ fontSize: 11 * k }}
+                >
+                  Away on journey · Regent:{' '}
+                  {characters.find((c) => c.id === journey.regentId)?.name ?? 'Regent'} · Home via
+                  scribe
+                </text>
+              )}
             </g>
             <g
               className="compass-rose"
@@ -376,6 +391,30 @@ export function MapOfReports({
           );
         })}
         {band && <BandMarker move={band} r={nodeRMarker(layout.nodeR)} />}
+        {journey &&
+          (() => {
+            const jPlaceId =
+              journey.target.kind === 'place'
+                ? journey.target.placeId
+                : journey.revealedClan?.placeId;
+            const jp = jPlaceId ? PLACE_COORDS[jPlaceId] : undefined;
+            if (!jp) return null;
+            return (
+              <g
+                className="journey-marker"
+                data-testid="map-journey-marker"
+                transform={`translate(${jp.x}, ${jp.y})`}
+              >
+                <circle
+                  r={layout.nodeR + 6 * k}
+                  fill="none"
+                  stroke="var(--ink)"
+                  strokeWidth={2 * k}
+                  strokeDasharray={`${4 * k} ${3 * k}`}
+                />
+              </g>
+            );
+          })()}
 
         {/* Known places */}
         <g className="places">

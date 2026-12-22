@@ -153,6 +153,14 @@ export {
   interruptionSource,
 } from './interruption.ts';
 export {
+  applyScribeBias,
+  buildScribeReport,
+  JOURNEY_FOOD_COST,
+  returnHome,
+  scribeBiasOf,
+  startJourney,
+} from './journey.ts';
+export {
   JUDGED_CAP,
   JUDGED_PER_SEASON,
   judgedRoll,
@@ -184,7 +192,7 @@ export {
   travelSeasons,
   updatePlaceDepletion,
 } from './migration.ts';
-export { bandOf, observe } from './observation.ts';
+export { bandOf, observe, observeDirect } from './observation.ts';
 export { attachOpinions } from './opinions.ts';
 export {
   askToMeetStep,

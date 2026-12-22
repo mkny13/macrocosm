@@ -627,4 +627,66 @@ export const gameStateSchema = z.object({
   customs: z.array(z.string()).optional(),
   lastCustomTurn: z.number().int().optional(),
   settlingCooldownUntil: z.number().int().optional(),
+  journey: z
+    .object({
+      target: z.union([
+        z.object({ kind: z.literal('place'), placeId: z.string() }),
+        z.object({ kind: z.literal('clan'), clanId: z.string() }),
+      ]),
+      regentId: z.string(),
+      startedTurn: z.number().int(),
+      beatsLeft: z.number().int().min(0),
+      scribeReport: z.object({
+        asOfTurn: z.number().int(),
+        bias: z.enum(['flattering', 'alarmist', 'loyal']),
+        observed: z.object({
+          population: z.object({
+            band: z.number().int(),
+            words: z.string(),
+            draw: z.number().int(),
+          }),
+          warriors: z.object({ band: z.number().int(), words: z.string(), draw: z.number().int() }),
+          food: z.object({ band: z.number().int(), words: z.string(), draw: z.number().int() }),
+          cohesion: z.object({ band: z.number().int(), words: z.string(), draw: z.number().int() }),
+          away: z.array(
+            z.object({
+              kind: z.enum(['hunt', 'scout', 'war', 'other']),
+              leaderId: z.string(),
+              toPlaceId: z.string().optional(),
+            }),
+          ),
+          settlement: z
+            .object({
+              fields: z.object({
+                band: z.number().int(),
+                words: z.string(),
+                draw: z.number().int(),
+              }),
+              herds: z.object({
+                band: z.number().int(),
+                words: z.string(),
+                draw: z.number().int(),
+              }),
+              stores: z.object({
+                band: z.number().int(),
+                words: z.string(),
+                draw: z.number().int(),
+              }),
+            })
+            .optional(),
+        }),
+        summary: z.string(),
+      }),
+      regentActions: z.array(z.string()),
+      revealedClan: z
+        .object({
+          clanId: z.string(),
+          name: z.string(),
+          size: z.number().int(),
+          mood: z.string(),
+          placeId: z.string(),
+        })
+        .optional(),
+    })
+    .optional(),
 });

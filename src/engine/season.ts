@@ -31,6 +31,7 @@ import { resolveEnvironment } from './environment.ts';
 import { accruePractice, organicDiscoveries } from './growth.ts';
 import { decayHabits, recordOrderHabit } from './habits.ts';
 import { planInterruption } from './interruption.ts';
+import { resolveJourneyBeat } from './journey.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
@@ -43,6 +44,7 @@ import {
   yearOfState,
 } from './log.ts';
 import { handleMigrationOrder, processTravel, updatePlaceDepletion } from './migration.ts';
+import { observeDirect } from './observation.ts';
 import { attachOpinions } from './opinions.ts';
 import { askToMeetStep, parleyRng, settleParley } from './parley.ts';
 import { stepPolity } from './polity.ts';
@@ -80,6 +82,8 @@ import {
 
 export function endSeason(state: GameState, rng: Rng): void {
   const temperBefore = captureTemperBefore(state);
+  const preBeatDirect = state.journey ? observeDirect(state) : undefined;
+  const preBeatTurn = state.turn;
   if (state.setPiece && !state.setPiece.resolution) {
     const def = getSetPiece(state.setPiece.defId);
     if (def) {
@@ -112,6 +116,9 @@ export function endSeason(state: GameState, rng: Rng): void {
   }
   recoverChief(state);
   court(state, rng);
+  if (preBeatDirect) {
+    resolveJourneyBeat(state, rng, preBeatDirect, preBeatTurn);
+  }
   stepPolity(state, rng);
   deathRoll(state);
   // After every rival change this season (raiderStep included), so the rival clan's size mirrors rivalStrength.
@@ -229,7 +236,8 @@ function resolveOrders(state: GameState, rng: Rng): void {
       // On the road, the march leader handles the hazard unless the presenter is someone else's call.
       const leader =
         b.when.hazard !== undefined ? byId(state, state.world.travel?.leaderId ?? '') : undefined;
-      const presenter = leader?.alive ? leader : presenterOf(state, b);
+      const regent = state.journey ? byId(state, state.journey.regentId) : undefined;
+      const presenter = leader?.alive ? leader : regent?.alive ? regent : presenterOf(state, b);
       if (!presenter) continue;
       const opt =
         availableOptions.find((o) => o.tempts.includes(presenter.motivator)) ?? availableOptions[0];

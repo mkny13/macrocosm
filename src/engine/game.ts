@@ -24,6 +24,7 @@ import { adoptCustom, revokeCustom } from './customs.ts';
 import { recordPraiseHabit, recordRebukeHabit } from './habits.ts';
 import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
+import { returnHome, startJourney } from './journey.ts';
 import { applyJudged } from './judged.ts';
 import {
   appointCandidate,
@@ -453,6 +454,12 @@ function applyAction(state: GameState, rng: Rng, action: Action): boolean {
       break;
     case 'abandonSettlement':
       if (!abandonSettlement(state, rng)) return false;
+      break;
+    case 'startJourney':
+      if (!startJourney(state, rng, action.target, action.regentId)) return false;
+      break;
+    case 'returnHome':
+      if (!returnHome(state, true)) return false;
       break;
     case 'endSeason':
       endSeason(state, rng);
