@@ -876,3 +876,27 @@ export const polityConfigSchema = z
   .strict();
 
 export type PolityConfig = z.infer<typeof polityConfigSchema>;
+
+export const scribeBiasSchema = z.enum(['flattering', 'alarmist', 'loyal']);
+
+export const journeyContentSchema = z
+  .object({
+    foodCost: z.number().int().min(0),
+    departPlace: z.string().min(1),
+    departClan: z.string().min(1),
+    returnHome: z.string().min(1),
+    returnEarly: z.string().min(1),
+    scribeFraming: z.record(scribeBiasSchema, z.string().min(1)),
+    regentActions: z
+      .object({
+        steady: z.string().min(1),
+        skim: z.string().min(1),
+        ambition: z.string().min(1),
+        sow: z.string().min(1),
+        coupWarning: z.string().min(1),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type JourneyContent = z.infer<typeof journeyContentSchema>;

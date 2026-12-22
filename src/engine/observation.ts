@@ -155,7 +155,7 @@ const KINDS: Record<BandKey, SightKind> = {
   },
 };
 
-function sight(key: BandKey, band: number): ObservedSight {
+export function sight(key: BandKey, band: number): ObservedSight {
   const rep = representative(band);
   const kind = KINDS[key];
   const rung = kind.ladder.find(([below]) => rep < below);
@@ -203,8 +203,8 @@ function awayParties(state: GameState): AwayParty[] {
   return out;
 }
 
-/** What the chief sees with their own eyes: true but rough. Pure; never touches `rng`. */
-export function observe(state: GameState): Observed {
+/** Direct firsthand sight of home (never filtered through the scribe). Pure; never touches `rng`. */
+export function observeDirect(state: GameState): Observed {
   const r: Resources = state.resources;
   const out = { away: awayParties(state) } as Observed;
   for (const key of KEYS) out[key] = sight(key, bandOf(state.seed, key, r[key]));
@@ -217,4 +217,12 @@ export function observe(state: GameState): Observed {
     };
   }
   return out;
+}
+
+/** What the chief sees with their own eyes, or the delayed scribe report when away. Pure; never touches `rng`. */
+export function observe(state: GameState): Observed {
+  if (state.era === 'chiefdom' && state.journey) {
+    return state.journey.scribeReport.observed;
+  }
+  return observeDirect(state);
 }

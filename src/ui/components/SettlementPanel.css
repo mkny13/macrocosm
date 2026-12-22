@@ -71,3 +71,21 @@
 .settlement-abandon-row button {
   min-height: 44px;
 }
+
+.settlement-select {
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--paper-edge);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.settlement-journey-active {
+  padding: 8px;
+  border: 1px dashed var(--paper-edge);
+  border-radius: 6px;
+  display: grid;
+  gap: 6px;
+}

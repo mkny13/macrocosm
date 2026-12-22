@@ -329,6 +329,7 @@ export function App() {
       clans={metClanMarks(state)}
       band={replay?.band ?? null}
       away={observe(state).away}
+      journey={state.journey}
     />
   );
 

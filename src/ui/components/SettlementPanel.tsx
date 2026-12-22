@@ -3,9 +3,13 @@ import { getBuildDef, SETTLEMENT_BUILDS } from '../../content/index.ts';
 import {
   type Action,
   type BuildKind,
+  clanName,
   type GameState,
   isHarvestBeat,
+  JOURNEY_FOOD_COST,
+  type JourneyTarget,
   observe,
+  turnLabel,
 } from '../../engine/index.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import './SettlementPanel.css';
@@ -28,6 +32,18 @@ export interface SettlementView {
     foodCost: number;
     affordable: boolean;
   }[];
+  journey: {
+    regentName: string;
+    targetName: string;
+    beatsLeft: number;
+    scribeSummary: string;
+    scribeDate: string;
+    scribeBias: string;
+    regentActions: string[];
+    revealedClan?: { name: string; size: number; mood: string };
+  } | null;
+  journeyTargets: { key: string; label: string; target: JourneyTarget }[];
+  canEmbark: boolean;
 }
 
 /** Projects only observed bands and Steward-believed values for UI rendering (never exact truth). */
@@ -68,6 +84,43 @@ export function settlementView(state: GameState): SettlementView | null {
     affordable: state.believed.food >= def.foodCost,
   }));
 
+  const j = state.journey;
+  const journey = j
+    ? {
+        regentName: state.characters.find((c) => c.id === j.regentId)?.name ?? 'Regent',
+        targetName:
+          j.target.kind === 'place'
+            ? (state.world.believed[j.target.placeId]?.name ?? j.target.placeId)
+            : (j.revealedClan?.name ?? j.target.clanId),
+        beatsLeft: j.beatsLeft,
+        scribeSummary: j.scribeReport.summary,
+        scribeDate: turnLabel({ era: state.era, turn: j.scribeReport.asOfTurn, settlement: s }),
+        scribeBias: j.scribeReport.bias,
+        regentActions: j.regentActions,
+        revealedClan: j.revealedClan
+          ? { name: j.revealedClan.name, size: j.revealedClan.size, mood: j.revealedClan.mood }
+          : undefined,
+      }
+    : null;
+
+  const journeyTargets: SettlementView['journeyTargets'] = [];
+  for (const [id, b] of Object.entries(state.world.believed)) {
+    if (!b || id === s.placeId) continue;
+    journeyTargets.push({
+      key: `place:${id}`,
+      label: b.name,
+      target: { kind: 'place', placeId: id },
+    });
+  }
+  for (const clanId of state.clans.met) {
+    if (!state.clans.believed[clanId]) continue;
+    journeyTargets.push({
+      key: `clan:${clanId}`,
+      label: `${clanName(state, clanId)} (clan)`,
+      target: { kind: 'clan', clanId },
+    });
+  }
+
   return {
     placeName,
     fieldsWords: obs.fields.words,
@@ -79,6 +132,9 @@ export function settlementView(state: GameState): SettlementView | null {
     builds,
     completed,
     availableBuilds,
+    journey,
+    journeyTargets,
+    canEmbark: !j && state.believed.food >= JOURNEY_FOOD_COST && journeyTargets.length > 0,
   };
 }
 
@@ -91,11 +147,16 @@ export function SettlementPanel({
 }) {
   const [open, setOpen] = useState(true);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [selectedTarget, setSelectedTarget] = useState('');
+  const [selectedRegent, setSelectedRegent] = useState('');
   const view = settlementView(state);
   if (!view) return null;
 
   const living = state.characters.filter((c) => c.alive);
   const defaultDelegate = living.find((c) => c.office === 'elder') ?? living[0];
+  const activeTarget =
+    view.journeyTargets.find((t) => t.key === selectedTarget) ?? view.journeyTargets[0];
+  const activeRegent = living.find((c) => c.id === selectedRegent) ?? living[0];
 
   return (
     <section className="settlement-panel" aria-label="Settlement" data-testid="settlement-panel">
@@ -194,6 +255,88 @@ export function SettlementPanel({
                     {b.name} ({b.foodCost} food, {b.beats} beats)
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {view.journey && (
+            <div className="settlement-journey-active" data-testid="journey-status">
+              <div className="reply-label">
+                On journey to {view.journey.targetName} · Regent: {view.journey.regentName} (
+                {view.journey.beatsLeft} {view.journey.beatsLeft === 1 ? 'beat' : 'beats'} left)
+              </div>
+              <p className="muted small">
+                Scribe report ({view.journey.scribeDate}): {view.journey.scribeSummary}
+              </p>
+              {view.journey.revealedClan && (
+                <p className="small">
+                  Seen firsthand — {view.journey.revealedClan.name}:{' '}
+                  {view.journey.revealedClan.size} folk, {view.journey.revealedClan.mood}.
+                </p>
+              )}
+              {view.journey.regentActions.length > 0 && (
+                <ul className="settlement-builds-list">
+                  {view.journey.regentActions.map((act) => (
+                    <li key={act} className="muted">
+                      {act}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="settlement-row">
+                <button
+                  type="button"
+                  className="ghost small"
+                  onClick={() => dispatch({ type: 'returnHome' })}
+                >
+                  Return home
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!view.journey && view.journeyTargets.length > 0 && activeRegent && activeTarget && (
+            <div className="settlement-journey-launch">
+              <div className="reply-label">Personal journey</div>
+              <div className="settlement-row">
+                <select
+                  aria-label="Journey destination"
+                  className="settlement-select"
+                  value={activeTarget.key}
+                  onChange={(e) => setSelectedTarget(e.target.value)}
+                >
+                  {view.journeyTargets.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Choose regent"
+                  className="settlement-select"
+                  value={activeRegent.id}
+                  onChange={(e) => setSelectedRegent(e.target.value)}
+                >
+                  {living.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      Regent: {c.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="ghost small"
+                  disabled={!view.canEmbark}
+                  onClick={() =>
+                    dispatch({
+                      type: 'startJourney',
+                      target: activeTarget.target,
+                      regentId: activeRegent.id,
+                    })
+                  }
+                >
+                  Embark ({JOURNEY_FOOD_COST} food)
+                </button>
               </div>
             </div>
           )}

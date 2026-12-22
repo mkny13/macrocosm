@@ -736,6 +736,35 @@ export interface GameState {
   lastCustomTurn?: number;
   /** Earliest turn the settling decision can be raised again after being dropped (#401). */
   settlingCooldownUntil?: number;
+  /** Active personal journey with a regent left behind (#551). Absent when at home. */
+  journey?: JourneyState;
+}
+
+export type JourneyTarget = { kind: 'place'; placeId: string } | { kind: 'clan'; clanId: string };
+
+export type ScribeBias = 'flattering' | 'alarmist' | 'loyal';
+
+export interface ScribeReport {
+  asOfTurn: number;
+  bias: ScribeBias;
+  observed: Observed;
+  summary: string;
+}
+
+export interface JourneyState {
+  target: JourneyTarget;
+  regentId: string;
+  startedTurn: number;
+  beatsLeft: number;
+  scribeReport: ScribeReport;
+  regentActions: string[];
+  revealedClan?: {
+    clanId: string;
+    name: string;
+    size: number;
+    mood: string;
+    placeId: string;
+  };
 }
 
 export type WarObjective = 'raid' | 'grounds' | 'break';
@@ -881,6 +910,8 @@ export type Action =
   | { type: 'sowFields'; amount: number; delegateId?: string }
   | { type: 'orderBuild'; kind: BuildKind; delegateId: string }
   | { type: 'abandonSettlement' }
+  | { type: 'startJourney'; target: JourneyTarget; regentId: string }
+  | { type: 'returnHome' }
   | { type: 'setMatterText'; instanceId: string; title: string; opening: string; situation: string }
   | { type: 'acknowledgeTriumph' }
   | { type: 'appoint'; instanceId: string; candidateId: string }

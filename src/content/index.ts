@@ -11,6 +11,7 @@ import { RAW_HABIT_CLUES } from './habits.ts';
 import { HAZARD_BRIEFINGS } from './hazards.ts';
 import { INSPECTION_RULES, RAW_INSPECTIONS } from './inspections.ts';
 import { RAW_INTERRUPTIONS } from './interruptions.ts';
+import { RAW_JOURNEY_CONTENT } from './journey.ts';
 import { LEGACY_CLANS as RAW_LEGACY_CLANS } from './legacy-clans.ts';
 import { makeParleyBriefing, PARLEY_BRIEFINGS } from './parley.ts';
 import { LEVANT_PLACES, LEVANT_ROUTES } from './places.ts';
@@ -44,6 +45,8 @@ import {
   inspectionRulesSchema,
   inspectionSchema,
   interruptionLineSchema,
+  type JourneyContent,
+  journeyContentSchema,
   type PlaceDef,
   type PolityConfig,
   type PolityDef,
@@ -294,6 +297,7 @@ export const SETTLEMENT_BUILDS: readonly BuildDef[] = RAW_SETTLEMENT_BUILDS.map(
 export const SETTLEMENT_DANGERS: readonly SettlementDangerDef[] = RAW_SETTLEMENT_DANGERS.map((d) =>
   settlementDangerSchema.parse(d),
 );
+export const JOURNEY_CONTENT: JourneyContent = journeyContentSchema.parse(RAW_JOURNEY_CONTENT);
 const buildIndex = new Map(SETTLEMENT_BUILDS.map((b) => [b.kind, b]));
 export function getBuildDef(kind: BuildDef['kind']): BuildDef {
   const b = buildIndex.get(kind);
@@ -329,6 +333,7 @@ export type {
   IntroBeatDef,
   IntroContentDef,
   IntroSlideBeat,
+  JourneyContent,
   OptionDef,
   PlaceDef,
   PlaceKind,

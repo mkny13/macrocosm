@@ -96,7 +96,7 @@ only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
 - [x] Fields, herds, storage and a few lasting builds; the dangers of staying put (D-026) (#403, docs/decisions/2026-12-09-settled-economy.md)
 - [ ] Watching it grow, settled: buildings drawn under construction then finished, fields at the edge, the settlement seen but the far fields reported; land you hold on the map with borders that spread (2026-12-01 eyes-and-growth)
 - [x] Chiefdom offices (Steward, Priest, Envoy, Champion); turns become years (D-014) (#402; half-year beats in #399)
-- [ ] Personal journeys with a regent left behind (D-019); a scribe as the first biased channel
+- [x] Personal journeys with a regent left behind (D-019); a scribe as the first biased channel (#551)
 
 ## M5 · Conversations
 
