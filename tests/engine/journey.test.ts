@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bandOf,
+  createCharacter,
   endSeason,
   newGame,
   observe,
@@ -259,5 +260,65 @@ describe('personal journeys with a regent and scribe channel (#551)', () => {
     expect(loaded).not.toBeNull();
     expect(loaded!.journey).toBeDefined();
     expect(loaded!.journey).toEqual(s1.journey);
+  });
+
+  it('rejects dead, un-officed, and joined-clan-chief regents while accepting living council advisors', () => {
+    const s0 = settledState(17);
+    const targetPlaceId = Object.keys(s0.world.places).find((id) => id !== s0.settlement!.placeId)!;
+    const rng = Rng.fromState(s0.rng);
+
+    const deadAdvisor = { ...s0.characters[0]!, id: 'dead_adv', alive: false };
+    const unofficedCouncillor = createCharacter(rng, s0, undefined, {
+      name: 'Unofficed Councillor',
+      traits: { competence: 60, loyalty: 70, honesty: 70, ambition: 30 },
+      motivator: 'kin',
+      talents: ['elder'],
+      quirks: [],
+      memories: [],
+    });
+    const clanChiefNoOffice = createCharacter(rng, s0, undefined, {
+      name: 'Foreign Chief',
+      traits: { competence: 65, loyalty: 50, honesty: 60, ambition: 55 },
+      motivator: 'power',
+      talents: ['warleader'],
+      quirks: [],
+      memories: [],
+      clanId: 'clan_1',
+    });
+    const clanChiefWithOffice = createCharacter(rng, s0, 'elder', {
+      name: 'Appointed Foreign Chief',
+      traits: { competence: 65, loyalty: 50, honesty: 60, ambition: 55 },
+      motivator: 'kin',
+      talents: ['elder'],
+      quirks: [],
+      memories: [],
+      clanId: 'clan_2',
+    });
+
+    s0.characters.push(deadAdvisor, unofficedCouncillor, clanChiefNoOffice, clanChiefWithOffice);
+
+    for (const badId of [
+      deadAdvisor.id,
+      unofficedCouncillor.id,
+      clanChiefNoOffice.id,
+      clanChiefWithOffice.id,
+    ]) {
+      const rejected = reduce(s0, {
+        type: 'startJourney',
+        target: { kind: 'place', placeId: targetPlaceId },
+        regentId: badId,
+      });
+      expect(rejected).toBe(s0);
+      expect(rejected.journey).toBeUndefined();
+    }
+
+    const validAdvisor = s0.characters.find((c) => c.alive && c.office !== undefined && !c.clanId)!;
+    const accepted = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: validAdvisor.id,
+    });
+    expect(accepted).not.toBe(s0);
+    expect(accepted.journey?.regentId).toBe(validAdvisor.id);
   });
 });

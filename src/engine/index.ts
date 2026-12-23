@@ -155,6 +155,8 @@ export {
 export {
   applyScribeBias,
   buildScribeReport,
+  eligibleRegents,
+  isEligibleRegent,
   JOURNEY_FOOD_COST,
   returnHome,
   scribeBiasOf,

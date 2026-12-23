@@ -4,6 +4,7 @@ import {
   type Action,
   type BuildKind,
   clanName,
+  eligibleRegents,
   type GameState,
   isHarvestBeat,
   JOURNEY_FOOD_COST,
@@ -156,7 +157,11 @@ export function settlementView(state: GameState): SettlementView | null {
     availableBuilds,
     journey,
     journeyTargets,
-    canEmbark: !j && state.believed.food >= JOURNEY_FOOD_COST && journeyTargets.length > 0,
+    canEmbark:
+      !j &&
+      state.believed.food >= JOURNEY_FOOD_COST &&
+      journeyTargets.length > 0 &&
+      eligibleRegents(state).length > 0,
   };
 }
 
@@ -175,10 +180,11 @@ export function SettlementPanel({
   if (!view) return null;
 
   const living = state.characters.filter((c) => c.alive);
+  const regents = eligibleRegents(state);
   const defaultDelegate = living.find((c) => c.office === 'elder') ?? living[0];
   const activeTarget =
     view.journeyTargets.find((t) => t.key === selectedTarget) ?? view.journeyTargets[0];
-  const activeRegent = living.find((c) => c.id === selectedRegent) ?? living[0];
+  const activeRegent = regents.find((c) => c.id === selectedRegent) ?? regents[0];
 
   return (
     <section className="settlement-panel" aria-label="Settlement" data-testid="settlement-panel">
@@ -342,7 +348,7 @@ export function SettlementPanel({
                   value={activeRegent.id}
                   onChange={(e) => setSelectedRegent(e.target.value)}
                 >
-                  {living.map((c) => (
+                  {regents.map((c) => (
                     <option key={c.id} value={c.id}>
                       Regent: {c.name}
                     </option>
