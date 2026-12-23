@@ -310,11 +310,24 @@ export interface ObservedSight {
   draw: number;
 }
 
-/** Rough sight of the settlement's land, herds, and stores (#403). */
+export type BuildStage = 'begun' | 'rising' | 'nearly-done';
+
+export interface ObservedBuild {
+  kind: BuildKind;
+  stage: BuildStage;
+}
+
+/** Rough sight of the settlement's land, herds, stores, and buildings (#403, #550). */
 export interface ObservedSettlement {
   fields: ObservedSight;
+  /** Near-edge fields visible from the settlement; far fields remain reported only (#550). */
+  nearFields: ObservedSight;
   herds: ObservedSight;
   stores: ObservedSight;
+  /** Buildings currently under construction in the settlement (#550). */
+  builds: ObservedBuild[];
+  /** Completed lasting buildings standing in the settlement (#550). */
+  completed: BuildKind[];
 }
 
 /** The chief's own sight of the camp (or the band on the road). Knowledge is not visible. */

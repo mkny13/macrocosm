@@ -79,6 +79,12 @@ export function applyScribeBias(direct: Observed, bias: ScribeBias): Observed {
                 ? shiftSight('herds', direct.settlement.herds, 1)
                 : direct.settlement.herds,
             stores: shiftSight('stores', direct.settlement.stores, delta),
+            nearFields:
+              bias === 'flattering'
+                ? shiftSight('fields', direct.settlement.nearFields, 1)
+                : direct.settlement.nearFields,
+            builds: direct.settlement.builds.map((b) => ({ ...b })),
+            completed: [...direct.settlement.completed],
           },
         }
       : {}),

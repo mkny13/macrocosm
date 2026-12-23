@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { newGame, upgradeSave } from '../../src/engine/index.ts';
+import { newGame, observe, upgradeSave } from '../../src/engine/index.ts';
 import type { Character, PlaceBelief } from '../../src/engine/types.ts';
 import { App } from '../../src/ui/App.tsx';
 import { formatAttribution, MapOfReports } from '../../src/ui/components/MapOfReports.tsx';
@@ -551,5 +551,49 @@ describe('MapOfReports away parties (#295)', () => {
     );
     // Default (tribal) remains backward-compatible when era is omitted
     expect(formatAttribution(settledBelief, state.characters)).toContain('Summer of year 5');
+  });
+});
+
+describe('MapOfReports settled territory and borders (#550)', () => {
+  it('draws seen settlement territory that spreads as the settlement grows and distinguishes reported far fields', () => {
+    const state = newGame(42, { start: 'settling' });
+    const small = {
+      believed: state.world.believed,
+      here: state.world.here,
+      characters: state.characters,
+      turn: state.turn,
+      era: state.era,
+      settlement: { sinceTurn: state.settlement!.sinceTurn },
+      observedSettlement: {
+        ...observe(state).settlement!,
+        nearFields: { band: 2, words: 'a few scratched plots', draw: 2 },
+      },
+      reportedFields: 10,
+    };
+
+    const { container, rerender } = render(<MapOfReports {...small} />);
+    const seenBorderSmall = container.querySelector('.settlement-territory.is-seen');
+    const farBorderSmall = container.querySelector('.settlement-territory.is-reported');
+    expect(seenBorderSmall).not.toBeNull();
+    expect(farBorderSmall).not.toBeNull();
+    const rSmall = Number(seenBorderSmall!.getAttribute('r'));
+    const rFarSmall = Number(farBorderSmall!.getAttribute('r'));
+    expect(rFarSmall).toBeGreaterThanOrEqual(rSmall);
+
+    rerender(
+      <MapOfReports
+        {...small}
+        observedSettlement={{
+          ...small.observedSettlement,
+          nearFields: { band: 5, words: 'broad tilled fields', draw: 6 },
+          completed: ['granary', 'wall'],
+        }}
+        reportedFields={80}
+      />,
+    );
+    const seenBorderLarge = container.querySelector('.settlement-territory.is-seen');
+    const farBorderLarge = container.querySelector('.settlement-territory.is-reported');
+    expect(Number(seenBorderLarge!.getAttribute('r'))).toBeGreaterThan(rSmall);
+    expect(Number(farBorderLarge!.getAttribute('r'))).toBeGreaterThan(rFarSmall);
   });
 });

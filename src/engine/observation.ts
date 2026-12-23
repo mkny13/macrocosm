@@ -2,7 +2,16 @@
 // What is in sight (the camp, or the band on the road) is true but rough: ordinal bands, plain
 // words, and a representative count to draw, never an exact number. Pure; draws no rng.
 
-import type { AwayParty, GameState, Observed, ObservedSight, Resources } from './types.ts';
+import { getBuildDef } from '../content/index.ts';
+import type {
+  AwayParty,
+  BuildKind,
+  BuildStage,
+  GameState,
+  Observed,
+  ObservedSight,
+  Resources,
+} from './types.ts';
 
 export type VisibleKey = 'population' | 'warriors' | 'food' | 'cohesion';
 export type SettlementVisibleKey = 'fields' | 'herds' | 'stores';
@@ -203,6 +212,16 @@ function awayParties(state: GameState): AwayParty[] {
   return out;
 }
 
+/** Near-edge fields visible from the settlement; far fields remain reported only (#550). */
+export const NEAR_FIELDS_CAP = 18;
+
+function buildStage(kind: BuildKind, beatsLeft: number): BuildStage {
+  const total = getBuildDef(kind).beats;
+  if (beatsLeft >= total) return 'begun';
+  if (beatsLeft <= 1) return 'nearly-done';
+  return 'rising';
+}
+
 /** Direct firsthand sight of home (never filtered through the scribe). Pure; never touches `rng`. */
 export function observeDirect(state: GameState): Observed {
   const r: Resources = state.resources;
@@ -212,8 +231,14 @@ export function observeDirect(state: GameState): Observed {
     const s = state.settlement;
     out.settlement = {
       fields: sight('fields', bandOf(state.seed, 'fields', s.fields)),
+      nearFields: sight(
+        'fields',
+        bandOf(state.seed, 'fields', Math.min(s.fields, NEAR_FIELDS_CAP)),
+      ),
       herds: sight('herds', bandOf(state.seed, 'herds', s.herds)),
       stores: sight('stores', bandOf(state.seed, 'stores', s.stores)),
+      builds: s.builds.map((b) => ({ kind: b.kind, stage: buildStage(b.kind, b.beatsLeft) })),
+      completed: [...s.completed],
     };
   }
   return out;

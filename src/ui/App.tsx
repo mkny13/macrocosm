@@ -317,6 +317,7 @@ export function App() {
     />
   );
 
+  const seen = observe(state);
   const mapPanel = (
     <MapOfReports
       believed={state.world.believed}
@@ -324,11 +325,17 @@ export function App() {
       characters={state.characters}
       turn={state.turn}
       era={state.era}
-      settlement={state.settlement}
+      settlement={
+        state.settlement
+          ? { sinceTurn: state.settlement.sinceTurn, placeId: state.settlement.placeId }
+          : undefined
+      }
+      observedSettlement={seen.settlement}
+      reportedFields={state.settlement?.believed?.fields}
       trail={state.world.trail ?? []}
       clans={metClanMarks(state)}
       band={replay?.band ?? null}
-      away={observe(state).away}
+      away={seen.away}
       journey={state.journey}
     />
   );

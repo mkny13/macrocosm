@@ -1,4 +1,4 @@
-import type { PlaceBelief } from '../../engine/types.ts';
+import type { ObservedSettlement, PlaceBelief } from '../../engine/types.ts';
 
 /** Deterministic Levant visual coordinates for all 12 geographic places. */
 export const PLACE_COORDS: Record<string, { x: number; y: number }> = {
@@ -470,4 +470,32 @@ export function computeMapLayout(
     clans: result.clans,
     decorations,
   };
+}
+
+export interface SettlementTerritory {
+  /** Radius of the directly seen settlement border (rough sight). */
+  seenR: number;
+  /** Radius of the outer reported far-fields border, when reported. */
+  reportedR: number | null;
+}
+
+/** Radii for held land around the settlement: seen core vs. reported far fields (#550). */
+export function settlementTerritoryRadii(
+  nodeR: number,
+  k: number,
+  observedSettlement?: ObservedSettlement,
+  reportedFields?: number,
+): SettlementTerritory | null {
+  if (!observedSettlement) return null;
+  const seenGrowth =
+    observedSettlement.nearFields.band * 4 + observedSettlement.completed.length * 5;
+  const seenR = nodeR + (14 + seenGrowth) * k;
+  const reportedR =
+    reportedFields !== undefined
+      ? Math.max(
+          seenR + 8 * k,
+          nodeR + (22 + Math.min(48, Math.round(Math.sqrt(Math.max(0, reportedFields)) * 4.5))) * k,
+        )
+      : null;
+  return { seenR, reportedR };
 }
