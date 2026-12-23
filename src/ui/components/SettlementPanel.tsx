@@ -45,6 +45,7 @@ export interface SettlementView {
   } | null;
   journeyTargets: { key: string; label: string; target: JourneyTarget }[];
   canEmbark: boolean;
+  crisisPending: boolean;
 }
 
 /** Projects only observed bands and Steward-believed values for UI rendering (never exact truth). */
@@ -75,6 +76,8 @@ export function settlementView(state: GameState): SettlementView | null {
 
   const placeName = state.world.believed[s.placeId]?.name ?? s.placeId;
 
+  const crisisPending = state.pending.some((p) => p.crisis || p.succession);
+
   // While the chief is away on a journey, only the scribe's delayed, biased home
   // bands are reportable. Withhold exact live home build and sowing state; do not
   // read s.builds, s.completed, s.sown, or s.believed?.fields here.
@@ -93,6 +96,7 @@ export function settlementView(state: GameState): SettlementView | null {
       journey,
       journeyTargets: [],
       canEmbark: false,
+      crisisPending,
     };
   }
 
@@ -159,9 +163,11 @@ export function settlementView(state: GameState): SettlementView | null {
     journeyTargets,
     canEmbark:
       !j &&
+      !crisisPending &&
       state.believed.food >= JOURNEY_FOOD_COST &&
       journeyTargets.length > 0 &&
       eligibleRegents(state).length > 0,
+    crisisPending,
   };
 }
 
@@ -333,6 +339,7 @@ export function SettlementPanel({
                 <select
                   aria-label="Journey destination"
                   className="settlement-select"
+                  disabled={!view.canEmbark}
                   value={activeTarget.key}
                   onChange={(e) => setSelectedTarget(e.target.value)}
                 >
@@ -345,6 +352,7 @@ export function SettlementPanel({
                 <select
                   aria-label="Choose regent"
                   className="settlement-select"
+                  disabled={!view.canEmbark}
                   value={activeRegent.id}
                   onChange={(e) => setSelectedRegent(e.target.value)}
                 >
@@ -369,6 +377,11 @@ export function SettlementPanel({
                   Embark ({JOURNEY_FOOD_COST} food)
                 </button>
               </div>
+              {view.crisisPending && (
+                <p className="muted small">
+                  Journeys are halted while a crisis stands. Answer it before embarking.
+                </p>
+              )}
             </div>
           )}
 

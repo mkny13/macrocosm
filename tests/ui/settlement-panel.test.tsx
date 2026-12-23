@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCharacter, newGame, reduce } from '../../src/engine/index.ts';
-import { SettlementPanel } from '../../src/ui/components/SettlementPanel.tsx';
+import { createCharacter, type GameState, newGame, reduce } from '../../src/engine/index.ts';
+import { SettlementPanel, settlementView } from '../../src/ui/components/SettlementPanel.tsx';
 
 beforeEach(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -87,5 +87,66 @@ describe('SettlementPanel regent eligibility', () => {
     for (const advisor of homeAdvisors) {
       expect(optionValues).toContain(advisor.id);
     }
+  });
+});
+
+function settledWithCrisis(seed = 42): GameState {
+  const state = newGame(seed, { start: 'settling' });
+  const plotter = state.characters.find((c) => c.alive)!;
+  state.pending.push({
+    briefingId: 'coup-crisis',
+    instanceId: `b${state.nextId++}`,
+    turn: state.turn,
+    crisis: { plotterId: plotter.id, plotIds: [], loyalIds: [] },
+  });
+  return state;
+}
+
+function settledWithSuccession(seed = 43): GameState {
+  const state = newGame(seed, { start: 'settling' });
+  state.pending.push({
+    briefingId: 'succession',
+    instanceId: `b${state.nextId++}`,
+    turn: state.turn,
+    succession: {
+      deadName: 'The Old Chief',
+      cause: 'age',
+      candidates: [{ name: 'Heir One' }],
+    },
+  });
+  return state;
+}
+
+describe('SettlementPanel during a pending crisis/succession', () => {
+  it('settlementView reports canEmbark false while a crisis is pending', () => {
+    const view = settlementView(settledWithCrisis());
+    expect(view).not.toBeNull();
+    expect(view!.crisisPending).toBe(true);
+    expect(view!.canEmbark).toBe(false);
+  });
+
+  it('settlementView reports canEmbark false while a succession is pending', () => {
+    const view = settlementView(settledWithSuccession());
+    expect(view).not.toBeNull();
+    expect(view!.crisisPending).toBe(true);
+    expect(view!.canEmbark).toBe(false);
+  });
+
+  it('renders a disabled Embark button and a crisis-unavailable notice', () => {
+    render(<SettlementPanel state={settledWithCrisis()} dispatch={() => {}} />);
+
+    const embark = screen.getByRole('button', { name: /Embark/ }) as HTMLButtonElement;
+    expect(embark.disabled).toBe(true);
+
+    const notice = screen.getByText(/Journeys are halted while a crisis stands/);
+    expect(notice).toBeDefined();
+  });
+
+  it('keeps canEmbark true when nothing is pending', () => {
+    const state = newGame(44, { start: 'settling' });
+    const view = settlementView(state);
+    expect(view).not.toBeNull();
+    expect(view!.crisisPending).toBe(false);
+    expect(view!.canEmbark).toBe(true);
   });
 });
