@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newGame, reduce } from '../../src/engine/index.ts';
+import { createCharacter, newGame, reduce } from '../../src/engine/index.ts';
 import { SettlementPanel } from '../../src/ui/components/SettlementPanel.tsx';
 
 beforeEach(() => {
@@ -49,5 +49,43 @@ describe('SettlementPanel journey action keys', () => {
 
     const messages = error.mock.calls.map((args) => args.map(String).join(' '));
     expect(messages.filter((m) => /same key|duplicate key/i.test(m))).toEqual([]);
+  });
+});
+
+describe('SettlementPanel regent eligibility', () => {
+  it('excludes joined clan chiefs and un-officed councillors from Choose regent', () => {
+    const state = newGame(43, { start: 'settling' });
+    const homeAdvisors = state.characters.filter(
+      (c) => c.alive && c.office !== undefined && !c.clanId,
+    );
+    expect(homeAdvisors.length).toBeGreaterThan(0);
+
+    const clanChief = createCharacter(
+      { next: () => 0.5, int: (min: number) => min, pick: <T,>(a: T[]) => a[0]! } as never,
+      state,
+      undefined,
+      {
+        name: 'Vorn the Joined',
+        traits: { competence: 60, loyalty: 50, honesty: 60, ambition: 50 },
+        motivator: 'kin',
+        talents: ['warleader'],
+        quirks: [],
+        memories: [],
+        clanId: 'clan_joined_1',
+      },
+    );
+    state.characters.push(clanChief);
+
+    render(<SettlementPanel state={state} dispatch={() => {}} />);
+
+    const select = screen.getByLabelText('Choose regent') as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((o) => o.value);
+    const optionLabels = Array.from(select.options).map((o) => o.textContent);
+
+    expect(optionValues).not.toContain(clanChief.id);
+    expect(optionLabels.some((l) => l?.includes('Vorn the Joined'))).toBe(false);
+    for (const advisor of homeAdvisors) {
+      expect(optionValues).toContain(advisor.id);
+    }
   });
 });

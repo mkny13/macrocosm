@@ -139,6 +139,16 @@ function revealJourneyTarget(
   };
 }
 
+/** Returns whether a character is a living home-grown council advisor eligible to serve as regent. */
+export function isEligibleRegent(c: Character): boolean {
+  return c.alive && c.office !== undefined && !c.clanId;
+}
+
+/** Lists all characters eligible to serve as regent while the chief is away. */
+export function eligibleRegents(state: GameState): Character[] {
+  return state.characters.filter(isEligibleRegent);
+}
+
 /** Embarks on a personal journey in the chiefdom era, leaving a chosen regent at home. */
 export function startJourney(
   state: GameState,
@@ -150,7 +160,7 @@ export function startJourney(
   if (state.journey) return false;
   if (state.believed.food < JOURNEY_FOOD_COST) return false;
   const regent = byId(state, regentId);
-  if (!regent?.alive) return false;
+  if (!regent || !isEligibleRegent(regent)) return false;
 
   const revealed = revealJourneyTarget(state, rng, target);
   if (!revealed) return false;
