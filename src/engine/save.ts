@@ -1,5 +1,6 @@
 import { LEGACY_RIVAL_ID } from '../content/index.ts';
 import { clanStreamSeed, initClans } from './clans.ts';
+import { bandOf, NEAR_FIELDS_CAP, sight } from './observation.ts';
 import { Rng } from './rng.ts';
 import { gameStateSchema } from './saveSchema.ts';
 import type { Character, GameState, Motivator, Office } from './types.ts';
@@ -172,6 +173,23 @@ function migrateChief(raw: unknown): unknown {
   return g;
 }
 
+/**
+ * Journeys saved before #550 hold a scribe report with no near fields or buildings. Near fields are
+ * the reported fields, capped at the settlement edge; no buildings until the next report arrives.
+ */
+function migrateScribeSettlement(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  const seen = g?.journey?.scribeReport?.observed?.settlement;
+  if (!g || !seen) return g;
+  if (!seen.nearFields && seen.fields) {
+    const edge = bandOf(g.seed, 'fields', NEAR_FIELDS_CAP);
+    seen.nearFields = sight('fields', Math.min(seen.fields.band, edge));
+  }
+  seen.builds ??= [];
+  seen.completed ??= [];
+  return g;
+}
+
 export const MIGRATIONS: readonly SaveMigration[] = [
   migrateV3Defaults,
   migrateClans,
@@ -180,6 +198,7 @@ export const MIGRATIONS: readonly SaveMigration[] = [
   migrateClaims,
   migrateChief,
   migrateGameId,
+  migrateScribeSettlement,
 ];
 
 function migrateGameId(raw: unknown): unknown {
