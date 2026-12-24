@@ -194,7 +194,7 @@ export {
   travelSeasons,
   updatePlaceDepletion,
 } from './migration.ts';
-export { bandOf, observe, observeDirect } from './observation.ts';
+export { bandOf, NEAR_FIELDS_CAP, observe, observeDirect } from './observation.ts';
 export { attachOpinions } from './opinions.ts';
 export {
   askToMeetStep,

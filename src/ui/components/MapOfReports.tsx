@@ -5,14 +5,21 @@ import type {
   AwayParty,
   Character,
   GameState,
+  ObservedSettlement,
   PlaceBelief,
   PlaceKind,
+  Settlement,
 } from '../../engine/types.ts';
 import { type ClanMark, clanAge } from '../clanView.ts';
 import type { IconName } from '../icons.generated.ts';
 import { useElementSize } from '../useElementSize.ts';
 import { Icon, SceneIcon } from './Icon.tsx';
-import { computeMapLayout, DEFAULT_MAP_SIZE, PLACE_COORDS } from './mapLayout.ts';
+import {
+  computeMapLayout,
+  DEFAULT_MAP_SIZE,
+  PLACE_COORDS,
+  settlementTerritoryRadii,
+} from './mapLayout.ts';
 import './MapOfReports.css';
 
 export { PLACE_COORDS };
@@ -74,10 +81,16 @@ export function formatAttribution(
   belief: PlaceBelief,
   characters: Character[],
   era: GameState['era'] = 'tribal',
-  settlement?: GameState['settlement'],
+  settlement?: Pick<Settlement, 'sinceTurn'> & { placeId?: string },
 ): string {
   const turn = belief.reportedTurn ?? belief.turn ?? 0;
-  const date = turnLabel({ era, turn, settlement });
+  const date = turnLabel({
+    era,
+    turn,
+    settlement: settlement
+      ? { sinceTurn: settlement.sinceTurn, placeId: settlement.placeId ?? '' }
+      : undefined,
+  });
   if (!belief.reportedBy) {
     if (turn === 0) {
       return 'Known from ancestral memory';
@@ -94,7 +107,12 @@ export interface MapOfReportsProps {
   characters: Character[];
   turn: number;
   era?: GameState['era'];
-  settlement?: GameState['settlement'];
+  /** Calendar-only settling turn (never exact resource/field truth). */
+  settlement?: Pick<Settlement, 'sinceTurn'> & { placeId?: string };
+  /** Rough sight of the settlement from observe(state) (#550). */
+  observedSettlement?: ObservedSettlement;
+  /** Steward-reported far fields (believed only, never truth) (#550). */
+  reportedFields?: number;
   /** Met clans with a believed place (see `metClanMarks`). */
   clans?: ClanMark[];
   /** Place ids the band has visited, in visit order; drawn as the band's trail. */
@@ -155,6 +173,8 @@ export function MapOfReports({
   turn,
   era,
   settlement,
+  observedSettlement,
+  reportedFields,
   clans,
   trail = [],
   band = null,
@@ -170,6 +190,14 @@ export function MapOfReports({
     [believed, here, size, clans],
   );
   const { viewBox: vb, k } = layout;
+  const territory = useMemo(
+    () =>
+      era === 'chiefdom'
+        ? settlementTerritoryRadii(layout.nodeR, k, observedSettlement, reportedFields)
+        : null,
+    [era, layout.nodeR, k, observedSettlement, reportedFields],
+  );
+  const hereCoords = PLACE_COORDS[here];
 
   // Compute connecting routes and outgoing stubs
   const { routes, stubs } = useMemo(() => {
@@ -307,10 +335,20 @@ export function MapOfReports({
               >
                 ● Seen with your own eyes &#160;&#160; ◌ Reported
               </text>
+              {territory && (
+                <text
+                  x={vb.x + 20 * k}
+                  y={vb.y + 72 * k}
+                  className="map-subtitle map-key"
+                  style={{ fontSize: 10.5 * k }}
+                >
+                  ▬ Held land (seen) &#160;&#160; ┄ Far fields (reported)
+                </text>
+              )}
               {journey && (
                 <text
                   x={vb.x + 20 * k}
-                  y={vb.y + 74 * k}
+                  y={vb.y + (territory ? 86 : 74) * k}
                   className="map-subtitle"
                   style={{ fontSize: 11 * k }}
                 >
@@ -415,6 +453,34 @@ export function MapOfReports({
               </g>
             );
           })()}
+
+        {/* Held land and spreading borders around the settlement (#550) */}
+        {territory && hereCoords && (
+          <g className="settlement-borders" pointerEvents="none">
+            {territory.reportedR !== null && (
+              <circle
+                cx={hereCoords.x}
+                cy={hereCoords.y}
+                r={territory.reportedR}
+                className="settlement-territory is-reported"
+                style={{ strokeWidth: 2 * k, strokeDasharray: `${5 * k} ${4 * k}` }}
+              >
+                <title>Far fields and outlying land (reported)</title>
+              </circle>
+            )}
+            <circle
+              cx={hereCoords.x}
+              cy={hereCoords.y}
+              r={territory.seenR}
+              className="settlement-territory is-seen"
+              style={{ strokeWidth: 2.2 * k }}
+            >
+              <title>
+                {`Held land around the settlement (${observedSettlement?.nearFields.words ?? 'seen'})`}
+              </title>
+            </circle>
+          </g>
+        )}
 
         {/* Known places */}
         <g className="places">

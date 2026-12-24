@@ -672,6 +672,18 @@ export const gameStateSchema = z.object({
                 words: z.string(),
                 draw: z.number().int(),
               }),
+              nearFields: z.object({
+                band: z.number().int(),
+                words: z.string(),
+                draw: z.number().int(),
+              }),
+              builds: z.array(
+                z.object({
+                  kind: z.enum(['granary', 'shrine', 'wall']),
+                  stage: z.enum(['begun', 'rising', 'nearly-done']),
+                }),
+              ),
+              completed: z.array(z.enum(['granary', 'shrine', 'wall'])),
             })
             .optional(),
         }),

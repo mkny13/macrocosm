@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type AwayParty,
+  type BuildKind,
   type Character,
   capitalize,
   type GameState,
@@ -8,6 +9,8 @@ import {
   type InspectTarget,
   inspectRefusal,
   type Observed,
+  type ObservedBuild,
+  type ObservedSettlement,
   observe,
   rivalName,
   seasonOf,
@@ -90,6 +93,17 @@ function RivalFigure({ state }: { state: GameState }) {
   );
 }
 
+function sceneClassName(season: number, isTravelling: boolean, settled: boolean): string {
+  return [
+    'scene',
+    `season-${SEASON_CLASS[season]}`,
+    isTravelling ? 'on-road' : 'in-camp',
+    settled ? 'settled' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export function Scene({
   state,
   onSelect,
@@ -170,12 +184,10 @@ export function Scene({
   const seasonsLabel = seasonsLeft === 1 ? '1 season left' : `${seasonsLeft} seasons left`;
 
   const roadY = (y: number) => 120 + (y - 120) * geo.yMul;
+  const sceneClass = sceneClassName(season, isTravelling, Boolean(seen.settlement));
 
   return (
-    <div
-      ref={wrapRef}
-      className={`scene season-${SEASON_CLASS[season]}${isTravelling ? ' on-road' : ' in-camp'}`}
-    >
+    <div ref={wrapRef} className={sceneClass}>
       <svg
         viewBox={`${geo.vbX} ${geo.vbY} ${geo.vbW} ${geo.vbH}`}
         preserveAspectRatio="xMidYMid meet"
@@ -249,8 +261,16 @@ export function Scene({
           /* Camp look */
           <g className={`camp-view ${mood}`}>
             <ellipse cx={CX} cy={geo.cy} rx="285" ry={178 * geo.yMul} className="clearing" />
-            {palisade && (
+            {palisade && !seen.settlement && (
               <ellipse cx={CX} cy={geo.cy} rx="270" ry={168 * geo.yMul} className="palisade" />
+            )}
+            {seen.settlement && (
+              <SettlementLayer
+                settlement={seen.settlement}
+                cy={geo.cy}
+                yMul={geo.yMul}
+                season={season}
+              />
             )}
             <circle cx={CX} cy={geo.cy} r="120" fill="url(#glow)" className="fireglow" />
             {Array.from({ length: tents + leaving('tents', tents) }, (_, i) => {
@@ -720,6 +740,140 @@ function LookPrompt({
         Never mind
       </button>
     </div>
+  );
+}
+
+const STAGE_LABEL: Record<ObservedBuild['stage'], string> = {
+  begun: 'just begun',
+  rising: 'rising',
+  'nearly-done': 'nearly finished',
+};
+
+const BUILD_LABEL: Record<BuildKind, string> = {
+  granary: 'Granary',
+  shrine: 'Shrine',
+  wall: 'Palisade wall',
+};
+
+/** Settled-era buildings (under construction & finished) and near-edge fields from observe(). */
+function SettlementLayer({
+  settlement,
+  cy,
+  yMul,
+  season,
+}: {
+  settlement: ObservedSettlement;
+  cy: number;
+  yMul: number;
+  season: number;
+}) {
+  const edgeCount = Math.min(10, settlement.nearFields.draw);
+  const completed = new Set(settlement.completed);
+
+  return (
+    <g className="settlement-layer">
+      {/* Near-edge fields around the clearing */}
+      {Array.from({ length: edgeCount }, (_, i) => {
+        const p = ring(i, Math.max(edgeCount, 6), 305, 0.2, cy, yMul);
+        return (
+          <g key={`ef${i}`} className="edge-field" transform={`translate(${p.x} ${p.y})`}>
+            <title>{`Edge fields: ${settlement.nearFields.words}`}</title>
+            <rect x="-18" y="-10" width="36" height="20" rx="4" className="field-plot" />
+            <line x1="-13" y1="-4" x2="13" y2="-4" className="field-furrow" />
+            <line x1="-13" y1="2" x2="13" y2="2" className="field-furrow" />
+            <SceneIcon
+              name={season === 2 ? 'grain-bundle' : 'sprout'}
+              x={0}
+              y={-2}
+              size={18}
+              className="field-crop"
+            />
+          </g>
+        );
+      })}
+
+      {/* Finished builds */}
+      {completed.has('wall') && (
+        <g className="settlement-build completed kind-wall" data-testid="scene-build-wall">
+          <title>Palisade wall</title>
+          <ellipse cx={CX} cy={cy} rx="276" ry={172 * yMul} className="settlement-wall" />
+          <SceneIcon
+            name="palisade"
+            x={CX - 255}
+            y={cy + 30 * yMul}
+            size={34}
+            className="wall-post"
+          />
+          <SceneIcon
+            name="palisade"
+            x={CX + 255}
+            y={cy + 30 * yMul}
+            size={34}
+            className="wall-post"
+          />
+        </g>
+      )}
+      {completed.has('granary') && (
+        <g
+          className="settlement-build completed kind-granary"
+          data-testid="scene-build-granary"
+          transform={`translate(245 ${cy - 98 * yMul})`}
+        >
+          <title>Granary</title>
+          <rect x="-24" y="-8" width="48" height="28" rx="2" className="build-body" />
+          <polygon points="-28,-8 0,-28 28,-8" className="build-roof" />
+          <SceneIcon name="grain-bundle" x={0} y={6} size={18} className="build-emblem" />
+        </g>
+      )}
+      {completed.has('shrine') && (
+        <g
+          className="settlement-build completed kind-shrine"
+          data-testid="scene-build-shrine"
+          transform={`translate(755 ${cy - 98 * yMul})`}
+        >
+          <title>Shrine</title>
+          <rect x="-18" y="-22" width="10" height="34" rx="2" className="build-stone" />
+          <rect x="-4" y="-28" width="10" height="40" rx="2" className="build-stone" />
+          <rect x="10" y="-20" width="10" height="32" rx="2" className="build-stone" />
+          <SceneIcon name="campfire" x={1} y={14} size={18} className="shrine-hearth" />
+        </g>
+      )}
+
+      {/* Buildings under construction */}
+      {settlement.builds.map((b, idx) => {
+        const label = `${BUILD_LABEL[b.kind]} under construction (${STAGE_LABEL[b.stage]})`;
+        if (b.kind === 'wall') {
+          return (
+            <g
+              key={`bld-${b.kind}-${idx}`}
+              className={`settlement-build under-construction kind-wall stage-${b.stage}`}
+              data-testid="scene-building-wall"
+            >
+              <title>{label}</title>
+              <ellipse cx={CX} cy={cy} rx="276" ry={172 * yMul} className="wall-scaffold" />
+            </g>
+          );
+        }
+        const bx = b.kind === 'granary' ? 245 : 755;
+        const by = cy - 98 * yMul + (completed.has(b.kind) ? 38 : 0);
+        const fillW = b.stage === 'begun' ? 14 : b.stage === 'rising' ? 28 : 40;
+        return (
+          <g
+            key={`bld-${b.kind}-${idx}`}
+            className={`settlement-build under-construction kind-${b.kind} stage-${b.stage}`}
+            data-testid={`scene-building-${b.kind}`}
+            transform={`translate(${bx} ${by})`}
+          >
+            <title>{label}</title>
+            <rect x="-24" y="-14" width="48" height="32" rx="3" className="build-scaffold" />
+            <line x1="-22" y1="-18" x2="-22" y2="20" className="scaffold-pole" />
+            <line x1="22" y1="-18" x2="22" y2="20" className="scaffold-pole" />
+            <rect x="-22" y="22" width="44" height="5" rx="2" className="build-progress-track" />
+            <rect x="-22" y="22" width={fillW} height="5" rx="2" className="build-progress-fill" />
+          </g>
+        );
+      })}
+    </g>
   );
 }
 

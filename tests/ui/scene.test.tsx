@@ -102,3 +102,33 @@ describe('UI never reads truth', () => {
     expect(hits.filter((h) => !h.endsWith('Screens.tsx'))).toEqual([]);
   });
 });
+
+describe('Scene in settled chiefdom era (#550)', () => {
+  it('draws edge fields from nearFields, buildings under construction with stage, and finished builds', () => {
+    const state = newGame(42, { start: 'settling' });
+    state.settlement!.fields = 12;
+    state.settlement!.builds = [
+      { kind: 'granary', beatsLeft: 2 },
+      { kind: 'shrine', beatsLeft: 1 },
+    ];
+    state.settlement!.completed = ['wall'];
+
+    const { container } = render(<Scene state={state} onSelect={() => {}} selectedId={null} />);
+    const obs = observe(state).settlement!;
+
+    expect(container.querySelectorAll('.scene .edge-field').length).toBe(
+      Math.min(10, obs.nearFields.draw),
+    );
+    expect(
+      container.querySelector(
+        '.scene .settlement-build.under-construction.kind-granary.stage-begun',
+      ),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(
+        '.scene .settlement-build.under-construction.kind-shrine.stage-nearly-done',
+      ),
+    ).not.toBeNull();
+    expect(container.querySelector('.scene .settlement-build.completed.kind-wall')).not.toBeNull();
+  });
+});

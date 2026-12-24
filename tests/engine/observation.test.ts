@@ -190,3 +190,45 @@ describe('the Great Hunt stays away until the season turns (#295)', () => {
     expect(observe(s).away).toEqual([]);
   });
 });
+
+describe('observe().settlement (#550)', () => {
+  it('exposes nearFields capped at the settlement edge, builds in progress with stage, and completed builds without leaking truth', async () => {
+    const { reduce } = await import('../../src/engine/game.ts');
+    let s = structuredClone(newGame(42, { start: 'settling' }));
+    const elder = s.characters.find((c) => c.alive)!;
+
+    // Order a wall (3 beats) so it starts at 'begun', then advance 1 beat to 'rising', then 1 beat to 'nearly-done'
+    s = reduce(s, { type: 'orderBuild', kind: 'wall', delegateId: elder.id });
+    let obs = observe(s).settlement!;
+    expect(obs).toBeDefined();
+    expect(obs.builds).toEqual([{ kind: 'wall', stage: 'begun' }]);
+    expect(obs.completed).toEqual([]);
+    expect(JSON.stringify(obs.builds)).not.toContain(elder.id);
+    expect(JSON.stringify(obs.builds)).not.toContain('beatsLeft');
+
+    s = reduce(s, { type: 'endSeason' });
+    obs = observe(s).settlement!;
+    expect(obs.builds).toEqual([{ kind: 'wall', stage: 'rising' }]);
+
+    s = reduce(s, { type: 'endSeason' });
+    obs = observe(s).settlement!;
+    expect(obs.builds).toEqual([{ kind: 'wall', stage: 'nearly-done' }]);
+
+    s = reduce(s, { type: 'endSeason' });
+    obs = observe(s).settlement!;
+    expect(obs.builds).toEqual([]);
+    expect(obs.completed).toEqual(['wall']);
+
+    // Far fields beyond the settlement edge do not change nearFields, nor does believed.fields
+    const s25 = structuredClone(s);
+    s25.settlement!.fields = 25;
+    s25.settlement!.believed = { fields: 25, herds: 20, stores: 20 };
+
+    const s120 = structuredClone(s);
+    s120.settlement!.fields = 120;
+    s120.settlement!.believed = { fields: 500, herds: 20, stores: 20 };
+
+    expect(observe(s25).settlement!.nearFields).toEqual(observe(s120).settlement!.nearFields);
+    expect(observe(s25).settlement!.nearFields.draw).toBeGreaterThan(0);
+  });
+});

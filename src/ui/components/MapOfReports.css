@@ -315,3 +315,18 @@
   stroke-dasharray: 3 2;
   pointer-events: none;
 }
+
+/* Held land and spreading borders around the settlement (#550). */
+.settlement-territory.is-seen {
+  fill: rgba(154, 114, 52, 0.14);
+  stroke: var(--accent);
+  opacity: 0.9;
+  transition: r 0.35s ease;
+}
+
+.settlement-territory.is-reported {
+  fill: rgba(154, 114, 52, 0.05);
+  stroke: var(--muted);
+  opacity: 0.7;
+  transition: r 0.35s ease;
+}

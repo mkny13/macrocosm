@@ -100,6 +100,116 @@
   stroke-dasharray: 3 7;
 }
 
+/* Settled-era fields and buildings (#550) */
+.scene .edge-field .field-plot {
+  fill: #7b5e36;
+  stroke: #5b4323;
+  stroke-width: 1.5;
+  opacity: 0.88;
+}
+
+.scene .edge-field .field-furrow {
+  stroke: #4c361a;
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+
+.scene .edge-field .field-crop {
+  color: #4d7b2c;
+}
+
+.scene.season-autumn .edge-field .field-crop {
+  color: #b5892a;
+}
+
+.scene.season-winter .edge-field .field-crop {
+  color: #8b8f82;
+}
+
+.scene .settlement-wall {
+  fill: none;
+  stroke: #5a3d22;
+  stroke-width: 8;
+}
+
+.scene .wall-post {
+  color: #5a3d22;
+}
+
+.scene .settlement-build.completed .build-body {
+  fill: #c7a97a;
+  stroke: #5a3d22;
+  stroke-width: 2;
+}
+
+.scene .settlement-build.completed .build-roof {
+  fill: #7a4c28;
+  stroke: #4c2d14;
+  stroke-width: 2;
+}
+
+.scene .settlement-build.completed .build-emblem {
+  color: #5a3d22;
+}
+
+.scene .settlement-build.completed .build-stone {
+  fill: #7d7970;
+  stroke: #4a4741;
+  stroke-width: 1.5;
+}
+
+.scene .settlement-build.completed .shrine-hearth {
+  color: #c2471b;
+}
+
+.scene .settlement-build.under-construction .build-scaffold {
+  fill: rgba(199, 169, 122, 0.35);
+  stroke: #6e4a2a;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.scene .settlement-build.under-construction.stage-rising .build-scaffold {
+  fill: rgba(199, 169, 122, 0.58);
+}
+
+.scene .settlement-build.under-construction.stage-nearly-done .build-scaffold {
+  fill: rgba(199, 169, 122, 0.82);
+}
+
+.scene .settlement-build.under-construction .scaffold-pole {
+  stroke: #5a3d22;
+  stroke-width: 2.5;
+}
+
+.scene .settlement-build.under-construction .build-progress-track {
+  fill: rgba(255, 248, 232, 0.75);
+  stroke: #5a3d22;
+  stroke-width: 1;
+}
+
+.scene .settlement-build.under-construction .build-progress-fill {
+  fill: #8a5a1c;
+}
+
+.scene .settlement-build.under-construction .wall-scaffold {
+  fill: none;
+  stroke: #5a3d22;
+  stroke-width: 6;
+  stroke-dasharray: 8 14;
+  opacity: 0.7;
+}
+
+.scene .settlement-build.under-construction.stage-rising .wall-scaffold {
+  stroke-dasharray: 16 10;
+  opacity: 0.85;
+}
+
+.scene .settlement-build.under-construction.stage-nearly-done .wall-scaffold {
+  stroke-dasharray: 28 6;
+  opacity: 0.95;
+}
+
 .scene .glow-in {
   stop-color: #ffb347;
   stop-opacity: 0.55;
