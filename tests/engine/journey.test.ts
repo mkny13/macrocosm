@@ -8,6 +8,9 @@ import {
   reduce,
   upgradeSave,
 } from '../../src/engine/index.ts';
+import { resolveJourneyBeat } from '../../src/engine/journey.ts';
+import { isHarvestBeat } from '../../src/engine/log.ts';
+import { observeDirect } from '../../src/engine/observation.ts';
 import { getNeighbors } from '../../src/engine/places.ts';
 import { Rng } from '../../src/engine/rng.ts';
 
@@ -320,5 +323,56 @@ describe('personal journeys with a regent and scribe channel (#551)', () => {
     });
     expect(accepted).not.toBe(s0);
     expect(accepted.journey?.regentId).toBe(validAdvisor.id);
+  });
+
+  it('sows fields on a Sowing beat when sown is unset and records the regent sow action', () => {
+    let s0 = settledState(18);
+    if (isHarvestBeat(s0)) {
+      s0 = reduce(s0, { type: 'endSeason' });
+    }
+    expect(isHarvestBeat(s0)).toBe(false);
+    const regent = s0.characters.find((c) => c.alive && c.office !== undefined && !c.clanId)!;
+    regent.traits.honesty = 85;
+    regent.traits.loyalty = 90;
+    regent.traits.ambition = 15;
+    regent.plotting = 0;
+
+    s0.settlement!.fields = 8;
+    s0.settlement!.sown = undefined;
+    s0.resources.population = 50;
+
+    const targetPlaceId = Object.keys(s0.world.places).find((id) => id !== s0.settlement!.placeId)!;
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+
+    const expectedPlots = Math.max(1, Math.floor(s1.settlement!.fields / 2));
+    const s2 = reduce(s1, { type: 'endSeason' });
+
+    expect(s2.settlement!.sown).toBe(expectedPlots);
+    expect(s2.journey?.regentActions).toContain(
+      `${regent.name} ordered ${expectedPlots} plots sown while you were on the road.`,
+    );
+  });
+
+  it('never lowers a regent plotting score when checkRegentAmbition runs at high plotting', () => {
+    const s0 = settledState(19);
+    const regent = s0.characters.find((c) => c.alive && c.office !== undefined && !c.clanId)!;
+    regent.plotting = 9;
+    regent.traits.ambition = 80;
+    regent.traits.loyalty = 30;
+
+    const targetPlaceId = Object.keys(s0.world.places).find((id) => id !== s0.settlement!.placeId)!;
+    const s1 = reduce(s0, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+
+    resolveJourneyBeat(s1, Rng.fromState(s1.rng), observeDirect(s1), s1.turn);
+    const regentAfter = s1.characters.find((c) => c.id === regent.id)!;
+    expect(regentAfter.plotting).toBe(10);
   });
 });
