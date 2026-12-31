@@ -63,11 +63,7 @@ export function courtDefense(state: GameState, council: Character[], plotterId: 
   );
 }
 
-export function court(state: GameState, rng: Rng): void {
-  const council = living(state);
-
-  const heavyLoad = council.some((c) => c.load >= 3);
-
+function applyPassedOverRivals(state: GameState, council: Character[]): void {
   // Passed-over rivals lose favor when their rival is heavily loaded
   for (const c of council) {
     if (c.load === 0 && c.rivalId) {
@@ -78,7 +74,9 @@ export function court(state: GameState, rng: Rng): void {
       }
     }
   }
+}
 
+function updateFatigueAndRest(state: GameState, council: Character[]): void {
   // Fatigue accumulation, burnout, and rest recovery
   for (const c of council) {
     if (c.load > c.capacity) {
@@ -105,7 +103,9 @@ export function court(state: GameState, rng: Rng): void {
     const strainDecay = c.load === 0 ? 15 : 5;
     c.strain = clamp((c.strain ?? 0) - strainDecay, 0, 100);
   }
+}
 
+function applyIdleDecay(council: Character[]): void {
   // Advisors idle for 3+ seasons lose skill and interest
   for (const c of council) {
     if (c.idleSeasons >= 3) {
@@ -113,33 +113,80 @@ export function court(state: GameState, rng: Rng): void {
       c.traits.loyalty = clamp(c.traits.loyalty - 2, 0, 100);
     }
   }
+}
 
+function decayLoad(council: Character[]): void {
   // Decay load at season end
   for (const c of council) {
     c.load = Math.max(0, Math.floor(c.load / 2));
   }
+}
 
+function fadeMemories(state: GameState, council: Character[]): void {
   // Memories fade at the year-end count: Winter on the road, Harvest once settled.
-  if (isHarvestBeat(state)) {
-    for (const c of council.slice().sort((a, b) => a.id.localeCompare(b.id))) {
-      const remaining: Memory[] = [];
-      for (const m of c.memories) {
-        m.weight -= getMemoryDecay(c, m, state.turn);
-        if (m.weight > 0) remaining.push(m);
-      }
-      c.memories = remaining;
+  if (!isHarvestBeat(state)) return;
+  for (const c of council.slice().sort((a, b) => a.id.localeCompare(b.id))) {
+    const remaining: Memory[] = [];
+    for (const m of c.memories) {
+      m.weight -= getMemoryDecay(c, m, state.turn);
+      if (m.weight > 0) remaining.push(m);
     }
+    c.memories = remaining;
   }
+}
 
+function tallyRulerMemories(c: Character): { rulerDebt: number; rulerGrudge: number } {
+  let rulerDebt = 0;
+  let rulerGrudge = 0;
+  for (const m of c.memories) {
+    if (m.targetId) continue;
+    if (MEMORY_KINDS[m.kind].polarity === 'debt') rulerDebt += m.weight;
+    else rulerGrudge += m.weight;
+  }
+  return { rulerDebt, rulerGrudge };
+}
+
+function updatePlottingDrift(
+  state: GameState,
+  rng: Rng,
+  c: Character,
+  rulerDebt: number,
+  rulerGrudge: number,
+  plotDiscontentModifier: number | undefined,
+): void {
+  const mDef = getMotivator(c.motivator);
+  const priestSchemes = state.polity === 'shrine' && c.office === 'priest';
+  if (!mDef.canPlot && !priestSchemes) {
+    c.plotting = 0;
+    return;
+  }
+  const discontent =
+    c.traits.ambition +
+    c.power / 2 -
+    c.traits.loyalty -
+    c.fear / 2 -
+    c.favor / 4 +
+    (rulerGrudge - rulerDebt) * 2 +
+    (plotDiscontentModifier ?? 0) +
+    (priestSchemes ? POLITY_CONFIG.shrine.priestDiscontentBonus : 0);
+  if (c.plotting === 0) {
+    if (discontent > 30 && rng.chance(Math.min(25, (discontent - 30) / 2))) c.plotting = 1;
+  } else if (discontent < 15 && rng.chance(50)) {
+    c.plotting = 0;
+  } else {
+    c.plotting++;
+  }
+}
+
+function updateLoyaltyAndPlotting(
+  state: GameState,
+  rng: Rng,
+  council: Character[],
+  heavyLoad: boolean,
+): void {
   for (const c of council) {
     const qMods = getQuirkModifiers(c.quirks);
-    let rulerDebt = 0;
-    let rulerGrudge = 0;
-    for (const m of c.memories) {
-      if (m.targetId) continue;
-      if (MEMORY_KINDS[m.kind].polarity === 'debt') rulerDebt += m.weight;
-      else rulerGrudge += m.weight;
-    }
+    const { rulerDebt, rulerGrudge } = tallyRulerMemories(c);
     const memoryLoyaltyShift = Math.floor((rulerDebt - rulerGrudge) * 1.5);
     const target = clamp(50 + c.favor / 2 + memoryLoyaltyShift, 0, 100);
     c.traits.loyalty = clamp(c.traits.loyalty + Math.sign(target - c.traits.loyalty), 0, 100);
@@ -149,35 +196,18 @@ export function court(state: GameState, rng: Rng): void {
     c.favor = clamp(c.favor - Math.sign(c.favor) * 2, -100, 100);
     if (c.power > 50 && rng.chance(30)) c.traits.ambition = clamp(c.traits.ambition + 1, 0, 100);
 
-    const mDef = getMotivator(c.motivator);
-    const priestSchemes = state.polity === 'shrine' && c.office === 'priest';
-    if (!mDef.canPlot && !priestSchemes) {
-      c.plotting = 0;
-    } else {
-      const discontent =
-        c.traits.ambition +
-        c.power / 2 -
-        c.traits.loyalty -
-        c.fear / 2 -
-        c.favor / 4 +
-        (rulerGrudge - rulerDebt) * 2 +
-        (qMods.plotDiscontentModifier ?? 0) +
-        (priestSchemes ? POLITY_CONFIG.shrine.priestDiscontentBonus : 0);
-      if (c.plotting === 0) {
-        if (discontent > 30 && rng.chance(Math.min(25, (discontent - 30) / 2))) c.plotting = 1;
-      } else if (discontent < 15 && rng.chance(50)) {
-        c.plotting = 0;
-      } else {
-        c.plotting++;
-      }
-    }
+    updatePlottingDrift(state, rng, c, rulerDebt, rulerGrudge, qMods.plotDiscontentModifier);
   }
+}
 
+function applyStrainBreakingPoints(state: GameState, council: Character[]): void {
   // Strain breaking points: deterministic by priority, no rng draw.
   for (const c of council) {
     applyStrainBreakingPoint(state, c);
   }
+}
 
+function emitInformantWhispers(state: GameState, rng: Rng, council: Character[]): void {
   // Whispers: true warnings from the loyal and honest, false ones from ambitious rivals.
   for (const plotter of council.filter((c) => c.plotting > 0)) {
     for (const informant of council) {
@@ -194,6 +224,9 @@ export function court(state: GameState, rng: Rng): void {
       }
     }
   }
+}
+
+function emitRivalWhispers(state: GameState, rng: Rng, council: Character[]): void {
   for (const c of council) {
     // A grudge makes its target a rival in all but name, even without a designated rivalId.
     const isRivalGrudge = (m: Memory) => m.kind === 'credit_taken' || m.kind === 'passed_over';
@@ -213,7 +246,9 @@ export function court(state: GameState, rng: Rng): void {
       log(state, 'whisper', whisperText(c, rival, rivalGrudge), c.id, rival.id);
     }
   }
+}
 
+function resolveCoups(state: GameState, rng: Rng, council: Character[]): void {
   // Coups.
   for (const plotter of council.filter((c) => c.plotting >= 4 && c.alive)) {
     const defense = courtDefense(state, council, plotter.id);
@@ -227,4 +262,20 @@ export function court(state: GameState, rng: Rng): void {
     }
     removeCharacter(state, rng, plotter, 'coup', council);
   }
+}
+
+export function court(state: GameState, rng: Rng): void {
+  const council = living(state);
+  const heavyLoad = council.some((c) => c.load >= 3);
+
+  applyPassedOverRivals(state, council);
+  updateFatigueAndRest(state, council);
+  applyIdleDecay(council);
+  decayLoad(council);
+  fadeMemories(state, council);
+  updateLoyaltyAndPlotting(state, rng, council, heavyLoad);
+  applyStrainBreakingPoints(state, council);
+  emitInformantWhispers(state, rng, council);
+  emitRivalWhispers(state, rng, council);
+  resolveCoups(state, rng, council);
 }
