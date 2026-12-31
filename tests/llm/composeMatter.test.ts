@@ -3,7 +3,7 @@ import * as content from '../../src/content/index.ts';
 import { getBriefing, getFactor } from '../../src/content/index.ts';
 import { type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import { buildComposePrompt, composeMatters, needsText } from '../../src/llm/composeMatter.ts';
-import type { Sample } from '../../src/llm/sample.ts';
+import { fakeSample } from './fakeSample.ts';
 
 // Slice 1b (#183): the model writes composed scenes; it phrases, the engine decides.
 
@@ -28,12 +28,10 @@ function composedState(): GameState {
 }
 
 function stub(text: string | (() => never)) {
-  const fn = vi.fn(async () => {
-    if (typeof text === 'function') text();
-    return { text: text as string, truncated: false };
+  return fakeSample(async () => {
+    if (typeof text === 'function') return text();
+    return { text, truncated: false };
   });
-  return Object.assign(fn, { json: vi.fn(), limits: vi.fn() }) as unknown as Sample &
-    ReturnType<typeof vi.fn>;
 }
 
 const reply = (s: GameState, ids = s.pending.filter((p) => p.composed).map((p) => p.instanceId)) =>

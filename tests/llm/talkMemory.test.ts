@@ -4,7 +4,7 @@ import { offlineSummary } from '../../src/engine/memory.ts';
 import { buildBrief, talk } from '../../src/llm/audience.ts';
 import { buildJudgePrompt } from '../../src/llm/judge.ts';
 import { SUMMARIZER_PROMPT } from '../../src/llm/prompts.ts';
-import type { Sample, SampleOptions } from '../../src/llm/sample.ts';
+import type { SampleOptions } from '../../src/llm/sample.ts';
 import {
   modelSummarizer,
   type RecallUse,
@@ -15,6 +15,7 @@ import {
   summarizeTalks,
   type TranscriptLine,
 } from '../../src/llm/talkMemory.ts';
+import { fakeSample } from './fakeSample.ts';
 
 // Talk memory wired into the season (#205): summarize at season end, recall in talk and judge.
 
@@ -98,9 +99,9 @@ describe('season talk', () => {
   it('a failing model falls back to the offline summary', async () => {
     const s = newGame(5);
     const { a, transcripts } = season(s);
-    const broken = (async () => {
+    const broken = fakeSample(async () => {
       throw { code: 'rate_limited' };
-    }) as unknown as Sample;
+    });
     const entries = await summarizeTalks(s, 0, transcripts, modelSummarizer(broken));
     const mine = entries.find((e) => e.advisorId === a.id)!;
     expect(mine.text).toBe(offlineSummary(seasonTalks(transcripts, 0).get(a.id)!));
@@ -108,10 +109,10 @@ describe('season talk', () => {
 
   it('the model summarizer sends the summarizer prompt and the talk', async () => {
     const seen: string[] = [];
-    const sample = (async (input: string) => {
-      seen.push(input);
+    const sample = fakeSample(async (input) => {
+      seen.push(typeof input === 'string' ? input : JSON.stringify(input));
       return { text: ' They swore to guard the spring. ', truncated: false };
-    }) as unknown as Sample;
+    });
     const out = await modelSummarizer(sample)({
       advisorId: 'x',
       advisorName: 'Ana',
@@ -152,11 +153,11 @@ describe('recall tool', () => {
     const { a, transcripts } = season(s);
     s = rememberTalks(s, await summarizeTalks(s, 0, transcripts, stub));
     let got = '';
-    const sample = (async (_input: unknown, opts?: SampleOptions) => {
+    const sample = fakeSample(async (_input, opts?: SampleOptions) => {
       const r = opts!.tools!.find((t) => t.name === 'recall')!;
       got = String(await r.execute({ about: a.id }, { signal: new AbortController().signal }));
       return { text: `[[${a.id}]]\nI remember the spring.`, truncated: false };
-    }) as unknown as Sample;
+    });
     const advisor = s.characters.find((c) => c.id === a.id)!;
     const res = await talk({
       sample,

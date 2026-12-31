@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type GameState, newGame } from '../../src/engine/index.ts';
 import { parleyBriefingId } from '../../src/engine/parley.ts';
 import { buildTurns, type FreeOrder, linesOf } from '../../src/llm/audience.ts';
@@ -7,10 +7,10 @@ import { parseJudgement } from '../../src/llm/judge.ts';
 import type { Sample } from '../../src/llm/sample.ts';
 import { seasonTalks, type TranscriptLine } from '../../src/llm/talkMemory.ts';
 import { parseIgnored, parseThreadText } from '../../src/llm/threadMatter.ts';
+import { fakeSample } from './fakeSample.ts';
 
 function stub(text: string): Sample {
-  const fn = vi.fn(async () => ({ text, truncated: false }));
-  return Object.assign(fn, { json: vi.fn(), limits: vi.fn() }) as unknown as Sample;
+  return fakeSample(async () => ({ text, truncated: false }));
 }
 
 function composedState(): GameState {

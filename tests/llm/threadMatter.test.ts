@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type GameState, newGame, reduce } from '../../src/engine/index.ts';
-import type { Sample } from '../../src/llm/sample.ts';
 import {
   buildIgnoredPrompt,
   buildThreadMatterPrompt,
@@ -9,13 +8,12 @@ import {
   needsThreadText,
   writeThreadMatters,
 } from '../../src/llm/threadMatter.ts';
+import { fakeSample } from './fakeSample.ts';
 
 // Threads, model half (#179): the model phrases come-back matters; the engine decides.
 
 function stub(text: string) {
-  const fn = vi.fn(async () => ({ text, truncated: false }));
-  return Object.assign(fn, { json: vi.fn(), limits: vi.fn() }) as unknown as Sample &
-    ReturnType<typeof vi.fn>;
+  return fakeSample(async () => ({ text, truncated: false }));
 }
 
 /** A game with one thread that has come back as a matter this season. */
