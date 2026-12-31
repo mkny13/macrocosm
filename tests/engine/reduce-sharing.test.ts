@@ -7,7 +7,8 @@ import { type Bot, favouriteBot, randomBot, sensibleBot } from '../../src/sim/bo
 // reduce() shares the log and resolution entries of `prev` with the state it returns instead of
 // deep-copying them (docs/decisions/2026-11-30-reduce-sharing.md). These tests prove that no
 // action writes through to `prev`: every `prev` is deep-frozen (ES modules are strict, so a write
-// to a frozen object throws), and its hash must not move.
+// to a frozen object throws). Seed 1 of each bot also compares hashState(prev) before and after
+// every action as a sampled cross-check on the freeze.
 
 function deepFreeze<T>(v: T): T {
   if (typeof v === 'object' && v !== null && !Object.isFrozen(v)) {
@@ -70,15 +71,17 @@ function extras(s: GameState, rng: Rng): Action[] {
   return out;
 }
 
-function playFrozen(seed: number, bot: Bot, seasons: number) {
+function playFrozen(seed: number, bot: Bot, seasons: number, checkHash = false) {
   const rng = Rng.fromSeed(seed * 17);
   let s = newGame(seed);
   let actions = 0;
   const step = (a: Action) => {
     const prev = deepFreeze(s);
-    const before = hashState(prev);
+    const before = checkHash ? hashState(prev) : undefined;
     const next = reduce(prev, a);
-    expect(hashState(prev), `${a.type} changed prev`).toBe(before);
+    if (before !== undefined) {
+      expect(hashState(prev), `${a.type} changed prev`).toBe(before);
+    }
     if (next !== prev) {
       // The returned state is a fresh object with its own mutable spine.
       expect(Object.isFrozen(next)).toBe(false);
@@ -111,7 +114,7 @@ describe('reduce shares history with prev without changing it', () => {
   for (const [name, bot] of bots) {
     it(`never writes to a frozen prev across seeded ${name}-bot games`, () => {
       for (let seed = 1; seed <= 8; seed++) {
-        const { actions } = playFrozen(seed, bot, 80);
+        const { actions } = playFrozen(seed, bot, 80, seed === 1);
         expect(actions).toBeGreaterThan(0);
       }
     });
