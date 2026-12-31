@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { byId, living } from '../../src/engine/characters.ts';
 import {
   endSeason,
   type GameState,
   hashState,
   newGame,
+  openSettlingMatter,
   reduce,
+  settlingPending,
   successionPending,
   upgradeSave,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
+import { deathRoll } from '../../src/engine/succession.ts';
 
 /** Play seasons (ending each) until a succession matter opens, forcing a frail old chief. */
 function dyingState(seed: number): GameState {
@@ -107,5 +111,108 @@ describe('chief succession', () => {
     expect(up.chief).toEqual({ age: 34, health: 75, reignStart: 0 });
     expect(up.reigns).toEqual([{ name: s.leaderName, from: 0 }]);
     expect(up.rng).toEqual(s.rng);
+  });
+});
+
+function settledHereditaryState(seed: number): GameState {
+  const s = newGame(seed);
+  s.turn = 16;
+  s.resources.population = 75;
+  s.believed.population = 75;
+  s.world.here = 'cane-spring';
+  s.world.travel = undefined;
+  openSettlingMatter(s, Rng.fromSeed(seed));
+  const p = settlingPending(s)!;
+  p.settling!.passed = true;
+  return reduce(s, {
+    type: 'answerSettling',
+    instanceId: p.instanceId,
+    choice: 'settle',
+    polity: 'hereditary',
+  });
+}
+
+function triggerDeathRoll(state: GameState): GameState {
+  const s = structuredClone(state);
+  s.chief = { age: 80, health: 0, reignStart: s.chief?.reignStart ?? 0 };
+  for (let i = 0; i < 40 && !successionPending(s); i++) {
+    s.turn += 1;
+    deathRoll(s);
+  }
+  return s;
+}
+
+describe('hereditary succession (#566)', () => {
+  it('removes the winning heir from the council and chooses a new heir without opening an office vacancy', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = triggerDeathRoll(settledHereditaryState(seed));
+      const matter = successionPending(s);
+      if (!matter) continue;
+      const previousHeirId = s.hereditary!.heirId;
+      const previousHeir = byId(s, previousHeirId)!;
+      expect(previousHeir.office).toBeUndefined();
+      const heirIdx = matter.succession!.candidates.findIndex((c) => c.backerId === previousHeirId);
+      if (heirIdx < 0) continue;
+
+      const after = reduce(s, {
+        type: 'answerSuccession',
+        instanceId: matter.instanceId,
+        speakFor: heirIdx,
+      });
+      if (after.leaderName !== previousHeir.name) continue;
+
+      expect(living(after).some((c) => c.id === previousHeirId)).toBe(false);
+      expect(living(after).some((c) => c.name === after.leaderName)).toBe(false);
+      expect(after.pending.some((p) => p.briefingId.startsWith('appoint-'))).toBe(false);
+      expect(after.hereditary).toBeDefined();
+      expect(after.hereditary!.heirId).not.toBe(previousHeirId);
+      const newHeir = byId(after, after.hereditary!.heirId);
+      expect(newHeir?.alive).toBe(true);
+      expect(newHeir?.name).not.toBe(after.leaderName);
+      return;
+    }
+    throw new Error('no seed produced a winning hereditary heir');
+  });
+
+  it('never offers a dead person or the reigning chief across two consecutive hereditary successions', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s1 = triggerDeathRoll(settledHereditaryState(seed));
+      const m1 = successionPending(s1);
+      if (!m1) continue;
+      const previousHeirId = s1.hereditary!.heirId;
+      const previousHeir = byId(s1, previousHeirId)!;
+      const heirIdx1 = m1.succession!.candidates.findIndex((c) => c.backerId === previousHeirId);
+      if (heirIdx1 < 0) continue;
+
+      for (const cand of m1.succession!.candidates) {
+        expect(cand.name).not.toBe(s1.leaderName);
+        if (cand.backerId) {
+          const backer = byId(s1, cand.backerId);
+          expect(backer?.alive).toBe(true);
+          expect(backer?.name).not.toBe(s1.leaderName);
+        }
+      }
+
+      const after1 = reduce(s1, {
+        type: 'answerSuccession',
+        instanceId: m1.instanceId,
+        speakFor: heirIdx1,
+      });
+      if (after1.leaderName !== previousHeir.name) continue;
+
+      const s2 = triggerDeathRoll(after1);
+      const m2 = successionPending(s2);
+      expect(m2).toBeDefined();
+      for (const cand of m2!.succession!.candidates) {
+        expect(cand.name).not.toBe(after1.leaderName);
+        if (cand.backerId) {
+          const backer = byId(s2, cand.backerId);
+          expect(backer?.alive).toBe(true);
+          expect(backer?.name).not.toBe(after1.leaderName);
+        }
+      }
+      return;
+    }
+    throw new Error('no seed produced two consecutive hereditary successions');
   });
 });

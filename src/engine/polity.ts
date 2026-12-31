@@ -69,7 +69,8 @@ export function initPolity(state: GameState, rng: Rng, polity: Polity): void {
   }
 }
 
-function setupHereditary(state: GameState, rng: Rng): void {
+/** Selects a new living heir and rival claimant for a hereditary chiefdom. */
+export function setupHereditary(state: GameState, rng: Rng): void {
   const heir = makeCharacter(rng, state, undefined);
   state.nextId++;
   heir.motivator = 'duty';
