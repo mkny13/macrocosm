@@ -218,16 +218,23 @@ export function returnHome(state: GameState, early = true): boolean {
   return true;
 }
 
-function applyRegentStewardship(state: GameState, regent: Character, journey: JourneyState): void {
-  const s = state.settlement!;
+/** Has a living regent decide sowing on a Sowing beat before production runs. */
+export function applyRegentSowing(state: GameState): void {
+  if (state.era !== 'chiefdom' || !state.settlement || !state.journey) return;
+  const regent = byId(state, state.journey.regentId);
+  if (!regent?.alive) return;
+  const s = state.settlement;
   if (!isHarvestBeat(state) && s.sown === undefined && s.fields > 0) {
     const plots = Math.max(1, Math.floor(s.fields / 2));
     s.sown = plots;
-    journey.regentActions.push(
+    state.journey.regentActions.push(
       fillLine(JOURNEY_CONTENT.regentActions.sow, { regent: regent.name, plots }),
     );
   }
+}
 
+function applyRegentStewardship(state: GameState, regent: Character, journey: JourneyState): void {
+  const s = state.settlement!;
   regent.power = clamp(regent.power + 5, 0, 100);
   regent.traits.ambition = clamp(regent.traits.ambition + 2, 0, 100);
 
@@ -261,7 +268,7 @@ function checkRegentAmbition(
     regent.traits.ambition >= 55 || regent.traits.loyalty < 55 || regent.plotting > 0;
   if (!ambitious) return false;
 
-  regent.plotting = clamp(regent.plotting + 1, 0, 5);
+  regent.plotting += 1;
   journey.regentActions.push(
     fillLine(JOURNEY_CONTENT.regentActions.ambition, { regent: regent.name }),
   );

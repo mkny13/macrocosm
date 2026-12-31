@@ -31,7 +31,7 @@ import { resolveEnvironment } from './environment.ts';
 import { accruePractice, organicDiscoveries } from './growth.ts';
 import { decayHabits, recordOrderHabit } from './habits.ts';
 import { planInterruption } from './interruption.ts';
-import { resolveJourneyBeat } from './journey.ts';
+import { applyRegentSowing, resolveJourneyBeat } from './journey.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import {
   ATTENTION_PER_SEASON,
@@ -99,6 +99,9 @@ export function endSeason(state: GameState, rng: Rng): void {
   accruePractice(state);
   organicDiscoveries(state);
   advanceSettlement(state, rng);
+  if (preBeatDirect) {
+    applyRegentSowing(state);
+  }
   upkeep(state, rng);
   applyCustomsUpkeep(state);
 
