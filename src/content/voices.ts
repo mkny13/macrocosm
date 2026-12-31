@@ -38,12 +38,3 @@ export const VOICE_TAG_PRODUCERS: Record<string, readonly (typeof VOICE_TAGS)[nu
   raid: ['raid'],
   debt: [],
 };
-
-/** Which voice each #41 faction backer belongs to (see docs/decisions/2026-11-30-voices-of-the-people.md). */
-export const VOICE_OF_FACTION: Record<string, string> = {
-  elders: 'elders',
-  hunters: 'young-hunters',
-  warriors: 'young-hunters',
-  hearth: 'mothers',
-  gatherers: 'mothers',
-};

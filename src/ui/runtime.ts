@@ -51,8 +51,3 @@ export function getCapability<K extends keyof CapabilityMap>(
   }
   return p as Promise<CapabilityMap[K] | null>;
 }
-
-/** Tests only: forget resolved capabilities. */
-export function resetCapabilities(): void {
-  cache.clear();
-}
