@@ -5,7 +5,6 @@ import {
   BACKSTORY_FLAGS,
   generateScoutOptions,
   hashState,
-  MAX_TURNS,
   newGame,
   reduce,
   resolveOrder,
@@ -406,9 +405,10 @@ describe('determinism and saves', () => {
 });
 
 describe('endless play and triumphs', () => {
-  it('does not end the game when reaching MAX_TURNS (80 seasons)', () => {
+  it('does not end the game when reaching 80 seasons', () => {
+    const turnLimit = 80;
     const s = newGame(10);
-    s.turn = MAX_TURNS;
+    s.turn = turnLimit;
     for (const c of s.characters) {
       c.traits.loyalty = 100;
       c.plotting = 0;
@@ -418,7 +418,7 @@ describe('endless play and triumphs', () => {
     s.resources.cohesion = 80;
     s.believed.cohesion = 80;
     const next = reduce(s, { type: 'endSeason' });
-    expect(next.turn).toBe(MAX_TURNS + 1);
+    expect(next.turn).toBe(turnLimit + 1);
     expect(next.status.kind).toBe('playing');
   });
 

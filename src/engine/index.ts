@@ -118,32 +118,17 @@ export {
   resolveEnvironment,
 } from './environment.ts';
 export {
-  ATTENTION_PER_SEASON,
   BACKSTORY_FLAGS,
-  BEATS,
-  BRIEFINGS_PER_SEASON,
-  beatName,
   CHRONICLE_KEEP,
   CHRONICLE_PER_SEASON,
   hashState,
-  isHarvestBeat,
-  log,
-  MAX_TURNS,
   newGame,
   OFFICES,
   reduce,
-  SEASONS,
   SETTLING_TURN,
   STARTING_OFFICES,
   type StartPoint,
-  seasonOf,
-  seasonsOfState,
   TEMPERAMENTS,
-  TRIUMPH_GATHERING,
-  temperOf,
-  WIN_POPULATION,
-  yearOf,
-  yearOfState,
 } from './game.ts';
 export { briefHabitLine, candor, fireClue, habitsOf } from './habits.ts';
 export { inspectRefusal } from './inspect.ts';
@@ -179,7 +164,22 @@ export {
   reassignDeadBackers,
   removeCharacter,
 } from './lifecycle.ts';
-export { turnLabel } from './log.ts';
+export {
+  ATTENTION_PER_SEASON,
+  BEATS,
+  BRIEFINGS_PER_SEASON,
+  beatName,
+  isHarvestBeat,
+  log,
+  SEASONS,
+  seasonOf,
+  seasonsOfState,
+  TRIUMPH_GATHERING,
+  turnLabel,
+  WIN_POPULATION,
+  yearOf,
+  yearOfState,
+} from './log.ts';
 export {
   addSeasonSummary,
   memoryBriefSection,
@@ -240,7 +240,6 @@ export {
 } from './polity.ts';
 export { type Odds, odds, resolveOrder } from './resolve.ts';
 export {
-  isCurrentSave,
   MIGRATIONS,
   SAVE_VERSION,
   type SaveMigration,
@@ -305,6 +304,7 @@ export {
   type TemperLosses,
   type TemperPhaseWeights,
   type TemperUpdateResult,
+  temperOf,
   updateTemper,
 } from './temper.ts';
 export {

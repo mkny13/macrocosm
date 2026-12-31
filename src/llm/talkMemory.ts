@@ -17,7 +17,7 @@ import {
   type TalkSeasonSummary,
   withTalkMemory,
 } from '../engine/index.ts';
-import { RECALL_TOOL, SUMMARIZER_PROMPT } from './provider.ts';
+import { RECALL_TOOL, SUMMARIZER_PROMPT } from './prompts.ts';
 import type { Sample, SampleTool } from './sample.ts';
 
 /** One line of a stored talk transcript (the UI keeps these per advisor or for the council). */

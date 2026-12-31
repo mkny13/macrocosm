@@ -3,7 +3,7 @@ import { type GameState, hashState, newGame, reduce } from '../../src/engine/ind
 import { offlineSummary } from '../../src/engine/memory.ts';
 import { buildBrief, talk } from '../../src/llm/audience.ts';
 import { buildJudgePrompt } from '../../src/llm/judge.ts';
-import { SUMMARIZER_PROMPT } from '../../src/llm/provider.ts';
+import { SUMMARIZER_PROMPT } from '../../src/llm/prompts.ts';
 import type { Sample, SampleOptions } from '../../src/llm/sample.ts';
 import {
   modelSummarizer,

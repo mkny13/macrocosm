@@ -6,7 +6,7 @@ import {
   isIntentId,
   type StandingDirectiveDef,
 } from '../content/index.ts';
-import { drawBriefings, eligible, matchesCondition, presenterOf } from './briefings.ts';
+import { drawBriefings } from './briefings.ts';
 import {
   assignRivals,
   byId,
@@ -25,28 +25,8 @@ import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';
 import { returnHome, startJourney } from './journey.ts';
 import { applyJudged } from './judged.ts';
-import {
-  appointCandidate,
-  createAppointmentPending,
-  reassignDeadBackers,
-  removeCharacter,
-} from './lifecycle.ts';
-import {
-  ATTENTION_PER_SEASON,
-  BEATS,
-  BRIEFINGS_PER_SEASON,
-  beatName,
-  isHarvestBeat,
-  log,
-  MAX_TURNS,
-  SEASONS,
-  seasonOf,
-  seasonsOfState,
-  TRIUMPH_GATHERING,
-  WIN_POPULATION,
-  yearOf,
-  yearOfState,
-} from './log.ts';
+import { appointCandidate, removeCharacter } from './lifecycle.ts';
+import { ATTENTION_PER_SEASON, beatName, log, yearOf, yearOfState } from './log.ts';
 import { openParley } from './parley.ts';
 import { getNeighbors, initWorld, revealPlace } from './places.ts';
 import { defaultPolityForSeed, initPolity } from './polity.ts';
@@ -73,37 +53,11 @@ import type {
   Office,
   Resources,
   Temperament,
-  TemperState,
   Treatment,
 } from './types.ts';
 import { dropVenture, startVenture } from './ventures.ts';
 import { initVoices } from './voices.ts';
 import { startWar } from './war.ts';
-
-export {
-  ATTENTION_PER_SEASON,
-  appointCandidate,
-  BEATS,
-  BRIEFINGS_PER_SEASON,
-  beatName,
-  createAppointmentPending,
-  drawBriefings,
-  eligible,
-  isHarvestBeat,
-  log,
-  MAX_TURNS,
-  matchesCondition,
-  presenterOf,
-  reassignDeadBackers,
-  removeCharacter,
-  SEASONS,
-  seasonOf,
-  seasonsOfState,
-  TRIUMPH_GATHERING,
-  WIN_POPULATION,
-  yearOf,
-  yearOfState,
-};
 
 export const STARTING_OFFICES: Office[] = ['elder', 'huntmaster'];
 export const OFFICES: Office[] = ['elder', 'warleader', 'huntmaster', 'speaker'];
@@ -114,19 +68,6 @@ export const BACKSTORY_FLAGS = [
 ] as const;
 
 export const TEMPERAMENTS: readonly Temperament[] = ['gentle', 'steady', 'relentless', 'chaos'];
-
-const DEFAULT_TEMPER: TemperState = {
-  tension: 0,
-  phase: 'building',
-  since: 0,
-  temperament: 'steady',
-  chosen: false,
-};
-
-/** Read-only view of the hidden temper of fortune; absent on old saves reads as steady. */
-export function temperOf(state: GameState): TemperState {
-  return state.temper ?? { ...DEFAULT_TEMPER };
-}
 
 function temperStreamSeed(seed: number): number {
   return (seed ^ 0x74656d70) | 0;

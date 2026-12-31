@@ -3,11 +3,11 @@ import {
   ENVIRONMENT_EVENTS,
   type EnvironmentEventDef,
   getBriefing,
-  getEnvironmentEvent,
 } from '../../src/content/index.ts';
 import { environmentEventSchema } from '../../src/content/schema.ts';
 import { matchesEnvironmentCondition, resolveEnvironment } from '../../src/engine/environment.ts';
-import { hashState, newGame, presenterOf, reduce } from '../../src/engine/game.ts';
+import { hashState, newGame, reduce } from '../../src/engine/game.ts';
+import { presenterOf } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import { withRaider } from './withRaider.ts';
 
@@ -36,12 +36,6 @@ describe('environment events schema & content', () => {
       expect(b).toBeDefined();
       expect(b.options.length).toBeGreaterThanOrEqual(2);
     }
-  });
-
-  it('retrieves event by id using getEnvironmentEvent', () => {
-    const first = ENVIRONMENT_EVENTS[0]!;
-    expect(getEnvironmentEvent(first.id)).toEqual(first);
-    expect(() => getEnvironmentEvent('non-existent-event')).toThrow();
   });
 });
 

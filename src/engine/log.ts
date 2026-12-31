@@ -3,7 +3,6 @@ import type { GameState, LogEntry, LogKind, Settlement } from './types.ts';
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 export const ATTENTION_PER_SEASON = 2;
 export const BRIEFINGS_PER_SEASON = 2;
-export const MAX_TURNS = 80;
 export const WIN_POPULATION = 110;
 export const TRIUMPH_GATHERING = 'gathering-of-clans';
 
