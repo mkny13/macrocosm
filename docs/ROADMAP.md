@@ -3,7 +3,7 @@
 _Updated 2026-12-31. Each milestone ends with something Mike can play. Items become GitHub issues;
 Mahler works them. Mark items done here when they merge._
 
-**In progress now:** settled-era fixes from the fresh-eyes audit (#560–#568) and WebGL camp art (#379).
+**In progress now:** settled-era fixes from the fresh-eyes audit (#560–#567) and WebGL camp art (#379).
 
 ## M0 · Bootstrap ✅
 
@@ -84,7 +84,7 @@ Goal #289.
 
 ## M4 · Settling down: the first transition ✅
 
-_Built (#399–#403, #550, #551); open settled-era bug fixes from the fresh-eyes audit (#560–#568) are in progress.
+_Built (#399–#403, #550, #551); open settled-era bug fixes from the fresh-eyes audit (#560–#567) are in progress.
 Mike's answers (docs/decisions/2026-11-30-settling-answers.md):
 settling is one-way, but a settlement can be abandoned at a steep price; a turn becomes half a year
 (two beats a year); the settling vote can go against you; a "Begin at the settling" new-game start
