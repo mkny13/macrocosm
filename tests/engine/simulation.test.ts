@@ -15,12 +15,22 @@ import {
 function evaluateHorizon(bot: typeof sensibleBot, games: number) {
   let gathered = 0;
   let coups = 0;
+  const perSeed: { hadWar: boolean; issued: number; revoked: number }[] = [];
   for (let seed = 1; seed <= games; seed++) {
-    const { state } = playGame(newGame(seed), bot, seed * 31, 80);
+    const { state, actions } = playGame(newGame(seed), bot, seed * 31, 80);
     if (state.triumphs.some((t) => t.id === TRIUMPH_GATHERING)) gathered++;
     if (state.status.kind === 'lost' && classifyLoss(state) === 'coup') coups++;
+    let hadWar = false;
+    let issued = 0;
+    let revoked = 0;
+    for (const a of actions) {
+      if (a.type === 'wageWar') hadWar = true;
+      else if (a.type === 'issueStanding') issued++;
+      else if (a.type === 'revokeStanding') revoked++;
+    }
+    perSeed.push({ hadWar, issued, revoked });
   }
-  return { gathered: gathered / games, coups: coups / games };
+  return { gathered: gathered / games, coups: coups / games, perSeed };
 }
 
 describe('raider-free starts (#273)', () => {
@@ -95,25 +105,16 @@ describe('balance bands (bots, 80-season horizon)', () => {
   });
 
   it('sensible bot issues and revokes standing orders in seeded runs', () => {
-    let issued = 0;
-    let revoked = 0;
-    for (let seed = 1; seed <= 50; seed++) {
-      const { actions } = playGame(newGame(seed), sensibleBot, seed * 31, 80);
-      issued += actions.filter((a) => a.type === 'issueStanding').length;
-      revoked += actions.filter((a) => a.type === 'revokeStanding').length;
-    }
+    const first50 = sensible.perSeed.slice(0, 50);
+    const issued = first50.reduce((sum, s) => sum + s.issued, 0);
+    const revoked = first50.reduce((sum, s) => sum + s.revoked, 0);
     expect(issued).toBeGreaterThan(0);
     expect(revoked).toBeGreaterThan(0);
   });
 
   it('the sensible bot wages war in at least one in ten games', () => {
-    const games = 150;
-    let warGames = 0;
-    for (let seed = 1; seed <= games; seed++) {
-      const { actions } = playGame(newGame(seed), sensibleBot, seed * 31, 80);
-      if (actions.some((a) => a.type === 'wageWar')) warGames++;
-    }
-    expect(warGames / games).toBeGreaterThanOrEqual(0.1);
+    const warGames = sensible.perSeed.filter((s) => s.hadWar).length;
+    expect(warGames / sensible.perSeed.length).toBeGreaterThanOrEqual(0.1);
   });
 
   it('correctly classifies fatal unrepelled raids as raid losses even when dishonestly reported', () => {
