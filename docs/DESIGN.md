@@ -175,8 +175,9 @@ _Built: endless play, the Gathering triumph, coup crises, and half-year settled 
   planetary government, and each strategy's own peaks) get a dramatic moment and a "continue"
   button. The game is lost only when **your line ends** (no acceptable heir) or **the people scatter**
   (population or cohesion collapse).
-- **Time compresses as the world grows.** A turn is a season in the tribal era, a year in settled
-  eras, and longer later. Era content declares its own turn length.
+- **Time compresses as the world grows.** A turn is a season in the tribal era, a half-year beat
+  (`Sowing`, `Harvest`; two beats a year) in the first settled era, a year in later settled eras,
+  and longer later. Era content declares its own turn length.
 
 ### 7.2 The governing principle: zoom out [planned]
 
@@ -573,9 +574,10 @@ the talk brief, dossier demeanour, and an occasional fire-side clue in the seaso
 
 ### 7.15 Settling down: the first settled era [built]
 
-- **Turns become years.** Land is the economy: fields, herds and storage. A few lasting builds
-  (granary, shrine, wall) are big decisions with upkeep and consequences; a granary is a target for
-  raiders and for embezzlers.
+- **Turns become half-year beats (`Sowing`, `Harvest`; two beats a year).** See
+  `docs/decisions/2026-11-30-settling-answers.md` and `docs/decisions/2026-12-09-settled-era-state.md`.
+  Land is the economy: fields, herds and storage. A few lasting builds (granary, shrine, wall) are
+  big decisions with upkeep and consequences; a granary is a target for raiders and for embezzlers.
 - **The map turns from places to go into land you hold**, with neighbours around it.
 - **The first political choice** (prototype has three, each breeding its own traitors): a council
   of elders that can veto you (the elders become the threat); a hereditary chief (heirs, rival
