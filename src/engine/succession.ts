@@ -2,8 +2,9 @@ import { POLITY_CONFIG, SUCCESSION_LINES } from '../content/index.ts';
 import { byId, living, makeName } from './characters.ts';
 import { crisisPending } from './crisis.ts';
 import { addMemory, createMemory } from './debts.ts';
+import { departCharacter } from './lifecycle.ts';
 import { log } from './log.ts';
-import { polityVoteWeight } from './polity.ts';
+import { polityVoteWeight, setupHereditary } from './polity.ts';
 import { Rng } from './rng.ts';
 import type { DeathCause, GameState, Pending } from './types.ts';
 
@@ -196,6 +197,16 @@ export function answerSuccession(
       : fillLine(SUCCESSION_LINES.acclaimedElders, { name: winner.name }),
     backer?.id,
   );
+  if (
+    state.polity === 'hereditary' &&
+    state.hereditary &&
+    winner.backerId === state.hereditary.heirId
+  ) {
+    if (backer?.alive) {
+      departCharacter(state, rng, backer);
+    }
+    setupHereditary(state, rng);
+  }
   winCouncilAgain(state, winner.backerId, candidates);
   state.pending = state.pending.filter((x) => x.instanceId !== instanceId);
   return true;
