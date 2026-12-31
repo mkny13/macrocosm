@@ -30,6 +30,44 @@ interface Runtime {
 
 const cache = new Map<string, Promise<unknown>>();
 
+function valueType(v: unknown): string {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  return typeof v;
+}
+
+function wrapAssets(raw: Assets): Assets {
+  return {
+    ...raw,
+    async upload(blob, options) {
+      const result: unknown = await raw.upload(blob, options);
+      const obj =
+        result !== null && typeof result === 'object' ? (result as Record<string, unknown>) : null;
+      if (!obj) {
+        const actual = valueType(result);
+        const message = `Claude assets.upload returned ${actual}.`;
+        console.warn(
+          `[claude runtime] assets: expected object with string id and url, got ${actual}`,
+        );
+        throw { code: 'bad_reply', message };
+      }
+      if (typeof obj.id !== 'string') {
+        const actual = valueType(obj.id);
+        const message = `Claude assets.upload returned unexpected id (${actual}).`;
+        console.warn(`[claude runtime] assets: expected id to be string, got ${actual}`);
+        throw { code: 'bad_reply', message };
+      }
+      if (typeof obj.url !== 'string') {
+        const actual = valueType(obj.url);
+        const message = `Claude assets.upload returned unexpected url (${actual}).`;
+        console.warn(`[claude runtime] assets: expected url to be string, got ${actual}`);
+        throw { code: 'bad_reply', message };
+      }
+      return result as UploadedAsset;
+    },
+  };
+}
+
 /** True when the page runs inside claude.ai (an artifact), false on the PWA or in tests. */
 export function inArtifact(): boolean {
   return Boolean((globalThis as { claude?: unknown }).claude);
@@ -44,7 +82,13 @@ export function getCapability<K extends keyof CapabilityMap>(
   let p = cache.get(name);
   if (!p) {
     p = rt.use(name).then(
-      (v) => v ?? null,
+      (v) => {
+        if (!v) return null;
+        if (name === 'assets' && typeof (v as Assets).upload === 'function') {
+          return wrapAssets(v as Assets);
+        }
+        return v;
+      },
       () => null,
     );
     cache.set(name, p);

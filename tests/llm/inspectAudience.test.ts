@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type Action, type GameState, newGame, reduce } from '../../src/engine/index.ts';
 import { audienceTools, buildBrief, talk } from '../../src/llm/audience.ts';
-import type { Sample, SampleOptions } from '../../src/llm/sample.ts';
+import type { SampleOptions } from '../../src/llm/sample.ts';
+import { fakeSample } from './fakeSample.ts';
 
 function harness(initial: GameState) {
   let state = initial;
@@ -29,14 +30,14 @@ describe('inspection by talk', () => {
     const expected = reduce(initial, { type: 'inspect', target: 'warriors' });
     const logs = expected.log.slice(initial.log.length).map((entry) => entry.text);
     const h = harness(initial);
-    const stub = (async (_input: unknown, opts?: SampleOptions) => {
+    const stub = fakeSample(async (_input, opts?: SampleOptions) => {
       const inspect = opts!.tools!.find((t) => t.name === 'inspect')!;
       const result = await inspect.execute(
         { target: 'warriors' },
         { signal: new AbortController().signal },
       );
       return { text: `[[${h.advisor.id}]]\n${result}`, truncated: false };
-    }) as unknown as Sample;
+    });
     const result = await talk({
       sample: stub,
       present: [h.advisor],

@@ -49,6 +49,37 @@ interface ClaudeRuntime {
 
 let cached: Promise<Sample | null> | null = null;
 
+function valueType(v: unknown): string {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  return typeof v;
+}
+
+function wrapSample(raw: Sample): Sample {
+  const call = async (input: string | SampleMessage[], options?: SampleOptions) => {
+    const reply: unknown = await raw(input, options);
+    const obj =
+      reply !== null && typeof reply === 'object' ? (reply as Record<string, unknown>) : null;
+    if (!obj || typeof obj.text !== 'string') {
+      const actual = obj ? valueType(obj.text) : valueType(reply);
+      const message = `Claude sample returned unexpected text (${actual}).`;
+      console.warn(`[claude runtime] sample: expected text to be string, got ${actual}`);
+      throw { code: 'bad_reply', message } satisfies SampleError;
+    }
+    if (typeof obj.truncated !== 'boolean') {
+      console.warn(
+        `[claude runtime] sample: expected truncated to be boolean, got ${valueType(obj.truncated)}`,
+      );
+      return { text: obj.text, truncated: false };
+    }
+    return { text: obj.text, truncated: obj.truncated };
+  };
+  const wrapped = call as Sample;
+  if (typeof raw.json === 'function') wrapped.json = raw.json.bind(raw);
+  if (typeof raw.limits === 'function') wrapped.limits = raw.limits.bind(raw);
+  return wrapped;
+}
+
 /** True when the page runs where a model may be offered (`window.claude` exists). Synchronous,
  * so the UI can choose conversation-first or the plain flow on first render. */
 export function hasModel(): boolean {
@@ -59,7 +90,12 @@ export function hasModel(): boolean {
 export function getSample(): Promise<Sample | null> {
   if (cached) return cached;
   const rt = (globalThis as { claude?: ClaudeRuntime }).claude;
-  cached = rt?.use ? rt.use('sample').catch(() => null) : Promise.resolve(null);
+  cached = rt?.use
+    ? rt.use('sample').then(
+        (s) => (typeof s === 'function' ? wrapSample(s) : null),
+        () => null,
+      )
+    : Promise.resolve(null);
   return cached;
 }
 
