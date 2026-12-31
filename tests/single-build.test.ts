@@ -11,7 +11,10 @@ const WHY =
 describe('single-file build', () => {
   let html = '';
   beforeAll(() => {
-    execSync('npx vite build --mode single', { stdio: 'ignore' });
+    // scripts/verify.sh builds just before the tests; on its own, this file builds what it reads.
+    if (process.env.PREBUILT_SINGLE !== '1') {
+      execSync('npx vite build --mode single', { stdio: 'ignore' });
+    }
     html = readFileSync('dist-single/index.html', 'utf8');
   }, 120000);
 
