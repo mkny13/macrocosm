@@ -1,15 +1,8 @@
 import { useState } from 'react';
-import {
-  type Action,
-  type Character,
-  type GameState,
-  OFFICE_TITLE,
-  officeTitle,
-  type Treatment,
-} from '../../engine/index.ts';
+import type { Action, Character, GameState, Treatment } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
 import { matterPresenter } from '../matterView.ts';
-import { AdvisorDossier } from './AdvisorSheet.tsx';
+import { AdvisorDossier, advisorOfficeLabel } from './AdvisorSheet.tsx';
 import { Audience } from './Audience.tsx';
 import { MatterCard } from './MatterCard.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -47,7 +40,7 @@ export function AdvisorChannel({
 }) {
   const model = hasModel();
   const [open, setOpen] = useState(!model || !c.alive);
-  const office = c.alive ? officeTitle(c.office) : `Former ${officeTitle(c.office)} · Exiled`;
+  const office = advisorOfficeLabel(state, c);
   const matters = model ? [] : pendingMattersOf(state, c.id);
   return (
     <section className="advisor-channel" data-testid="advisor" aria-label={`${c.name}, ${office}`}>
