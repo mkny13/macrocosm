@@ -180,7 +180,6 @@ export {
 } from './lifecycle.ts';
 export { turnLabel } from './log.ts';
 export {
-  BREAK_CAMP_BRIEFING_ID,
   buildMigrationOptions,
   currentRouteHazards,
   DAYS_PER_SEASON,
@@ -242,7 +241,6 @@ export {
   generateScoutOptions,
   handleScoutOrder,
   resolveScoutReport,
-  SCOUTS_BRIEFING_ID,
 } from './scouting.ts';
 export { endSeason } from './season.ts';
 export {

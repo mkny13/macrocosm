@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getBriefing } from '../../src/content/index.ts';
 import {
@@ -645,5 +645,72 @@ describe('EndSeason warning for thread-triggered parleys (#283)', () => {
         /1 matter still await your word\. Your advisors will act on their own, and gain standing for it\. An old lead has come back\. Left unanswered, it will cost you\./i,
       ),
     ).toBeDefined();
+  });
+});
+
+describe('CouncilChat jump highlight timer', () => {
+  it('clears the pending flash timer on unmount', () => {
+    vi.useFakeTimers();
+    try {
+      const state = newGame(42);
+      const { unmount } = render(
+        <CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />,
+      );
+      const chips = screen.getAllByTestId('agenda-chip');
+      expect(chips.length).toBeGreaterThanOrEqual(1);
+
+      fireEvent.click(chips[0]!);
+      expect(vi.getTimerCount()).toBe(1);
+
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the second jump highlight for its own full 1.5 s when triggered 1 s after the first', () => {
+    vi.useFakeTimers();
+    try {
+      const state = newGame(42);
+      expect(state.pending.length).toBeGreaterThanOrEqual(2);
+      const firstId = state.pending[0]!.instanceId;
+      const secondId = state.pending[1]!.instanceId;
+
+      const { container } = render(
+        <CouncilChat state={state} dispatch={() => {}} onSelect={() => {}} />,
+      );
+      const chips = screen.getAllByTestId('agenda-chip');
+
+      fireEvent.click(chips[0]!);
+      expect(container.querySelector(`[data-matter="${firstId}"]`)?.className).toContain('flash');
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+
+      fireEvent.click(chips[1]!);
+      const secondWrap = container.querySelector(`[data-matter="${secondId}"]`)!;
+      expect(secondWrap.className).toContain('flash');
+
+      // 500 ms later (1500 ms since first jump): second highlight must still be active.
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(secondWrap.className).toContain('flash');
+
+      // Still active at 1499 ms since second jump, then clears at 1500 ms.
+      act(() => {
+        vi.advanceTimersByTime(999);
+      });
+      expect(secondWrap.className).toContain('flash');
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(secondWrap.className).not.toContain('flash');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

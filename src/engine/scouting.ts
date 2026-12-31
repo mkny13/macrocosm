@@ -12,8 +12,6 @@ import type {
   Resolution,
 } from './types.ts';
 
-export const SCOUTS_BRIEFING_ID = 'scouts';
-
 /**
  * Dynamically generates scouting options:
  * - One hold/refrain option
