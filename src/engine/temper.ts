@@ -1,9 +1,21 @@
 import { living } from './characters.ts';
 import { crisisPending } from './crisis.ts';
-import { temperOf } from './game.ts';
 import { clamp } from './rng.ts';
 import { successionPending } from './succession.ts';
 import type { GameState, Temperament, TemperPhase, TemperState } from './types.ts';
+
+const DEFAULT_TEMPER: TemperState = {
+  tension: 0,
+  phase: 'building',
+  since: 0,
+  temperament: 'steady',
+  chosen: false,
+};
+
+/** Read-only view of the hidden temper of fortune; absent on old saves reads as steady. */
+export function temperOf(state: GameState): TemperState {
+  return state.temper ?? { ...DEFAULT_TEMPER };
+}
 
 export interface TemperPhaseWeights {
   trial: number;

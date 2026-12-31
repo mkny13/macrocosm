@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   describeFatigue,
   effectiveCompetence,
-  isCurrentSave,
   makeCharacter,
   newGame,
   reduce,
   resolveOrder,
+  upgradeSave,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import type { Pending } from '../../src/engine/types.ts';
@@ -283,10 +283,10 @@ describe('load, burnout and growth', () => {
   describe('review fixes', () => {
     it('rejects saves whose characters lack load fields', () => {
       const state = newGame(30);
-      expect(isCurrentSave(state)).toBe(true);
+      expect(upgradeSave(state)).not.toBeNull();
       const old = JSON.parse(JSON.stringify(state));
       delete old.characters[0].load;
-      expect(isCurrentSave(old)).toBe(false);
+      expect(upgradeSave(old)).toBeNull();
     });
 
     it('council-wide fear really rises when an advisor carries 3+ matters', () => {

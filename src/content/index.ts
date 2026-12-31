@@ -193,7 +193,6 @@ for (const r of GROWTH_RULES) {
   if (!techIndex.has(r.tech)) throw new Error(`Growth rule names unknown tech ${r.tech}`);
 }
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
-const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
 const standingDirectiveIndex = new Map(STANDING_DIRECTIVES.map((s) => [s.id, s]));
 const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
 
@@ -245,12 +244,6 @@ export function getPlace(id: string): PlaceDef {
   const p = placeIndex.get(id);
   if (!p) throw new Error(`Unknown place ${id}`);
   return p;
-}
-
-export function getEnvironmentEvent(id: string): EnvironmentEventDef {
-  const e = environmentEventIndex.get(id);
-  if (!e) throw new Error(`Unknown environment event ${id}`);
-  return e;
 }
 
 export function getStandingDirective(id: string): StandingDirectiveDef {
@@ -308,7 +301,6 @@ export type {
   ClanDef,
   CoachedStepBeat,
   ConditionDef,
-  ConditionInput,
   CounselLineDef,
   CounselLineInput,
   CounselWhenDef,
@@ -316,7 +308,6 @@ export type {
   CustomInput,
   CustomPath,
   EnvironmentConditionDef,
-  EnvironmentEffectsDef,
   EnvironmentEventDef,
   EnvironmentEventInput,
   FactorDef,
@@ -324,7 +315,6 @@ export type {
   GrowthRuleDef,
   GrowthRuleInput,
   HabitCluesDef,
-  IntroBeatDef,
   IntroContentDef,
   IntroSlideBeat,
   JourneyContent,
@@ -344,9 +334,7 @@ export type {
   SetPieceDef,
   SetPieceInput,
   SetPieceOptionDef,
-  SetPieceOptionInput,
   SetPieceStepDef,
-  SetPieceStepInput,
   SettlementDangerDef,
   SettlementEconomyConfig,
   SettlingConfig,
@@ -354,5 +342,4 @@ export type {
   StandingDirectiveDef,
   StandingDirectiveInput,
   TechDef,
-  TraitDelta,
 } from './schema.ts';

@@ -250,8 +250,3 @@ export function upgradeSave(s: unknown): GameState | null {
 
   return preserveKeyOrder(current, parsed.data) as GameState;
 }
-
-/** True when a parsed save is a valid current-version game state. */
-export function isCurrentSave(s: unknown): s is GameState {
-  return upgradeSave(s) !== null;
-}

@@ -9,14 +9,13 @@ import { living } from './characters.ts';
 import { fittingClans, gatheringGuests, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
 import { isCustomAvailable } from './customs.ts';
-import { temperOf } from './game.ts';
 import { pitchBoosted } from './growth.ts';
 import { BRIEFINGS_PER_SEASON, seasonsOfState } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
 import { attachOpinions } from './opinions.ts';
 import type { Rng } from './rng.ts';
 import { generateScoutOptions } from './scouting.ts';
-import { TEMPERAMENT_DATA } from './temper.ts';
+import { TEMPERAMENT_DATA, temperOf } from './temper.ts';
 import type { Character, GameState, Pending, Resources } from './types.ts';
 
 export function matchesCondition(state: GameState, w: ConditionDef): boolean {
