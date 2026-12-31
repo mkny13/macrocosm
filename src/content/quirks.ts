@@ -1,4 +1,4 @@
-import type { Quirk } from './schema.ts';
+import { type Quirk, quirkSchema } from './schema.ts';
 
 export interface QuirkDef {
   id: Quirk;
@@ -25,14 +25,7 @@ export interface QuirkDef {
   witnessBanishGrudge?: boolean;
 }
 
-export const ALL_QUIRKS: readonly Quirk[] = [
-  'proud',
-  'cautious',
-  'pious',
-  'greedy',
-  'vengeful',
-  'soft-hearted',
-];
+export const ALL_QUIRKS: readonly Quirk[] = quirkSchema.options;
 
 export const QUIRKS: Record<Quirk, QuirkDef> = {
   proud: {

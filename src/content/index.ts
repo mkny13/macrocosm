@@ -162,6 +162,7 @@ export { LEGACY_RIVAL_ID } from './legacy-clans.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
 export * from './quirks.ts';
+export { motivatorSchema } from './schema.ts';
 export * from './succession.ts';
 export { VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voices.ts';
 
