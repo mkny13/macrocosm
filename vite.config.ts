@@ -99,9 +99,14 @@ export default defineConfig(({ mode }) => {
     ],
     build: { outDir: single ? 'dist-single' : 'dist' },
     test: {
-      include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
       environment: 'node',
       testTimeout: 15000,
+      // Plain .ts tests reuse workers' module environment, which is much faster. UI tests stay
+      // isolated: they fail in some file orders when the store's module state is shared.
+      projects: [
+        { extends: true, test: { name: 'node', include: ['tests/**/*.test.ts'], isolate: false } },
+        { extends: true, test: { name: 'ui', include: ['tests/**/*.test.tsx'] } },
+      ],
     },
   };
 });

@@ -14,7 +14,8 @@ export default defineConfig({
       : {},
   },
   webServer: {
-    command: 'npm run build && npx vite preview --port 4173 --strictPort',
+    // scripts/verify.sh has already typechecked and built, and says so with PW_SKIP_BUILD=1.
+    command: `${process.env.PW_SKIP_BUILD === '1' ? '' : 'npm run build && '}npx vite preview --port 4173 --strictPort`,
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
