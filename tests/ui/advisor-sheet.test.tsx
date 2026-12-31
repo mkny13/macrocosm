@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newGame, reduce } from '../../src/engine/index.ts';
+import { newGame, officeTitle, reduce } from '../../src/engine/index.ts';
+import { AdvisorChannel } from '../../src/ui/components/AdvisorChannel.tsx';
 import { AdvisorSheet } from '../../src/ui/components/AdvisorSheet.tsx';
 import { CouncilChat } from '../../src/ui/components/CouncilChat.tsx';
 
@@ -293,5 +294,63 @@ describe('AdvisorSheet standing orders', () => {
     expect(screen.getByText('Harvest y5')).toBeDefined();
     expect(screen.getByText('Spring y1')).toBeDefined();
     expect(screen.getByText('Sowing y6')).toBeDefined();
+  });
+});
+
+describe('AdvisorSheet and AdvisorChannel with a departed heir who became reigning chief', () => {
+  it('labels a departed heir who is now state.leaderName as chief rather than exiled in AdvisorSheet', () => {
+    const state = newGame(1);
+    const heir = state.characters[0]!;
+    heir.alive = false;
+    state.leaderName = heir.name;
+    const expectedOffice = `Former ${officeTitle(heir.office)} · Chief`;
+
+    render(<AdvisorSheet state={state} c={heir} onClose={() => {}} onTreat={() => {}} />);
+
+    expect(screen.getByRole('dialog', { name: `${heir.name}, ${expectedOffice}` })).toBeDefined();
+    expect(screen.getByText(expectedOffice)).toBeDefined();
+    expect(screen.getByText('Reigning chief.')).toBeDefined();
+    expect(screen.getByText('The chief does not hold standing orders.')).toBeDefined();
+    expect(screen.queryByText(/Exiled/i)).toBeNull();
+    expect(screen.queryByText('In exile.')).toBeNull();
+  });
+
+  it('labels a departed heir who is now state.leaderName as chief rather than exiled in AdvisorChannel', () => {
+    const state = newGame(1);
+    const heir = state.characters[0]!;
+    heir.alive = false;
+    state.leaderName = heir.name;
+    const expectedOffice = `Former ${officeTitle(heir.office)} · Chief`;
+
+    render(<AdvisorChannel state={state} c={heir} dispatch={() => {}} onClose={() => {}} />);
+
+    const channel = screen.getByTestId('advisor');
+    expect(channel.getAttribute('aria-label')).toBe(`${heir.name}, ${expectedOffice}`);
+    expect(
+      screen.getAllByText(new RegExp(`Former ${officeTitle(heir.office)} · Chief`)).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Reigning chief.')).toBeDefined();
+    expect(screen.getByText('The chief does not hold standing orders.')).toBeDefined();
+    expect(screen.queryByText(/Exiled/i)).toBeNull();
+    expect(screen.queryByText('In exile.')).toBeNull();
+  });
+
+  it('still labels a banished advisor as exiled in AdvisorChannel', () => {
+    let state = newGame(1);
+    const advisor = state.characters[0]!;
+    state = reduce(state, {
+      type: 'treat',
+      characterId: advisor.id,
+      treatment: 'banish',
+    });
+    const exiled = state.characters.find((c) => c.id === advisor.id)!;
+    const expectedOffice = `Former ${officeTitle(exiled.office)} · Exiled`;
+
+    render(<AdvisorChannel state={state} c={exiled} dispatch={() => {}} onClose={() => {}} />);
+
+    const channel = screen.getByTestId('advisor');
+    expect(channel.getAttribute('aria-label')).toBe(`${exiled.name}, ${expectedOffice}`);
+    expect(screen.getByText('In exile.')).toBeDefined();
+    expect(screen.getByText('Exiled advisors cannot hold orders.')).toBeDefined();
   });
 });

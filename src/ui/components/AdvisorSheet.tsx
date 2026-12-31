@@ -49,13 +49,34 @@ const TREATMENTS: { t: Treatment; label: string; title: string }[] = [
   },
 ];
 
+/** Whether a departed advisor is the current reigning chief rather than an exile. */
+export function isReigningChief(state: GameState, c: Character): boolean {
+  return !c.alive && c.name === state.leaderName;
+}
+
+/** Office label for an advisor dossier or channel header. */
+export function advisorOfficeLabel(state: GameState, c: Character): string {
+  if (c.alive) return officeTitle(c.office);
+  return isReigningChief(state, c)
+    ? `Former ${officeTitle(c.office)} · Chief`
+    : `Former ${officeTitle(c.office)} · Exiled`;
+}
+
+const departedTreatmentNote = (state: GameState, c: Character) =>
+  isReigningChief(state, c) ? 'Reigning chief.' : 'In exile.';
+
+const departedOrdersNote = (state: GameState, c: Character) =>
+  isReigningChief(state, c)
+    ? 'The chief does not hold standing orders.'
+    : 'Exiled advisors cannot hold orders.';
+
 /** Modal dossier. Only the opening council intro uses it; in play the dossier lives in an
  * AdvisorChannel tab beside the camp. */
 export function AdvisorSheet({
   onClose,
   ...rest
 }: Parameters<typeof AdvisorDossier>[0] & { onClose: () => void }) {
-  const { c } = rest;
+  const { state, c } = rest;
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -74,7 +95,7 @@ export function AdvisorSheet({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={`${c.name}, ${c.alive ? officeTitle(c.office) : `Former ${officeTitle(c.office)} · Exiled`}`}
+        aria-label={`${c.name}, ${advisorOfficeLabel(state, c)}`}
         data-testid="advisor"
       >
         <button type="button" className="ghost small close" onClick={onClose} aria-label="Close">
@@ -174,9 +195,7 @@ export function AdvisorDossier({
         <Portrait c={c} size={96} />
         <div>
           <h2>{c.name}</h2>
-          <div className="muted">
-            {c.alive ? officeTitle(c.office) : `Former ${officeTitle(c.office)} · Exiled`}
-          </div>
+          <div className="muted">{advisorOfficeLabel(state, c)}</div>
           <div className="muted small">
             Standing {describeLevel(c.power, ['minor', 'respected', 'powerful', 'dominant'])} ·
             regards you {c.favor > 20 ? 'warmly' : c.favor < -20 ? 'coldly' : 'neutrally'}
@@ -263,7 +282,7 @@ export function AdvisorDossier({
             {!canAct && <span className="muted small">No attention left this season.</span>}
           </>
         ) : (
-          <span className="muted small">In exile.</span>
+          <span className="muted small">{departedTreatmentNote(state, c)}</span>
         )}
       </div>
       <section className="standing-section" data-testid="standing-orders">
@@ -429,7 +448,7 @@ export function AdvisorDossier({
             </div>
           </>
         ) : (
-          <p className="muted small empty">Exiled advisors cannot hold orders.</p>
+          <p className="muted small empty">{departedOrdersNote(state, c)}</p>
         )}
       </section>
       <h3>What you remember</h3>
