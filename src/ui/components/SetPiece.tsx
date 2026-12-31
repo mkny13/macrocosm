@@ -8,8 +8,8 @@ import {
   OFFICE_TITLE,
   officeTitle,
   WAR_SETPIECE_ID,
+  type WarPosture,
 } from '../../engine/index.ts';
-import type { WarPosture } from '../../engine/types.ts';
 import { Icon } from './Icon.tsx';
 import { LeaderPortrait, Portrait } from './Portrait.tsx';
 import './SetPiece.css';

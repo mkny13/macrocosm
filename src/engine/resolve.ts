@@ -1,7 +1,5 @@
 import {
-  addMemory,
   type BriefingDef,
-  createMemory,
   getBriefing,
   getMotivator,
   getQuirkModifiers,
@@ -15,6 +13,7 @@ import { byId, effectiveCompetence, OFFICE_DOMAIN, reinOf } from './characters.t
 import { addRivalStrength, gatheringEffects, gatheringSuccessBonus } from './clans.ts';
 import { composedScalePct, scaleEffects } from './compose.ts';
 import { applyCustomAdoption } from './customs.ts';
+import { addMemory, createMemory } from './debts.ts';
 import { clamp, type Rng } from './rng.ts';
 import { fill } from './text.ts';
 import type {

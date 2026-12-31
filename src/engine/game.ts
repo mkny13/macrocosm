@@ -1,6 +1,4 @@
 import {
-  addMemory,
-  createMemory,
   getBriefing,
   getMotivator,
   getQuirkModifiers,
@@ -21,6 +19,7 @@ import {
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
 import { answerCrisis } from './crisis.ts';
 import { adoptCustom, revokeCustom } from './customs.ts';
+import { addMemory, createMemory } from './debts.ts';
 import { recordPraiseHabit, recordRebukeHabit } from './habits.ts';
 import { inspect } from './inspect.ts';
 import { interrupt } from './interruption.ts';

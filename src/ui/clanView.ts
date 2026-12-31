@@ -1,5 +1,4 @@
-import { clanIdentity } from '../engine/index.ts';
-import type { GameState } from '../engine/types.ts';
+import { clanIdentity, type GameState } from '../engine/index.ts';
 
 /** A met clan as the chief believes it. Built from `clans.met` and `clans.believed` only. */
 export interface ClanMark {

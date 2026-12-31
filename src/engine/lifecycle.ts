@@ -1,4 +1,4 @@
-import { addMemory, createMemory, getQuirkModifiers } from '../content/index.ts';
+import { getQuirkModifiers } from '../content/index.ts';
 import {
   assignRivals,
   CLAN_FACTIONS,
@@ -9,6 +9,7 @@ import {
   officeTitle,
   rollQuirks,
 } from './characters.ts';
+import { addMemory, createMemory } from './debts.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';

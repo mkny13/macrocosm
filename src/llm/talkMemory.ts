@@ -8,14 +8,15 @@
 
 import {
   addSeasonSummary,
+  type GameState,
   type RecallArgs,
   recall,
   type Summarizer,
   summarizeSeason,
   type TalkLine,
+  type TalkSeasonSummary,
   withTalkMemory,
-} from '../engine/memory.ts';
-import type { GameState, TalkSeasonSummary } from '../engine/types.ts';
+} from '../engine/index.ts';
 import { RECALL_TOOL, SUMMARIZER_PROMPT } from './provider.ts';
 import type { Sample, SampleTool } from './sample.ts';
 

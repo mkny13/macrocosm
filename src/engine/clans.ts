@@ -1,10 +1,4 @@
-import {
-  CLAN_POOLS,
-  CLAN_SLOT_IDS,
-  createMemory,
-  LEGACY_CLANS,
-  MAX_MEMORIES_PER_CHARACTER,
-} from '../content/index.ts';
+import { CLAN_POOLS, CLAN_SLOT_IDS, LEGACY_CLANS } from '../content/index.ts';
 import type { ClanFit } from '../content/schema.ts';
 import {
   ALL_OFFICES,
@@ -16,6 +10,7 @@ import {
   rollImpressions,
   rollQuirks,
 } from './characters.ts';
+import { createMemory, MAX_MEMORIES_PER_CHARACTER } from './debts.ts';
 import { createAppointmentPending } from './lifecycle.ts';
 import { log, seasonsOfState } from './log.ts';
 import { getNeighbors } from './places.ts';

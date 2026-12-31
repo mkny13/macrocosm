@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addMemory, createMemory } from '../../src/content/index.ts';
 import type { GameState, Resolution } from '../../src/engine/index.ts';
-import { coupPlotterId, hindsightTrail, newGame } from '../../src/engine/index.ts';
+import {
+  addMemory,
+  coupPlotterId,
+  createMemory,
+  hindsightTrail,
+  newGame,
+} from '../../src/engine/index.ts';
 
 function res(delegateId: string, turn: number, over: Partial<Resolution> = {}): Resolution {
   return {

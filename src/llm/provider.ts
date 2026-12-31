@@ -7,7 +7,7 @@
 // - `interpret` maps free text to one of the offered actions, or asks to clarify. Its answer is
 //   validated against `choices` before the game uses it, so a bad parse can't become a game event.
 
-import type { Action } from '../engine/types.ts';
+import type { Action } from '../engine/index.ts';
 
 export interface VoiceRequest {
   speaker: { name: string; office: string; temperament: string };

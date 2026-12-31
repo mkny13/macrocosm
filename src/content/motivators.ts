@@ -1,4 +1,4 @@
-import type { Motivator } from '../engine/types.ts';
+import type { Motivator } from './schema.ts';
 
 export const NON_THREATENING_MOTIVATORS = ['duty', 'kin', 'faith', 'craft', 'recognition'] as const;
 

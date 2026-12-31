@@ -1,4 +1,4 @@
-import { LEGACY_RIVAL_ID } from '../content/index.ts';
+import { LEGACY_RIVAL_ID, motivatorSchema } from '../content/index.ts';
 import { clanStreamSeed, initClans } from './clans.ts';
 import { bandOf, NEAR_FIELDS_CAP, sight } from './observation.ts';
 import { Rng } from './rng.ts';
@@ -10,17 +10,7 @@ export const SAVE_VERSION = 3 as const;
 
 export type SaveMigration = (raw: unknown) => unknown;
 
-const VALID_MOTIVATORS = new Set<string>([
-  'duty',
-  'kin',
-  'faith',
-  'craft',
-  'recognition',
-  'glory',
-  'wealth',
-  'power',
-  'tradition',
-]);
+const VALID_MOTIVATORS = new Set<string>(motivatorSchema.options);
 
 const FALLBACK_TALENTS: Record<Office, Office> = {
   elder: 'warleader',

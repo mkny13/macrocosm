@@ -1,10 +1,13 @@
 import type {
   IntentId,
+  MemoryKind,
+  Motivator,
   OptionDef,
   PlaceDef,
   PlaceKind,
   PlaceTraits,
   PracticeKey,
+  Quirk,
   SetPieceDef,
   SetPieceOptionDef,
   SetPieceStepDef,
@@ -12,10 +15,13 @@ import type {
 
 export type {
   IntentId,
+  MemoryKind,
+  Motivator,
   OptionDef,
   PlaceDef,
   PlaceKind,
   PlaceTraits,
+  Quirk,
   SetPieceDef,
   SetPieceOptionDef,
   SetPieceStepDef,
@@ -79,31 +85,6 @@ export type ChiefdomOffice = 'steward' | 'priest' | 'envoy' | 'champion';
 
 /** Offices a character can hold in the tribal or chiefdom era. */
 export type Office = TribalOffice | ChiefdomOffice;
-
-/** Hidden motivator driving how an advisor acts, what tempts them, and their loyalties. */
-export type Motivator =
-  | 'duty'
-  | 'kin'
-  | 'faith'
-  | 'craft'
-  | 'recognition'
-  | 'glory'
-  | 'wealth'
-  | 'power'
-  | 'tradition';
-
-/** Quirks that color how advisors behave, speak, and react to ruler actions. */
-export type Quirk = 'proud' | 'cautious' | 'pious' | 'greedy' | 'vengeful' | 'soft-hearted';
-
-/** Kinds of memorable debts and grudges an advisor can form. */
-export type MemoryKind =
-  | 'rebuked'
-  | 'praised'
-  | 'rewarded'
-  | 'passed_over'
-  | 'credit_taken'
-  | 'betrayed'
-  | 'promised';
 
 export interface Memory {
   id: string;

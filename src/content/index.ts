@@ -162,6 +162,7 @@ export { LEGACY_RIVAL_ID } from './legacy-clans.ts';
 export * from './memories.ts';
 export * from './motivators.ts';
 export * from './quirks.ts';
+export { motivatorSchema } from './schema.ts';
 export * from './succession.ts';
 export { VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voices.ts';
 
@@ -327,6 +328,8 @@ export type {
   IntroContentDef,
   IntroSlideBeat,
   JourneyContent,
+  MemoryKind,
+  Motivator,
   OptionDef,
   PlaceDef,
   PlaceKind,
@@ -335,6 +338,7 @@ export type {
   PolityConfig,
   PolityDef,
   PracticeKey,
+  Quirk,
   RouteDef,
   SeasonalModifiers,
   SetPieceDef,

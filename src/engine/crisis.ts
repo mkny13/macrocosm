@@ -1,5 +1,6 @@
-import { addMemory, CRISIS_LINES, createMemory, getMotivator } from '../content/index.ts';
+import { CRISIS_LINES, getMotivator } from '../content/index.ts';
 import { byId, hasOffice, living } from './characters.ts';
+import { addMemory, createMemory } from './debts.ts';
 import { removeCharacter } from './lifecycle.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';

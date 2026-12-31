@@ -2,10 +2,13 @@ import { z } from 'zod';
 import {
   effectsSchema,
   intentIdSchema,
+  memoryKindSchema,
+  motivatorSchema,
   optionSchema,
   placeDefSchema,
   placeKindSchema,
   placeTraitsSchema,
+  quirkSchema,
 } from '../content/schema.ts';
 
 const eraSchema = z.enum(['tribal', 'chiefdom']);
@@ -27,18 +30,6 @@ const hereditarySchema = z
     claimantSupport: z.number().int(),
   })
   .strict();
-const motivatorSchema = z.enum([
-  'duty',
-  'kin',
-  'faith',
-  'craft',
-  'recognition',
-  'glory',
-  'wealth',
-  'power',
-  'tradition',
-]);
-const quirkSchema = z.enum(['proud', 'cautious', 'pious', 'greedy', 'vengeful', 'soft-hearted']);
 const outcomeSchema = z.enum(['success', 'partial', 'failure']);
 const logKindSchema = z.enum([
   'report',
@@ -71,15 +62,7 @@ export const perceivedTraitsSchema = z.object({
 
 const memorySchema = z.object({
   id: z.string(),
-  kind: z.enum([
-    'rebuked',
-    'praised',
-    'rewarded',
-    'passed_over',
-    'credit_taken',
-    'betrayed',
-    'promised',
-  ]),
+  kind: memoryKindSchema,
   targetId: z.string().optional(),
   summary: z.string(),
   turn: z.number().int(),
