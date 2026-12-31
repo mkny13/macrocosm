@@ -499,6 +499,152 @@ export type Apply = (a: Action) => { ok: true; state: GameState } | { ok: false 
 
 let seq = 0;
 
+interface OrderInput {
+  instanceId: string;
+  instructions: string;
+  objection: string;
+  optionId: string;
+  scoutPlaceId: string;
+  intent: IntentId | undefined;
+}
+
+interface OrderMatter {
+  pending: GameState['pending'][number] | undefined;
+  brief: ReturnType<typeof getBriefing> | undefined;
+  title: string;
+}
+
+interface OrderContext {
+  c: Character;
+  s: GameState;
+  input: OrderInput;
+  matter: OrderMatter;
+  apply: Apply;
+  onEvent: (text: string) => void;
+  book?: FreeOrderBook;
+  sameMatter: (o: FreeOrder) => boolean;
+  newId: () => string;
+}
+
+function readOrderInput(input: Record<string, unknown>, book?: FreeOrderBook): OrderInput {
+  const instanceId = input.matter_id ? String(input.matter_id) : '';
+  const instructions = String(input.instructions ?? '')
+    .trim()
+    .slice(0, 240);
+  const objection = String(input.objection ?? '')
+    .trim()
+    .slice(0, 240);
+  const optionId = String(input.option_id ?? '');
+  const scoutPlaceId = String(input.scout_place_id ?? '');
+  const rawIntent = input.intent;
+  let intent: IntentId | undefined;
+  if (rawIntent !== undefined && rawIntent !== '') {
+    if (!isIntentId(rawIntent)) {
+      throw new Error(`Unknown intent: ${String(rawIntent)}`);
+    }
+    intent = rawIntent;
+  }
+  if (instructions && !book) throw new Error('Only the matters at hand can be ordered here.');
+  return { instanceId, instructions, objection, optionId, scoutPlaceId, intent };
+}
+
+function resolveOrderMatter(s: GameState, orderInput: OrderInput): OrderMatter {
+  const p = orderInput.instanceId
+    ? s.pending.find((x) => x.instanceId === orderInput.instanceId && !x.candidates)
+    : undefined;
+  if (orderInput.instanceId && !p) throw new Error('No such matter is at hand.');
+  // Checked before the own-way branch, so a scouting matter settled in the chief's own words
+  // keeps its place too.
+  if (
+    orderInput.scoutPlaceId &&
+    !generateScoutOptions(s).some((o) => o.id === `scout:${orderInput.scoutPlaceId}`)
+  )
+    throw new Error('No scouting party can reach that place from here this season.');
+  const brief = p && !p.threadId ? getBriefing(p.briefingId) : undefined;
+  const thread = p?.threadId ? s.threads?.find((t) => t.id === p.threadId) : undefined;
+  const title = brief ? fill(brief.title, s) : (thread?.title ?? '');
+  if (p?.threadId && orderInput.optionId)
+    throw new Error('This old lead has no known ways; say how it is to be settled.');
+  return { pending: p, brief, title };
+}
+
+function makeFreeOrder(ctx: OrderContext, extra: Partial<FreeOrder>): FreeOrder {
+  const { c, s, input, newId } = ctx;
+  return {
+    id: newId(),
+    turn: s.turn,
+    advisorId: c.id,
+    instructions: input.instructions,
+    ...(input.objection ? { objection: input.objection } : {}),
+    ...(input.scoutPlaceId ? { scoutPlaceId: input.scoutPlaceId } : {}),
+    ...(input.intent ? { intent: input.intent } : {}),
+    ...extra,
+  };
+}
+
+function settleOwnWay(ctx: OrderContext): string {
+  const { c, s, input, matter, apply, onEvent, book, sameMatter } = ctx;
+  if (!input.instructions) throw new Error('Say how the matter is to be settled.');
+  if (matter.brief && settledOnlyByOptions(matter.brief))
+    throw new Error(
+      'This matter can only be settled one of the known ways; the advisor should say why.',
+    );
+  if (s.orders.some((o) => o.instanceId === input.instanceId))
+    apply({ type: 'cancelOrder', instanceId: input.instanceId });
+  book?.replace?.(sameMatter);
+  book?.add(makeFreeOrder(ctx, { matterId: input.instanceId, ownCourse: true }));
+  onEvent(
+    `${matter.title}: settled your way, "${input.instructions}". ${c.name} will see to it${input.objection ? ', against their counsel' : ''}. Word of how it went comes at season's end.`,
+  );
+  return "Recorded. The matter will be settled the chief's way this season; how it goes is not yet known.";
+}
+
+function stretchedNote(ctx: OrderContext): string {
+  const { c, s, input, book, sameMatter } = ctx;
+  // The real limit is time: an advisor already bound to other work, or worn out, says so.
+  const bound =
+    (book?.list() ?? []).some(
+      (o) => o.turn === s.turn && !o.judged && o.advisorId === c.id && !sameMatter(o),
+    ) ||
+    s.orders.some((o) => o.delegateId === c.id && o.instanceId !== input.instanceId) ||
+    (s.ventures ?? []).some((v) => v.status === 'active' && v.holderId === c.id);
+  if (!bound && !c.burnout && c.fatigue <= 50) return '';
+  return ` But ${c.name} is ${bound ? 'already bound to other work this season' : 'worn thin'}: say what this costs (the other task waits, or both are done worse), in their voice. Stretched this way, it is likelier to go badly.`;
+}
+
+function applyKnownOption(ctx: OrderContext): { optionLabel: string; part: string } {
+  const { c, input, matter, apply, onEvent, book, sameMatter } = ctx;
+  const p = matter.pending!;
+  const brief = matter.brief!;
+  const res = apply({
+    type: 'order',
+    order: {
+      instanceId: input.instanceId,
+      optionId: input.optionId,
+      delegateId: c.id,
+      ...(input.intent ? { intent: input.intent } : {}),
+    },
+  });
+  if (!res.ok) throw new Error('That is not one of the ways this matter can be handled.');
+  // A known way now stands, so any earlier own-way settling of this matter is dropped.
+  book?.replace?.(sameMatter);
+  const opt = (p.options ?? brief.options).find((o) => o.id === input.optionId);
+  const optionLabel = opt ? fill(opt.label, res.state) : input.optionId;
+  onEvent(`Order given on ${matter.title}: "${optionLabel}". ${c.name} will see to it.`);
+  return { optionLabel, part: `The order stands: ${optionLabel.replace(/[.!?]+$/, '')}.` };
+}
+
+function addFreeOrder(ctx: OrderContext, optionLabel: string): string {
+  const { c, input, onEvent, book } = ctx;
+  book?.add(
+    makeFreeOrder(ctx, input.instanceId ? { matterId: input.instanceId, optionLabel } : {}),
+  );
+  onEvent(
+    `${c.name} takes your order: "${input.instructions}"${input.objection ? ' (against their counsel)' : ''}. Word of how it went comes at season's end.`,
+  );
+  return "The order in the chief's words is noted; it is carried out this season.";
+}
+
 /** The levers the actors may pull. Each one is checked by the engine or the order book. */
 export function audienceTools(
   present: Character | Character[],
@@ -560,126 +706,52 @@ export function audienceTools(
         },
         required: ['advisor_id'],
       },
-      execute: (input) => {
-        const c = who(input);
+      execute: (rawInput) => {
+        const c = who(rawInput);
         const s = getState();
-        const instanceId = input.matter_id ? String(input.matter_id) : '';
-        const instructions = String(input.instructions ?? '')
-          .trim()
-          .slice(0, 240);
-        const objection = String(input.objection ?? '')
-          .trim()
-          .slice(0, 240);
-        const optionId = String(input.option_id ?? '');
-        const rawIntent = input.intent;
-        let intent: IntentId | undefined;
-        if (rawIntent !== undefined && rawIntent !== '') {
-          if (!isIntentId(rawIntent)) {
-            throw new Error(`Unknown intent: ${String(rawIntent)}`);
-          }
-          intent = rawIntent;
-        }
-        if (instructions && !book) throw new Error('Only the matters at hand can be ordered here.');
+        const input = readOrderInput(rawInput, book);
         const sameMatter = (o: FreeOrder) =>
-          !!instanceId && o.turn === s.turn && o.matterId === instanceId && !o.judged;
+          !!input.instanceId && o.turn === s.turn && o.matterId === input.instanceId && !o.judged;
         const freeCount = (book?.list() ?? []).filter(
           (o) => o.turn === s.turn && !o.judged && !sameMatter(o) && countsAgainstCap(o),
         ).length;
-        const p = instanceId
-          ? s.pending.find((x) => x.instanceId === instanceId && !x.candidates)
-          : undefined;
-        if (instanceId && !p) throw new Error('No such matter is at hand.');
-        // Checked before the own-way branch, so a scouting matter settled in the chief's own words
-        // keeps its place too.
-        const scoutPlaceId = String(input.scout_place_id ?? '');
-        if (scoutPlaceId && !generateScoutOptions(s).some((o) => o.id === `scout:${scoutPlaceId}`))
-          throw new Error('No scouting party can reach that place from here this season.');
-        const brief = p && !p.threadId ? getBriefing(p.briefingId) : undefined;
-        const thread = p?.threadId ? s.threads?.find((t) => t.id === p.threadId) : undefined;
-        const title = brief ? fill(brief.title, s) : (thread?.title ?? '');
-        if (p?.threadId && optionId)
-          throw new Error('This old lead has no known ways; say how it is to be settled.');
-        const newId = () => `fo${s.turn}-${++seq}-${c.id}`;
+        const matter = resolveOrderMatter(s, input);
+        const ctx: OrderContext = {
+          c,
+          s,
+          input,
+          matter,
+          apply,
+          onEvent,
+          book,
+          sameMatter,
+          newId: () => `fo${s.turn}-${++seq}-${c.id}`,
+        };
 
         // The chief's own way of settling a matter, in place of its options.
-        if (p && !optionId) {
-          if (!instructions) throw new Error('Say how the matter is to be settled.');
-          if (brief && settledOnlyByOptions(brief))
-            throw new Error(
-              'This matter can only be settled one of the known ways; the advisor should say why.',
-            );
-          if (s.orders.some((o) => o.instanceId === instanceId))
-            apply({ type: 'cancelOrder', instanceId });
-          book?.replace?.(sameMatter);
-          book?.add({
-            id: newId(),
-            turn: s.turn,
-            advisorId: c.id,
-            matterId: instanceId,
-            ownCourse: true,
-            instructions,
-            ...(objection ? { objection } : {}),
-            ...(scoutPlaceId ? { scoutPlaceId } : {}),
-            ...(intent ? { intent } : {}),
-          });
-          onEvent(
-            `${title}: settled your way, "${instructions}". ${c.name} will see to it${objection ? ', against their counsel' : ''}. Word of how it went comes at season's end.`,
-          );
-          return "Recorded. The matter will be settled the chief's way this season; how it goes is not yet known.";
-        }
+        if (matter.pending && !input.optionId) return settleOwnWay(ctx);
 
-        const overCap = !!instructions && freeCount >= FREE_ORDERS_PER_SEASON;
-        if (overCap && !instanceId)
+        const overCap = !!input.instructions && freeCount >= FREE_ORDERS_PER_SEASON;
+        if (overCap && !input.instanceId)
           throw new Error(
             'Too much has been asked at once this season. The advisor asks which of these matters most.',
           );
-        // The real limit is time: an advisor already bound to other work, or worn out, says so.
-        const bound =
-          (book?.list() ?? []).some(
-            (o) => o.turn === s.turn && !o.judged && o.advisorId === c.id && !sameMatter(o),
-          ) ||
-          s.orders.some((o) => o.delegateId === c.id && o.instanceId !== instanceId) ||
-          (s.ventures ?? []).some((v) => v.status === 'active' && v.holderId === c.id);
-        const stretched =
-          bound || c.burnout || c.fatigue > 50
-            ? ` But ${c.name} is ${bound ? 'already bound to other work this season' : 'worn thin'}: say what this costs (the other task waits, or both are done worse), in their voice. Stretched this way, it is likelier to go badly.`
-            : '';
+        const stretched = stretchedNote(ctx);
         let optionLabel = '';
         const parts: string[] = [];
-        if (p && brief) {
-          const res = apply({
-            type: 'order',
-            order: { instanceId, optionId, delegateId: c.id, ...(intent ? { intent } : {}) },
-          });
-          if (!res.ok) throw new Error('That is not one of the ways this matter can be handled.');
-          // A known way now stands, so any earlier own-way settling of this matter is dropped.
-          book?.replace?.(sameMatter);
-          const opt = (p.options ?? brief.options).find((o) => o.id === optionId);
-          optionLabel = opt ? fill(opt.label, res.state) : optionId;
-          onEvent(`Order given on ${title}: "${optionLabel}". ${c.name} will see to it.`);
-          parts.push(`The order stands: ${optionLabel.replace(/[.!?]+$/, '')}.`);
-        } else if (!instructions) {
+        if (matter.pending && matter.brief) {
+          const applied = applyKnownOption(ctx);
+          optionLabel = applied.optionLabel;
+          parts.push(applied.part);
+        } else if (!input.instructions) {
           throw new Error('Say what is to be done.');
         }
-        if (instructions && overCap) {
+        if (input.instructions && overCap) {
           parts.push(
             'But nothing more can be added to it this season; the advisor asks which matters most. The way chosen stands.',
           );
-        } else if (instructions) {
-          book?.add({
-            id: newId(),
-            turn: s.turn,
-            advisorId: c.id,
-            ...(instanceId ? { matterId: instanceId, optionLabel } : {}),
-            instructions,
-            ...(objection ? { objection } : {}),
-            ...(scoutPlaceId ? { scoutPlaceId } : {}),
-            ...(intent ? { intent } : {}),
-          });
-          onEvent(
-            `${c.name} takes your order: "${instructions}"${objection ? ' (against their counsel)' : ''}. Word of how it went comes at season's end.`,
-          );
-          parts.push("The order in the chief's words is noted; it is carried out this season.");
+        } else if (input.instructions) {
+          parts.push(addFreeOrder(ctx, optionLabel));
         }
         return `Recorded. ${parts.join(' ')}${stretched}`;
       },
