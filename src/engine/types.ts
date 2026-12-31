@@ -69,6 +69,10 @@ export interface Settlement {
   believed?: SettlementBelieved;
   /** True when a bad-harvest event has blighted the coming harvest. */
   badHarvest?: boolean;
+  /** Turn each lasting build kind was last vetoed by the Council of Elders (#567). */
+  vetoedBuilds?: Partial<Record<BuildKind, number>>;
+  /** Turn abandoning the settlement was last vetoed by the Council of Elders (#567). */
+  vetoedAbandonTurn?: number;
 }
 
 /** Political system chosen at settling (#402). Absent in tribal and old saves. */

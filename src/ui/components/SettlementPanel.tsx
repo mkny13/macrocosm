@@ -32,7 +32,9 @@ export interface SettlementView {
     beats: number;
     foodCost: number;
     affordable: boolean;
+    vetoed: boolean;
   }[];
+  abandonVetoed: boolean;
   journey: {
     regentName: string;
     targetName: string;
@@ -93,6 +95,7 @@ export function settlementView(state: GameState): SettlementView | null {
       builds: [],
       completed: [],
       availableBuilds: [],
+      abandonVetoed: false,
       journey,
       journeyTargets: [],
       canEmbark: false,
@@ -128,6 +131,7 @@ export function settlementView(state: GameState): SettlementView | null {
     beats: def.beats,
     foodCost: def.foodCost,
     affordable: state.believed.food >= def.foodCost,
+    vetoed: s.vetoedBuilds?.[def.kind] === state.turn,
   }));
 
   const journeyTargets: SettlementView['journeyTargets'] = [];
@@ -159,6 +163,7 @@ export function settlementView(state: GameState): SettlementView | null {
     builds,
     completed,
     availableBuilds,
+    abandonVetoed: s.vetoedAbandonTurn === state.turn,
     journey,
     journeyTargets,
     canEmbark:
@@ -276,7 +281,7 @@ export function SettlementPanel({
                     key={b.kind}
                     type="button"
                     className="ghost small"
-                    disabled={!b.affordable}
+                    disabled={!b.affordable || b.vetoed}
                     title={b.description}
                     onClick={() =>
                       dispatch({
@@ -290,6 +295,16 @@ export function SettlementPanel({
                   </button>
                 ))}
               </div>
+              {view.availableBuilds.some((b) => b.vetoed) && (
+                <p className="muted small">
+                  The Council of Elders vetoed{' '}
+                  {view.availableBuilds
+                    .filter((b) => b.vetoed)
+                    .map((b) => b.name.toLowerCase())
+                    .join(', ')}{' '}
+                  this turn — try again next turn.
+                </p>
+              )}
             </div>
           )}
 
@@ -386,10 +401,21 @@ export function SettlementPanel({
           )}
 
           <div className="settlement-abandon-row">
-            <button type="button" className="ghost small" onClick={() => setConfirmAbandon(true)}>
+            <button
+              type="button"
+              className="ghost small"
+              disabled={view.abandonVetoed}
+              onClick={() => setConfirmAbandon(true)}
+            >
               Abandon settlement
             </button>
           </div>
+          {view.abandonVetoed && (
+            <p className="muted small">
+              The Council of Elders vetoed abandoning the settlement this turn — try again next
+              turn.
+            </p>
+          )}
         </div>
       )}
 

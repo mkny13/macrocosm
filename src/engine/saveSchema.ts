@@ -503,6 +503,14 @@ export const gameStateSchema = z.object({
         })
         .optional(),
       badHarvest: z.boolean().optional(),
+      vetoedBuilds: z
+        .object({
+          granary: z.number().int().optional(),
+          shrine: z.number().int().optional(),
+          wall: z.number().int().optional(),
+        })
+        .optional(),
+      vetoedAbandonTurn: z.number().int().optional(),
     })
     .optional(),
   tribeName: z.string(),

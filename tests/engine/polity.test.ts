@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHIEFDOM_OFFICES,
+  gameStateSchema,
   hashState,
   newGame,
   openSettlingMatter,
@@ -94,6 +95,105 @@ describe('first political systems and chiefdom offices (#402)', () => {
       }
     }
     expect(vetoed).toBe(true);
+  });
+
+  it('elders veto on orderBuild blocks same-kind repeat in same turn, allows other kinds, and resets next turn', () => {
+    let vetoedState: GameState | undefined;
+    let stewardId = '';
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = settledWith(seed, 'elders');
+      for (const c of s.characters) c.traits.loyalty = 20;
+      s.resources.food = 200;
+      s.believed.food = 200;
+      const steward = s.characters.find((c) => c.alive && c.office === 'steward')!;
+      const next = reduce(s, { type: 'orderBuild', kind: 'granary', delegateId: steward.id });
+      if (
+        next.settlement!.builds.length === 0 &&
+        next.log.some((e) => /vetoes raising/i.test(e.text))
+      ) {
+        vetoedState = next;
+        stewardId = steward.id;
+        break;
+      }
+    }
+    expect(vetoedState).toBeDefined();
+
+    // Repeating the same build in the same turn returns exact state unchanged and draws no RNG.
+    const repeat = reduce(vetoedState!, {
+      type: 'orderBuild',
+      kind: 'granary',
+      delegateId: stewardId,
+    });
+    expect(repeat).toBe(vetoedState);
+    expect(hashState(repeat)).toBe(hashState(vetoedState!));
+    expect(repeat.rng).toEqual(vetoedState!.rng);
+
+    // Ordering a different BuildKind in the same turn is not blocked by the granary veto.
+    const otherKind = reduce(vetoedState!, {
+      type: 'orderBuild',
+      kind: 'shrine',
+      delegateId: stewardId,
+    });
+    expect(otherKind).not.toBe(vetoedState);
+    expect(otherKind.rng).not.toEqual(vetoedState!.rng);
+
+    // Advancing a turn via endSeason allows retrying the vetoed BuildKind.
+    const nextTurn = reduce(vetoedState!, { type: 'endSeason' });
+    expect(nextTurn.turn).toBe(vetoedState!.turn + 1);
+    for (const c of nextTurn.characters) c.traits.loyalty = 80;
+    nextTurn.resources.food = 200;
+    nextTurn.believed.food = 200;
+    const retried = reduce(nextTurn, {
+      type: 'orderBuild',
+      kind: 'granary',
+      delegateId: stewardId,
+    });
+    expect(retried).not.toBe(nextTurn);
+    expect(retried.settlement!.builds.some((b) => b.kind === 'granary')).toBe(true);
+  });
+
+  it('elders veto on abandonSettlement blocks same-turn repeat and resets next turn', () => {
+    let vetoedState: GameState | undefined;
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = settledWith(seed, 'elders');
+      for (const c of s.characters) c.traits.loyalty = 20;
+      const next = reduce(s, { type: 'abandonSettlement' });
+      if (next.settlement && next.log.some((e) => /vetoes abandoning/i.test(e.text))) {
+        vetoedState = next;
+        break;
+      }
+    }
+    expect(vetoedState).toBeDefined();
+
+    // Repeating abandonSettlement in the same turn returns exact state unchanged and draws no RNG.
+    const repeat = reduce(vetoedState!, { type: 'abandonSettlement' });
+    expect(repeat).toBe(vetoedState);
+    expect(hashState(repeat)).toBe(hashState(vetoedState!));
+    expect(repeat.rng).toEqual(vetoedState!.rng);
+
+    // Advancing a turn via endSeason allows retrying abandonSettlement.
+    const nextTurn = reduce(vetoedState!, { type: 'endSeason' });
+    expect(nextTurn.turn).toBe(vetoedState!.turn + 1);
+    for (const c of nextTurn.characters) c.traits.loyalty = 80;
+    const retried = reduce(nextTurn, { type: 'abandonSettlement' });
+    expect(retried).not.toBe(nextTurn);
+    expect(retried.settlement).toBeUndefined();
+    expect(retried.era).toBe('tribal');
+  });
+
+  it('parses old saves missing vetoedBuilds and vetoedAbandonTurn via gameStateSchema', () => {
+    const s = newGame(7, { start: 'settling' });
+    const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    const settlement = raw.settlement as Record<string, unknown>;
+    delete settlement.vetoedBuilds;
+    delete settlement.vetoedAbandonTurn;
+
+    const parsed = gameStateSchema.safeParse(raw);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.settlement?.vetoedBuilds).toBeUndefined();
+      expect(parsed.data.settlement?.vetoedAbandonTurn).toBeUndefined();
+    }
   });
 
   it('hereditary threat hook: an heir appears and a rival claimant gains support over time', () => {
