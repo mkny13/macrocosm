@@ -37,15 +37,6 @@ export interface LanguageProvider {
   interpret(req: InterpretRequest): Promise<InterpretResult>;
 }
 
-/** The default: no model. The game uses its own templates and multiple choice. */
-export const noModel: LanguageProvider = {
-  id: 'none',
-  label: 'No language model (offline)',
-  available: async () => true,
-  voice: async (req) => req.facts,
-  interpret: async () => ({ kind: 'none' }),
-};
-
 /** The `recall` tool offered to the talk and the judge (see src/engine/memory.ts). */
 export const RECALL_TOOL = {
   name: 'recall',

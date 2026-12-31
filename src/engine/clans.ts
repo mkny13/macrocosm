@@ -467,13 +467,6 @@ export function recordClanMemory(
   t.feeling = clamp(t.feeling + move, CLAN_FEELING_MIN, CLAN_FEELING_MAX);
 }
 
-/** Ids of clans truly at a place, sorted. Engine-side only: the player learns this by report. */
-export function clansAt(state: GameState, placeId: string): string[] {
-  return Object.keys(state.clans.truth)
-    .filter((id) => state.clans.truth[id]?.placeId === placeId)
-    .sort();
-}
-
 /** The stream for who-saw-what reports in one season; apart from `moveClans` and `state.rng`. */
 export function clanReportRng(seed: number, turn: number): Rng {
   return Rng.fromSeed((clanStreamSeed(seed) ^ 0x72657074 ^ Math.imul(turn + 1, 0x85ebca6b)) | 0);

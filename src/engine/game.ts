@@ -111,7 +111,6 @@ export const BACKSTORY_FLAGS = [
   'elder_owed_a_debt',
   'elder_resented_predecessor',
 ] as const;
-export type BackstoryFlag = (typeof BACKSTORY_FLAGS)[number];
 
 export const TEMPERAMENTS: readonly Temperament[] = ['gentle', 'steady', 'relentless', 'chaos'];
 

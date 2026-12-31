@@ -163,7 +163,7 @@ export * from './memories.ts';
 export * from './motivators.ts';
 export * from './quirks.ts';
 export * from './succession.ts';
-export { VOICE_OF_FACTION, VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voices.ts';
+export { VOICE_TAG_PRODUCERS, VOICE_TAGS, VOICES } from './voices.ts';
 
 const briefingIndex = new Map(BRIEFINGS.map((b) => [b.id, b]));
 const techIndex = new Map(TECHS.map((t) => [t.id, t]));
@@ -192,7 +192,6 @@ for (const r of GROWTH_RULES) {
   if (!techIndex.has(r.tech)) throw new Error(`Growth rule names unknown tech ${r.tech}`);
 }
 const placeIndex = new Map(PLACES.map((p) => [p.id, p]));
-const routeIndex = new Map(ROUTES.map((r) => [r.id, r]));
 const environmentEventIndex = new Map(ENVIRONMENT_EVENTS.map((e) => [e.id, e]));
 const standingDirectiveIndex = new Map(STANDING_DIRECTIVES.map((s) => [s.id, s]));
 const setPieceIndex = new Map(SET_PIECES.map((s) => [s.id, s]));
@@ -245,12 +244,6 @@ export function getPlace(id: string): PlaceDef {
   const p = placeIndex.get(id);
   if (!p) throw new Error(`Unknown place ${id}`);
   return p;
-}
-
-export function getRoute(id: string): RouteDef {
-  const r = routeIndex.get(id);
-  if (!r) throw new Error(`Unknown route ${id}`);
-  return r;
 }
 
 export function getEnvironmentEvent(id: string): EnvironmentEventDef {

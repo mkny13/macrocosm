@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { VOICE_OF_FACTION, VOICES } from '../../src/content/index.ts';
-import { CLAN_FACTIONS, newGame, reduce, upgradeSave } from '../../src/engine/index.ts';
+import { VOICES } from '../../src/content/index.ts';
+import { newGame, reduce, upgradeSave } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
 import type { ClanMemoryKind, GameState } from '../../src/engine/types.ts';
 import { cohesionTerm, MOOD_MAX, pressureOn, voicesStep } from '../../src/engine/voices.ts';
@@ -101,11 +101,6 @@ describe('voices of the people', () => {
     expect(cohesionTerm(g.voices)).toBe(-2);
     for (const v of Object.values(g.voices)) v.trueMood = 1;
     expect(cohesionTerm(g.voices)).toBe(0);
-  });
-
-  it('maps every faction backer onto a voice', () => {
-    for (const f of CLAN_FACTIONS)
-      expect(VOICES.map((v) => v.id)).toContain(VOICE_OF_FACTION[f.id]);
   });
 
   it('an old save without voices loads with default voices and plays', () => {

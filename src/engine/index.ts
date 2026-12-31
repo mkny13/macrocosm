@@ -57,7 +57,6 @@ export {
   clanReportRng,
   clanSeasonRng,
   clanStreamSeed,
-  clansAt,
   DOCTRINE_WEIGHTS,
   doctrineScalePct,
   fittingClans,
@@ -111,7 +110,7 @@ export {
   isCoupLoss,
 } from './crisis.ts';
 export { adoptCustom, applyCustomsUpkeep, canAdoptCustom, revokeCustom } from './customs.ts';
-export { describeMemories, describeQuirks, dossierOf } from './dossier.ts';
+export { dossierOf } from './dossier.ts';
 export {
   matchesEnvironmentCondition,
   resolveEnvironment,
@@ -119,7 +118,6 @@ export {
 export {
   ATTENTION_PER_SEASON,
   BACKSTORY_FLAGS,
-  type BackstoryFlag,
   BEATS,
   BRIEFINGS_PER_SEASON,
   beatName,

@@ -12,7 +12,6 @@ import {
   CLAN_SIZE_MIN,
   clanFeelingWords,
   clanName,
-  clansAt,
   fill,
   HOSTILE_FEELING,
   hashState,
@@ -237,7 +236,7 @@ describe('clan helpers', () => {
     expect(s.clans.truth['clan-1']).toEqual(before);
   });
 
-  it('words, memories and clansAt', () => {
+  it('words and memories', () => {
     const s = newGame(2, { clanCount: 2 });
     expect(clanFeelingWords(-90)).toBe('hostile');
     expect(clanFeelingWords(100)).toBe('devoted');
@@ -248,8 +247,6 @@ describe('clan helpers', () => {
     recordClanMemory(s, id, 'gift', 'a gift of salt', 5);
     expect(t.memories).toHaveLength(1);
     expect(t.feeling).toBe(Math.min(100, before + 5));
-    expect(clansAt(s, t.placeId)).toContain(id);
-    expect(clansAt(s, 'nowhere')).toEqual([]);
   });
   it('initClans is a pure function of its rng', () => {
     expect(initClans(Rng.fromSeed(3), 'random')).toEqual(initClans(Rng.fromSeed(3), 'random'));
