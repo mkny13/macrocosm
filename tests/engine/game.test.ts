@@ -345,21 +345,34 @@ describe('the fog of court', () => {
     expect(scoutOptions.map((option) => option.id)).toContain(resolution.executedOptionId);
   });
 
+  let cachedRandomResolutions: readonly (readonly GameState['resolutions'][number][])[] | null =
+    null;
+  function randomBotResolutions() {
+    if (!cachedRandomResolutions) {
+      cachedRandomResolutions = Array.from({ length: 40 }, (_, i) => {
+        const seed = i + 1;
+        return playGame(newGame(seed), randomBot, seed).state.resolutions;
+      });
+    }
+    return cachedRandomResolutions;
+  }
+
   it('lies only about bad outcomes, and always claim success', () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const { state } = playGame(newGame(seed), randomBot, seed);
-      for (const r of state.resolutions.filter((x) => x.lied && !x.instanceId.startsWith('raid'))) {
+    let liedSeen = 0;
+    for (const resolutions of randomBotResolutions()) {
+      for (const r of resolutions.filter((x) => x.lied && !x.instanceId.startsWith('raid'))) {
+        liedSeen++;
         expect(r.outcome).not.toBe('success');
         expect(r.reportedOutcome).toBe('success');
       }
     }
+    expect(liedSeen).toBeGreaterThan(0);
   });
 
   it('a misunderstood order executes a different option than ordered', () => {
     let seen = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      const { state } = playGame(newGame(seed), randomBot, seed);
-      for (const r of state.resolutions.filter((x) => x.misunderstood)) {
+    for (const resolutions of randomBotResolutions()) {
+      for (const r of resolutions.filter((x) => x.misunderstood)) {
         seen++;
         expect(r.executedOptionId).not.toBe(r.orderedOptionId);
         const b = getBriefing(r.briefingId);
@@ -375,10 +388,9 @@ describe('the fog of court', () => {
   it('the winter census reconciles belief with truth', () => {
     let s = newGame(11);
     for (let i = 0; i < 4 && s.status.kind === 'playing'; i++) s = reduce(s, { type: 'endSeason' });
-    if (s.status.kind === 'playing') {
-      // Census ran at the end of turn 3; nothing has happened since except new briefings.
-      expect(s.believed).toEqual(s.resources);
-    }
+    expect(s.status.kind).toBe('playing');
+    // Census ran at the end of turn 3; nothing has happened since except new briefings.
+    expect(s.believed).toEqual(s.resources);
   });
 });
 
