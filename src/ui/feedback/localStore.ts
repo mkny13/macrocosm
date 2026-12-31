@@ -96,14 +96,16 @@ export function indexedDbStore(
   };
   const tx = async (mode: IDBTransactionMode) => {
     let db: IDBDatabase | undefined;
+    let attempt: Promise<IDBDatabase> | undefined;
     try {
-      db = await open();
+      attempt = open();
+      db = await attempt;
       return db.transaction(STORE, mode).objectStore(STORE);
     } catch {
       try {
         db?.close();
       } catch {}
-      opened = null;
+      if (attempt !== undefined && opened === attempt) opened = null;
       return (await open()).transaction(STORE, mode).objectStore(STORE);
     }
   };

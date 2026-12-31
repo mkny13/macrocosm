@@ -158,4 +158,28 @@ describe('indexedDbStore connection lifecycle', () => {
     await store.all();
     expect(opens).toBe(2);
   });
+
+  it('reuses the replacement connection when concurrent operations fail on the same cached connection', async () => {
+    const db1 = makeFakeDb({ throwOnTransaction: true });
+    const db2 = makeFakeDb();
+    let opens = 0;
+
+    const factory = makeFakeFactory((req, index) => {
+      opens = index;
+      req.result = index === 1 ? db1 : db2;
+      queueMicrotask(() => req.onsuccess?.());
+    });
+
+    const store = indexedDbStore(factory)!;
+    const [notes1, notes2] = await Promise.all([store.all(), store.all()]);
+
+    expect(notes1).toEqual([]);
+    expect(notes2).toEqual([]);
+    expect(opens).toBe(2);
+    expect(db2.close).not.toHaveBeenCalled();
+
+    // Subsequent operation reuses db2 without opening a third connection.
+    expect(await store.all()).toEqual([]);
+    expect(opens).toBe(2);
+  });
 });
