@@ -1,14 +1,29 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 const script = resolve(__dirname, '../../scripts/check-test-edits.sh');
 // Built at runtime so this file has no literal skip/only/todo call for the script to flag.
 const SKIP_CALL = ['it', 'skip'].join('.') + '(';
 const ONLY_CALL = ['it', 'only'].join('.') + '(';
 const TODO_CALL = ['test', 'todo'].join('.') + '(';
+
+let baseDir = '';
+beforeAll(() => {
+  baseDir = mkdtempSync(join(tmpdir(), 'cte-base-'));
+  git(baseDir, 'init', '-q', '-b', 'main');
+  write(baseDir, 'tests/a.test.ts', "it('a', () => {});\n");
+  write(baseDir, 'tests/__fixtures__/golden.json', '{"a":1}\n');
+  git(baseDir, 'add', '.');
+  git(baseDir, 'commit', '-qm', 'base');
+  git(baseDir, 'checkout', '-qb', 'work');
+});
+
+afterAll(() => {
+  if (baseDir) rmSync(baseDir, { recursive: true, force: true });
+});
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -27,19 +42,14 @@ function write(cwd: string, path: string, body: string) {
   writeFileSync(full, body);
 }
 
-/** Temp repo with a base commit, then `change` applied and committed on top. */
-function repo(change: (cwd: string) => void) {
+/** Temp repo copied from the base repo, with `change` applied and committed on top. */
+function repo(change: (cwd: string) => void, hasNewFiles = false) {
   const cwd = mkdtempSync(join(tmpdir(), 'cte-'));
   dirs.push(cwd);
-  git(cwd, 'init', '-q', '-b', 'main');
-  write(cwd, 'tests/a.test.ts', "it('a', () => {});\n");
-  write(cwd, 'tests/__fixtures__/golden.json', '{"a":1}\n');
-  git(cwd, 'add', '.');
-  git(cwd, 'commit', '-qm', 'base');
-  git(cwd, 'checkout', '-qb', 'work');
+  cpSync(baseDir, cwd, { recursive: true });
   change(cwd);
-  git(cwd, 'add', '-A');
-  git(cwd, 'commit', '-qm', 'change');
+  if (hasNewFiles) git(cwd, 'add', '-A');
+  git(cwd, 'commit', hasNewFiles ? '-qm' : '-qam', 'change');
   return cwd;
 }
 
@@ -77,8 +87,9 @@ describe('check-test-edits.sh', () => {
   );
 
   it('fails when the section is missing entirely, or the body is empty', () => {
-    expect(run(repo(editA), '## What changes\nx\n').code).toBe(1);
-    expect(run(repo(editA), '').code).toBe(1);
+    const cwd = repo(editA);
+    expect(run(cwd, '## What changes\nx\n').code).toBe(1);
+    expect(run(cwd, '').code).toBe(1);
   });
 
   it('fails when a changed file basename is not mentioned', () => {
@@ -108,7 +119,7 @@ describe('check-test-edits.sh', () => {
       const cwd = repo((c) => {
         editA(c);
         write(c, 'tests/b.test.ts', `${call}'b', () => {});\n`);
-      });
+      }, true);
       const r = run(cwd, section('a.test.ts and b.test.ts explained in full'));
       expect(r.code).toBe(1);
       expect(r.out).toContain("Mike's sign-off");
@@ -116,12 +127,12 @@ describe('check-test-edits.sh', () => {
   );
 
   it('fails an added skip in a brand new file with an empty body', () => {
-    const cwd = repo((c) => write(c, 'tests/new.test.ts', `${SKIP_CALL}'n', () => {});\n`));
+    const cwd = repo((c) => write(c, 'tests/new.test.ts', `${SKIP_CALL}'n', () => {});\n`), true);
     expect(run(cwd, '').code).toBe(1);
   });
 
   it('passes when only new test files are added', () => {
-    const cwd = repo((c) => write(c, 'tests/new.test.ts', "it('n', () => {});\n"));
+    const cwd = repo((c) => write(c, 'tests/new.test.ts', "it('n', () => {});\n"), true);
     expect(run(cwd, '').code).toBe(0);
     expect(run(cwd, section('None')).code).toBe(0);
   });
@@ -130,7 +141,9 @@ describe('check-test-edits.sh', () => {
     const r = run(repo(editA));
     expect(r.code).toBe(0);
     expect(r.out).toContain('tests/a.test.ts');
-    const bad = run(repo((c) => write(c, 'tests/b.test.ts', `${SKIP_CALL}'b', () => {});\n`)));
+    const bad = run(
+      repo((c) => write(c, 'tests/b.test.ts', `${SKIP_CALL}'b', () => {});\n`), true),
+    );
     expect(bad.code).toBe(1);
   });
 
