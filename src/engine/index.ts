@@ -135,6 +135,7 @@ export {
   STARTING_OFFICES,
   type StartPoint,
   seasonOf,
+  seasonsOfState,
   TEMPERAMENTS,
   TRIUMPH_GATHERING,
   temperOf,

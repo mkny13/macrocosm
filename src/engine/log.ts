@@ -47,6 +47,13 @@ export function isHarvestBeat(s: CalendarState): boolean {
   return b === null ? seasonOf(s.turn) === 3 : b % 2 === 1;
 }
 
+/** The seasons covered by this turn: one on the road, two per half-year beat when settled. */
+export function seasonsOfState(s: CalendarState): readonly (0 | 1 | 2 | 3)[] {
+  const b = beatsSettled(s);
+  if (b === null) return [seasonOf(s.turn) as 0 | 1 | 2 | 3];
+  return b % 2 === 0 ? [0, 1] : [2, 3];
+}
+
 /** "Sowing of year 5" (settled) or "Spring of year 1" (tribal), for `turn` (default `s.turn`). */
 export function turnLabel(s: CalendarState, turn = s.turn): string {
   const at = turn === s.turn ? s : { ...s, turn };

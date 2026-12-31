@@ -13,7 +13,7 @@ import {
   type ObservedSettlement,
   observe,
   rivalName,
-  seasonOf,
+  seasonsOfState,
 } from '../../engine/index.ts';
 import {
   captionsFor,
@@ -127,7 +127,7 @@ export function Scene({
   const geo = useMemo(() => sceneGeometry(size.width, size.height), [size.width, size.height]);
   const pick = onLook ? setLooking : undefined;
   const b = state.believed;
-  const season = seasonOf(state.turn);
+  const season = seasonsOfState(state)[0]!;
   const council = state.characters.filter((c) => c.alive);
   const rnd = useMemo(() => scatter(state.seed, 80), [state.seed]);
   const seen = useMemo(() => observe(state), [state]);
