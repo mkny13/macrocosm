@@ -1,7 +1,7 @@
 # Game design
 
 _Living document. Describes the rules as built (marked **[built]**) and as planned (**[planned]**).
-Numbers live in code; this explains intent. Tuning changes go in docs/DECISIONS.md._
+Numbers live in code; this explains intent. Tuning changes go in `docs/decisions/`._
 
 ## 1. The season loop [built]
 
@@ -33,8 +33,9 @@ the seed, or uses the one chosen on the new-game slider (`Hidden` by default). T
 stay hidden during play; the temperament and whether it was chosen or drawn appear on the
 game-over screen. See `docs/decisions/2026-12-09-temper-of-fortune.md` and `src/engine/temper.ts`.
 
-**Second opinions [planned, #411].** Moving from nine fixed lines to a table of lines with
-conditions, most specific match wins (after King of Dragon Pass and Valve's dynamic dialog).
+**Second opinions [built, #411].** A table of lines with conditions in `src/content/counsel.ts`
+and `src/engine/opinions.ts`, most specific match wins (after King of Dragon Pass and Valve's
+dynamic dialog).
 
 ### 1.1 Intro & tutorial [built]
 
@@ -120,13 +121,16 @@ grants +2 power. Your impression of their skill follows what you were _told_.
 Each season: loyalty drifts toward `50 + favor/2`; fear and favor decay; power above 20 decays by 1;
 powerful advisors grow more ambitious.
 
-- **Discontent** = `ambition + power/2 − loyalty − fear/2 − favor/4`. Above 30 a plot may begin.
-  Advisors driven by duty or craft never plot coups (their plot count remains 0).
+- **Discontent** = `ambition + power/2 − loyalty − fear/2 − favor/4 + (rulerGrudge − rulerDebt)×2 + quirkModifier` (+15 for a priest under rule by the shrine). Above 30 a plot may begin.
+  Advisors driven by duty, craft, kin, faith, or recognition never plot coups (their plot count
+  remains 0), except a priest under rule by the shrine.
 - **Plots** last 4 seasons before a coup. Discontent falling below 15 may end one.
 - **Whispers:** loyal, honest advisors may warn you of a plot. Ambitious advisors may falsely accuse
   their rival. The player must judge the informant.
 - **Coups:** attack = plotter power + d30 (+10 for the War Leader) vs. defense = 30 + cohesion/4 +
-  half the power of loyal non-plotters. Success ends the game. Failure kills the plotter and frightens everyone.
+  half the power of loyal non-plotters. Success starts a coup crisis the chief plays out
+  (`src/engine/crisis.ts`, #254; see 7.6); losing the crisis ends the reign (and the game if no
+  heir can take the seat). Failure kills the plotter and frightens everyone.
 
 Treatments: **praise** (+favor, +loyalty, −fear; advisors motivated by recognition gain extra favor and loyalty),
 **reward** (10 food; +favor, +loyalty, +power,
@@ -139,26 +143,34 @@ everyone's fear rises; a powerful exile may fight on the way out).
 
 ## 6. Tribal era economy [built]
 
+_Applies to the tribal (wandering) era; for the settled economy see 7.15 and
+`docs/decisions/2026-12-09-settled-economy.md`._
+
 Food production per season = population × (6, 7, 8, 2)/10 for spring..winter, plus tech bonuses;
-consumption = population/2 + warriors×0.3. Surplus beyond 2× population rots; winter spoils 1/8
-without Pottery. Growth when food exceeds population (not in winter). Starvation kills people and
-cohesion. The rival clan grows 0-4 strength per season and raids when stronger than your defense.
+consumption = population/2 + warriors×0.3. Surplus above 1× population (1.5× with Pottery) rots at
+half the excess each season; winter also spoils 1/8 of food without Pottery. Growth when food
+exceeds population (not in winter). Starvation kills people and cohesion. When a raider is active,
+the rival clan grows 0–3 strength per season and raids when stronger than your defense.
 
 **Triumph:** host or force the Gathering of Clans (needs Oral Law, 100+ people, and at least two warm, kin, or joined met clans) and reach 110 people with those clans united. The clans come once in earnest: a Gathering that fails (hosted or forced) sends them home slighted and they never gather again; a half-success leaves the door open. Reaching it is a milestone you play past.
-**Lose:** fewer than 15 people, cohesion 0, or a successful coup. There is no turn limit (D-013). (Coups become playable crises in M3, see 7.1 and 7.6.)
+**Lose:** fewer than 15 people, cohesion 0, or losing a coup crisis (see 7.1 and 7.6). There is no turn limit (D-013).
 
 Tuning target (bots over 80-season horizon, enforced by tests): a sensible bot reaches the Gathering triumph in 20-70%, a random bot clearly less (at least 10 percentage points lower);
 coups 2-40% of games. Current (#450): sensible ≈52%, random ≈15%, sensible coups ≈5%.
 
-## 7. Campaign design [planned]
+## 7. Campaign design [partly built]
 
 _Agreed with Mike in the design interview of 2026-11-26 (DECISIONS D-013 to D-020). This is the
-target the roadmap builds toward. Sections 1-6 describe what exists today; where they differ, this
-section wins and the difference is a roadmap item._
+target the roadmap builds toward. Sections 1–6 describe the core tribal loop; much of this section
+(tribal survival, neighbours, settling, coup crises, and advisor depth) is now built, while later
+eras and scale remain planned. Each subsection below is marked **[built]**, **[partly built]**,
+or **[planned]**._
 
-### 7.1 The shape of a game
+### 7.1 The shape of a game [partly built]
 
-- **One endless campaign, played at your pace.** No turn limit (MAX_TURNS goes). It runs from a
+_Built: endless play, the Gathering triumph, coup crises, and half-year settled beats. Planned: later eras and full line-end rules._
+
+- **One endless campaign, played at your pace.** No turn limit (the old `MAX_TURNS` cap is already gone). It runs from a
   nomadic band to planetary government for as long as Mike wants to keep playing.
 - **Triumphs, not victories.** Big milestones (uniting the clans, founding a city, a kingdom, a
   planetary government, and each strategy's own peaks) get a dramatic moment and a "continue"
@@ -167,7 +179,7 @@ section wins and the difference is a roadmap item._
 - **Time compresses as the world grows.** A turn is a season in the tribal era, a year in settled
   eras, and longer later. Era content declares its own turn length.
 
-### 7.2 The governing principle: zoom out
+### 7.2 The governing principle: zoom out [planned]
 
 The game starts small, tactical and hands-on, and becomes strategic and delegated as it grows. A
 band chief chooses which valley to hunt. An emperor chooses a war aim and a general. Fine-grained
@@ -176,7 +188,9 @@ leader and the more must go through someone else. This applies to every system (
 exploration, discovery, diplomacy). When designing a new briefing, ask: "at this scale, would the
 ruler really decide this, or only hear about it?"
 
-### 7.3 Who you are
+### 7.3 Who you are [partly built]
+
+_Built: inherited chief with backstory, aging/death, tribal acclamation, and settled-era hereditary heir and rival claimant. Planned: managed heirs and later-era succession systems._
 
 - **An inherited chief.** You start in a seat someone else held. The council already has history
   with you and with your predecessor: debts, grudges, a favourite. Starting characters get a short
@@ -191,7 +205,7 @@ ruler really decide this, or only hear about it?"
 - **Succession follows the political system** [open, see 7.12]. Who succeeds you is decided by the
   rules you chose at the last era transition: acclamation, heredity, election, appointment.
 
-### 7.4 The opening: survival on the move (tribal era)
+### 7.4 The opening: survival on the move (tribal era) [built]
 
 **Setting: real Earth** (Mike, 2026-11-26). Real geography, climate, animals and plants, and a
 believable order of discoveries; history diverges from the start, and no real historical people
@@ -263,7 +277,7 @@ each season the band stays, the true `game` falls by 1 down to a floor of 35, an
 by 1 per season (up to its original value) while the band is away. The bot, like the player,
 decides on believed values only.
 
-### 7.5 What you decide each turn
+### 7.5 What you decide each turn [built]
 
 1. **Briefings** (the inbox, as now): matters brought to you, each with options and a delegate.
 2. **Standing orders [built]** (the per-advisor form of the standing agenda): lasting directives
@@ -282,7 +296,7 @@ decides on believed values only.
 4. **Tending the court** (as now): praise, reward, rebuke, banish.
 
 
-### 7.6 Betrayal
+### 7.6 Betrayal [built]
 
 - **A successful coup is a crisis you play out**, not an instant game over: one last briefing (flee,
   fight, bargain), with odds set by who actually stayed loyal. The reveal happens there, in the
@@ -291,7 +305,9 @@ decides on believed values only.
   census discrepancies. The game-over or reign-over screen shows the trail.
 - **Every strategy breeds its own traitors** (7.8).
 
-### 7.7 War
+### 7.7 War [partly built]
+
+_Built: tribal war by objective, commander, and leash (`war-party`). Planned: settled-era supply and fronts._
 
 You choose the **objective** (raid, take the hunting grounds, break them), the **commander**, and
 the **leash**:
@@ -311,7 +327,7 @@ and the hidden `rein` leash are implemented via the `war-party` set piece; see
 [2026-12-09-war-by-objective.md](decisions/2026-12-09-war-by-objective.md). Settled-era war
 (supply, fronts) remains for later eras.
 
-### 7.8 Strategies: every strategy breeds its own traitors
+### 7.8 Strategies: every strategy breeds its own traitors [planned]
 
 Many strategies must be playable, as in Civ: bloodthirsty conqueror, peaceful traders, religious
 centre, scientific leader, industrial powerhouse, neutral diplomat (more can come later). The
@@ -329,7 +345,9 @@ unifying rule: **each path empowers a different group, and that group becomes yo
 Each strategy has its own triumphs (7.1), offices, and briefings. A strategy is not chosen from a
 menu; it emerges from what you invest in and whom you empower.
 
-### 7.9 Information and truth
+### 7.9 Information and truth [partly built]
+
+_Built: chief's own eyes, winter census, going to look, and personal journeys with a regent and scribe. Planned: later-era channels and institutional measure quality._
 
 - **Channels grow by era:** rumour → scribes → spies → a press → polls → intelligence agencies.
   Each has its own bias. Truth comes from comparing sources.
@@ -347,7 +365,9 @@ menu; it emerges from what you invest in and whom you empower.
   so the numbers look great and mean little. Each measure has a hidden quality the player can only
   infer.
 
-### 7.10 Eras and political systems
+### 7.10 Eras and political systems [partly built]
+
+_Built: settling transition and the first three political systems. Planned: later era transitions and full institution bundles._
 
 - **An era change is your decision**, available once conditions are met (settle down, crown
   yourself, found a republic). The council fights over it.
@@ -386,7 +406,9 @@ Decided with Mike (2026-11-26, D-022):
 - **Protégés do not betray your platform** once elected. Your chosen successor carries your cause;
   betrayal in democracies comes from elsewhere (party rivals, the press, the security services).
 
-### 7.13 Each domain plays differently, and they all add up
+### 7.13 Each domain plays differently, and they all add up [partly built]
+
+_Built: The Great Hunt, Trading Meet, Customs, and War Party set pieces. Planned: later-era domain mechanics._
 
 Mike (2026-11-26), after Sid Meier's *Pirates!*: politics, war, trade, exploration and the rest
 should **feel like different mechanics**, without action or dexterity (no timing, no button
@@ -441,7 +463,9 @@ Working proposals for each domain's shape [open, see ROADMAP open questions]:
 Borrowing: mechanics and structures from other games and books are welcome (Mike: "this is a
 personal project"). Names, characters, art and text stay original.
 
-### 7.14 People: the heart of the game
+### 7.14 People: the heart of the game [partly built]
+
+_Built: load/burnout/growth, motivators/talents/quirks, arcs, memories, political appointments, the leash, order intent, strain, and council habits. Planned: cabinet-level delegation at larger scale._
 
 Mike (2026-11-26): getting advisors right is one of the keys to the game. Every decision and every
 assignment has pluses and minuses, and the second- and third-order effects on loyalty and
@@ -546,7 +570,7 @@ the talk brief, dossier demeanour, and an occasional fire-side clue in the seaso
 2026-12-09) (Edmondson's psychological safety; mission command's mutual trust). See
 `docs/decisions/2026-12-13-council-reads-the-chief.md`.
 
-### 7.15 Settling down: the first settled era
+### 7.15 Settling down: the first settled era [built]
 
 - **Turns become years.** Land is the economy: fields, herds and storage. A few lasting builds
   (granary, shrine, wall) are big decisions with upkeep and consequences; a granary is a target for
@@ -564,7 +588,7 @@ the talk brief, dossier demeanour, and an occasional fire-side clue in the seaso
   for choices (Mike, 2026-11-26): what you build, whom you raise up, and what you promise keep
   mattering for generations.
 
-### 7.16 Neighbours: the clans around you [next]
+### 7.16 Neighbours: the clans around you [built]
 
 _Agreed with Mike 2026-11-30 (docs/decisions/2026-11-30-neighbouring-clans.md). Built before settling._
 
@@ -621,7 +645,9 @@ a matter "their own way". At season's end a separate model call rates how plausi
 `partial` at a cost, `failure`) as a storyteller. The engine draws a deterministic `judgedRoll`
 from the game's seed, turn and order id (`src/engine/judged.ts`) and maps `tierFor(rating, roll)`
 to the tier; the page applies the matching branch as a `judged` action inside hard caps
-(`JUDGED_CAP`, and a matter's own reach for a settled matter), at most three a season. Rarely,
+(`JUDGED_CAP`, and a matter's own reach for a settled matter), limited by the advisors' time
+with a hidden safety ceiling of 12 per season (`JUDGED_PER_SEASON`; see
+`docs/decisions/2026-11-30-time-not-a-cap.md`). Rarely,
 the judge may add `fated` (`shift: 1 | -1`) to move the tier by at most one step, saying why
 (logged in `bent`). Bots never use it. See docs/decisions/2026-11-30-judged-orders.md and
 docs/decisions/2026-12-09-research-answers.md.

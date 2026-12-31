@@ -8,7 +8,7 @@ lie about it. Treat them well and they grow powerful; treat them badly and they 
 way, someone may decide they'd make a better ruler. Start as a tribal leader; the long road ends at
 planetary government.
 
-**Status:** M0 playable slice: the tribal era. See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** Tribal era, neighbours, settling (chiefdom), and advisor conversations playable; settled-era fixes (#560–#568) and WebGL camp art (#379) in progress. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Play
 
