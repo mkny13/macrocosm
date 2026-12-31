@@ -1,12 +1,13 @@
-import type { GameState } from '../../engine/index.ts';
 import {
   beatName,
   chiefHealthWord,
+  type GameState,
   isHarvestBeat,
   seasonsOfState,
+  type VoiceMark,
+  voiceMarks,
   yearOfState,
 } from '../../engine/index.ts';
-import { type VoiceMark, voiceMarks } from '../../engine/voices.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { Tip } from './Tip.tsx';

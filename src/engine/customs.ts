@@ -1,6 +1,7 @@
-import { addMemory, CUSTOMS, createMemory, getCustom } from '../content/index.ts';
+import { CUSTOMS, getCustom } from '../content/index.ts';
 import type { CustomDef } from '../content/schema.ts';
 import { living } from './characters.ts';
+import { addMemory, createMemory } from './debts.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
 import { clamp } from './rng.ts';

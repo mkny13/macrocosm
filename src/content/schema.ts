@@ -13,8 +13,18 @@ const office = z.enum([
   'envoy',
   'champion',
 ]);
-const quirk = z.enum(['proud', 'cautious', 'pious', 'greedy', 'vengeful', 'soft-hearted']);
-const motivator = z.enum([
+export const quirkSchema = z.enum([
+  'proud',
+  'cautious',
+  'pious',
+  'greedy',
+  'vengeful',
+  'soft-hearted',
+]);
+export type Quirk = z.infer<typeof quirkSchema>;
+const quirk = quirkSchema;
+
+export const motivatorSchema = z.enum([
   'duty',
   'kin',
   'faith',
@@ -25,6 +35,19 @@ const motivator = z.enum([
   'power',
   'tradition',
 ]);
+export type Motivator = z.infer<typeof motivatorSchema>;
+const motivator = motivatorSchema;
+
+export const memoryKindSchema = z.enum([
+  'rebuked',
+  'praised',
+  'rewarded',
+  'passed_over',
+  'credit_taken',
+  'betrayed',
+  'promised',
+]);
+export type MemoryKind = z.infer<typeof memoryKindSchema>;
 export const intentIdSchema = z.enum([
   'feed-band',
   'keep-peace',
@@ -69,15 +92,7 @@ export const effectsSchema = z
     /** Memory added to the briefing's presenter (e.g. burying a discovery pitch). */
     presenterMemory: z
       .object({
-        kind: z.enum([
-          'rebuked',
-          'praised',
-          'rewarded',
-          'passed_over',
-          'credit_taken',
-          'betrayed',
-          'promised',
-        ]),
+        kind: memoryKindSchema,
         weight: z.number().int(),
       })
       .strict()
@@ -604,15 +619,7 @@ export type InspectionDef = z.infer<typeof inspectionSchema>;
 export type InspectionRules = z.infer<typeof inspectionRulesSchema>;
 export type InspectionInput = z.input<typeof inspectionSchema>;
 
-const memoryKindEnum = z.enum([
-  'rebuked',
-  'praised',
-  'rewarded',
-  'passed_over',
-  'credit_taken',
-  'betrayed',
-  'promised',
-]);
+const memoryKindEnum = memoryKindSchema;
 
 /** An advisor arc: a hidden motivator shift once remembered history and strain cross a bar. */
 export const arcSchema = z

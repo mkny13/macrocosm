@@ -1,15 +1,9 @@
-import {
-  addMemory,
-  createMemory,
-  getMotivator,
-  MEMORY_KINDS,
-  SETTLING_CONFIG,
-  SETTLING_CONTENT,
-} from '../content/index.ts';
+import { getMotivator, MEMORY_KINDS, SETTLING_CONFIG, SETTLING_CONTENT } from '../content/index.ts';
 import { byId, hasOffice, living } from './characters.ts';
 import { addSplinterClan, clanName } from './clans.ts';
 import { courtDefense } from './court.ts';
 import { crisisPending, startCrisis } from './crisis.ts';
+import { addMemory, createMemory } from './debts.ts';
 import { departCharacter } from './lifecycle.ts';
 import { log } from './log.ts';
 import { defaultPolityForSeed, eldersVetoRoll, initPolity } from './polity.ts';

@@ -1,14 +1,7 @@
-import {
-  addMemory,
-  createMemory,
-  getMemoryDecay,
-  getMotivator,
-  getQuirkModifiers,
-  MEMORY_KINDS,
-  POLITY_CONFIG,
-} from '../content/index.ts';
+import { getMotivator, getQuirkModifiers, MEMORY_KINDS, POLITY_CONFIG } from '../content/index.ts';
 import { byId, hasOffice, living } from './characters.ts';
 import { startCrisis } from './crisis.ts';
+import { addMemory, createMemory, getMemoryDecay } from './debts.ts';
 import { removeCharacter } from './lifecycle.ts';
 import { isHarvestBeat, log } from './log.ts';
 import { applyResources } from './resolve.ts';

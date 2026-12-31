@@ -27,6 +27,7 @@ import {
   generateScoutOptions,
   getMotivator,
   inspectRefusal,
+  memoryBriefSection,
   OFFICE_TITLE,
   officeTitle,
   presenterOf,
@@ -35,10 +36,9 @@ import {
   THREAD_SIZE_MIN,
   turnLabel,
   VENTURES_ACTIVE,
+  voiceMarks,
   yearOfState,
 } from '../engine/index.ts';
-import { memoryBriefSection } from '../engine/memory.ts';
-import { voiceMarks } from '../engine/voices.ts';
 import { parleyBlock } from './foreignPersona.ts';
 import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
 import type { Sample, SampleMessage, SampleTool } from './sample.ts';

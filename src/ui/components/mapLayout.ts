@@ -1,4 +1,4 @@
-import type { ObservedSettlement, PlaceBelief } from '../../engine/types.ts';
+import type { ObservedSettlement, PlaceBelief } from '../../engine/index.ts';
 
 /** Deterministic Levant visual coordinates for all 12 geographic places. */
 export const PLACE_COORDS: Record<string, { x: number; y: number }> = {

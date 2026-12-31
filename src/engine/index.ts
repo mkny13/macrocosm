@@ -2,13 +2,9 @@
 
 export {
   ALL_QUIRKS,
-  addMemory,
-  createMemory,
-  getMemoryDecay,
   getMotivator,
   getQuirk,
   getQuirkModifiers,
-  MAX_MEMORIES_PER_CHARACTER,
   MEMORY_KINDS,
   QUIRKS,
 } from '../content/index.ts';
@@ -110,6 +106,12 @@ export {
   isCoupLoss,
 } from './crisis.ts';
 export { adoptCustom, applyCustomsUpkeep, canAdoptCustom, revokeCustom } from './customs.ts';
+export {
+  addMemory,
+  createMemory,
+  getMemoryDecay,
+  MAX_MEMORIES_PER_CHARACTER,
+} from './debts.ts';
 export { dossierOf } from './dossier.ts';
 export {
   matchesEnvironmentCondition,
@@ -178,6 +180,16 @@ export {
   removeCharacter,
 } from './lifecycle.ts';
 export { turnLabel } from './log.ts';
+export {
+  addSeasonSummary,
+  memoryBriefSection,
+  type RecallArgs,
+  recall,
+  type Summarizer,
+  summarizeSeason,
+  type TalkLine,
+  withTalkMemory,
+} from './memory.ts';
 export {
   buildMigrationOptions,
   currentRouteHazards,
@@ -321,5 +333,5 @@ export { clanMeetRng, MAX_PUSHES, meetCandidates } from './trading.ts';
 export { coupPlotterId, hindsightTrail, type TrailClue, type TrailClueKind } from './trail.ts';
 export type * from './types.ts';
 export { VENTURE_STEP, VENTURES_ACTIVE, VENTURES_KEPT } from './ventures.ts';
-export { MOOD_MAX, MOOD_MIN, moodWords } from './voices.ts';
+export { claimLine, MOOD_MAX, MOOD_MIN, moodWords, type VoiceMark, voiceMarks } from './voices.ts';
 export { canWageWar, startWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID, warRng } from './war.ts';

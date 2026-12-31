@@ -2,18 +2,18 @@ import { useEffect, useRef } from 'react';
 import { BRIEFINGS, getStandingDirective, type OptionDef, VOICES } from '../../content/index.ts';
 import {
   beatName,
+  buildMigrationOptions,
   type Character,
+  claimLine,
   deltaText,
   fill,
   fireClue,
   type GameState,
+  generateScoutOptions,
   type Outcome,
   type Resolution,
   yearOfState,
 } from '../../engine/index.ts';
-import { buildMigrationOptions } from '../../engine/migration.ts';
-import { generateScoutOptions } from '../../engine/scouting.ts';
-import { claimLine } from '../../engine/voices.ts';
 import type { IconName } from '../icons.generated.ts';
 import { Icon } from './Icon.tsx';
 import { Portrait } from './Portrait.tsx';

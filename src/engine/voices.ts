@@ -1,5 +1,4 @@
-import { VOICE_TAG_PRODUCERS, VOICES } from '../content/index.ts';
-import { THREATENING_MOTIVATORS } from '../content/motivators.ts';
+import { THREATENING_MOTIVATORS, VOICE_TAG_PRODUCERS, VOICES } from '../content/index.ts';
 import { clanName } from './clans.ts';
 import { log } from './log.ts';
 import { clamp, Rng } from './rng.ts';

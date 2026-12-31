@@ -1,6 +1,7 @@
-import { addMemory, createMemory, POLITY_CONFIG, SUCCESSION_LINES } from '../content/index.ts';
+import { POLITY_CONFIG, SUCCESSION_LINES } from '../content/index.ts';
 import { byId, living, makeName } from './characters.ts';
 import { crisisPending } from './crisis.ts';
+import { addMemory, createMemory } from './debts.ts';
 import { log } from './log.ts';
 import { polityVoteWeight } from './polity.ts';
 import { Rng } from './rng.ts';

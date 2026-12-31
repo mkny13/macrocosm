@@ -1,4 +1,4 @@
-import type { Quirk } from '../engine/types.ts';
+import type { Quirk } from './schema.ts';
 
 export interface QuirkDef {
   id: Quirk;

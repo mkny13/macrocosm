@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createMemory, MEMORY_KINDS } from '../../src/content/index.ts';
+import { MEMORY_KINDS } from '../../src/content/index.ts';
 import { living } from '../../src/engine/characters.ts';
 import {
+  createMemory,
   type GameState,
   hashState,
   newGame,

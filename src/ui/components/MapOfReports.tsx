@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROUTES } from '../../content/index.ts';
-import { turnLabel } from '../../engine/index.ts';
-import type {
-  AwayParty,
-  Character,
-  GameState,
-  ObservedSettlement,
-  PlaceBelief,
-  PlaceKind,
-  Settlement,
-} from '../../engine/types.ts';
+import {
+  type AwayParty,
+  type Character,
+  type GameState,
+  type ObservedSettlement,
+  type PlaceBelief,
+  type PlaceKind,
+  type Settlement,
+  turnLabel,
+} from '../../engine/index.ts';
 import { type ClanMark, clanAge } from '../clanView.ts';
 import type { IconName } from '../icons.generated.ts';
 import { useElementSize } from '../useElementSize.ts';

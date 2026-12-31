@@ -4,12 +4,13 @@ import {
   canWageWar,
   clanIdentity,
   describeLevel,
+  type GameState,
   getNeighbors,
   officeTitle,
   PARLEY_COOLDOWN,
   turnLabel,
+  type WarObjective,
 } from '../../engine/index.ts';
-import type { GameState, WarObjective } from '../../engine/types.ts';
 import { clanAge, REMEMBERED_WORDS, sizeWords } from '../clanView.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { Icon } from './Icon.tsx';
