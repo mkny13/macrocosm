@@ -475,6 +475,7 @@ export const gameStateSchema = z.object({
   rng: z.array(z.number().int()).min(4).max(4),
   turn: z.number().int(),
   era: eraSchema,
+  yearOffset: z.number().int().optional(),
   polity: politySchema.optional(),
   hereditary: hereditarySchema.optional(),
   settlement: z

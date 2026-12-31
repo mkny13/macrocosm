@@ -96,6 +96,7 @@ export function deathRoll(state: GameState): void {
   if (roll >= deathChance(chief)) return;
   const cause = causeOf(state);
   const deadName = state.leaderName;
+  state.journey = undefined;
   log(state, 'season', fillLine(SUCCESSION_LINES.deaths[cause], { dead: deadName }));
   const reign = state.reigns?.[state.reigns.length - 1];
   if (reign && reign.to === undefined) {
@@ -189,6 +190,7 @@ export function answerSuccession(
   state.leaderName = winner.name;
   state.chief = { age: rng.int(20, 32), health: rng.int(80, 95), reignStart: state.turn };
   state.reigns = [...(state.reigns ?? []), { name: winner.name, from: state.turn }];
+  state.journey = undefined;
   log(
     state,
     'court',

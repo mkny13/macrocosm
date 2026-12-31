@@ -145,6 +145,7 @@ function newRoadGame(
     rng: [],
     turn: 0,
     era: 'tribal',
+    yearOffset: 0,
     tribeName: '',
     leaderName: '',
     resources: { ...START },
@@ -575,6 +576,7 @@ export function hashState(state: GameState): string {
     habits: undefined,
     temper: undefined,
     gameId: undefined,
+    yearOffset: state.yearOffset || undefined,
     // `huntParty` is display only (#295): who the chief saw ride out, so it adds nothing to a hash.
     huntParty: undefined,
     // Normalize omitted `rein` (`undefined`) and default `50` identically; non-default `rein` affects war outcomes (#393).

@@ -5,6 +5,7 @@ import { courtDefense } from './court.ts';
 import { crisisPending, startCrisis } from './crisis.ts';
 import { addMemory, createMemory } from './debts.ts';
 import { departCharacter } from './lifecycle.ts';
+import { transitionEra } from './era.ts';
 import { log } from './log.ts';
 import { defaultPolityForSeed, eldersVetoRoll, initPolity } from './polity.ts';
 import { applyResources } from './resolve.ts';
@@ -369,8 +370,7 @@ export function answerSettling(
   }
 
   const forced = choice === 'force';
-  state.era = 'chiefdom';
-  state.settlement = createSettlement(state.world.here, state.turn);
+  transitionEra(state, 'chiefdom', createSettlement(state.world.here, state.turn));
   initPolity(state, rng, chosenPolity);
   if (forced) applyForcedConsequences(state, rng, matter);
 

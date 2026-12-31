@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newGame } from '../../src/engine/index.ts';
+import { newGame, reduce } from '../../src/engine/index.ts';
 import { loadSave } from '../../src/ui/store.ts';
 
 describe('loadSave', () => {
@@ -82,5 +82,30 @@ describe('loadSave', () => {
     const loaded = loadSave();
     expect(loaded).not.toBeNull();
     expect(loaded!.standing).toEqual([]);
+  });
+
+  it('defaults yearOffset and clears an orphaned journey when settlement is absent (#565)', () => {
+    const settled = newGame(11, { start: 'settling' });
+    const regent = settled.characters.find((c) => c.alive)!;
+    const targetPlaceId = Object.keys(settled.world.places).find(
+      (id) => id !== settled.settlement!.placeId,
+    )!;
+    const withJourney = reduce(settled, {
+      type: 'startJourney',
+      target: { kind: 'place', placeId: targetPlaceId },
+      regentId: regent.id,
+    });
+    expect(withJourney.journey).toBeDefined();
+
+    const orphaned = JSON.parse(JSON.stringify(withJourney));
+    orphaned.era = 'tribal';
+    delete orphaned.settlement;
+    delete orphaned.yearOffset;
+    store['macrocosm.save.v3'] = JSON.stringify(orphaned);
+
+    const loaded = loadSave();
+    expect(loaded).not.toBeNull();
+    expect(loaded!.journey).toBeUndefined();
+    expect(loaded!.yearOffset).toBe(0);
   });
 });

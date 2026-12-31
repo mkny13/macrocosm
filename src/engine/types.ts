@@ -641,6 +641,8 @@ export interface GameState {
   rng: number[];
   turn: number;
   era: Era;
+  /** Accumulated year offset across era transitions so yearOfState never decreases (#565). */
+  yearOffset?: number;
   /** Where and when the band settled; absent in the tribal era (#399). */
   settlement?: Settlement;
   /** First political system chosen on settling; absent in tribal and old saves (#402). */

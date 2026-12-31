@@ -7,6 +7,7 @@ import {
 } from '../content/index.ts';
 import { byId, hasOffice, living } from './characters.ts';
 import { hasRaider } from './clans.ts';
+import { transitionEra } from './era.ts';
 import { isHarvestBeat, log } from './log.ts';
 import { demoteTribalOffices, eldersVetoRoll } from './polity.ts';
 import { applyResources } from './resolve.ts';
@@ -444,8 +445,7 @@ export function abandonSettlement(state: GameState, rng: Rng): boolean {
     summary: 'Broke away when the band abandoned the settlement.',
   });
 
-  state.settlement = undefined;
-  state.era = 'tribal';
+  transitionEra(state, 'tribal', undefined);
   state.polity = undefined;
   state.hereditary = undefined;
   demoteTribalOffices(state);

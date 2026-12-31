@@ -189,7 +189,20 @@ export const MIGRATIONS: readonly SaveMigration[] = [
   migrateChief,
   migrateGameId,
   migrateScribeSettlement,
+  migrateYearOffsetAndJourney,
 ];
+
+function migrateYearOffsetAndJourney(raw: unknown): unknown {
+  const g = raw as GameState | null;
+  if (!g) return g;
+  if (typeof g.yearOffset !== 'number') {
+    g.yearOffset = 0;
+  }
+  if (g.journey && (!g.settlement || g.era !== 'chiefdom')) {
+    g.journey = undefined;
+  }
+  return g;
+}
 
 function migrateGameId(raw: unknown): unknown {
   const g = raw as GameState | null;
