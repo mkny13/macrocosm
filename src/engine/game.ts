@@ -315,209 +315,238 @@ export function reduce(prev: GameState, action: Action): GameState {
 }
 
 /** Mutate `state` (a working copy) for one action. Returns false if the action is invalid. */
-function applyAction(state: GameState, rng: Rng, action: Action): boolean {
+function applyAction(
+  state: GameState,
+  rng: Rng,
+  action: Exclude<Action, { type: 'inspect' }>,
+): boolean {
   // A coup in the night comes first: nothing that spends time or settles other matters (#259).
   if (state.pending.some((p) => p.crisis || p.succession) && !CRISIS_OK.has(action.type))
     return false;
   switch (action.type) {
-    case 'order': {
-      const { order } = action;
-      if (order.intent !== undefined && !isIntentId(order.intent)) return false;
-      const p = state.pending.find((x) => x.instanceId === order.instanceId);
-      // A thread come back has no options: it is settled only the chief's own way (#178).
-      if (!p || p.threadId || p.settling) return false;
-      if (p.candidates && p.office) {
-        const cand = p.candidates.find((c) => c.id === order.optionId);
-        if (cand) {
-          appointCandidate(state, rng, p, cand);
-          break;
-        }
-      }
-      const c = byId(state, order.delegateId);
-      if (!c?.alive) return false;
-      const b = getBriefing(p.briefingId);
-      const availableOptions = p.options ?? b.options;
-      if (!availableOptions.some((o) => o.id === order.optionId)) return false;
-      state.orders = state.orders.filter((o) => o.instanceId !== order.instanceId);
-      state.orders.push({ ...order });
-      // The first order of a season lets a planned interruption break in (#172).
-      interrupt(state);
-      break;
-    }
-    case 'appoint': {
-      const p = state.pending.find((x) => x.instanceId === action.instanceId);
-      if (!p?.candidates || !p.office) return false;
-      const cand = p.candidates.find((c) => c.id === action.candidateId);
-      if (!cand) return false;
-      appointCandidate(state, rng, p, cand);
-      break;
-    }
+    case 'order':
+      return applyOrder(state, rng, action);
+    case 'appoint':
+      return applyAppoint(state, rng, action);
     case 'cancelOrder':
-      if (!state.orders.some((o) => o.instanceId === action.instanceId)) return false;
-      state.orders = state.orders.filter((o) => o.instanceId !== action.instanceId);
-      break;
-    case 'record': {
-      const text = String(action.text ?? '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, CHRONICLE_TEXT);
-      if (!text) return false;
-      const about = action.about ?? [];
-      if (about.some((id) => !state.characters.some((c) => c.id === id))) return false;
-      const chronicle = state.chronicle ?? [];
-      if (chronicle.filter((e) => e.turn === state.turn).length >= CHRONICLE_PER_SEASON)
-        return false;
-      if (chronicle.some((e) => e.text.toLowerCase() === text.toLowerCase())) return false;
-      state.chronicle = [
-        ...chronicle,
-        { turn: state.turn, text, ...(about.length ? { about: [...about] } : {}) },
-      ].slice(-CHRONICLE_KEEP);
-      break;
-    }
+      return applyCancelOrder(state, action.instanceId);
+    case 'record':
+      return applyRecord(state, action);
     case 'judged':
-      if (!applyJudged(state, action, rng)) return false;
-      break;
+      return applyJudged(state, action, rng);
     case 'startVenture':
-      if (!startVenture(state, action)) return false;
-      break;
+      return startVenture(state, action);
     case 'dropVenture':
-      if (!dropVenture(state, action.id)) return false;
-      break;
+      return dropVenture(state, action.id);
     case 'openThread':
-      if (!openThread(state, action)) return false;
-      break;
+      return openThread(state, action);
     case 'openClanThreads':
-      if (!openClanThreads(state)) return false;
-      break;
+      return openClanThreads(state);
     case 'settleClanThread':
-      if (!settleClanThread(state, action.id)) return false;
-      break;
+      return settleClanThread(state, action.id);
     case 'meetClan':
-      if (!openParley(state, action.clanId, 'ordered')) return false;
-      break;
+      return openParley(state, action.clanId, 'ordered');
     case 'wageWar':
-      if (!startWar(state, action.clanId, action.objective, action.commanderId)) return false;
-      break;
+      return startWar(state, action.clanId, action.objective, action.commanderId);
     case 'tickThread':
-      if (!tickThread(state, action.id, action.by)) return false;
-      break;
+      return tickThread(state, action.id, action.by);
     case 'endThread':
-      if (!endThread(state, action.id, action.outcome)) return false;
-      break;
+      return endThread(state, action.id, action.outcome);
     case 'interrupt':
-      if (!interrupt(state)) return false;
-      break;
+      return interrupt(state);
     case 'setThreadText':
-      if (!setThreadText(state, action)) return false;
-      break;
-    case 'treat': {
-      const c = byId(state, action.characterId);
-      if (!c?.alive || state.attention <= 0) return false;
-      if (action.treatment === 'reward' && state.believed.food < 10) return false;
-      state.attention--;
-      treat(state, rng, c, action.treatment);
-      break;
-    }
-    case 'setPieceChoice': {
-      const ok = reduceSetPieceChoice(state, rng, action);
-      if (!ok) return false;
-      break;
-    }
-    case 'setMatterText': {
-      const p = state.pending.find((x) => x.instanceId === action.instanceId);
-      if (!p) return false;
-      const fields = [action.title, action.opening, action.situation];
-      if (fields.some((f) => typeof f !== 'string' || f.trim() === '' || f.length > 600))
-        return false;
-      p.composedText = {
-        title: action.title,
-        opening: action.opening,
-        situation: action.situation,
-      };
-      break;
-    }
+      return setThreadText(state, action);
+    case 'treat':
+      return applyTreat(state, rng, action);
+    case 'setPieceChoice':
+      return reduceSetPieceChoice(state, rng, action);
+    case 'setMatterText':
+      return applySetMatterText(state, action);
     case 'answerCrisis':
-      if (!answerCrisis(state, rng, action.instanceId, action.choice)) return false;
-      break;
+      return answerCrisis(state, rng, action.instanceId, action.choice);
     case 'answerSuccession':
-      if (!answerSuccession(state, action.instanceId, action.speakFor)) return false;
-      break;
+      return answerSuccession(state, action.instanceId, action.speakFor);
     case 'answerSettling':
-      if (!answerSettling(state, rng, action.instanceId, action.choice, action.polity))
-        return false;
-      break;
+      return answerSettling(state, rng, action.instanceId, action.choice, action.polity);
     case 'sowFields':
-      if (!sowFields(state, rng, action.amount, action.delegateId)) return false;
-      break;
+      return sowFields(state, rng, action.amount, action.delegateId);
     case 'orderBuild':
-      if (!orderBuild(state, action.kind, action.delegateId, rng)) return false;
-      break;
+      return orderBuild(state, action.kind, action.delegateId, rng);
     case 'abandonSettlement':
-      if (!abandonSettlement(state, rng)) return false;
-      break;
+      return abandonSettlement(state, rng);
     case 'startJourney':
-      if (!startJourney(state, rng, action.target, action.regentId)) return false;
-      break;
+      return startJourney(state, rng, action.target, action.regentId);
     case 'returnHome':
-      if (!returnHome(state, true)) return false;
-      break;
+      return returnHome(state, true);
     case 'endSeason':
       endSeason(state, rng);
-      break;
+      return true;
     case 'acknowledgeTriumph':
       state.activeTriumph = null;
-      break;
-    case 'issueStanding': {
-      let directive: StandingDirectiveDef;
-      try {
-        directive = getStandingDirective(action.directiveId);
-      } catch {
-        return false;
-      }
-      const holder = byId(state, action.holderId);
-      if (!holder?.alive) return false;
-      if (!holder.office || !directive.offices.includes(holder.office)) return false;
-
-      let targetId: string | undefined;
-      if (directive.target === 'character') {
-        if (!action.target) return false;
-        const target = byId(state, action.target);
-        if (!target?.alive || target.id === holder.id) return false;
-        targetId = target.id;
-      } else if (directive.target === 'clan') {
-        // A clan target is optional (peace with strangers in general), but must be a clan met.
-        if (action.target && !state.clans.met.includes(action.target)) return false;
-        targetId = action.target;
-      } else {
-        targetId = action.target;
-      }
-
-      const holderOrders = (state.standing ?? []).filter((o) => o.holderId === holder.id);
-      if (holderOrders.some((o) => o.directiveId === directive.id)) return false;
-      if (holderOrders.length >= 2) return false;
-
-      if (!state.standing) state.standing = [];
-      state.standing.push({
-        id: `so${state.nextId++}`,
-        directiveId: directive.id,
-        holderId: holder.id,
-        since: state.turn,
-        target: targetId,
-      });
-      break;
-    }
-    case 'revokeStanding': {
-      if (!state.standing?.some((o) => o.id === action.id)) return false;
-      state.standing = state.standing.filter((o) => o.id !== action.id);
-      break;
-    }
+      return true;
+    case 'issueStanding':
+      return applyIssueStanding(state, action);
+    case 'revokeStanding':
+      return applyRevokeStanding(state, action.id);
     case 'adoptCustom':
-      if (!adoptCustom(state, action.id)) return false;
-      break;
+      return adoptCustom(state, action.id);
     case 'revokeCustom':
-      if (!revokeCustom(state, action.id)) return false;
-      break;
+      return revokeCustom(state, action.id);
+    default:
+      return action satisfies never;
   }
+}
+
+function applyOrder(
+  state: GameState,
+  rng: Rng,
+  action: Extract<Action, { type: 'order' }>,
+): boolean {
+  const { order } = action;
+  if (order.intent !== undefined && !isIntentId(order.intent)) return false;
+  const p = state.pending.find((x) => x.instanceId === order.instanceId);
+  // A thread come back has no options: it is settled only the chief's own way (#178).
+  if (!p || p.threadId || p.settling) return false;
+  if (p.candidates && p.office) {
+    const cand = p.candidates.find((c) => c.id === order.optionId);
+    if (cand) {
+      appointCandidate(state, rng, p, cand);
+      return true;
+    }
+  }
+  const c = byId(state, order.delegateId);
+  if (!c?.alive) return false;
+  const b = getBriefing(p.briefingId);
+  const availableOptions = p.options ?? b.options;
+  if (!availableOptions.some((o) => o.id === order.optionId)) return false;
+  state.orders = state.orders.filter((o) => o.instanceId !== order.instanceId);
+  state.orders.push({ ...order });
+  // The first order of a season lets a planned interruption break in (#172).
+  interrupt(state);
+  return true;
+}
+
+function applyAppoint(
+  state: GameState,
+  rng: Rng,
+  action: Extract<Action, { type: 'appoint' }>,
+): boolean {
+  const p = state.pending.find((x) => x.instanceId === action.instanceId);
+  if (!p?.candidates || !p.office) return false;
+  const cand = p.candidates.find((c) => c.id === action.candidateId);
+  if (!cand) return false;
+  appointCandidate(state, rng, p, cand);
+  return true;
+}
+
+function applyCancelOrder(state: GameState, instanceId: string): boolean {
+  if (!state.orders.some((o) => o.instanceId === instanceId)) return false;
+  state.orders = state.orders.filter((o) => o.instanceId !== instanceId);
+  return true;
+}
+
+function applyRecord(state: GameState, action: Extract<Action, { type: 'record' }>): boolean {
+  const text = String(action.text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, CHRONICLE_TEXT);
+  if (!text) return false;
+  const about = action.about ?? [];
+  if (about.some((id) => !state.characters.some((c) => c.id === id))) return false;
+  const chronicle = state.chronicle ?? [];
+  if (chronicle.filter((e) => e.turn === state.turn).length >= CHRONICLE_PER_SEASON) return false;
+  if (chronicle.some((e) => e.text.toLowerCase() === text.toLowerCase())) return false;
+  state.chronicle = [
+    ...chronicle,
+    { turn: state.turn, text, ...(about.length ? { about: [...about] } : {}) },
+  ].slice(-CHRONICLE_KEEP);
+  return true;
+}
+
+function applyTreat(
+  state: GameState,
+  rng: Rng,
+  action: Extract<Action, { type: 'treat' }>,
+): boolean {
+  const c = byId(state, action.characterId);
+  if (!c?.alive || state.attention <= 0) return false;
+  if (action.treatment === 'reward' && state.believed.food < 10) return false;
+  state.attention--;
+  treat(state, rng, c, action.treatment);
+  return true;
+}
+
+function applySetMatterText(
+  state: GameState,
+  action: Extract<Action, { type: 'setMatterText' }>,
+): boolean {
+  const p = state.pending.find((x) => x.instanceId === action.instanceId);
+  if (!p) return false;
+  const fields = [action.title, action.opening, action.situation];
+  if (fields.some((f) => typeof f !== 'string' || f.trim() === '' || f.length > 600)) return false;
+  p.composedText = {
+    title: action.title,
+    opening: action.opening,
+    situation: action.situation,
+  };
+  return true;
+}
+
+function resolveStandingTarget(
+  state: GameState,
+  directive: StandingDirectiveDef,
+  holderId: string,
+  target: string | undefined,
+): { ok: true; targetId: string | undefined } | { ok: false } {
+  if (directive.target === 'character') {
+    if (!target) return { ok: false };
+    const char = byId(state, target);
+    if (!char?.alive || char.id === holderId) return { ok: false };
+    return { ok: true, targetId: char.id };
+  }
+  if (directive.target === 'clan') {
+    // A clan target is optional (peace with strangers in general), but must be a clan met.
+    if (target && !state.clans.met.includes(target)) return { ok: false };
+    return { ok: true, targetId: target };
+  }
+  return { ok: true, targetId: target };
+}
+
+function applyIssueStanding(
+  state: GameState,
+  action: Extract<Action, { type: 'issueStanding' }>,
+): boolean {
+  let directive: StandingDirectiveDef;
+  try {
+    directive = getStandingDirective(action.directiveId);
+  } catch {
+    return false;
+  }
+  const holder = byId(state, action.holderId);
+  if (!holder?.alive) return false;
+  if (!holder.office || !directive.offices.includes(holder.office)) return false;
+
+  const resolved = resolveStandingTarget(state, directive, holder.id, action.target);
+  if (!resolved.ok) return false;
+
+  const holderOrders = (state.standing ?? []).filter((o) => o.holderId === holder.id);
+  if (holderOrders.some((o) => o.directiveId === directive.id)) return false;
+  if (holderOrders.length >= 2) return false;
+
+  if (!state.standing) state.standing = [];
+  state.standing.push({
+    id: `so${state.nextId++}`,
+    directiveId: directive.id,
+    holderId: holder.id,
+    since: state.turn,
+    target: resolved.targetId,
+  });
+  return true;
+}
+
+function applyRevokeStanding(state: GameState, id: string): boolean {
+  if (!state.standing?.some((o) => o.id === id)) return false;
+  state.standing = state.standing.filter((o) => o.id !== id);
   return true;
 }
 
