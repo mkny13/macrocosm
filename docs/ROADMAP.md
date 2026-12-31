@@ -1,7 +1,9 @@
 # Roadmap
 
-_Updated 2026-11-30. Each milestone ends with something Mike can play. Items become GitHub issues;
+_Updated 2026-12-31. Each milestone ends with something Mike can play. Items become GitHub issues;
 Mahler works them. Mark items done here when they merge._
+
+**In progress now:** settled-era fixes from the fresh-eyes audit (#560–#568) and WebGL camp art (#379).
 
 ## M0 · Bootstrap ✅
 
@@ -44,9 +46,9 @@ Clans and culture: moved to **M2b · Neighbours** below.
 - [x] Second opinions (#6)
 - [x] Grow tribal content toward 30+ briefings, rewritten for life on the move (#5)
 
-## M2b · Neighbours (next)
+## M2b · Neighbours ✅
 
-Chosen by Mike 2026-11-30 as the next phase, before settling (docs/decisions/2026-11-30-neighbouring-clans.md,
+Chosen by Mike 2026-11-30 (docs/decisions/2026-11-30-neighbouring-clans.md,
 DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 
 - [x] Clans as real things: one to four clans (Random or chosen at the start, the Ash Clan always among them), true and believed, moving with the seasons, with remembered standing (#232)
@@ -58,7 +60,7 @@ DESIGN.md 7.16, goal #231). Each step leaves the game playable.
 - [x] Parley: talk face to face with another clan's chief at meets (model voices them; multiple choice offline) (#238)
 - [x] A clan asks to join: their chief takes a council seat (#239)
 - [x] The Gathering of Clans earned through these relationships (#240)
-- [ ] No fixed Ash Clan: names, chiefs and tendencies mixed each game (#253)
+- [x] No fixed Ash Clan: names, chiefs and tendencies mixed each game (#253)
 - [x] Raiders are optional: a clan raids only if it is hostile or becomes so (#273)
 
 ## M2c · Eyes and growth
@@ -80,9 +82,10 @@ Goal #289.
 - [x] The chief ages and dies; the band acclaims a successor who must win the council again (D-013, D-021) (#395 #397 #398). Engine, council re-won, then age and health word in the status bar, the acclamation card and the line of rulers on the game-over screen.
 - [x] War by objective, commander and leash; in this era the chief can lead in person (D-018) (#377)
 
-## M4 · Settling down: the first transition
+## M4 · Settling down: the first transition ✅
 
-_Parked 2026-11-30 behind Neighbours. Mike's answers (docs/decisions/2026-11-30-settling-answers.md):
+_Built (#399–#403, #550, #551); open settled-era bug fixes from the fresh-eyes audit (#560–#568) are in progress.
+Mike's answers (docs/decisions/2026-11-30-settling-answers.md):
 settling is one-way, but a settlement can be abandoned at a steep price; a turn becomes half a year
 (two beats a year); the settling vote can go against you; a "Begin at the settling" new-game start
 lets Mike test the era without replaying the road. A coup is never a necessary part of settling,
@@ -116,14 +119,14 @@ only a risk (Mike, 2026-12-01); the coup crisis (#254) is built on its own._
 
 From `docs/research/2026-12-09-gameplay-design.md`. Independent of each other and of the milestones above.
 
-- [ ] Counsel lines as data: second opinions from a table of lines with conditions, most specific wins (#411)
+- [x] Counsel lines as data: second opinions from a table of lines with conditions, most specific wins (#411)
 - [x] The temper of fortune: hard seasons paced with build-up, peak and respite (#412)
-- [ ] The council reads the chief: habits that make advisors speak up or fall silent (#413)
+- [x] The council reads the chief: habits that make advisors speak up or fall silent (#413)
 
-- [ ] Judged orders: the dice set how well it went, the judge tells what it means (#415)
+- [x] Judged orders: the dice set how well it went, the judge tells what it means (#415)
 - [x] Customs: a ratchet of rites and taboos for the band (#416)
-- [ ] Orders carry intent: a "why" advisors can adapt to (#417)
-- [ ] Strain: orders against an advisor's nature wear on them (#418)
+- [x] Orders carry intent: a "why" advisors can adapt to (#417)
+- [x] Strain: orders against an advisor's nature wear on them (#418)
 
 Mike's answers: `docs/decisions/2026-12-09-research-answers.md` (all six answered; pacing is
 hidden per game with an optional new-game slider, #412).
