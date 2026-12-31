@@ -1,4 +1,4 @@
-import type { BriefingInput } from '../schema.ts';
+import type { BriefingInput, Motivator } from '../schema.ts';
 
 // ---- Life on the move (issue #5): herds, water, fords, passes, fire, sickness, what to carry. ----
 type Eff = NonNullable<BriefingInput['options'][number]['success']>;
@@ -8,17 +8,7 @@ export const opt = (
   clarity: number,
   difficulty: number,
   delegates: ('elder' | 'warleader' | 'huntmaster' | 'speaker')[],
-  tempts: (
-    | 'duty'
-    | 'kin'
-    | 'faith'
-    | 'craft'
-    | 'recognition'
-    | 'glory'
-    | 'wealth'
-    | 'power'
-    | 'tradition'
-  )[],
+  tempts: Motivator[],
   effects: { s: Eff; p: Eff; f: Eff; d?: Eff },
   done: string,
 ): BriefingInput['options'][number] => ({
