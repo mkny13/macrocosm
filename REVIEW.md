@@ -23,7 +23,7 @@ Pre-existing problems go in a separate "pre-existing" list, not the verdict.
 ## State changes
 - Every change goes through `reduce(state, action)` in `src/engine/game.ts`. It returns a new state; an invalid action returns the input unchanged.
 - Flag mutation of `state` or its children, and UI code that writes state directly (`src/ui/store.ts` dispatches only).
-- Saves: a change to the state shape needs a migration (`src/engine/migration.ts`, `saveSchema.ts`) and a bumped save version.
+- Saves: a change to the state shape needs a migration (`src/engine/save.ts`, `saveSchema.ts`) and a bumped save version.
 
 ## Tests
 - Never edit an existing test to make it pass. Flag changed expected values, deleted or loosened assertions, new `.skip`/`.only`/`xit`, widened tolerances, new lint suppressions.
@@ -40,7 +40,7 @@ Pre-existing problems go in a separate "pre-existing" list, not the verdict.
 
 ## LLM layer
 - LLM advisors phrase, they never decide (`docs/DESIGN.md`, "Natural language"). Flag any model output that changes state, picks an outcome, or is parsed into an action without engine validation.
-- `src/llm` code must keep working with no provider and must not receive hidden truth.
+- `src/llm` code must keep working with no provider. The engine gives the model a private brief with hidden truth so it can voice an advisor (D-044); flag anything that lets the player see that brief.
 
 ## Architecture
 - Architecture-level choices need a dated file in `docs/decisions/` before the code.
