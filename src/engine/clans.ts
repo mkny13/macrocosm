@@ -17,7 +17,7 @@ import {
   rollQuirks,
 } from './characters.ts';
 import { createAppointmentPending } from './lifecycle.ts';
-import { log } from './log.ts';
+import { log, seasonsOfState } from './log.ts';
 import { getNeighbors } from './places.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, Rng } from './rng.ts';
@@ -321,7 +321,7 @@ function seasonGame(state: GameState, placeId: string, season: 0 | 1 | 2 | 3): n
  * Integers and `rng` only. The rival clan's size mirrors `state.rivalStrength`, never the reverse.
  */
 export function moveClans(state: GameState, rng: Rng): void {
-  const season = (state.turn % 4) as 0 | 1 | 2 | 3;
+  const seasons = seasonsOfState(state);
   for (const id of Object.keys(state.clans.truth).sort()) {
     const t = state.clans.truth[id];
     if (!t) continue;
@@ -329,10 +329,14 @@ export function moveClans(state: GameState, rng: Rng): void {
     if (t.status === 'joined' || t.status === 'gone') continue;
     const range = clanIdentity(state, id)?.range;
     if (!t || !range) continue;
-    const options = range.map((placeId) => ({
-      item: placeId,
-      weight: 10 + seasonGame(state, placeId, season) + (placeId === t.placeId ? 40 : 0),
-    }));
+    const options = range.map((placeId) => {
+      let gameSum = 0;
+      for (const s of seasons) gameSum += seasonGame(state, placeId, s);
+      return {
+        item: placeId,
+        weight: 10 + Math.floor(gameSum / seasons.length) + (placeId === t.placeId ? 40 : 0),
+      };
+    });
     t.placeId = rng.weighted(options) ?? t.placeId;
     if (id === state.clans.rivalId) {
       t.size = clamp(state.rivalStrength, CLAN_SIZE_MIN, CLAN_SIZE_MAX);
@@ -352,7 +356,7 @@ export function raiderRng(seed: number, turn: number): Rng {
 function isStarving(state: GameState, id: string, t: ClanTruth): boolean {
   if (t.feeling >= -15) return false;
   if (!clanIdentity(state, id)?.needs.includes('game')) return false;
-  return seasonGame(state, t.placeId, (state.turn % 4) as 0 | 1 | 2 | 3) <= 35;
+  return seasonsOfState(state).some((s) => seasonGame(state, t.placeId, s) <= 35);
 }
 
 /**
@@ -508,7 +512,7 @@ export function clanFits(state: GameState, clanId: string, fit: ClanFit): boolea
       const def = clanIdentity(state, clanId);
       if (!def?.needs.some((n) => n === 'game' || n === 'water')) return false;
       const game = b?.placeId ? state.world.believed[b.placeId]?.traits.game : undefined;
-      return state.turn % 4 === 3 || (game !== undefined && game < 45);
+      return seasonsOfState(state).includes(3) || (game !== undefined && game < 45);
     }
   }
 }
@@ -750,11 +754,11 @@ function clanIsHungry(
   state: GameState,
   def: ClanIdentity,
   t: ClanTruth,
-  season: 0 | 1 | 2 | 3,
+  seasons: readonly (0 | 1 | 2 | 3)[],
 ): boolean {
   return (
     def.needs.some((n) => n === 'game' || n === 'water') &&
-    (season === 3 || seasonGame(state, t.placeId, season) <= 35)
+    (seasons.includes(3) || seasons.some((s) => seasonGame(state, t.placeId, s) <= 35))
   );
 }
 
@@ -764,7 +768,7 @@ export function joinRequestReady(state: GameState, rng: Rng): { clanId: string }
   // At most one open request at a time.
   if (state.pending.some((p) => p.joinRequest)) return undefined;
 
-  const season = (state.turn % 4) as 0 | 1 | 2 | 3;
+  const seasons = seasonsOfState(state);
   const eligible: { item: string; weight: number }[] = [];
   for (const id of Object.keys(state.clans.truth).sort()) {
     const t = state.clans.truth[id];
@@ -781,7 +785,7 @@ export function joinRequestReady(state: GameState, rng: Rng): { clanId: string }
     if (refusedRecently) continue;
     const def = clanIdentity(state, id);
     if (!def) continue;
-    const hungry = clanIsHungry(state, def, t, season);
+    const hungry = clanIsHungry(state, def, t, seasons);
     const recentRaid = t.memories.some(
       (m) => m.kind === 'raid' && state.turn - m.turn <= RECENT_MEMORY_SEASONS,
     );

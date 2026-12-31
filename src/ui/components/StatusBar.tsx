@@ -3,7 +3,7 @@ import {
   beatName,
   chiefHealthWord,
   isHarvestBeat,
-  seasonOf,
+  seasonsOfState,
   yearOfState,
 } from '../../engine/index.ts';
 import { type VoiceMark, voiceMarks } from '../../engine/voices.ts';
@@ -37,7 +37,7 @@ export function StatusBar({
   className?: string;
 }) {
   const b = state.believed;
-  const season = seasonOf(state.turn);
+  const season = seasonsOfState(state)[0]!;
   const when = beatName(state);
   const year = yearOfState(state);
   const settled = state.era === 'chiefdom';

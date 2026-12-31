@@ -6,6 +6,7 @@ import {
   type PlaceTraitKey,
 } from '../content/index.ts';
 import { living } from './characters.ts';
+import { seasonsOfState } from './log.ts';
 import { buildMigrationOptions } from './migration.ts';
 import { applyResources } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -16,8 +17,12 @@ export function matchesEnvironmentCondition(
   state: GameState,
   cond: EnvironmentConditionDef,
 ): boolean {
-  const season = state.turn % 4;
-  if (cond.seasons && !cond.seasons.includes(season)) return false;
+  if (
+    cond.seasons &&
+    !cond.seasons.some((s) => seasonsOfState(state).includes(s as 0 | 1 | 2 | 3))
+  ) {
+    return false;
+  }
   if (cond.requiresFlags?.some((f) => !state.flags.includes(f))) return false;
   if (cond.forbidsFlags?.some((f) => state.flags.includes(f))) return false;
 

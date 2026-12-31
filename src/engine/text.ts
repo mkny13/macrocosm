@@ -19,6 +19,7 @@ import {
   hasRaider,
   rivalName,
 } from './clans.ts';
+import { seasonsOfState } from './log.ts';
 import type { Rng } from './rng.ts';
 import type { Character, GameState, Memory, Outcome, Resolution, ResourceDelta } from './types.ts';
 
@@ -193,7 +194,10 @@ function counselScore(
     [when.office !== undefined, speaker.office === when.office],
     [when.motivator !== undefined, speaker.motivator === when.motivator],
     [when.quirks !== undefined, when.quirks?.some((q) => speaker.quirks.includes(q)) ?? false],
-    [when.season !== undefined, state.turn % 4 === when.season],
+    [
+      when.season !== undefined,
+      when.season !== undefined && seasonsOfState(state).includes(when.season as 0 | 1 | 2 | 3),
+    ],
     [when.hungry !== undefined, state.believed.food < state.believed.population === when.hungry],
     [when.hostileClan !== undefined, hasMetHostileClan(state) === when.hostileClan],
     [

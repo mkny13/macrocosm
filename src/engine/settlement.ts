@@ -283,7 +283,7 @@ export function settledProduction(state: GameState, rng: Rng): SettledHarvestRes
     fieldYield += Math.floor(fieldYield / 4);
   }
   const herdYield = Math.floor(s.herds / 2);
-  s.sown = undefined;
+  delete s.sown;
 
   if (labourAvail > labourNeeded + 10 && rng.chance(35)) {
     s.fields += 1;

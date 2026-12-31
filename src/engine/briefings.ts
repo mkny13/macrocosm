@@ -11,7 +11,7 @@ import { composeMatter, cooledWeight } from './compose.ts';
 import { isCustomAvailable } from './customs.ts';
 import { temperOf } from './game.ts';
 import { pitchBoosted } from './growth.ts';
-import { BRIEFINGS_PER_SEASON, seasonOf } from './log.ts';
+import { BRIEFINGS_PER_SEASON, seasonsOfState } from './log.ts';
 import { buildMigrationOptions, currentRouteHazards } from './migration.ts';
 import { attachOpinions } from './opinions.ts';
 import type { Rng } from './rng.ts';
@@ -22,7 +22,9 @@ import type { Character, GameState, Pending, Resources } from './types.ts';
 export function matchesCondition(state: GameState, w: ConditionDef): boolean {
   if (w.minTurn !== undefined && state.turn < w.minTurn) return false;
   if (w.maxTurn !== undefined && state.turn > w.maxTurn) return false;
-  if (w.seasons && !w.seasons.includes(seasonOf(state.turn))) return false;
+  if (w.seasons && !w.seasons.some((s) => seasonsOfState(state).includes(s as 0 | 1 | 2 | 3))) {
+    return false;
+  }
   if (w.requiresFlags?.some((f) => !state.flags.includes(f))) return false;
   if (w.forbidsFlags?.some((f) => state.flags.includes(f))) return false;
   if (w.requiresTechs?.some((t) => !state.techs.includes(t))) return false;
