@@ -295,7 +295,9 @@ decides on believed values only.
 4. **Tending the court** (as now): praise, reward, rebuke, banish.
 
 
-### 7.6 Betrayal [built]
+### 7.6 Betrayal [partly built]
+
+_Built: the coup crisis, the reveal and the trail. Missing: an heir carrying on after a lost crisis (losing always ends the game today)._
 
 - **A successful coup is a crisis you play out**, not an instant game over: one last briefing (flee,
   fight, bargain), with odds set by who actually stayed loyal. The reveal happens there, in the

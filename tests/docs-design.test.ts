@@ -93,4 +93,11 @@ describe('docs/DESIGN.md stays in sync with engine constants and section marks',
       ).toBe(true);
     });
   }
+
+  it('section 7.6 does not claim an heir carries on after a lost coup crisis', () => {
+    expect(
+      design,
+      'loseReign in src/engine/crisis.ts always ends the game: keep "### 7.6 Betrayal [partly built]" in docs/DESIGN.md until heir continuation exists.',
+    ).toMatch(/^### 7\.6 Betrayal \[partly built\]/m);
+  });
 });
