@@ -121,7 +121,7 @@ grants +2 power. Your impression of their skill follows what you were _told_.
 Each season: loyalty drifts toward `50 + favor/2`; fear and favor decay; power above 20 decays by 1;
 powerful advisors grow more ambitious.
 
-- **Discontent** = `ambition + power/2 − loyalty − fear/2 − favor/4 + (rulerGrudge − rulerDebt)×2 + quirkModifier` (+15 for a priest under rule by the shrine). Above 30 a plot may begin.
+- **Discontent** = `ambition + power/2 − loyalty − fear/2 − favor/4 + (rulerGrudge − rulerDebt)×2 + quirkModifier` (cautious −15) + priestBonus (+15 for a priest under rule by the shrine). Above 30 a plot may begin.
   Advisors driven by duty, craft, kin, faith, or recognition never plot coups (their plot count
   remains 0), except a priest under rule by the shrine.
 - **Plots** last 4 seasons before a coup. Discontent falling below 15 may end one.
@@ -129,8 +129,7 @@ powerful advisors grow more ambitious.
   their rival. The player must judge the informant.
 - **Coups:** attack = plotter power + d30 (+10 for the War Leader) vs. defense = 30 + cohesion/4 +
   half the power of loyal non-plotters. Success starts a coup crisis the chief plays out
-  (`src/engine/crisis.ts`, #254; see 7.6); losing the crisis ends the reign (and the game if no
-  heir can take the seat). Failure kills the plotter and frightens everyone.
+  (`src/engine/crisis.ts`, #254; see 7.6); losing the crisis ends the game. Failure kills the plotter and frightens everyone.
 
 Treatments: **praise** (+favor, +loyalty, −fear; advisors motivated by recognition gain extra favor and loyalty),
 **reward** (10 food; +favor, +loyalty, +power,
