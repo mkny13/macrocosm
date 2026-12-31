@@ -51,37 +51,58 @@ export function indexedDbStore(
   if (!factory) return null;
   let opened: Promise<IDBDatabase> | null = null;
   const open = () => {
-    opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const r = factory.open(DB_NAME, 1);
-      r.onupgradeneeded = () => {
-        if (!r.result.objectStoreNames.contains(STORE))
-          r.result.createObjectStore(STORE, { keyPath: 'id' });
-      };
-      r.onsuccess = () => {
-        const db = r.result;
-        // A connection the browser drops (Safari after backgrounding, cleared site data) is
-        // reopened on the next call instead of failing until a reload.
-        db.onclose = () => {
-          opened = null;
+    if (!opened) {
+      let attempt: Promise<IDBDatabase>;
+      attempt = new Promise<IDBDatabase>((resolve, reject) => {
+        let settled = false;
+        const r = factory.open(DB_NAME, 1);
+        r.onupgradeneeded = () => {
+          if (!r.result.objectStoreNames.contains(STORE))
+            r.result.createObjectStore(STORE, { keyPath: 'id' });
         };
-        db.onversionchange = () => {
-          db.close();
-          opened = null;
+        r.onsuccess = () => {
+          const db = r.result;
+          if (settled) {
+            db.close();
+            return;
+          }
+          settled = true;
+          // A connection the browser drops (Safari after backgrounding, cleared site data) is
+          // reopened on the next call instead of failing until a reload.
+          db.onclose = () => {
+            if (opened === attempt) opened = null;
+          };
+          db.onversionchange = () => {
+            db.close();
+            if (opened === attempt) opened = null;
+          };
+          resolve(db);
         };
-        resolve(db);
-      };
-      r.onerror = () => reject(r.error);
-      r.onblocked = () => reject(new Error('blocked'));
-    }).catch((e: unknown) => {
-      opened = null;
-      throw e;
-    });
+        r.onerror = () => {
+          settled = true;
+          reject(r.error);
+        };
+        r.onblocked = () => {
+          settled = true;
+          reject(new Error('blocked'));
+        };
+      }).catch((e: unknown) => {
+        if (opened === attempt) opened = null;
+        throw e;
+      });
+      opened = attempt;
+    }
     return opened;
   };
   const tx = async (mode: IDBTransactionMode) => {
+    let db: IDBDatabase | undefined;
     try {
-      return (await open()).transaction(STORE, mode).objectStore(STORE);
+      db = await open();
+      return db.transaction(STORE, mode).objectStore(STORE);
     } catch {
+      try {
+        db?.close();
+      } catch {}
       opened = null;
       return (await open()).transaction(STORE, mode).objectStore(STORE);
     }

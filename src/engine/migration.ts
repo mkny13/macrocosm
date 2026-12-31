@@ -9,7 +9,6 @@ export const ROAD_FOOD_COST = 3;
 export const GAME_DEPLETION_RATE = 1;
 export const GAME_FLOOR = 35;
 export const GAME_RECOVERY_RATE = 1;
-export const BREAK_CAMP_BRIEFING_ID = 'break-camp';
 
 /**
  * Calculates travel duration in seasons for a route with the given days.

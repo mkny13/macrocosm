@@ -58,6 +58,13 @@ export function CouncilChat({
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [flash, setFlash] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (flashTimer.current !== null) clearTimeout(flashTimer.current);
+    },
+    [],
+  );
   // The current and previous season stay expanded; older ones fold to a line.
   const groups: { turn: number; items: typeof history }[] = [];
   for (const h of history) {
@@ -72,8 +79,12 @@ export function CouncilChat({
     if (!el) return;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     el.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    if (flashTimer.current !== null) clearTimeout(flashTimer.current);
     setFlash(target);
-    setTimeout(() => setFlash(null), 1500);
+    flashTimer.current = setTimeout(() => {
+      flashTimer.current = null;
+      setFlash(null);
+    }, 1500);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the season, log, or set piece changes
   useEffect(() => {

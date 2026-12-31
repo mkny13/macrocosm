@@ -216,13 +216,6 @@ function applyForcedConsequences(state: GameState, rng: Rng, matter: SettlingMat
   }
 }
 
-export interface SplitRollOpts {
-  forced: boolean;
-  voteShift?: number;
-  summary: string;
-  opposedIds?: string[];
-}
-
 /** Rolls a split outcome from whether it was forced, vote shift, voices, and cohesion. */
 export function rollSplitOutcome(
   state: GameState,
