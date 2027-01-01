@@ -5,6 +5,7 @@ import {
   getSetPiece,
   getStandingDirective,
 } from '../content/index.ts';
+import { hasOffice, sameSeat } from '../engine/characters.ts';
 import { fittingClans } from '../engine/clans.ts';
 import { crisisPending, isCoupLoss } from '../engine/crisis.ts';
 import { canAdoptCustom } from '../engine/customs.ts';
@@ -14,7 +15,7 @@ import { POLITIES, polityAdvisorStances } from '../engine/polity.ts';
 import { Rng } from '../engine/rng.ts';
 import { getSetPieceStep } from '../engine/setpiece.ts';
 import { successionPending } from '../engine/succession.ts';
-import type { Action, BuildKind, Character, GameState, Polity } from '../engine/types.ts';
+import type { Action, BuildKind, Character, GameState, Office, Polity } from '../engine/types.ts';
 import { canWageWar, WAR_MIN_WARRIORS, WAR_SETPIECE_ID } from '../engine/war.ts';
 
 // Simple automated players, used by tests and the balance simulator.
@@ -70,7 +71,7 @@ export function botSetPieceActions(state: GameState, rng: Rng, isSensible: boole
       if (state.believed.cohesion < 50 && !state.flags.includes('chief-injured')) {
         roleCharacterId = 'chief';
       } else {
-        const hm = council.find((c) => c.office === 'huntmaster' && !c.burnout);
+        const hm = council.find((c) => hasOffice(c, 'huntmaster') && !c.burnout);
         roleCharacterId = hm?.id ?? council[0]?.id ?? 'chief';
       }
     } else {
@@ -204,7 +205,7 @@ function sensibleBreakAction(state: GameState, council: Character[]): Action | u
   if (!clan || clan.status === 'joined' || clan.status === 'gone') return undefined;
   if (state.believed.warriors < state.rivalStrength - WAR_STRENGTH_MARGIN) return undefined;
   // The War Leader commands, or the chief leads in person when there is none.
-  const warLeader = council.find((c) => c.office === 'warleader' && c.alive && !c.burnout);
+  const warLeader = council.find((c) => hasOffice(c, 'warleader') && c.alive && !c.burnout);
   const commanderId = warLeader ? warLeader.id : 'chief';
   return canWageWar(state, raiderId, commanderId)
     ? { type: 'wageWar', clanId: raiderId, objective: 'break', commanderId }
@@ -225,7 +226,7 @@ function sensibleRaidAction(state: GameState, council: Character[], rng: Rng): A
   const targets = fittingClans(state, 'angry');
   if (targets.length === 0) return undefined;
   const clanId = rng.pick(targets);
-  const warLeader = council.find((c) => c.office === 'warleader' && c.alive && !c.burnout);
+  const warLeader = council.find((c) => hasOffice(c, 'warleader') && c.alive && !c.burnout);
   const commanderId = warLeader ? warLeader.id : 'chief';
   return canWageWar(state, clanId, commanderId)
     ? { type: 'wageWar', clanId, objective: 'raid', commanderId }
@@ -413,7 +414,7 @@ function standingActions(
   for (const plan of STANDING_PLAN) {
     if (count >= 2) break;
     if (active.some((o) => o.directiveId === plan.directiveId)) continue;
-    const holder = council.find((c) => c.office === plan.office);
+    const holder = council.find((c) => hasOffice(c, plan.office));
     if (!holder || holder.burnout) continue;
     const cost = directiveLoadCost(plan.directiveId);
     const current = projected.get(holder.id) ?? 0;
@@ -489,13 +490,14 @@ function compareDelegateCandidates(
   a: GameState['characters'][number],
   b: GameState['characters'][number],
   assigned: Map<string, number>,
-  primaryOffice: string | undefined,
+  primaryOffice: Office | undefined,
 ): number {
   const burnDiff = (a.burnout ? 1 : 0) - (b.burnout ? 1 : 0);
   if (burnDiff !== 0) return burnDiff;
   const loadDiff = (assigned.get(a.id) ?? 0) - (assigned.get(b.id) ?? 0);
   if (loadDiff !== 0) return loadDiff;
-  const natDiff = (primaryOffice === b.office ? 1 : 0) - (primaryOffice === a.office ? 1 : 0);
+  const natDiff =
+    (sameSeat(primaryOffice, b.office) ? 1 : 0) - (sameSeat(primaryOffice, a.office) ? 1 : 0);
   if (natDiff !== 0) return natDiff;
   const compDiff = b.perceived.competence - a.perceived.competence;
   return compDiff !== 0 ? compDiff : a.id.localeCompare(b.id);
@@ -505,7 +507,7 @@ function sensibleSettlementActions(state: GameState, council: Character[]): Acti
   const s = state.settlement;
   if (state.era !== 'chiefdom' || !s || council.length === 0) return [];
   const out: Action[] = [];
-  const steward = council.find((c) => c.office === 'elder') ?? council[0]!;
+  const steward = council.find((c) => hasOffice(c, 'elder')) ?? council[0]!;
   if (!isHarvestBeat(state) && s.sown === undefined) {
     const knownFields = s.believed?.fields ?? s.fields;
     const amount = Math.min(knownFields, Math.max(1, Math.floor(state.believed.population / 5)));
@@ -565,7 +567,7 @@ export const sensibleBot: Bot = (state, rng) => {
     const options = p.options ?? b?.options ?? [];
     if (options.length === 0) return [];
     const opt = pickSensibleOption(state, rng, b, options);
-    const canDo = council.filter((c) => c.office !== undefined && opt.delegates.includes(c.office));
+    const canDo = council.filter((c) => opt.delegates.some((d) => sameSeat(c.office, d)));
     const candidates = canDo.length > 0 ? canDo : council;
 
     // Pick candidate avoiding burnout, then lowest assigned load, then natural fit / competence

@@ -4,7 +4,7 @@
 // Rng only when threads exist, so games without threads replay exactly as before.
 
 import { BRIEFINGS, type OptionDef } from '../content/index.ts';
-import { byId, living } from './characters.ts';
+import { byId, hasOffice, living } from './characters.ts';
 import { addRivalStrength, applyClanEffect, clanIdentity } from './clans.ts';
 import { capJudged, JUDGED_CAP } from './judged.ts';
 import { log } from './log.ts';
@@ -268,7 +268,7 @@ function opensOf(r: Resolution): OptionDef['opens'] {
  */
 export function openClanThreads(state: GameState): boolean {
   let opened = false;
-  const speaker = living(state).find((c) => c.office === 'speaker');
+  const speaker = living(state).find((c) => hasOffice(c, 'speaker'));
   for (const r of state.resolutions) {
     if (!r.clanId || r.threadOpened || r.standing || r.turn < state.turn - 2) continue;
     const opens = opensOf(r);

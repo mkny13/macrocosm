@@ -117,8 +117,8 @@ export function advisorSettlingStance(state: GameState, c: Character): SettlingS
 
 function pickPresenter(council: Character[]): Character {
   return (
-    council.find((c) => c.office === 'elder') ??
-    council.find((c) => c.office === 'speaker') ??
+    council.find((c) => hasOffice(c, 'elder')) ??
+    council.find((c) => hasOffice(c, 'speaker')) ??
     council[0]!
   );
 }

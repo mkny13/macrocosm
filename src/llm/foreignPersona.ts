@@ -10,6 +10,7 @@ import {
   clanFeelingWords,
   clanIdentity,
   type GameState,
+  hasOffice,
   type Pending,
   parleyThread,
 } from '../engine/index.ts';
@@ -86,7 +87,7 @@ export function parleyBlock(state: GameState, p: Pending): string {
   if (!clanId) return '';
   const def = clanIdentity(state, clanId);
   if (!def) return '';
-  const speaker = state.characters.find((c) => c.office === 'speaker' && c.alive);
+  const speaker = state.characters.find((c) => hasOffice(c, 'speaker') && c.alive);
   if (p.joinRequest && !p.parley) {
     return `  ${def.chief.name} of ${def.name} stands at your firelight, asking to join the band and take a council seat.${speaker ? ` ${speaker.name}, the speaker, stands by and translates, and may colour what is said.` : ''} Voice ${def.chief.name} from the persona below; the player is the chief. The words do not settle it: the matter is settled by give_order with this matter_id (accept or refuse).
   --- persona of ${def.chief.name} ---

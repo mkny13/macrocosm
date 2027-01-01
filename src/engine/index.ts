@@ -30,11 +30,13 @@ export {
   nudgeRein,
   OFFICE_DOMAIN,
   OFFICE_TITLE,
+  officeForEra,
   officeTitle,
   type ReinSignal,
   reinOf,
   rollImpressions,
   rollQuirks,
+  sameSeat,
   TRIBAL_TO_CHIEFDOM,
   tribalOfficeOf,
 } from './characters.ts';

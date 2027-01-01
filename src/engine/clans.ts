@@ -5,8 +5,10 @@ import {
   assignRivals,
   byId,
   createCharacter,
+  hasOffice,
   living,
   OFFICE_TITLE,
+  officeForEra,
   rollImpressions,
   rollQuirks,
 } from './characters.ts';
@@ -36,6 +38,7 @@ import type {
   Motivator,
   NeighbourDoctrine,
   Traits,
+  TribalOffice,
 } from './types.ts';
 
 export const CLAN_FEELING_MIN = -100;
@@ -603,7 +606,7 @@ function whoSaw(state: GameState): Character | undefined {
   if (scout?.alive) return scout;
   const leader = byId(state, state.world.travel?.leaderId ?? '');
   if (leader?.alive) return leader;
-  return living(state).find((c) => c.office === 'huntmaster') ?? living(state)[0];
+  return living(state).find((c) => hasOffice(c, 'huntmaster')) ?? living(state)[0];
 }
 
 /**
@@ -636,7 +639,7 @@ export function clanContactStep(state: GameState, rng: Rng): void {
       seer.id,
     );
   }
-  const speaker = living(state).find((c) => c.office === 'speaker');
+  const speaker = living(state).find((c) => hasOffice(c, 'speaker'));
   if (!speaker) return;
   for (const id of ids) {
     const t = state.clans.truth[id]!;
@@ -895,9 +898,12 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
 
   // If a council office is vacant, put the chief forward as an appointment candidate backed by the
   // joined voice; otherwise seat them directly as a plain council member with no office (never duplicate an office).
-  const vacantOffice = ALL_OFFICES.find(
-    (o) => !state.characters.some((c) => c.alive && c.office === o),
+  const vacantTribal = ALL_OFFICES.find(
+    (o) => !state.characters.some((c) => c.alive && hasOffice(c, o as TribalOffice)),
   );
+  const vacantOffice = vacantTribal
+    ? officeForEra(vacantTribal as TribalOffice, state.era)
+    : undefined;
   if (vacantOffice) {
     const traits = newcomerTraits(rng);
     const talent = rng.pick(ALL_OFFICES.filter((o) => o !== vacantOffice));

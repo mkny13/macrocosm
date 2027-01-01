@@ -11,6 +11,7 @@ import {
   type OptionDef,
   SET_PIECES,
 } from '../content/index.ts';
+import { sameSeat } from './characters.ts';
 import {
   clanIdentity,
   clanName,
@@ -191,7 +192,7 @@ function counselScore(
 ): number {
   if (!when) return 0;
   const checks: [boolean, boolean][] = [
-    [when.office !== undefined, speaker.office === when.office],
+    [when.office !== undefined, sameSeat(speaker.office, when.office)],
     [when.motivator !== undefined, speaker.motivator === when.motivator],
     [when.quirks !== undefined, when.quirks?.some((q) => speaker.quirks.includes(q)) ?? false],
     [
