@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { newGame } from '../../src/engine/game.ts';
 import { SeasonSummary } from '../../src/ui/components/SeasonSummary.tsx';
+
+afterEach(cleanup);
 
 describe('season summary lists a trading meet result', () => {
   it('shows a trade-flagged report from last season', () => {

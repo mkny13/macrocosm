@@ -42,15 +42,16 @@ function layerOf(repoPath: string): string | null {
 function checkForbiddenLayers(dir: string, forbidden: readonly string[]) {
   for (const file of listSourceFiles(dir)) {
     it(`${file} imports nothing from ${forbidden.join(', ')}`, () => {
+      const violations: string[] = [];
       for (const spec of extractImports(file)) {
         const target = resolveImport(file, spec);
         if (!target) continue;
         const targetLayer = layerOf(target);
-        expect(
-          targetLayer !== null && forbidden.includes(targetLayer),
-          `${file} imports forbidden layer "${targetLayer}" via "${spec}"`,
-        ).toBe(false);
+        if (targetLayer !== null && forbidden.includes(targetLayer)) {
+          violations.push(`${file} imports forbidden layer "${targetLayer}" via "${spec}"`);
+        }
       }
+      expect(violations).toEqual([]);
     });
   }
 }
@@ -58,17 +59,22 @@ function checkForbiddenLayers(dir: string, forbidden: readonly string[]) {
 function checkIndexOnly(dir: string, indexLayers: readonly string[]) {
   for (const file of listSourceFiles(dir)) {
     it(`${file} reaches ${indexLayers.join(' and ')} only through index.ts`, () => {
+      const violations: string[] = [];
       for (const spec of extractImports(file)) {
         const target = resolveImport(file, spec);
         if (!target) continue;
         const targetLayer = layerOf(target);
-        if (targetLayer !== null && indexLayers.includes(targetLayer)) {
-          expect(
-            target,
+        if (
+          targetLayer !== null &&
+          indexLayers.includes(targetLayer) &&
+          target !== `src/${targetLayer}/index.ts`
+        ) {
+          violations.push(
             `${file} must import ${targetLayer} through src/${targetLayer}/index.ts, not "${spec}"`,
-          ).toBe(`src/${targetLayer}/index.ts`);
+          );
         }
       }
+      expect(violations).toEqual([]);
     });
   }
 }

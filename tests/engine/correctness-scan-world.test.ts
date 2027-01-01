@@ -183,7 +183,7 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
     expect(state.threads[0]!.ended).toBe(3);
   });
 
-  it.fails('resolveSetPiece should not record a hunter lie without a resolution entry when the chief leads the hunt (#492)', () => {
+  it('resolveSetPiece does not record a hunter lie when the chief leads the hunt (#492)', () => {
     const state = newGame(42, { clanCount: 2 });
     const hunter = state.characters.find((c) => c.office === 'huntmaster')!;
     hunter.traits.honesty = 0;
@@ -199,16 +199,15 @@ describe('Correctness scan 3/4: world systems (#429)', () => {
       },
     };
 
-    let sawChiefLie = false;
+    let nonSuccess = 0;
     for (let s = 1; s < 100; s++) {
       const copy = structuredClone(state);
       const res = resolveSetPiece(copy, Rng.fromSeed(s), def, active);
-      if (res.outcome !== 'success' && res.lied) {
-        sawChiefLie = true;
-        expect(copy.resolutions.some((r) => r.briefingId === def.id && r.lied)).toBe(true);
-        break;
+      if (res.outcome !== 'success') {
+        nonSuccess++;
+        expect(res.lied).toBe(false);
       }
     }
-    expect(sawChiefLie).toBe(true);
+    expect(nonSuccess).toBeGreaterThan(0);
   });
 });

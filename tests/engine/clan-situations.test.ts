@@ -302,13 +302,13 @@ describe('clan threads', () => {
 
   it('a refused marriage opens a thread carrying the clan id and the speaker', () => {
     const { s, id } = metGame();
+    s.characters[0]!.office = 'speaker';
     s.resolutions.push(marriageResolution(s, id, 'refuse'));
     const t = reduce(s, { type: 'openClanThreads' });
     expect(t.threads).toHaveLength(1);
     expect(t.threads![0]!.clan).toBe(id);
     expect(t.threads![0]!.status).toBe('open');
-    const speaker = s.characters.find((c) => c.office === 'speaker');
-    if (speaker) expect(t.threads![0]!.about).toEqual([speaker.id]);
+    expect(t.threads![0]!.about).toEqual([s.characters[0]!.id]);
     // asking twice does not open it twice
     expect(reduce(t, { type: 'openClanThreads' }).threads).toHaveLength(1);
   });

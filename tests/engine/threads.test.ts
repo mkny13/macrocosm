@@ -203,7 +203,8 @@ describe('open threads', () => {
     } as const;
     expect(reduce(s, esc).threads![0]!.status).toBe('open');
     const later = reduce(s, { type: 'endSeason' });
-    if (later.status.kind === 'playing') expect(reduce(later, esc)).toBe(later);
+    expect(later.status.kind).toBe('playing');
+    expect(reduce(later, esc)).toBe(later);
   });
 
   it('an ignored penalty with no living advisor still moves the rival, capped', () => {
