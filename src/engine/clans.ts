@@ -906,7 +906,7 @@ export function acceptJoin(state: GameState, rng: Rng, clanId: string): void {
     : undefined;
   if (vacantOffice) {
     const traits = newcomerTraits(rng);
-    const talent = rng.pick(ALL_OFFICES.filter((o) => o !== vacantOffice));
+    const talent = rng.pick(ALL_OFFICES.filter((o) => o !== vacantTribal));
     const quirks = rollQuirks(rng);
     const impressions = rollImpressions(rng, traits, motivator);
     const cand: Candidate = {
