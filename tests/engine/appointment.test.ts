@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { getBriefing } from '../../src/content/index.ts';
+import { ALL_OFFICES } from '../../src/engine/characters.ts';
 import {
+  CHIEFDOM_OFFICES,
+  createAppointmentPending,
   effectiveCompetence,
   generateCandidates,
   hashState,
@@ -7,7 +11,7 @@ import {
   reduce,
 } from '../../src/engine/index.ts';
 import { Rng } from '../../src/engine/rng.ts';
-import type { Action } from '../../src/engine/types.ts';
+import type { Action, Office } from '../../src/engine/types.ts';
 import { favouriteBot, playGame, randomBot, sensibleBot } from '../../src/sim/bots.ts';
 import { withRaider } from './withRaider.ts';
 
@@ -549,6 +553,23 @@ describe('Political appointments (issue #41)', () => {
       });
 
       expect(hashState(s1)).toBe(hashState(s2));
+    });
+  });
+
+  describe('every Office has a matching appointment briefing', () => {
+    it('getBriefing resolves what createAppointmentPending produces for every Office', () => {
+      const offices: Office[] = [...ALL_OFFICES, ...CHIEFDOM_OFFICES];
+      const tribalSet = new Set<Office>(ALL_OFFICES);
+      for (const office of offices) {
+        const state = newGame(5, tribalSet.has(office) ? undefined : { start: 'settling' });
+        state.pending = [];
+        createAppointmentPending(state, Rng.fromSeed(5), office);
+        const pending = state.pending.find((p) => p.office === office);
+        expect(pending, `pending appointment for ${office}`).toBeDefined();
+        const briefing = getBriefing(pending!.briefingId);
+        expect(briefing.id).toBe(`appoint-${office}`);
+        expect(briefing.appointment).toBe(true);
+      }
     });
   });
 });
