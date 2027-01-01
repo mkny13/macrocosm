@@ -306,6 +306,7 @@ export function settleStores(state: GameState, produce: number, eat: number): nu
     const bank = Math.min(cap - s.stores, Math.floor((produce - eat) / 2));
     s.stores += bank;
     believed.stores += bank;
+    foodAdjustment = -bank;
   } else if (state.resources.food + produce < eat && s.stores > 0) {
     const needed = eat - (state.resources.food + produce);
     const drawn = Math.min(s.stores, needed);
