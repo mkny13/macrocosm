@@ -1,5 +1,6 @@
 import { ARCS as RAW_ARCS } from './arcs.ts';
 import { CLAN_BRIEFINGS } from './briefings-clans.ts';
+import { CHIEFDOM_COUNCIL_BRIEFINGS } from './chiefdom/briefings-council.ts';
 import { CLAN_SEEDS } from './clanSeeds.ts';
 import { RAW_CLAN_POOLS } from './clans.ts';
 import { RAW_COUNSEL_LINES } from './counsel.ts';
@@ -99,6 +100,7 @@ export const BRIEFINGS: readonly BriefingDef[] = [
   ...ENVIRONMENT_BRIEFINGS,
   ...HAZARD_BRIEFINGS,
   ...CLAN_BRIEFINGS,
+  ...CHIEFDOM_COUNCIL_BRIEFINGS,
   CLAN_JOIN_REQUEST,
   ...CLAN_SEEDS,
   ...PARLEY_BRIEFINGS,
