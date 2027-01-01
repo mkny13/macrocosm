@@ -31,6 +31,7 @@ import type { FreeOrder } from './audience.ts';
 import { parleyBlock } from './foreignPersona.ts';
 import { voiceOf } from './persona.ts';
 import { threadsText } from './threadMatter.ts';
+import { judgeWorldLine, settlementBlock } from './worldLine.ts';
 
 export interface JudgeInput {
   order: FreeOrder;
@@ -129,13 +130,14 @@ export function buildJudgePrompt(
   });
   const caps = JUDGED_CAP;
   const ratings = PLAUSIBILITY.map((p) => `"${p}"`).join(' | ');
-  return `You are the hidden judge of a strategy game set about 12,000 years ago among Levantine foragers (no metal, no farming, no writing, no horses). The chief gave orders in their own words this season. For each order, first rate how plausible it is (the game's dice will roll against your rating to pick success, partial or failure), then write all three branches as a storyteller.
+  const settlementTruth = settlementBlock(state, 'truth');
+  return `${judgeWorldLine(state)} The chief gave orders in their own words this season. For each order, first rate how plausible it is (the game's dice will roll against your rating to pick success, partial or failure), then write all three branches as a storyteller.
 
 WHAT HAS PASSED (keep to these facts)
 ${(state.chronicle ?? []).map((e) => `- ${e.text}`).join('\n') || '- Nothing yet.'}
 
 THE BAND NOW (true numbers)
-Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.cohesion}/100, knowledge ${r.knowledge}. The rival band's strength is ${state.rivalStrength}.
+Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.cohesion}/100, knowledge ${r.knowledge}. The rival band's strength is ${state.rivalStrength}.${settlementTruth ? `\n${settlementTruth}` : ''}
 
 OPEN THREADS (leads still running; each comes back as a matter when its time is up)
 ${threadsText(state)}

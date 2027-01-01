@@ -20,6 +20,7 @@ import {
 } from '../engine/index.ts';
 import { mannerOf } from './persona.ts';
 import type { Sample } from './sample.ts';
+import { ignoredWorldLine, settlementBlock, threadSceneWorldLine } from './worldLine.ts';
 
 const when = turnLabel;
 
@@ -65,7 +66,8 @@ export function buildThreadMatterPrompt(state: GameState): string {
         .join(', ') || 'the band'
     }. Suggested presenter: ${lead ? `advisor_id "${lead.id}"` : 'any'}.`;
   });
-  return `You write scenes for a strategy game set about 12,000 years ago in the Levant. ${state.tribeName} is a band of foragers: no metal, no writing, no farming, no horses, no money. The player is the chief, ${state.leaderName}. It is ${when(state, state.turn)}. As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms.
+  const settlementBelieved = settlementBlock(state, 'believed');
+  return `${threadSceneWorldLine(state, when(state, state.turn))} As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms.${settlementBelieved ? `\n${settlementBelieved}` : ''}
 
 Below are leads the chief opened in earlier seasons. Their time has come: each is back before the council, and the chief must answer it in their own words this season or it will cost the band.
 
@@ -193,7 +195,7 @@ export function ignoredThreads(
 }
 
 export function buildIgnoredPrompt(state: GameState, threads: Thread[]): string {
-  return `You are the hidden judge of a strategy game set about 12,000 years ago among Levantine foragers. The chief left these matters unanswered this season. Each will cost the band something now. Decide for each whether it ends there ("resolved") or grows worse and will come back again ("escalate"), with new stakes and a size from ${THREAD_SIZE_MIN} (soon) to ${THREAD_SIZE_MAX} (later).
+  return `${ignoredWorldLine(state)} The chief left these matters unanswered this season. Each will cost the band something now. Decide for each whether it ends there ("resolved") or grows worse and will come back again ("escalate"), with new stakes and a size from ${THREAD_SIZE_MIN} (soon) to ${THREAD_SIZE_MAX} (later).
 
 WHAT HAS PASSED
 ${(state.chronicle ?? []).map((e) => `- ${e.text}`).join('\n') || '- Nothing yet.'}

@@ -13,6 +13,7 @@ import {
   type Pending,
   parleyThread,
 } from '../engine/index.ts';
+import { foreignPersonaWorldLine } from './worldLine.ts';
 
 const TEMPERAMENT: Record<string, string> = {
   proud: 'proud: slights are remembered, and you will not be seen to beg',
@@ -73,7 +74,7 @@ ${matter ? `WHAT THIS MEET IS ABOUT\n- An old lead between your peoples: ${matte
 ${remembered}
 
 HOW TO SPEAK
-- Speak only for yourself, in a few plain sentences, in the voice of a chief of the old hunting world: no metal, no writing, no farming.
+- Speak only for yourself, in a few plain sentences, in the voice of a ${foreignPersonaWorldLine(state)}
 - You may mention the memories above if they matter to you. Do not state numbers of any kind; speak of "many", "few", "a hard winter".
 - You know nothing of ${state.tribeName}'s stores, fighters, councils or quarrels beyond what you have seen with your own eyes. Never claim to.
 - If the band's speaker is translating, you may notice a word that does not sit right and say so. You decide nothing: the game settles what the meet comes to.`;

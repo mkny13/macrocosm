@@ -19,6 +19,7 @@ import {
 } from '../engine/index.ts';
 import { mannerOf } from './persona.ts';
 import type { Sample } from './sample.ts';
+import { composeWorldLine, settlementBlock } from './worldLine.ts';
 
 const when = turnLabel;
 
@@ -87,7 +88,8 @@ export function buildComposePrompt(state: GameState): string {
   }
   const place = state.world.believed[state.world.here]?.name ?? 'the camp';
   const b = state.believed;
-  return `You write the scenes of a strategy game set about 12,000 years ago in the Levant. ${state.tribeName} is a band of foragers: no metal, no writing, no farming, no horses, no money. The player is the chief, ${state.leaderName}. It is ${when(state, state.turn)}. The band is at ${place}. As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms, never as exact figures.
+  const settlementBelieved = settlementBlock(state, 'believed');
+  return `${composeWorldLine(state, when(state, state.turn), place)} As far as the chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion} of 100. Speak of these in rough human terms, never as exact figures.${settlementBelieved ? `\n${settlementBelieved}` : ''}
 
 Below are the matters raised before the chief this season. For each, write the scene as the presenter would tell it, in the presenter's voice.
 

@@ -44,6 +44,7 @@ import { habitAllowed, habitPhrases, voiceOf } from './persona.ts';
 import type { Sample, SampleMessage, SampleTool } from './sample.ts';
 import { type RecallUse, recallTool } from './talkMemory.ts';
 import { threadsText } from './threadMatter.ts';
+import { briefWorldLine, settlementBlock } from './worldLine.ts';
 
 const level = (v: number, words: [string, string, string, string]) =>
   v < 30 ? words[0] : v < 50 ? words[1] : v < 70 ? words[2] : words[3];
@@ -364,7 +365,15 @@ export function buildBrief(
   const place = state.world.believed[state.world.here]?.name ?? 'the camp';
   const travel = state.world.travel
     ? `The band is on the road, ${state.world.travel.seasonsLeft} season(s) from ${state.world.believed[state.world.travel.to]?.name ?? 'the new grounds'}.`
-    : `The band is camped at ${place}.`;
+    : state.era === 'chiefdom'
+      ? `The settlement is at ${place}.`
+      : `The band is camped at ${place}.`;
+  const settlementTruth = settlementBlock(state, 'truth');
+  const sb = state.settlement?.believed ?? state.settlement;
+  const settlementBelievedLine =
+    state.era === 'chiefdom' && sb
+      ? ` Settlement as told to the chief: fields ${sb.fields}, herds ${sb.herds}, stores ${sb.stores}.`
+      : '';
   const matters = mattersText(state, freeOrders);
   const habitLine = briefHabitLine(state);
   const one = here.length === 1;
@@ -372,10 +381,10 @@ export function buildBrief(
   return `You are about to voice ${one ? 'one character' : 'several characters'} in a strategy game, talking with the player, who is the chief. ${one ? 'It is a private audience.' : "It is a gathering of the council at the chief's fire."} Read the whole brief; the player never sees it.
 
 THE WORLD
-About 12,000 years ago, in the Levant. ${state.tribeName} is a band of foragers. No metal, no writing, no farming yet, no horses, no money. It is ${when(state, state.turn)} of ${state.leaderName}'s rule. ${travel}
+${briefWorldLine(state, when(state, state.turn), travel)}
 
 WHAT IS REALLY SO (the advisors live in the camp and know roughly)
-Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.cohesion} of 100. The chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion}. Speak of these in rough, human terms ("stores for a moon", "a dozen spears"), never as exact figures.
+Food ${r.food}, people ${r.population}, fighters ${r.warriors}, cohesion ${r.cohesion} of 100. The chief has been told: food ${b.food}, people ${b.population}, fighters ${b.warriors}, cohesion ${b.cohesion}.${settlementBelievedLine} Speak of these in rough, human terms ("stores for a moon", "a dozen spears"), never as exact figures.${settlementTruth ? `\n${settlementTruth}` : ''}
 
 MATTERS BEFORE THE COUNCIL THIS SEASON
 ${matters.length ? matters.join('\n') : '- None.'}
