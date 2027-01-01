@@ -98,6 +98,7 @@ src/
     sample.ts             Wrapper over window.claude; hasModel() and getSample()
     talkMemory.ts         Summarizes talks at season end and serves `recall`
     threadMatter.ts       Writes the scene of a thread come back as a matter
+    worldLine.ts          Era-aware world lines and settlement/polity/regent context for prompts
   sim/          Bots that play the game (tests, balance). Same purity rules as engine.
     bots.ts               randomBot, sensibleBot, favouriteBot, playGame runner
   ui/           React 19 views. Imports engine and content only through their index.ts.
