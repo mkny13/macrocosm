@@ -5,9 +5,12 @@ import {
   type GameState,
   generateScoutOptions,
   newGame,
+  openSettlingMatter,
   reduce,
+  SETTLING_BRIEFING_ID,
   settledOnlyByOptions,
 } from '../../src/engine/index.ts';
+import { Rng } from '../../src/engine/rng.ts';
 import {
   audienceTools,
   avoidList,
@@ -20,9 +23,12 @@ import {
   talk,
   ventureOrders,
 } from '../../src/llm/audience.ts';
+import { buildComposePrompt } from '../../src/llm/composeMatter.ts';
 import { buildJudgePrompt, parseJudgement, parseRemembered } from '../../src/llm/judge.ts';
 import { habitAllowed, habitPhrases, MANNERS, mannerOf, voiceOf } from '../../src/llm/persona.ts';
 import type { Sample, SampleOptions } from '../../src/llm/sample.ts';
+import { buildThreadMatterPrompt } from '../../src/llm/threadMatter.ts';
+import { sensibleBot } from '../../src/sim/bots.ts';
 
 // Audiences (D-044): the model may only change the game through engine-checked tools.
 
@@ -825,5 +831,119 @@ describe('chiefdom-era calendar formatting (#531)', () => {
 
     const brief2 = buildBrief(s, c2);
     expect(brief2).toContain('On the council since year 6.');
+  });
+});
+
+function checkAllPrompts(s: GameState): void {
+  const council = s.characters.filter((c) => c.alive);
+  if (council.length > 0) {
+    expect(() => buildBrief(s, council)).not.toThrow();
+    const sampleOrder: FreeOrder = {
+      id: `fo-test-${s.turn}`,
+      turn: s.turn,
+      advisorId: council[0]!.id,
+      instructions: 'Keep watch over the stores.',
+    };
+    expect(() => buildJudgePrompt(s, [sampleOrder])).not.toThrow();
+  }
+  expect(() => buildComposePrompt(s)).not.toThrow();
+  expect(() => buildThreadMatterPrompt(s)).not.toThrow();
+}
+
+function walkSeededGame(seed: number, start: 'wandering' | 'settling'): boolean {
+  let s = newGame(seed, start === 'settling' ? { start: 'settling' } : undefined);
+  const rng = Rng.fromSeed(seed * 31);
+  let sawSettling = false;
+  for (let t = 0; t < 40 && s.status.kind === 'playing'; t++) {
+    if (s.activeTriumph) s = reduce(s, { type: 'acknowledgeTriumph' });
+    if (s.pending.some((p) => p.settling)) sawSettling = true;
+    checkAllPrompts(s);
+    for (const a of [...sensibleBot(s, rng), { type: 'endSeason' } as const]) {
+      s = reduce(s, a);
+      if (s.activeTriumph) s = reduce(s, { type: 'acknowledgeTriumph' });
+    }
+  }
+  return sawSettling;
+}
+
+describe('settling decision in audience (#561)', () => {
+  it('buildBrief includes presenter, every advisor stance and reason, and card-only note without weights', () => {
+    const s = newGame(7);
+    expect(openSettlingMatter(s, Rng.fromSeed(99))).toBe(true);
+    const p = s.pending.find((x) => x.briefingId === SETTLING_BRIEFING_ID)!;
+    const settling = p.settling!;
+    const presenter = s.characters.find((c) => c.id === settling.presenterId)!;
+
+    const brief = buildBrief(
+      s,
+      s.characters.filter((c) => c.alive),
+    );
+
+    expect(brief).toContain(`matter_id "${p.instanceId}"`);
+    expect(brief).toContain(presenter.name);
+    expect(brief).toContain('answered on its card');
+    for (const st of settling.stances) {
+      const advisor = s.characters.find((c) => c.id === st.characterId)!;
+      expect(brief).toContain(advisor.name);
+      expect(brief).toContain(st.vote === 'for' ? 'for settling' : 'against');
+      expect(brief).toContain(st.reason);
+    }
+    expect(brief).not.toContain(`forWeight`);
+    expect(brief).not.toContain(`againstWeight`);
+  });
+
+  it('give_order refuses the settling matter with an in-world reason instead of Unknown briefing', () => {
+    const h = harness(7);
+    const items: FreeOrder[] = [];
+    const book: FreeOrderBook = {
+      list: () => items,
+      add: (o) => items.push(o),
+    };
+    const giveOrder = audienceTools(h.c, h.get, h.apply, (t) => h.events.push(t), book).find(
+      (t) => t.name === 'give_order',
+    )!;
+    const s = h.get();
+    expect(openSettlingMatter(s, Rng.fromSeed(99))).toBe(true);
+    const p = s.pending.find((x) => x.briefingId === SETTLING_BRIEFING_ID)!;
+    const before = h.get();
+
+    let errWithoutOption: unknown;
+    try {
+      giveOrder.execute(
+        { advisor_id: h.c.id, matter_id: p.instanceId, instructions: 'Tell them we stay.' },
+        h.ctx,
+      );
+    } catch (e) {
+      errWithoutOption = e;
+    }
+    expect(errWithoutOption).toBeInstanceOf(Error);
+    expect((errWithoutOption as Error).message).not.toMatch(/Unknown briefing/i);
+    expect((errWithoutOption as Error).message).toMatch(/card|council|settling/i);
+
+    let errWithOption: unknown;
+    try {
+      giveOrder.execute(
+        { advisor_id: h.c.id, matter_id: p.instanceId, option_id: 'settle' },
+        h.ctx,
+      );
+    } catch (e) {
+      errWithOption = e;
+    }
+    expect(errWithOption).toBeInstanceOf(Error);
+    expect((errWithOption as Error).message).not.toMatch(/Unknown briefing/i);
+    expect((errWithOption as Error).message).toMatch(/card|council|settling/i);
+    expect(h.get()).toBe(before);
+    expect(items).toHaveLength(0);
+  });
+
+  it('runs buildBrief, buildJudgePrompt, buildComposePrompt, and buildThreadMatterPrompt throw-free over seeded bot games in both eras', () => {
+    const seeds = [1, 7, 11, 23];
+    let sawSettling = false;
+    for (const start of ['wandering', 'settling'] as const) {
+      for (const seed of seeds) {
+        if (walkSeededGame(seed, start)) sawSettling = true;
+      }
+    }
+    expect(sawSettling).toBe(true);
   });
 });

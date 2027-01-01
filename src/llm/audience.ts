@@ -14,6 +14,7 @@ import {
   INTENT_IDS,
   type IntentId,
   isIntentId,
+  SETTLING_CONTENT,
 } from '../content/index.ts';
 import {
   type Action,
@@ -30,6 +31,7 @@ import {
   memoryBriefSection,
   OFFICE_TITLE,
   officeTitle,
+  type Pending,
   presenterOf,
   settledOnlyByOptions,
   THREAD_SIZE_MAX,
@@ -249,12 +251,28 @@ function venturesText(state: GameState): string {
 /** Settling a matter the chief's own way replaces its options, so it is not extra work. */
 export const countsAgainstCap = (o: FreeOrder) => !o.ownCourse;
 
+function settlingMatterText(p: Pending, name: (id: string) => string): string {
+  const m = p.settling!;
+  const stances = m.stances
+    .map(
+      (st) =>
+        `  - ${name(st.characterId)} (${st.vote === 'for' ? 'for settling' : 'against'}): "${st.reason}"`,
+    )
+    .join('\n');
+  return [
+    `- matter_id "${p.instanceId}", raised by ${name(m.presenterId)}: ${SETTLING_CONTENT.title} (whether the band stops wandering). ${m.passed ? 'The council backs it.' : 'The vote goes against it.'}`,
+    ...(stances ? [stances] : []),
+    '  This decision is answered on its card in the council, not by an order.',
+  ].join('\n');
+}
+
 /** The matters the chief can still settle by order. Appointments are made in the council panel. */
 function mattersText(state: GameState, freeOrders: FreeOrder[]): string[] {
   const name = (id: string) => state.characters.find((x) => x.id === id)?.name ?? 'someone';
   return state.pending
     .filter((p) => !p.candidates)
     .map((p) => {
+      if (p.settling) return settlingMatterText(p, name);
       if (p.threadId) {
         // A lead come back (#178): no known ways, settled only in the chief's own words.
         const t = state.threads?.find((x) => x.id === p.threadId);
@@ -562,6 +580,10 @@ function resolveOrderMatter(s: GameState, orderInput: OrderInput): OrderMatter {
     ? s.pending.find((x) => x.instanceId === orderInput.instanceId && !x.candidates)
     : undefined;
   if (orderInput.instanceId && !p) throw new Error('No such matter is at hand.');
+  if (p?.settling)
+    throw new Error(
+      'This is not settled by an order to one advisor; the chief must answer the settling decision on its card before the council.',
+    );
   // Checked before the own-way branch, so a scouting matter settled in the chief's own words
   // keeps its place too.
   if (
