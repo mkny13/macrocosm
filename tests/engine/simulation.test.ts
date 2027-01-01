@@ -145,3 +145,40 @@ describe('balance bands (bots, 80-season horizon)', () => {
     expect(classifyLoss(state)).toBe('starvation');
   });
 });
+
+function evaluateSettledHorizon(bot: typeof sensibleBot, games: number) {
+  let survived = 0;
+  let survivorPopSum = 0;
+  let heldOrGrew = 0;
+  for (let seed = 1; seed <= games; seed++) {
+    const start = newGame(seed, { start: 'settling' });
+    const startPop = start.resources.population;
+    const { state } = playGame(start, bot, seed * 31, 40);
+    if (state.status.kind !== 'lost') {
+      survived++;
+      survivorPopSum += state.resources.population;
+      if (state.resources.population >= startPop) heldOrGrew++;
+    }
+  }
+  return {
+    survival: survived / games,
+    avgSurvivorPop: survived > 0 ? survivorPopSum / survived : 0,
+    heldOrGrewRate: heldOrGrew / games,
+  };
+}
+
+describe('settled balance bands (bots, 40-beat horizon)', () => {
+  const sensible = evaluateSettledHorizon(sensibleBot, 100);
+  const random = evaluateSettledHorizon(randomBot, 100);
+
+  it('a sensible ruler usually survives and holds or grows population', () => {
+    expect(sensible.survival).toBeGreaterThanOrEqual(0.75);
+    expect(sensible.avgSurvivorPop).toBeGreaterThanOrEqual(75);
+    expect(sensible.avgSurvivorPop).toBeLessThanOrEqual(120);
+    expect(sensible.heldOrGrewRate).toBeGreaterThan(0.5);
+  });
+
+  it('ruling carelessly is clearly worse in a settled start', () => {
+    expect(random.survival).toBeLessThan(sensible.survival - 0.1);
+  });
+});

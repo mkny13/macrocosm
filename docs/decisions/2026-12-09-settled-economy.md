@@ -55,3 +55,15 @@ Date: 2026-12-09. Status: decided at implementation; numbers and feel to be tune
 ## By
 
 Antigravity (build agent, #403), within DESIGN 7.15, D-026, and Mike's settling answers.
+
+## Balance tuning & store conservation (#564)
+
+- **Store conservation fix (`settleStores` in `src/engine/settlement.ts`):** When a settled harvest banks `bank` surplus into `stores`, `settleStores` now returns `-bank` so `food + stores` changes by `produce - eat` before spoilage instead of leaving `bank` in `resources.food` as free food.
+- **Content tuning (`src/content/settlement.ts`):**
+  - `SETTLEMENT_ECONOMY_CONFIG`: `initialFields` `12 -> 18`, `initialHerds` `20 -> 52`, `initialStores` `20 -> 35`, `settledRaidChanceBonus` `12 -> 8`, `dangerChancePerBeat` `30 -> 25`.
+  - `SETTLEMENT_BUILDS`: `granary` (`foodCost` `20 -> 18`, `upkeepFood` `2 -> 1`, `raidChanceBonus` `8 -> 5`), `shrine` (`foodCost` `15 -> 12`, `upkeepFood` `2 -> 1`), `wall` (`foodCost` `25 -> 22`, `upkeepFood` `3 -> 2`).
+  - `SETTLEMENT_DANGERS`: `crowding-sickness` (`population` `-5 -> -2`, `cohesion` `-4 -> -2`, `herds` `-2 -> -1`), `land-water-quarrels` (`cohesion` `-6 -> -5`), `bad-harvest` (`stores` `-8 -> -6`, `cohesion` `-4 -> -3`).
+- **Settled-start simulation (100 games, 40 beats, `newGame(seed, { start: 'settling' })`, `sensibleBot` with `seed * 31`, starting population 75):**
+  - Before fix (with double-counted harvest surplus): 86/100 survived, avg survivor pop 47.1, 2/100 held or grew.
+  - After fix, before tuning: 65/100 survived, avg survivor pop 37.1, 0/100 held or grew.
+  - After fix and tuning: 97/100 survived, avg survivor pop 83.6, 59/100 held or grew (`randomBot`: 70/100 survived, 46/100 held or grew).

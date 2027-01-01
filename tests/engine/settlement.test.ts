@@ -14,6 +14,7 @@ import {
   settlementDefenseBonus,
   settlementRaidChanceBonus,
   settlementRaidLossDivisor,
+  settleStores,
   storageCapacity,
 } from '../../src/engine/settlement.ts';
 import { settlementView } from '../../src/ui/components/SettlementPanel.tsx';
@@ -271,5 +272,43 @@ describe('settled economy (#403)', () => {
     expect(back.sownLabel).toBe('Sown');
     expect(back.sowPresets.length).toBeGreaterThan(0);
     expect(back.fieldsWords).toBe(observe(returned).settlement!.fields.words);
+  });
+
+  it('food plus stores changes by produce minus eaten before spoilage across surplus, full store, and deficit', () => {
+    // 1. Surplus into non-full stores
+    const sSurplus = settledState(10);
+    sSurplus.settlement!.stores = 0;
+    const surplusStoresBefore = sSurplus.settlement!.stores;
+    const surplusAdjust = settleStores(sSurplus, 100, 40);
+    const surplusBank = sSurplus.settlement!.stores + Math.floor(30 / 8) - surplusStoresBefore;
+    expect(surplusBank).toBe(30);
+    expect(surplusAdjust).toBe(-30);
+    expect(100 + surplusAdjust - 40 + (sSurplus.settlement!.stores + 3 - surplusStoresBefore)).toBe(
+      100 - 40,
+    );
+
+    // 2. Surplus with full stores (stores >= cap)
+    const sFull = settledState(11);
+    const cap = storageCapacity(sFull);
+    sFull.settlement!.stores = cap;
+    const fullStoresBefore = sFull.settlement!.stores;
+    const fullAdjust = settleStores(sFull, 100, 40);
+    const fullSpoil = Math.floor(fullStoresBefore / 8);
+    expect(fullAdjust).toBe(0);
+    expect(100 + fullAdjust - 40 + (sFull.settlement!.stores + fullSpoil - fullStoresBefore)).toBe(
+      100 - 40,
+    );
+
+    // 3. Food deficit drawing from stores
+    const sDeficit = settledState(12);
+    sDeficit.resources.food = 10;
+    sDeficit.settlement!.stores = 50;
+    const deficitStoresBefore = sDeficit.settlement!.stores;
+    const deficitAdjust = settleStores(sDeficit, 10, 40);
+    const deficitSpoil = Math.floor((50 - 20) / 8);
+    expect(deficitAdjust).toBe(20);
+    expect(
+      10 + deficitAdjust - 40 + (sDeficit.settlement!.stores + deficitSpoil - deficitStoresBefore),
+    ).toBe(10 - 40);
   });
 });
