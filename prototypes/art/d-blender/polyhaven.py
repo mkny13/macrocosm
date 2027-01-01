@@ -9,7 +9,7 @@ import os
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.path.join(HERE, 'cache')
+CACHE = os.environ.get('MACROCOSM_ART_CACHE') or os.path.join(HERE, 'cache')
 MAPS = {'diff': 'Diffuse', 'nor': 'nor_gl', 'rough': 'Rough'}
 
 
@@ -30,7 +30,9 @@ def fetch(asset, res='1k'):
     for key, name in MAPS.items():
         if os.path.exists(paths[key]) and os.path.getsize(paths[key]) > 1000:
             continue
-        _curl(files[name][res]['jpg']['url'], paths[key])
+        part = paths[key] + '.part'
+        _curl(files[name][res]['jpg']['url'], part)
+        os.replace(part, paths[key])
     return paths
 
 

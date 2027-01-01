@@ -14,11 +14,21 @@ everything.
 ## Rebuilding
 
 - D: `pip install bpy pillow` (Python 3.13), then `python d-blender/build.py --season spring` (also
-  `autumn`, `winter`; `--fast` for a quick draft; `--terrain-only` re-renders just the ground). Around 4
-  minutes per season as a draft and 10 to 15 at full quality on 4 CPU cores. The first run downloads about
-  40 MB of textures from Poly Haven into `d-blender/cache/` (not committed; `d-blender/polyhaven.py` fetches
-  them), plus about 200 MB of Poly Haven models (trees, shrubs, boulders, pebbles, baskets, brushwood) and the
-  MakeHuman base mesh for people (`d-blender/mh.py` fetches it from the MakeHuman community's GitHub).
+  `autumn`, `winter`; `--fast` for a quick draft; `--terrain-only` re-renders just the ground). A full
+  season is 965 items (964 sprites, including 5 × 168 mover frames, plus 1 terrain): at ~18 frames/min full
+  quality takes roughly 50+ minutes per season (well over two hours for all three), while `--fast` renders
+  about 15 full-frame hut/prop sprites per minute and faster on bordered person frames. The first run downloads
+  about 40 MB of textures from Poly Haven into `d-blender/cache/` (not committed; `d-blender/polyhaven.py`
+  fetches them), plus about 200 MB of Poly Haven models (trees, shrubs, boulders, pebbles, baskets, brushwood)
+  and the MakeHuman base mesh for people (`d-blender/mh.py` fetches it from the MakeHuman community's GitHub).
+  Set `MACROCOSM_ART_OUT` (default `d-blender/out`) to write `$MACROCOSM_ART_OUT/<season>/` outside the
+  checkout (respected by `build.py` and `pack.py`), and `MACROCOSM_ART_CACHE` (default `d-blender/cache`) to
+  share downloaded textures, models, and `makehuman/base.obj` across checkouts (`polyhaven.py` and `mh.py`).
+  Pass `--resume` to skip items already recorded in `resume.json` with a non-empty PNG when the fingerprint
+  (`season`, `--fast`, `build.py`, `mh.py`, `polyhaven.py`) matches; changing any of those invalidates the
+  fingerprint and re-renders cleanly. Pass `--minutes N` to stop between items once `N` minutes have elapsed,
+  flush `resume.json`, and exit with code `2` ("more to do"; `0` on completion, `1` on error) while printing
+  `<done>/<total> <season>` progress lines at least once a minute.
   Poly Haven's textures and models and MakeHuman's assets are CC0: free for any use, no credit required
   (we credit them anyway). `--only hut0,tree1` re-renders just those sprites; add `--sprites-only` to keep the
   last terrain render. A few people loop an activity (cooking, grinding, sharpening a stick, carrying water

@@ -10,12 +10,15 @@ Outputs go to ./out/<season>/, downloaded textures to ./cache/. Deterministic: e
 comes from a seeded Random.
 """
 
+import hashlib
 import json
 import math
 import os
 import random
 import re
 import sys
+import threading
+import time
 
 import bpy  # noqa: I001  (bpy must load before bmesh)
 import bmesh
@@ -30,7 +33,8 @@ from mh import make_person  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAST = '--fast' in sys.argv
 SEASON = sys.argv[sys.argv.index('--season') + 1] if '--season' in sys.argv else 'spring'
-OUT = os.path.join(HERE, 'out', SEASON)
+OUT_ROOT = os.environ.get('MACROCOSM_ART_OUT') or os.path.join(HERE, 'out')
+OUT = os.path.join(OUT_ROOT, SEASON)
 os.makedirs(OUT, exist_ok=True)
 WINTER = SEASON == 'winter'
 
@@ -762,8 +766,10 @@ def render_sprite(name, build, target_z=1.2, border=None):
     if border:
         sc.render.use_crop_to_border = False
         sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = border
-    sc.render.filepath = os.path.join(OUT, f'{name}.png')
+    tmp = os.path.join(OUT, f'{name}.tmp.png')
+    sc.render.filepath = tmp
     bpy.ops.render.render(write_still=True)
+    os.replace(tmp, os.path.join(OUT, f'{name}.png'))
     return anchor_of(sc, cam)
 
 
@@ -938,8 +944,10 @@ def render_terrain(rng):
 
     cam = camera(sc, SCENE_W, SCENE_H, (2, 2, 0))
     sc.render.film_transparent = False
-    sc.render.filepath = os.path.join(OUT, 'terrain.png')
+    tmp = os.path.join(OUT, 'terrain.tmp.png')
+    sc.render.filepath = tmp
     bpy.ops.render.render(write_still=True)
+    os.replace(tmp, os.path.join(OUT, 'terrain.png'))
 
     def px(p):  # affine world->screen for the browser (pixels in the 2x render)
         v = world_to_camera_view(sc, cam, Vector(p))
@@ -1196,64 +1204,199 @@ def layout(rng):
     return items
 
 
+RESUME_PATH = os.path.join(OUT, 'resume.json')
+
+
+def _file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(65536), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _fingerprint():
+    payload = json.dumps({
+        'season': SEASON,
+        'fast': FAST,
+        'build.py': _file_sha256(os.path.join(HERE, 'build.py')),
+        'mh.py': _file_sha256(os.path.join(HERE, 'mh.py')),
+        'polyhaven.py': _file_sha256(os.path.join(HERE, 'polyhaven.py')),
+    }, sort_keys=True)
+    return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+
+def _write_json_atomic(path, data):
+    tmp = f'{path}.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(data, f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _load_resume(fp, resume_flag):
+    if resume_flag and os.path.exists(RESUME_PATH):
+        try:
+            with open(RESUME_PATH) as f:
+                data = json.load(f)
+            if isinstance(data, dict) and data.get('fingerprint') == fp and isinstance(data.get('anchors'), dict):
+                return {'fingerprint': fp, 'anchors': data['anchors'], 'projection': data.get('projection')}
+        except (OSError, ValueError):
+            pass
+    state = {'fingerprint': fp, 'anchors': {}, 'projection': None}
+    _write_json_atomic(RESUME_PATH, state)
+    return state
+
+
+def _parse_minutes():
+    if '--minutes' not in sys.argv:
+        return None
+    idx = sys.argv.index('--minutes')
+    if idx + 1 >= len(sys.argv):
+        raise ValueError('--minutes requires a positive number')
+    val = float(sys.argv[idx + 1])
+    if not (val > 0 and math.isfinite(val)):
+        raise ValueError('--minutes must be a positive number')
+    return val
+
+
 def main():
-    if '--terrain-only' in sys.argv:  # reuse sprites from the last full build of this season
-        with open(os.path.join(OUT, 'manifest.json')) as f:
-            sprites = json.load(f)['anchors']
-    else:
-        sprites = render_sprites()
-    if '--sprites-only' in sys.argv:  # keep the last terrain render and its projection
-        with open(os.path.join(OUT, 'manifest.json')) as f:
-            proj = json.load(f)['projection']
-    else:
-        proj = render_terrain(random.Random(77))
-    manifest = {'season': SEASON, 'ppm': PPM, 'scene': [SCENE_W, SCENE_H], 'spritePx': SPRITE_PX,
-                'projection': proj, 'anchors': sprites, 'items': layout(random.Random(3)),
-                'places': _places(), 'heights': _heights(),
-                'credits': 'Textures and models: Poly Haven (polyhaven.com), CC0. People: MakeHuman base mesh (makehumancommunity.org), CC0.'}
-    with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
-        json.dump(manifest, f, indent=1)
-    print('done', OUT)
+    try:
+        minutes = _parse_minutes()
+    except ValueError as err:
+        print(err, file=sys.stderr, flush=True)
+        sys.exit(1)
+
+    resume_flag = '--resume' in sys.argv
+    terrain_only = '--terrain-only' in sys.argv
+    sprites_only = '--sprites-only' in sys.argv
+    fp = _fingerprint()
+    resume_state = _load_resume(fp, resume_flag) if (not terrain_only and ONLY is None) or resume_flag else None
+
+    jobs = [] if terrain_only else sprite_jobs()
+    total = len(jobs) + (0 if sprites_only else 1)
+    done = 0
+    start = time.monotonic()
+    last_progress = [start]
+
+    def report_progress(force=False):
+        now = time.monotonic()
+        if force or now - last_progress[0] >= 30.0:
+            print(f'{done}/{total} {SEASON}', flush=True)
+            last_progress[0] = now
+
+    def time_limit_hit():
+        return minutes is not None and (time.monotonic() - start) >= minutes * 60.0
+
+    stop_hb = threading.Event()
+
+    def _heartbeat():
+        while not stop_hb.wait(30.0):
+            if time.monotonic() - last_progress[0] >= 55.0:
+                print(f'{done}/{total} {SEASON}', flush=True)
+                last_progress[0] = time.monotonic()
+
+    hb = threading.Thread(target=_heartbeat, daemon=True)
+    hb.start()
+    try:
+        report_progress(force=True)
+        if terrain_only:  # reuse sprites from the last full build of this season
+            with open(os.path.join(OUT, 'manifest.json')) as f:
+                sprites = json.load(f)['anchors']
+        else:
+            sprites = {}
+            for name, build_fn, target_z, border in jobs:
+                png_path = os.path.join(OUT, f'{name}.png')
+                if (resume_flag and resume_state is not None and name in resume_state['anchors']
+                        and os.path.exists(png_path) and os.path.getsize(png_path) > 0):
+                    sprites[name] = resume_state['anchors'][name]
+                    done += 1
+                    report_progress()
+                    continue
+                if time_limit_hit():
+                    if resume_state is not None:
+                        _write_json_atomic(RESUME_PATH, resume_state)
+                    report_progress(force=True)
+                    sys.exit(2)
+                anchor = render_sprite(name, build_fn, target_z, border)
+                sprites[name] = anchor
+                if resume_state is not None:
+                    resume_state['anchors'][name] = anchor
+                    _write_json_atomic(RESUME_PATH, resume_state)
+                done += 1
+                report_progress()
+
+        if sprites_only:  # keep the last terrain render and its projection
+            with open(os.path.join(OUT, 'manifest.json')) as f:
+                proj = json.load(f)['projection']
+        else:
+            terrain_path = os.path.join(OUT, 'terrain.png')
+            if (resume_flag and resume_state is not None and resume_state.get('projection') is not None
+                    and os.path.exists(terrain_path) and os.path.getsize(terrain_path) > 0):
+                proj = resume_state['projection']
+                done += 1
+                report_progress()
+            else:
+                if time_limit_hit():
+                    if resume_state is not None:
+                        _write_json_atomic(RESUME_PATH, resume_state)
+                    report_progress(force=True)
+                    sys.exit(2)
+                proj = render_terrain(random.Random(77))
+                if resume_state is not None:
+                    resume_state['projection'] = proj
+                    _write_json_atomic(RESUME_PATH, resume_state)
+                done += 1
+                report_progress()
+
+        manifest = {'season': SEASON, 'ppm': PPM, 'scene': [SCENE_W, SCENE_H], 'spritePx': SPRITE_PX,
+                    'projection': proj, 'anchors': sprites, 'items': layout(random.Random(3)),
+                    'places': _places(), 'heights': _heights(),
+                    'credits': 'Textures and models: Poly Haven (polyhaven.com), CC0. People: MakeHuman base mesh (makehumancommunity.org), CC0.'}
+        _write_json_atomic(os.path.join(OUT, 'manifest.json'), manifest)
+        report_progress(force=True)
+        print('done', OUT, flush=True)
+    finally:
+        stop_hb.set()
 
 
-def render_sprites():
-    sprites = {}
+def sprite_jobs():
+    jobs = []
     tunics = [(1.15, 1.0, 0.9), (0.8, 0.72, 0.62), (1.3, 1.2, 1.05)]
 
     def tunic(i):
         return tex_mat(f'tunic{i}', 'brown_leather', 0.7, tint=tunics[i % 3], rough=0.8, vary=0.15)
 
     for h in HUTS:
-        sprites[h['name']] = render_sprite(
-            h['name'], lambda mm, h=h: model_hut(random.Random(h['seed']), mm, h['rot'], h['decay']))
-    sprites['hearth'] = render_sprite('hearth', lambda mm: model_hearth(random.Random(5), mm), 0.5)
-    sprites['baskets_full'] = render_sprite('baskets_full', lambda mm: model_baskets(random.Random(6), mm, True), 0.4)
-    sprites['baskets_empty'] = render_sprite('baskets_empty', lambda mm: model_baskets(random.Random(6), mm, False), 0.4)
-    sprites['rack'] = render_sprite('rack', lambda mm: model_rack(random.Random(7), mm), 1.0)
-    sprites['spears'] = render_sprite('spears', lambda mm: model_spears(random.Random(8), mm), 1.2)
-    sprites['reeds'] = render_sprite('reeds', lambda mm: model_reeds(random.Random(9), mm), 0.9)
-    sprites['woodpile'] = render_sprite('woodpile', lambda mm: model_woodpile(random.Random(10), mm), 0.3)
-    sprites['mortars'] = render_sprite('mortars', lambda mm: model_mortars(random.Random(11), mm), 0.3)
-    sprites['hide_ground'] = render_sprite('hide_ground', lambda mm: model_hide_frame(random.Random(12), mm), 0.1)
+        jobs.append((h['name'], lambda mm, h=h: model_hut(random.Random(h['seed']), mm, h['rot'], h['decay']), 1.2, None))
+    jobs.append(('hearth', lambda mm: model_hearth(random.Random(5), mm), 0.5, None))
+    jobs.append(('baskets_full', lambda mm: model_baskets(random.Random(6), mm, True), 0.4, None))
+    jobs.append(('baskets_empty', lambda mm: model_baskets(random.Random(6), mm, False), 0.4, None))
+    jobs.append(('rack', lambda mm: model_rack(random.Random(7), mm), 1.0, None))
+    jobs.append(('spears', lambda mm: model_spears(random.Random(8), mm), 1.2, None))
+    jobs.append(('reeds', lambda mm: model_reeds(random.Random(9), mm), 0.9, None))
+    jobs.append(('woodpile', lambda mm: model_woodpile(random.Random(10), mm), 0.3, None))
+    jobs.append(('mortars', lambda mm: model_mortars(random.Random(11), mm), 0.3, None))
+    jobs.append(('hide_ground', lambda mm: model_hide_frame(random.Random(12), mm), 0.1, None))
     # tree_small_02's leaf shader keeps its own green whatever the season tint, so winter swaps it for a sumac.
     trees = [('tree_small_02', 'tree_small_02_LOD1', 0.72) if not WINTER else
              ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.15), ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.25),
              ('searsia_burchellii', 'searsia_burchellii_medium_LOD1', 1.05)]
     for i, (asset, obj, sc) in enumerate(trees):
-        sprites[f'tree{i}'] = render_sprite(
-            f'tree{i}', lambda mm, asset=asset, obj=obj, sc=sc, i=i: ph_model(asset, [obj], rot=i * 2.1, scale=sc), 2.0)
+        jobs.append((f'tree{i}', lambda mm, asset=asset, obj=obj, sc=sc, i=i: ph_model(
+            asset, [obj], rot=i * 2.1, scale=sc), 2.0, None))
     for i in range(2):
-        sprites[f'rock{i}'] = render_sprite(f'rock{i}', lambda mm, i=i: ph_model(
+        jobs.append((f'rock{i}', lambda mm, i=i: ph_model(
             ('namaqualand_boulder_02', 'namaqualand_boulder_04')[i], [f"{('namaqualand_boulder_02', 'namaqualand_boulder_04')[i]}_LOD1"],
-            rot=i * 1.3, scale=(0.5, 0.42)[i], foliage=False), 0.3)
+            rot=i * 1.3, scale=(0.5, 0.42)[i], foliage=False), 0.3, None))
     for p in PEOPLE:
         child = p['pose'].endswith('_child')
         pose = p['pose'].replace('_child', '')
         role = {'D': 'huntmaster', 'T': 'elder'}.get(p.get('chip'))
-        sprites[p['name']] = render_sprite(
-            p['name'], lambda mm, p=p, pose=pose, child=child, role=role: model_person(
-                random.Random(p['seed']), mm, tunic(p['tunic']), pose, person_scale(p), p['rot'], role=role),
-            1.0 if role else 0.9)
+        jobs.append((p['name'], lambda mm, p=p, pose=pose, child=child, role=role: model_person(
+            random.Random(p['seed']), mm, tunic(p['tunic']), pose, person_scale(p), p['rot'], role=role),
+            1.0 if role else 0.9, None))
         a = ANIM.get(p['name'])
         if not a:
             continue
@@ -1265,25 +1408,25 @@ def render_sprites():
         for tag, rot in runs:
             for i in range(FRAMES):
                 n = f"{p['name']}_{tag}{i}"
-                sprites[n] = render_sprite(n, lambda mm, p=p, i=i, rot=rot: model_person(
-                    random.Random(p['seed']), mm, tunic(p['tunic']), f"{a['kind']}@{i}", 1.0, rot), 0.9, PERSON_BORDER)
+                jobs.append((n, lambda mm, p=p, i=i, rot=rot, a=a: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), f"{a['kind']}@{i}", 1.0, rot), 0.9, PERSON_BORDER))
         if 'walk' in a:  # standing at each end, and three steps of turning round from out to back
             out = runs[0][1]
             for n, rot in [('standout', out), ('standback', out + math.pi)] + [(f'turn{k}', out + k * math.pi / 4) for k in (1, 2, 3)]:
-                sprites[f"{p['name']}_{n}"] = render_sprite(f"{p['name']}_{n}", lambda mm, p=p, rot=rot: model_person(
-                    random.Random(p['seed']), mm, tunic(p['tunic']), 'carrystand@0', 1.0, rot), 0.9, PERSON_BORDER)
+                jobs.append((f"{p['name']}_{n}", lambda mm, p=p, rot=rot: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), 'carrystand@0', 1.0, rot), 0.9, PERSON_BORDER))
     for p in PEOPLE:
         if p['name'] not in MOVERS:
             continue
         sc = person_scale(p)
         for k in range(DIRS):
             rot = k * math.tau / DIRS
-            jobs = [(f"{p['name']}_w{k}_{i}", f'walk@{i}') for i in range(FRAMES)]
-            jobs += [(f"{p['name']}_s{k}", 'stand')] + [(f"{p['name']}_d{k}_{i}", f'sitdown@{i}') for i in range(4)]
-            for n, pose in jobs:
-                sprites[n] = render_sprite(n, lambda mm, p=p, pose=pose, rot=rot, sc=sc: model_person(
-                    random.Random(p['seed']), mm, tunic(p['tunic']), pose, sc, rot), 0.9, PERSON_BORDER)
-    return sprites
+            poses = [(f"{p['name']}_w{k}_{i}", f'walk@{i}') for i in range(FRAMES)]
+            poses += [(f"{p['name']}_s{k}", 'stand')] + [(f"{p['name']}_d{k}_{i}", f'sitdown@{i}') for i in range(4)]
+            for n, pose in poses:
+                jobs.append((n, lambda mm, p=p, pose=pose, rot=rot, sc=sc: model_person(
+                    random.Random(p['seed']), mm, tunic(p['tunic']), pose, sc, rot), 0.9, PERSON_BORDER))
+    return jobs
 
 
 if __name__ == '__main__':  # the map's build imports this file for its textures and models

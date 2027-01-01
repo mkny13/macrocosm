@@ -13,12 +13,13 @@ import sys
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_ROOT = os.environ.get('MACROCOSM_ART_OUT') or os.path.join(HERE, 'out')
 WIDTH = 4096
 FRAME = re.compile(r'^p\d+_(out|back|f|w|s|d|stand|turn)')
 
 
 def pack(season):
-    out = os.path.join(HERE, 'out', season)
+    out = os.path.join(OUT_ROOT, season)
     with open(os.path.join(out, 'manifest.json')) as f:
         m = json.load(f)
     names = sorted(n for n in m['anchors'] if FRAME.match(n) and os.path.exists(os.path.join(out, n + '.png')))

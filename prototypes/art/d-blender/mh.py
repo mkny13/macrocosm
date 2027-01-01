@@ -15,7 +15,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OBJ = os.path.join(HERE, 'cache', 'makehuman', 'base.obj')
+CACHE = os.environ.get('MACROCOSM_ART_CACHE') or os.path.join(HERE, 'cache')
+OBJ = os.path.join(CACHE, 'makehuman', 'base.obj')
 URL = 'https://raw.githubusercontent.com/makehumancommunity/mpfb2/master/src/mpfb/data/3dobjs/base.obj'
 
 _cache = {}
@@ -24,9 +25,11 @@ _cache = {}
 def _load():
     if _cache:
         return _cache
-    if not os.path.exists(OBJ):
+    if not os.path.exists(OBJ) or os.path.getsize(OBJ) == 0:
         os.makedirs(os.path.dirname(OBJ), exist_ok=True)
-        subprocess.run(['curl', '-sSfL', '-o', OBJ, URL], check=True)
+        part = OBJ + '.part'
+        subprocess.run(['curl', '-sSfL', '-o', part, URL], check=True)
+        os.replace(part, OBJ)
     verts, faces, groups, cur = [], {}, {}, None
     for line in open(OBJ):
         if line.startswith('v '):
