@@ -5,6 +5,7 @@ import { BRIEFINGS } from '../../src/content/index.ts';
 import {
   effectiveCompetence,
   makeCharacter,
+  sameSeat,
   TRIBAL_TO_CHIEFDOM,
 } from '../../src/engine/characters.ts';
 import { acceptJoin, clanContactStep } from '../../src/engine/clans.ts';
@@ -150,6 +151,30 @@ describe('office seat normalization', () => {
     expect(appoint?.office).toBe('envoy');
     expect(appoint?.briefingId).toBe('appoint-envoy');
     expect(appoint?.candidates?.some((c) => c.office === 'envoy')).toBe(true);
+  });
+
+  it('acceptJoin never gives a chiefdom candidate a talent in their appointed seat', () => {
+    for (const office of Object.values(TRIBAL_TO_CHIEFDOM)) {
+      for (let seed = 0; seed < 32; seed++) {
+        const state = newGame(11, { start: 'settling' });
+        state.pending = [];
+        state.characters.find((c) => c.office === office)!.alive = false;
+        const clanId = Object.keys(state.clans.truth)[0]!;
+        state.clans.truth[clanId]!.status = 'free';
+
+        acceptJoin(state, Rng.fromSeed(seed), clanId);
+
+        const candidate = state.pending
+          .find((p) => p.office === office)
+          ?.candidates?.find((c) => c.clanId === clanId);
+        expect(candidate).toBeDefined();
+        expect(candidate!.office).toBe(office);
+        expect(candidate!.talents.length).toBeGreaterThan(0);
+        for (const talent of candidate!.talents) {
+          expect(sameSeat(talent, candidate!.office)).toBe(false);
+        }
+      }
+    }
   });
 
   it('standing orders survive settling without lapsing and issueStanding accepts settled holders', () => {
