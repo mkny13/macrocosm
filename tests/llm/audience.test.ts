@@ -318,7 +318,7 @@ describe('talk style (#165)', () => {
     const s = newGame(7);
     const [a, b] = s.characters;
     const phrases = habitPhrases(s, a!);
-    if (!phrases.length) return;
+    expect(phrases.length).toBeGreaterThan(0);
     const said = lines(a!.id, [`${phrases[0]}, Chief.`]);
     expect(avoidList(s, a!, said)).toContain(phrases[0]);
     expect(avoidList(s, b!, said)).toEqual([]);

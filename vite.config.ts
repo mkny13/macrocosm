@@ -101,6 +101,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'node',
       testTimeout: 15000,
+      expect: { requireAssertions: true },
       // Plain .ts tests reuse workers' module environment, which is much faster. UI tests stay
       // isolated: they fail in some file orders when the store's module state is shared.
       projects: [

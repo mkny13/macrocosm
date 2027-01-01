@@ -102,7 +102,8 @@ describe('ventures', () => {
     const dead = structuredClone(t);
     dead.characters[0]!.alive = false;
     const next = reduce(dead, { type: 'endSeason' });
-    if (next.status.kind === 'playing') expect(next.ventures![0]!.status).toBe('failed');
+    expect(next.status.kind).toBe('playing');
+    expect(next.ventures![0]!.status).toBe('failed');
   });
 
   it('a verdict for a venture held by someone else, or a finished one, is refused', () => {
@@ -116,8 +117,9 @@ describe('ventures', () => {
     let t = start(newGame(7));
     t = { ...t, ventures: [{ ...t.ventures![0]!, progress: 98 }] };
     for (let i = 0; i < 4 && t.status.kind === 'playing'; i++) t = reduce(t, { type: 'endSeason' });
-    if (t.status.kind === 'playing' && t.ventures![0]!.status === 'active')
-      expect(t.ventures![0]!.progress).toBeLessThan(100);
+    expect(t.status.kind).toBe('playing');
+    expect(t.ventures![0]!.status).toBe('active');
+    expect(t.ventures![0]!.progress).toBeLessThan(100);
   });
 
   it('saves with ventures and saves without them both load', () => {
