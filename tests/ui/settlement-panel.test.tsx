@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCharacter, type GameState, newGame, reduce } from '../../src/engine/index.ts';
+import {
+  createCharacter,
+  eligibleRegents,
+  type GameState,
+  newGame,
+  reduce,
+} from '../../src/engine/index.ts';
 import { SettlementPanel, settlementView } from '../../src/ui/components/SettlementPanel.tsx';
 
 beforeEach(() => {
@@ -148,5 +154,101 @@ describe('SettlementPanel during a pending crisis/succession', () => {
     expect(view).not.toBeNull();
     expect(view!.crisisPending).toBe(false);
     expect(view!.canEmbark).toBe(true);
+  });
+});
+
+describe('SettlementPanel elders veto state', () => {
+  it('marks only the vetoed build as disabled and shows refusal until next turn', () => {
+    const state = newGame(45, { start: 'settling' });
+    state.polity = 'elders';
+    state.believed.food = 200;
+    state.resources.food = 200;
+    state.settlement!.vetoedBuilds = { granary: state.turn };
+
+    const view = settlementView(state)!;
+    expect(view.availableBuilds.find((b) => b.kind === 'granary')?.vetoed).toBe(true);
+    expect(view.availableBuilds.find((b) => b.kind === 'shrine')?.vetoed).toBe(false);
+    expect(view.abandonVetoed).toBe(false);
+
+    render(<SettlementPanel state={state} dispatch={() => {}} />);
+
+    const granaryBtn = screen.getByRole('button', { name: /Granary/i }) as HTMLButtonElement;
+    const shrineBtn = screen.getByRole('button', { name: /Shrine/i }) as HTMLButtonElement;
+    const abandonBtn = screen.getByRole('button', {
+      name: /Abandon settlement/i,
+    }) as HTMLButtonElement;
+
+    expect(granaryBtn.disabled).toBe(true);
+    expect(shrineBtn.disabled).toBe(false);
+    expect(abandonBtn.disabled).toBe(false);
+    expect(screen.getByText(/Council of Elders vetoed/i)).toBeDefined();
+
+    cleanup();
+
+    // Next turn clears the veto UI state
+    const nextTurnState: GameState = { ...state, turn: state.turn + 1 };
+    const nextView = settlementView(nextTurnState)!;
+    expect(nextView.availableBuilds.find((b) => b.kind === 'granary')?.vetoed).toBe(false);
+
+    render(<SettlementPanel state={nextTurnState} dispatch={() => {}} />);
+    const nextGranaryBtn = screen.getByRole('button', { name: /Granary/i }) as HTMLButtonElement;
+    expect(nextGranaryBtn.disabled).toBe(false);
+    expect(screen.queryByText(/Council of Elders vetoed/i)).toBeNull();
+  });
+
+  it('disables Abandon settlement and shows refusal when vetoedAbandonTurn matches current turn', () => {
+    const state = newGame(46, { start: 'settling' });
+    state.polity = 'elders';
+    state.settlement!.vetoedAbandonTurn = state.turn;
+
+    const view = settlementView(state)!;
+    expect(view.abandonVetoed).toBe(true);
+
+    render(<SettlementPanel state={state} dispatch={() => {}} />);
+
+    const abandonBtn = screen.getByRole('button', {
+      name: /Abandon settlement/i,
+    }) as HTMLButtonElement;
+    expect(abandonBtn.disabled).toBe(true);
+    expect(screen.getByText(/Council of Elders vetoed abandoning/i)).toBeDefined();
+
+    cleanup();
+
+    const nextTurnState: GameState = { ...state, turn: state.turn + 1 };
+    const nextView = settlementView(nextTurnState)!;
+    expect(nextView.abandonVetoed).toBe(false);
+
+    render(<SettlementPanel state={nextTurnState} dispatch={() => {}} />);
+    const nextAbandonBtn = screen.getByRole('button', {
+      name: /Abandon settlement/i,
+    }) as HTMLButtonElement;
+    expect(nextAbandonBtn.disabled).toBe(false);
+    expect(screen.queryByText(/Council of Elders vetoed abandoning/i)).toBeNull();
+  });
+
+  it('disables Abandon and shows refusal after a veto during a journey', () => {
+    const start = newGame(2, { start: 'settling' });
+    start.polity = 'elders';
+    start.believed.food = 200;
+    start.resources.food = 200;
+    for (const c of start.characters) c.traits.loyalty = 20;
+
+    const away = reduce(start, {
+      type: 'startJourney',
+      target: settlementView(start)!.journeyTargets[0]!.target,
+      regentId: eligibleRegents(start)[0]!.id,
+    });
+    expect(away.journey).toBeDefined();
+    const vetoed = reduce(away, { type: 'abandonSettlement' });
+    expect(vetoed.journey).toBeDefined();
+    expect(vetoed.settlement!.vetoedAbandonTurn).toBe(vetoed.turn);
+
+    render(<SettlementPanel state={vetoed} dispatch={() => {}} />);
+
+    const abandonBtn = screen.getByRole('button', {
+      name: /Abandon settlement/i,
+    }) as HTMLButtonElement;
+    expect(abandonBtn.disabled).toBe(true);
+    expect(screen.getByText(/Council of Elders vetoed abandoning/i)).toBeDefined();
   });
 });

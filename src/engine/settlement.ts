@@ -125,6 +125,7 @@ export function orderBuild(
 ): boolean {
   if (state.era !== 'chiefdom' || !state.settlement) return false;
   const s = state.settlement;
+  if (s.vetoedBuilds?.[kind] === state.turn) return false;
   if (s.completed.includes(kind) || s.builds.some((b) => b.kind === kind)) return false;
   const delegate = byId(state, delegateId);
   if (!delegate?.alive) return false;
@@ -133,6 +134,7 @@ export function orderBuild(
 
   const rollRng = rng ?? Rng.fromSeed((state.seed ^ state.turn ^ 0x6275696c) | 0);
   if (eldersVetoRoll(state, rollRng, 'build')) {
+    s.vetoedBuilds = { ...s.vetoedBuilds, [kind]: state.turn };
     log(state, 'court', `The Council of Elders vetoes raising the ${def.name}.`, delegate.id);
     return true;
   }
@@ -431,7 +433,9 @@ function applyDangerEffects(state: GameState, rng: Rng, d: SettlementDangerDef):
 /** Abandons the settlement at a steep price: cohesion blow, builds lost, split roll, return to tribal. */
 export function abandonSettlement(state: GameState, rng: Rng): boolean {
   if (state.era !== 'chiefdom' || !state.settlement) return false;
+  if (state.settlement.vetoedAbandonTurn === state.turn) return false;
   if (eldersVetoRoll(state, rng, 'abandon')) {
+    state.settlement.vetoedAbandonTurn = state.turn;
     log(state, 'court', 'The Council of Elders vetoes abandoning the settlement.');
     return true;
   }
