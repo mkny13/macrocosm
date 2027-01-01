@@ -9,7 +9,7 @@ import {
 } from '../content/index.ts';
 
 import { presenterOf } from './briefings.ts';
-import { byId, effectiveCompetence, OFFICE_DOMAIN, reinOf } from './characters.ts';
+import { byId, effectiveCompetence, OFFICE_DOMAIN, reinOf, sameSeat } from './characters.ts';
 import { addRivalStrength, gatheringEffects, gatheringSuccessBonus } from './clans.ts';
 import { composedScalePct, scaleEffects } from './compose.ts';
 import { applyCustomAdoption } from './customs.ts';
@@ -218,7 +218,8 @@ export function standingBriefingBonus(
     if (!d.boostsBriefings.ids.includes(briefingId) && !d.boostsBriefings.ids.includes(optionId))
       continue;
     const holder = byId(state, so.holderId);
-    if (!holder?.alive || !holder.office || !d.offices.includes(holder.office)) continue;
+    if (!holder?.alive || !holder.office || !d.offices.some((o) => sameSeat(holder.office, o)))
+      continue;
     if (d.target === 'character') {
       const target = so.target ? byId(state, so.target) : undefined;
       if (!target?.alive) continue;
@@ -269,7 +270,7 @@ export function resolveOrder(
   delegate.load += 1;
   delegate.idleSeasons = 0;
   const isPrimaryVacant = !state.characters.some(
-    (c) => c.alive && c.office === ordered.delegates[0],
+    (c) => c.alive && sameSeat(c.office, ordered.delegates[0]),
   );
   const standingBonus = standingBriefingBonus(state, briefing.id, ordered.id);
   const p = odds(delegate, ordered, briefing, isPrimaryVacant, standingBonus, state, opts.length);
@@ -287,7 +288,7 @@ export function resolveOrder(
       : (rng.pick(intentOpts.length > 0 ? intentOpts : otherOpts) ?? ordered)
     : ordered;
   const isExecPrimaryVacant = !state.characters.some(
-    (c) => c.alive && c.office === executed.delegates[0],
+    (c) => c.alive && sameSeat(c.office, executed.delegates[0]),
   );
   const standingExecBonus = standingBriefingBonus(state, briefing.id, executed.id);
   const pe = misunderstood
@@ -342,10 +343,10 @@ export function resolveOrder(
   delegate.power = clamp(delegate.power + 2, 0, 100);
 
   // Hidden talent reveal when acting outside their office
-  if (!(delegate.office && executed.delegates.includes(delegate.office))) {
+  if (!(delegate.office && executed.delegates.some((o) => sameSeat(delegate.office, o)))) {
     for (const talent of delegate.talents) {
-      if (executed.delegates.includes(talent)) {
-        if (!delegate.perceived.talents.includes(talent)) {
+      if (executed.delegates.some((o) => sameSeat(talent, o))) {
+        if (!delegate.perceived.talents.some((pt) => sameSeat(pt, talent))) {
           delegate.perceived.talents.push(talent);
           state.log.push({
             turn: state.turn,
@@ -360,7 +361,8 @@ export function resolveOrder(
 
   // In-domain success grants experience; stretch tasks (difficulty > competence) grant double.
   // Reaching milestones permanently increases traits.competence (capped at 95).
-  const inDomain = delegate.office !== undefined && executed.delegates.includes(delegate.office);
+  const inDomain =
+    delegate.office !== undefined && executed.delegates.some((o) => sameSeat(delegate.office, o));
   if (inDomain && outcome === 'success') {
     const isStretch = executed.difficulty > delegate.traits.competence;
     const expGain = isStretch ? 2 : 1;
@@ -399,7 +401,8 @@ export function resolveOrder(
     // Passed-over holder of the same domain gains a grudge.
     const primaryOffice = executed.delegates[0];
     for (const other of state.characters) {
-      if (!other.alive || other.id === delegate.id || other.office !== primaryOffice) continue;
+      if (!other.alive || other.id === delegate.id || !sameSeat(other.office, primaryOffice))
+        continue;
       addMemory(
         other,
         createMemory(state, 'credit_taken', {

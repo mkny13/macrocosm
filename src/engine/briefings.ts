@@ -5,7 +5,7 @@ import {
   getTech,
   type OptionDef,
 } from '../content/index.ts';
-import { living } from './characters.ts';
+import { living, sameSeat } from './characters.ts';
 import { fittingClans, gatheringGuests, raiderMatches } from './clans.ts';
 import { composeMatter, cooledWeight } from './compose.ts';
 import { isCustomAvailable } from './customs.ts';
@@ -67,7 +67,7 @@ export function eligible(state: GameState, b: BriefingDef): boolean {
   if (b.scoutOptions && state.world?.travel) return false;
   if (b.scoutOptions && generateScoutOptions(state).length <= 1) return false;
   if (state.pending.some((p) => p.briefingId === b.id)) return false;
-  if (!living(state).some((c) => c.office === b.presenter)) return false;
+  if (!living(state).some((c) => sameSeat(c.office, b.presenter))) return false;
   if (b.clanFit && fittingClans(state, b.clanFit).length === 0) return false;
   if (b.pitch && !pitchEligible(state, b.pitch)) return false;
   if (!matchesCondition(state, b.when)) return false;
@@ -153,9 +153,9 @@ export function drawBriefings(state: GameState, rng: Rng): void {
 
 export function presenterOf(state: GameState, b: BriefingDef): Character | undefined {
   return (
-    living(state).find((c) => c.office === b.presenter) ??
+    living(state).find((c) => sameSeat(c.office, b.presenter)) ??
     living(state).find((c) =>
-      b.options.some((o) => c.office !== undefined && o.delegates.includes(c.office)),
+      b.options.some((o) => o.delegates.some((d) => sameSeat(c.office, d))),
     ) ??
     living(state)[0]
   );

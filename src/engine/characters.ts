@@ -9,6 +9,7 @@ import type {
   CandidateBacker,
   Character,
   ChiefdomOffice,
+  Era,
   GameState,
   Memory,
   Motivator,
@@ -97,6 +98,14 @@ export function tribalOfficeOf(office: Office): TribalOffice {
 export function hasOffice(c: Character | undefined, tribal: TribalOffice): boolean {
   if (!c?.office) return false;
   return c.office === tribal || c.office === TRIBAL_TO_CHIEFDOM[tribal];
+}
+
+export function sameSeat(a: Office | undefined, b: Office | undefined): boolean {
+  return a !== undefined && b !== undefined && tribalOfficeOf(a) === tribalOfficeOf(b);
+}
+
+export function officeForEra(tribal: TribalOffice, era: Era): Office {
+  return era === 'chiefdom' ? TRIBAL_TO_CHIEFDOM[tribal] : tribal;
 }
 
 export const MOTIVATOR_HINT: Record<Motivator, string> = {
@@ -307,14 +316,14 @@ export function effectiveCompetence(
   primaryOfficeVacant = false,
 ): number {
   let comp = c.traits.competence;
-  const isTalented = c.talents.some((t) => allowed.includes(t));
+  const isTalented = c.talents.some((t) => allowed.some((a) => sameSeat(t, a)));
   if (primaryOfficeVacant) {
     comp -= 25;
-  } else if (allowed[0] === c.office) {
+  } else if (sameSeat(allowed[0], c.office)) {
     // natural fit
   } else if (isTalented) {
     // Hidden talent waives out-of-office competence penalty
-  } else if (c.office && allowed.includes(c.office)) {
+  } else if (c.office && allowed.some((a) => sameSeat(c.office, a))) {
     comp -= 10;
   } else {
     comp -= 25;

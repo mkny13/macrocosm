@@ -2,7 +2,7 @@ import { ARRIVALS, getBriefing, getSetPiece, SET_PIECES } from '../content/index
 import type { OptionDef } from '../content/schema.ts';
 import { applyArcs } from './arcs.ts';
 import { drawBriefings, matchesCondition, presenterOf } from './briefings.ts';
-import { byId, hasOffice, living } from './characters.ts';
+import { byId, hasOffice, living, officeForEra, sameSeat } from './characters.ts';
 import {
   acceptJoin,
   applyClanEffect,
@@ -188,17 +188,25 @@ function checkSetPieces(state: GameState, rng: Rng): void {
 }
 
 function arrivals(state: GameState, rng: Rng): void {
-  const unarrived: Office[] = ['warleader', 'speaker'];
+  const unarrived: readonly ('warleader' | 'speaker')[] = ['warleader', 'speaker'];
   for (const office of unarrived) {
-    if (state.characters.some((c) => c.office === office)) continue;
-    if (state.pending.some((p) => p.office === office || p.briefingId === `appoint-${office}`))
+    if (state.characters.some((c) => hasOffice(c, office))) continue;
+    const eraOffice = officeForEra(office, state.era);
+    if (
+      state.pending.some(
+        (p) =>
+          sameSeat(p.office, office) ||
+          p.briefingId === `appoint-${office}` ||
+          p.briefingId === `appoint-${eraOffice}`,
+      )
+    )
       continue;
     const def = ARRIVALS.find(
       (a) => a.office === office && a.era === state.era && matchesCondition(state, a.when),
     );
     if (!def) continue;
     log(state, 'court', fill(def.logText, state));
-    createAppointmentPending(state, rng, office);
+    createAppointmentPending(state, rng, eraOffice);
   }
 }
 

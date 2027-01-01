@@ -1,5 +1,5 @@
 import { getMotivator, getStandingDirective, type StandingDirectiveDef } from '../content/index.ts';
-import { byId, effectiveCompetence } from './characters.ts';
+import { byId, effectiveCompetence, sameSeat } from './characters.ts';
 import { applyClanEffect } from './clans.ts';
 import { applyResources, applyTrueEffects, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -48,7 +48,7 @@ export function resolveStanding(state: GameState, rng: Rng): void {
       continue;
     }
 
-    if (!holder.office || !directive.offices.includes(holder.office)) {
+    if (!holder.office || !directive.offices.some((o) => sameSeat(holder.office, o))) {
       state.log.push({
         turn: state.turn,
         kind: 'court',

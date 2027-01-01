@@ -6,6 +6,7 @@ import {
   clanName,
   eligibleRegents,
   type GameState,
+  hasOffice,
   isHarvestBeat,
   JOURNEY_FOOD_COST,
   type JourneyTarget,
@@ -192,7 +193,7 @@ export function SettlementPanel({
 
   const living = state.characters.filter((c) => c.alive);
   const regents = eligibleRegents(state);
-  const defaultDelegate = living.find((c) => c.office === 'elder') ?? living[0];
+  const defaultDelegate = living.find((c) => hasOffice(c, 'elder')) ?? living[0];
   const activeTarget =
     view.journeyTargets.find((t) => t.key === selectedTarget) ?? view.journeyTargets[0];
   const activeRegent = regents.find((c) => c.id === selectedRegent) ?? regents[0];

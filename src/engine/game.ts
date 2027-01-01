@@ -15,6 +15,7 @@ import {
   makeName,
   nudgeRein,
   reinOf,
+  sameSeat,
 } from './characters.ts';
 import { clanStreamSeed, initClans, rollDoctrine } from './clans.ts';
 import { answerCrisis } from './crisis.ts';
@@ -465,7 +466,7 @@ function applyIssueStanding(
   }
   const holder = byId(state, action.holderId);
   if (!holder?.alive) return false;
-  if (!holder.office || !directive.offices.includes(holder.office)) return false;
+  if (!holder.office || !directive.offices.some((o) => sameSeat(holder.office, o))) return false;
 
   const resolved = resolveStandingTarget(state, directive, holder.id, action.target);
   if (!resolved.ok) return false;

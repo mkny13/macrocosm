@@ -5,7 +5,7 @@ import {
   getBriefing,
   type PlaceTraitKey,
 } from '../content/index.ts';
-import { living } from './characters.ts';
+import { living, sameSeat } from './characters.ts';
 import { seasonsOfState } from './log.ts';
 import { buildMigrationOptions } from './migration.ts';
 import { applyResources } from './resolve.ts';
@@ -73,7 +73,7 @@ export function resolveEnvironment(
   if (!selected) return;
 
   const reporter = selected.reporter
-    ? (living(state).find((c) => c.office === selected.reporter) ?? living(state)[0])
+    ? (living(state).find((c) => sameSeat(c.office, selected.reporter)) ?? living(state)[0])
     : undefined;
 
   // 1. Apply true effects to resources

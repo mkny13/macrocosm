@@ -3,6 +3,7 @@
 // words, and a representative count to draw, never an exact number. Pure; draws no rng.
 
 import { getBuildDef } from '../content/index.ts';
+import { hasOffice } from './characters.ts';
 import type {
   AwayParty,
   BuildKind,
@@ -201,7 +202,7 @@ function awayParties(state: GameState): AwayParty[] {
   const lead = Object.values(sp?.choices ?? {}).find((c) => c.roleCharacterId)?.roleCharacterId;
   const huntLeader =
     sp && sp.defId.includes('hunt')
-      ? (lead ?? state.characters.find((c) => c.alive && c.office === 'huntmaster')?.id)
+      ? (lead ?? state.characters.find((c) => c.alive && hasOffice(c, 'huntmaster'))?.id)
       : state.huntParty?.turn === state.turn
         ? state.huntParty.leaderId
         : undefined;

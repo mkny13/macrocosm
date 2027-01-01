@@ -5,7 +5,7 @@ import {
   type SetPieceOptionDef,
   type SetPieceStepDef,
 } from '../content/index.ts';
-import { byId, living } from './characters.ts';
+import { byId, hasOffice, living } from './characters.ts';
 import { clanIdentity, clanStreamSeed, nearBand, recordClanMemory } from './clans.ts';
 import { log } from './log.ts';
 import { applyResources } from './resolve.ts';
@@ -128,7 +128,7 @@ function readClan(state: GameState, clanId: string, reader: Character | undefine
 }
 
 function priceNote(state: GameState, clanId: string, offer: SetPieceOptionDef): string | undefined {
-  const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const hunter = living(state).find((c) => hasOffice(c, 'huntmaster'));
   const cost = offer.trade?.cost ?? 0;
   if (!hunter || offer.trade?.kind !== 'goods' || cost === 0) return undefined;
   const worth = trueValue(state, clanId, offer);
@@ -317,7 +317,7 @@ function chooseOffer(
   if (roleCharacterId !== 'chief') {
     reader = roleCharacterId
       ? byId(state, roleCharacterId)
-      : living(state).find((c) => c.office === 'speaker');
+      : living(state).find((c) => hasOffice(c, 'speaker'));
   }
   active.negotiation = {
     offerId: optionId,

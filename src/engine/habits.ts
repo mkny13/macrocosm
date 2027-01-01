@@ -1,4 +1,5 @@
 import { getBriefing, HABIT_CLUES } from '../content/index.ts';
+import { sameSeat } from './characters.ts';
 import { clamp, Rng } from './rng.ts';
 import type { Character, CouncilHabits, GameState, Pending, Resolution } from './types.ts';
 
@@ -67,7 +68,7 @@ function isOutsideOffice(advisor: Character, r: Resolution): boolean {
   try {
     const b = getBriefing(r.briefingId);
     const opt = b.options.find((o) => o.id === r.executedOptionId);
-    return opt !== undefined && !opt.delegates.includes(advisor.office);
+    return opt !== undefined && !opt.delegates.some((d) => sameSeat(advisor.office, d));
   } catch {
     return false;
   }

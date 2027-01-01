@@ -1,4 +1,5 @@
 import { type OptionDef, ROUTES, type RouteDef } from '../content/index.ts';
+import { hasOffice } from './characters.ts';
 import { getNeighbors, revealPlace } from './places.ts';
 import { applyResources } from './resolve.ts';
 import type { Rng } from './rng.ts';
@@ -214,7 +215,7 @@ export function processTravel(state: GameState, rng?: Rng): void {
     const revealedTraits = destBelief?.traits ? { ...destBelief.traits } : undefined;
     const destName = destBelief?.name ?? destination;
     const presenter =
-      state.characters.find((c) => c.office === 'huntmaster' && c.alive) ??
+      state.characters.find((c) => c.alive && hasOffice(c, 'huntmaster')) ??
       state.characters.find((c) => c.alive);
     state.log.push({
       turn: state.turn,

@@ -5,7 +5,7 @@
 
 import { INSPECTION_CONFIG, INSPECTIONS } from '../content/index.ts';
 import type { InspectionDef } from '../content/schema.ts';
-import { byId } from './characters.ts';
+import { byId, sameSeat } from './characters.ts';
 import { log } from './log.ts';
 import { clamp, type Rng } from './rng.ts';
 import type {
@@ -29,7 +29,7 @@ export function inspectRefusal(state: GameState): string | null {
 }
 
 function responsible(state: GameState, office: Office, fallback?: Office): Character | undefined {
-  const holder = (o: Office) => state.characters.find((c) => c.alive && c.office === o);
+  const holder = (o: Office) => state.characters.find((c) => c.alive && sameSeat(c.office, o));
   return holder(office) ?? (fallback ? holder(fallback) : undefined);
 }
 

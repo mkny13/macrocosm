@@ -11,6 +11,7 @@ import {
   type Pending,
   parleyThread,
   presenterOf,
+  sameSeat,
 } from '../../engine/index.ts';
 import { hasModel } from '../../llm/sample.ts';
 import { CrisisMatter } from './CrisisMatter.tsx';
@@ -135,8 +136,8 @@ export function MatterCard({
     setOptionId(id);
     const o = options.find((x) => x.id === id);
     const natural =
-      council.find((c) => c.office === o?.delegates[0]) ??
-      council.find((c) => c.office !== undefined && o?.delegates.includes(c.office)) ??
+      council.find((c) => sameSeat(c.office, o?.delegates[0])) ??
+      council.find((c) => o?.delegates.some((d) => sameSeat(c.office, d))) ??
       council[0];
     setDelegateId(natural?.id ?? null);
   };
@@ -281,15 +282,16 @@ export function MatterCard({
               <div className="reply-label">Entrust it to</div>
               <div className="delegates">
                 {council.map((c) => {
-                  const isPrimaryVacant = !council.some((adv) => adv.office === opt.delegates[0]);
-                  const fit =
-                    opt.delegates[0] === c.office
-                      ? 'natural fit'
-                      : isPrimaryVacant
-                        ? 'out of their depth'
-                        : c.office !== undefined && opt.delegates.includes(c.office)
-                          ? 'can do it'
-                          : 'out of their depth';
+                  const isPrimaryVacant = !council.some((adv) =>
+                    sameSeat(adv.office, opt.delegates[0]),
+                  );
+                  const fit = sameSeat(opt.delegates[0], c.office)
+                    ? 'natural fit'
+                    : isPrimaryVacant
+                      ? 'out of their depth'
+                      : opt.delegates.some((d) => sameSeat(c.office, d))
+                        ? 'can do it'
+                        : 'out of their depth';
                   return (
                     <button
                       type="button"

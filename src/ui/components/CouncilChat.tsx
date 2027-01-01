@@ -6,6 +6,7 @@ import {
   type Character,
   clanName,
   type GameState,
+  hasOffice,
   type LogEntry,
   OFFICE_TITLE,
   officeTitle,
@@ -240,7 +241,7 @@ function LogMessage({
   const isMigrationReport = e.kind === 'report' && e.text.includes('led the band toward');
   const isDeparture = isMigrationReport && !e.text.toLowerCase().includes('fail');
   const presenter =
-    state.characters.find((c) => c.office === 'huntmaster' && c.alive) ??
+    state.characters.find((c) => hasOffice(c, 'huntmaster') && c.alive) ??
     state.characters.find((c) => c.alive);
   const speaker = who ?? (isArrival || isMigrationReport ? presenter : undefined);
 

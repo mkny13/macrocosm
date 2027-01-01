@@ -5,8 +5,11 @@ import {
   describeLevel,
   type GameState,
   getSetPieceStep,
+  hasOffice,
   OFFICE_TITLE,
+  type Office,
   officeTitle,
+  sameSeat,
   WAR_SETPIECE_ID,
   type WarPosture,
 } from '../../engine/index.ts';
@@ -118,7 +121,7 @@ function QuarryStep({
   dispatch: (a: Action) => void;
   onSelect: (id: string) => void;
 }) {
-  const hunter = state.characters.find((c) => c.alive && c.office === 'huntmaster');
+  const hunter = state.characters.find((c) => c.alive && hasOffice(c, 'huntmaster'));
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
 
   return (
@@ -263,7 +266,8 @@ function PlanStep({
           </button>
 
           {council.map((c) => {
-            const isFit = c.office !== undefined && selectedPlan?.delegates.includes(c.office);
+            const isFit =
+              selectedPlan?.delegates.some((d) => sameSeat(c.office, d as Office)) ?? false;
             const compWord = describeLevel(c.perceived.competence, [
               'seems inept',
               'seems unremarkable',
@@ -406,7 +410,7 @@ function MeetStep({
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [readerId, setReaderId] = useState<string>(
-    state.characters.find((c) => c.alive && c.office === 'speaker')?.id ?? 'chief',
+    state.characters.find((c) => c.alive && hasOffice(c, 'speaker'))?.id ?? 'chief',
   );
   const isOffer = step.id === 'offer';
   const isEnd = step.id === 'resolution';

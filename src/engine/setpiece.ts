@@ -6,7 +6,7 @@ import {
   type SetPieceStepDef,
 } from '../content/index.ts';
 import { matchesCondition } from './briefings.ts';
-import { advisorLieOdds, effectiveCompetence, living } from './characters.ts';
+import { advisorLieOdds, effectiveCompetence, hasOffice, living } from './characters.ts';
 import { yearOfState } from './log.ts';
 import { applyResources, downgrade, mergeEffects } from './resolve.ts';
 import { clamp, type Rng } from './rng.ts';
@@ -61,7 +61,7 @@ export function triggerSetPiece(state: GameState, rng: Rng, defId = 'the-great-h
     stepIndex: 0,
     choices: {},
   };
-  const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const hunter = living(state).find((c) => hasOffice(c, 'huntmaster'));
   const hunterName = hunter?.name ?? 'The huntmaster';
   state.log.push({
     turn: state.turn,
@@ -76,7 +76,7 @@ function noteHuntParty(state: GameState, defId: string): void {
   const sp = state.setPiece;
   if (!sp || !defId.includes('hunt')) return;
   const lead = Object.values(sp.choices).find((c) => c.roleCharacterId)?.roleCharacterId;
-  const leaderId = lead ?? living(state).find((c) => c.office === 'huntmaster')?.id;
+  const leaderId = lead ?? living(state).find((c) => hasOffice(c, 'huntmaster'))?.id;
   if (leaderId) state.huntParty = { leaderId, turn: state.turn };
 }
 
@@ -136,7 +136,7 @@ export function getSetPieceStep(
   if (def.id === 'war-party') {
     return warStepPrompt(state, step, stepIndex);
   }
-  const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const hunter = living(state).find((c) => hasOffice(c, 'huntmaster'));
   const hunterName = hunter?.name ?? 'The huntmaster';
 
   if (def.id === 'the-great-hunt' && step.id === 'quarry') {
@@ -182,7 +182,7 @@ function pickSetPieceDelegate(
   quarryOption: SetPieceOptionDef,
   planOption: SetPieceOptionDef,
 ): DelegateSelection {
-  const hunter = living(state).find((c) => c.office === 'huntmaster');
+  const hunter = living(state).find((c) => hasOffice(c, 'huntmaster'));
   const roleId = Object.values(active.choices).find((c) => c.roleCharacterId)?.roleCharacterId;
   const isChief = roleId === 'chief';
   const specifiedDelegate =
@@ -191,7 +191,7 @@ function pickSetPieceDelegate(
     ? undefined
     : (specifiedDelegate ??
       hunter ??
-      living(state).find((c) => c.office === 'warleader') ??
+      living(state).find((c) => hasOffice(c, 'warleader')) ??
       living(state)[0]);
   const finalIsChief = isChief || !delegate;
   const allowedDelegates = (

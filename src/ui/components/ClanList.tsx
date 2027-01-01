@@ -6,6 +6,7 @@ import {
   describeLevel,
   type GameState,
   getNeighbors,
+  hasOffice,
   officeTitle,
   PARLEY_COOLDOWN,
   turnLabel,
@@ -165,8 +166,8 @@ function WarSheet({
   const [confirming, setConfirming] = useState(false);
   const living = state.characters.filter((c) => c.alive);
   const advisors = [
-    ...living.filter((c) => c.office === 'warleader'),
-    ...living.filter((c) => c.office !== 'warleader'),
+    ...living.filter((c) => hasOffice(c, 'warleader')),
+    ...living.filter((c) => !hasOffice(c, 'warleader')),
   ];
   const ready = objective !== null && commander !== null;
   const objectiveLabel = OBJECTIVES.find((o) => o.id === objective)?.label.toLowerCase() ?? '';
