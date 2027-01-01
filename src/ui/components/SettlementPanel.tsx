@@ -95,7 +95,7 @@ export function settlementView(state: GameState): SettlementView | null {
       builds: [],
       completed: [],
       availableBuilds: [],
-      abandonVetoed: false,
+      abandonVetoed: s.vetoedAbandonTurn === state.turn,
       journey,
       journeyTargets: [],
       canEmbark: false,
