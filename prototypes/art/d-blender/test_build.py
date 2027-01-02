@@ -91,6 +91,14 @@ class TestBuildResumeWithOnly(unittest.TestCase):
         with open(self.resume_path, 'w') as f:
             json.dump({'fingerprint': fp, 'anchors': dict(self.initial_anchors), 'projection': self.proj}, f)
 
+    def test_matches_only_requires_an_explicit_matching_selection(self):
+        with mock.patch.object(self.build, 'ONLY', None):
+            self.assertFalse(self.build._matches_only('hut0'))
+        with mock.patch.object(self.build, 'ONLY', ['hut0', 'p0']):
+            self.assertTrue(self.build._matches_only('hut0'))
+            self.assertTrue(self.build._matches_only('p0_out0'))
+            self.assertFalse(self.build._matches_only('hearth'))
+
     def test_only_sprites_only_resume_rerenders_selected_sprite(self):
         rendered = []
 
