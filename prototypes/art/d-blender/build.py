@@ -1279,12 +1279,14 @@ def main():
     done = 0
     start = time.monotonic()
     last_progress = [start]
+    progress_lock = threading.Lock()
 
     def report_progress(force=False):
-        now = time.monotonic()
-        if force or now - last_progress[0] >= 30.0:
-            print(f'{done}/{total} {SEASON}', flush=True)
-            last_progress[0] = now
+        with progress_lock:
+            now = time.monotonic()
+            if force or now - last_progress[0] >= 30.0:
+                print(f'{done}/{total} {SEASON}', flush=True)
+                last_progress[0] = now
 
     def time_limit_hit():
         return minutes is not None and (time.monotonic() - start) >= minutes * 60.0
@@ -1292,10 +1294,17 @@ def main():
     stop_hb = threading.Event()
 
     def _heartbeat():
-        while not stop_hb.wait(30.0):
-            if time.monotonic() - last_progress[0] >= 55.0:
-                print(f'{done}/{total} {SEASON}', flush=True)
-                last_progress[0] = time.monotonic()
+        while not stop_hb.is_set():
+            with progress_lock:
+                elapsed = time.monotonic() - last_progress[0]
+                wait_for = max(0.1, 45.0 - elapsed)
+            if stop_hb.wait(wait_for):
+                return
+            with progress_lock:
+                now = time.monotonic()
+                if now - last_progress[0] >= 45.0:
+                    print(f'{done}/{total} {SEASON}', flush=True)
+                    last_progress[0] = now
 
     hb = threading.Thread(target=_heartbeat, daemon=True)
     hb.start()
@@ -1359,6 +1368,7 @@ def main():
         print('done', OUT, flush=True)
     finally:
         stop_hb.set()
+        hb.join(timeout=1.0)
 
 
 def sprite_jobs():
