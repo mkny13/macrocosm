@@ -750,15 +750,15 @@ def anchor_of(sc, cam):
 ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
 
 
-def _only_selected(name):
-    return ONLY is None or name in ONLY or re.sub(r'_[a-z]+\d*(_\d+)?$', '', name) in ONLY
+def _matches_only(name):
+    return ONLY is not None and (name in ONLY or re.sub(r'_[a-z]+\d*(_\d+)?$', '', name) in ONLY)
 
 
 PERSON_BORDER = (0.36, 0.76, 0.2, 0.72)  # a figure and its shadow fill only this part of the frame (x, then y up)
 
 
 def render_sprite(name, build, target_z=1.2, border=None):
-    if not _only_selected(name):  # keep the last build's sprite (for quick iteration)
+    if ONLY is not None and not _matches_only(name):  # keep the last build's sprite (for quick iteration)
         with open(os.path.join(OUT, 'manifest.json')) as f:
             anchors = json.load(f)['anchors']
         return anchors.get(name) or anchors['p0']  # every person sprite shares the same camera, so the same anchor
@@ -1321,7 +1321,7 @@ def main():
             sprites = {}
             for name, build_fn, target_z, border in jobs:
                 png_path = os.path.join(OUT, f'{name}.png')
-                if (resume_flag and resume_state is not None and (ONLY is None or not _only_selected(name))
+                if (resume_flag and resume_state is not None and not _matches_only(name)
                         and name in resume_state['anchors']
                         and os.path.exists(png_path) and os.path.getsize(png_path) > 0):
                     sprites[name] = resume_state['anchors'][name]
